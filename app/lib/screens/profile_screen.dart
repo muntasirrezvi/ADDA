@@ -196,6 +196,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           if (isPremium(p)) VipBadge(p, big: true),
                           if (p['role'] == 'host') _tag('HOST', C.ruby),
                           if (p['role'] == 'agent') _tag('COIN AGENT', C.emerald),
+                          if (p['role'] == 'moderator') _tag('MODERATOR', const Color(0xFF7FB0FF)),
+                          if (p['role'] == 'superintendent') _tag('SUPERINTENDENT', const Color(0xFFB36BFF)),
+                          if (p['role'] == 'admin') _tag('ADMIN', C.gold),
                           Text('ID ${p['public_id']}${p['country'] != null ? ' · ${p['country']}' : ''}', style: const TextStyle(color: C.mute, fontSize: 12)),
                         ]),
                         const SizedBox(height: 4),
@@ -353,7 +356,8 @@ class _MyMenu extends StatelessWidget {
             const SizedBox(height: 6),
             Row(children: [
               quick(Icons.add_card, 'Recharge', C.gold, () => go(const WalletScreen())),
-              quick(Icons.send, 'Send', const Color(0xFF3DDC84), () => go(const SendScreen())),
+              if (isStaffRole(me['role'])) quick(Icons.send, 'Send', const Color(0xFF3DDC84), () => go(const SendScreen()))
+              else quick(Icons.group_add, 'Invite', const Color(0xFF3DDC84), () => go(const ReferralScreen())),
               quick(Icons.swap_vert, 'Exchange', const Color(0xFF7FB0FF), () => go(const ExchangeScreen())),
               quick(Icons.receipt_long, 'History', const Color(0xFFE0485A), () => go(const HistoryScreen())),
             ]),
@@ -364,6 +368,7 @@ class _MyMenu extends StatelessWidget {
         tile(Icons.workspace_premium, C.gold, isPremium(me) ? 'VIP ${vipLevelOf(me)} premium' : 'Get VIP premium',
             isPremium(me) ? 'Active — see visitors, VIP gifts and badge' : 'Buy coins to unlock — 3 to 30 days per purchase', () => go(const PremiumScreen())),
         tile(Icons.visibility, const Color(0xFF7FB0FF), 'Profile visitors', 'See who checked out your profile (VIP)', () => go(const VisitorsScreen())),
+        tile(Icons.group_add, const Color(0xFF3DDC84), 'Invite & earn', 'Get 10% in taka of everything your friends buy', () => go(const ReferralScreen())),
       ]),
       group('Rewards & fun', [
         tile(Icons.card_giftcard, C.gold, 'Daily reward', 'Collect free coins every day — more each day for 7 days', () => showDailyRewards(context)),

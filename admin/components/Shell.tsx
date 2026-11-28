@@ -4,7 +4,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 
-type Me = { id: string; username: string; role: "admin" | "moderator" | "agent" };
+export type Role = "admin" | "superintendent" | "moderator" | "agent";
+type Me = { id: string; username: string; role: Role };
 const MeCtx = createContext<Me | null>(null);
 export const useMe = () => useContext(MeCtx);
 
@@ -32,10 +33,26 @@ const NAV: [string, string, string][] = [
   ["/music/", "Music", "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"],
   ["/broadcast/", "Broadcast", "M3 11l15-6v14L3 13zM7 13v5"],
   ["/settings/", "Settings", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"],
+  ["/referrals/", "Referrals", "M16 11a4 4 0 1 0-8 0M3 21a9 9 0 0 1 18 0M19 8v6M16 11h6"],
+  ["/staff/", "Staff & roles", "M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"],
   ["/audit/", "Audit log", "M12 8v4l3 2M21 12a9 9 0 1 1-9-9"],
 ];
 
-const AGENT_PAGES = ["/topups/", "/agents/"];
+/** What each role may open. Admin sees everything. */
+const ROLE_PAGES: Record<Role, string[] | null> = {
+  admin: null,
+  superintendent: NAV.map(([h]) => h),
+  moderator: ["/", "/rooms/", "/homepage/", "/templates/", "/users/", "/gifts/", "/reports/", "/verifications/", "/reels/", "/music/", "/broadcast/", "/staff/"],
+  agent: ["/topups/", "/agents/", "/transfers/"],
+};
+export const canOpen = (role: Role, path: string) => {
+  const list = ROLE_PAGES[role];
+  if (!list) return true;
+  if (path.startsWith("/users/view")) return list.includes("/users/");
+  return list.includes(path);
+};
+export const isFinance = (role?: Role) => role === "admin" || role === "superintendent";
+
 const PUBLIC = ["/login/", "/privacy/", "/terms/"];
 
 export function Icon({ d, size = 18 }: { d: string; size?: number }) {
@@ -64,7 +81,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       const { data } = await supabase.auth.getUser();
       if (!data.user) return setMe(null);
       const { data: p } = await supabase.from("profiles").select("id, username, role").eq("id", data.user.id).single();
-      setMe(p && ["admin", "moderator", "agent"].includes(p.role) ? (p as Me) : null);
+      setMe(p && ["admin", "superintendent", "moderator", "agent"].includes(p.role) ? (p as Me) : null);
     };
     check();
     const { data: sub } = supabase.auth.onAuthStateChange(() => check());
@@ -75,9 +92,9 @@ export default function Shell({ children }: { children: ReactNode }) {
     if (me === null && !PUBLIC.includes(path)) router.replace("/login/");
   }, [me, path, router]);
   useEffect(() => setOpen(false), [path]);
-  // agents only see their own top-up desk
+  // each role only sees its own part of the console
   useEffect(() => {
-    if (me?.role === "agent" && !AGENT_PAGES.includes(path)) router.replace("/topups/");
+    if (me && !canOpen(me.role, path)) router.replace(me.role === "agent" ? "/topups/" : "/");
   }, [me, path, router]);
 
   const toastView = (
@@ -85,7 +102,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   );
 
   if (PUBLIC.includes(path)) return <ToastCtx.Provider value={toast}>{children}{toastView}</ToastCtx.Provider>;
-  if (!me || (me.role === "agent" && !AGENT_PAGES.includes(path))) return <div className="center"><div className="spinner" /></div>;
+  if (!me || !canOpen(me.role, path)) return <div className="center"><div className="spinner" /></div>;
 
   return (
     <MeCtx.Provider value={me}>
@@ -94,7 +111,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           <aside className={open ? "open" : ""}>
             <div className="brand">Adda<span>Console</span></div>
             <nav>
-              {NAV.filter(([href]) => me.role !== "agent" || AGENT_PAGES.includes(href)).map(([href, label, d]) => (
+              {NAV.filter(([href]) => canOpen(me.role, href)).map(([href, label, d]) => (
                 <Link key={href} href={href} className={path === href ? "on" : ""}><Icon d={d} />{label}</Link>
               ))}
             </nav>

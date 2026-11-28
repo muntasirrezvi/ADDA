@@ -296,7 +296,13 @@ select (my_store())->'coins' as store_coins_left, (my_store())->'diamonds' as st
 select store_transfer((select public_id from profiles where id = '00000000-0000-0000-0000-00000000000d'), 999999999999, 0);
 select store_transfer((select public_id from profiles where id = '00000000-0000-0000-0000-00000000000c'), 1000, 0);
 \set ON_ERROR_STOP 1
--- user to user
+-- user to user: normal users cannot, staff can
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+\set ON_ERROR_STOP 0
+select user_transfer((select public_id from profiles where id = '00000000-0000-0000-0000-00000000000b'), 50000, 3, 'hi'); -- refused
+\set ON_ERROR_STOP 1
+reset role;
+update profiles set role = 'moderator' where id = '00000000-0000-0000-0000-00000000000d';
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
 select user_transfer((select public_id from profiles where id = '00000000-0000-0000-0000-00000000000b'), 50000, 3, 'hi');
 \set ON_ERROR_STOP 0
@@ -306,6 +312,7 @@ select exchange_coins(2);
 select custom_topup_quote('coins', 123456), custom_topup_quote('diamonds', 1);
 select jsonb_array_length((wallet_info())->'recent') as my_transfers;
 reset role;
+update profiles set role = 'user' where id = '00000000-0000-0000-0000-00000000000d';
 select kind, coins, diamonds from coin_transfers order by id;
 -- reel options
 reset role;
@@ -383,4 +390,12 @@ select (send_gift(200, array['00000000-0000-0000-0000-00000000000d']::uuid[], 'l
 select (my_visitors())->>'premium' as cara_premium, (my_visitors())->'list'->0->>'username' is not null as sees_who;
 select (event_bag_create(200, 200000, 10, 30, 'Welcome party'))->>'id' is not null as event_made;
 select jsonb_array_length(live_bags()) as live_bags;
+reset role;
+-- referrals: Dina refers Eve-like new user via code; purchase pays 10% in taka
+reset role;
+select _apply_referral('00000000-0000-0000-0000-00000000000b', (select public_id::text from profiles where id = '00000000-0000-0000-0000-00000000000d')) as bob_referred;
+select _wallet_add('00000000-0000-0000-0000-00000000000b', 15000000, 0, 'agent_buy', 'smoke', '{}') is not null as bob_bought;
+select bdt, paid_bdt from referral_earnings order by id desc limit 1;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+select (my_referrals())->>'joined' as joined, (my_referrals())->>'pending' as pending_bdt;
 reset role;

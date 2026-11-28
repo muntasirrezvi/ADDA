@@ -56,6 +56,8 @@ const KNOWN: [string, string, string][] = [
   ["room_box_pct", "Room treasure boxes: reward share", "JSON list of 5 numbers: 0.01 = a box pays about 1% of what that person played in the room today."],
   ["lucky_gift_table", "Lucky gifts: win table", "JSON list of [multiplier, chance]. [[10,0.01]] = 1% chance to win 10× what was spent."],
   ["event_bag_min", "Lucky Bag events: minimum coins", ""],
+  ["referral_pct", "Referral commission", "0.10 = the inviter earns 10% of what their friends pay (in taka)."],
+  ["coin_bdt_rate", "Taka per coin", "Used for referral commission when a purchase has no taka price. 0.00004 = 15M coins for 600 taka."],
   ["blocked_words", "Blocked chat words", 'JSON list, e.g. ["word1","word2"]. Matching words are masked with ***.'],
   ["support_contact", "Support contact", 'JSON text, e.g. "support@adda.app"'],
   ["maintenance", "Maintenance mode", "true shows a maintenance screen in the app."],

@@ -180,6 +180,7 @@ class _SignupScreenState extends State<SignupScreen> {
   final _email = TextEditingController();
   final _phone = TextEditingController();
   final _pw = TextEditingController();
+  final _ref = TextEditingController();
   var _country = countries.first;
   bool _busy = false;
   bool _agree = false;
@@ -196,7 +197,7 @@ class _SignupScreenState extends State<SignupScreen> {
     if (!_agree) return toast(context, 'Please accept the terms to continue', bad: true);
     setState(() => _busy = true);
     try {
-      final r = await db.auth.signUp(email: email, password: _pw.text, data: {'username': name, 'phone': phone, 'country': _country.$2});
+      final r = await db.auth.signUp(email: email, password: _pw.text, data: {'username': name, 'phone': phone, 'country': _country.$2, if (_ref.text.trim().isNotEmpty) 'ref': _ref.text.trim()});
       if (!mounted) return;
       if (r.session == null) {
         await showDialog<void>(
@@ -244,6 +245,12 @@ class _SignupScreenState extends State<SignupScreen> {
         ),
         const SizedBox(height: 12),
         TextField(controller: _pw, obscureText: true, decoration: const InputDecoration(labelText: 'Password (8+ characters)', prefixIcon: Icon(Icons.lock_outline))),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _ref,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Referral code (optional)', hintText: 'ID of the friend who invited you', prefixIcon: Icon(Icons.card_giftcard)),
+        ),
         const SizedBox(height: 8),
         CheckboxListTile(
           value: _agree,

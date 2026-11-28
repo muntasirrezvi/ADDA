@@ -9,7 +9,8 @@ type U = {
   id: string; public_id: number; username: string; email: string | null; phone: string | null; role: string; coins: number; diamonds: number;
   lifetime_usd: number; wealth_level: number; verified: boolean; banned_until: string | null; deleted_at: string | null; created_at: string;
 };
-const ROLES = ["user", "host", "agent", "moderator", "admin"];
+const ROLES = ["user", "host", "agent", "moderator", "superintendent", "admin"];
+const SUPER_ROLES = ["user", "host", "agent", "moderator"];
 
 export default function Users() {
   const [q, setQ] = useState("");
@@ -108,10 +109,10 @@ function UserModal({ u, onClose }: { u: U; onClose: () => void }) {
               <button className="red sm" onClick={() => run(async () => { await rpc("admin_ban", { p_user: u.id, p_days: Number(days), p_reason: banReason }); onClose(); }, "User banned")}>Ban</button>
             </div>
           </div>
-          {sup && (
-            <Field label="Role" hint="user: normal member · host: verified host · agent: gets a coin & diamond store, handles top-ups and can send to users · moderator: can use this console except money and settings · admin: full access, unlimited store.">
+          {(sup || (me?.role === "superintendent" && SUPER_ROLES.includes(u.role))) && (
+            <Field label="Role" hint="user: normal member · host: verified host · agent: coin store, top-ups and transfers (finance only) · moderator: people, rooms, reports and reels (no money) · superintendent: manages moderators and agents, sees finance · admin: everything.">
               <div className="row">
-                <select value={role} onChange={(e) => setRole(e.target.value)} style={{ flex: 1 }}>{ROLES.map((r) => <option key={r}>{r}</option>)}</select>
+                <select value={role} onChange={(e) => setRole(e.target.value)} style={{ flex: 1 }}>{(sup ? ROLES : SUPER_ROLES).map((r) => <option key={r}>{r}</option>)}</select>
                 <button className="sm" onClick={() => run(() => rpc("admin_set_role", { p_user: u.id, p_role: role }), "Role changed")}>Save role</button>
               </div>
             </Field>

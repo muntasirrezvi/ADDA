@@ -349,6 +349,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         'promo' => Icons.campaign,
         'relationship' => Icons.favorite,
         'vip' => Icons.workspace_premium,
+        'referral' => Icons.group_add,
         'mic_invite' => Icons.mic,
         _ => Icons.notifications,
       };
@@ -359,6 +360,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       openRoom(context, (d['room'] as num).toInt());
     } else if (d['type'] == 'relationship') {
       Navigator.push(context, MaterialPageRoute(builder: (_) => ProfileScreen(userId: myId!)));
+    } else if (d['type'] == 'referral') {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const ReferralScreen()));
     } else if (d['type'] == 'vip') {
       Navigator.push(context, MaterialPageRoute(builder: (_) => const PremiumScreen()));
     } else if (d['type'] == 'topup') {

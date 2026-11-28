@@ -296,3 +296,6 @@ class VipBadge extends StatelessWidget {
     );
   }
 }
+
+/// Staff who may send coins or diamonds to other people.
+bool isStaffRole(Object? role) => const {'agent', 'moderator', 'superintendent', 'admin'}.contains(role);

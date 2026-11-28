@@ -12,6 +12,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'social_vip.dart';
 import 'wallet_tools.dart';
 import 'history_screen.dart';
 
@@ -178,7 +179,10 @@ class _WalletScreenState extends State<WalletScreen> {
             children: [
               _Action(icon: Icons.tune, label: 'Custom\namount', color: const Color(0xFFE0A93A), onTap: () => showCustomTopup(context, _methods)),
               _Action(icon: Icons.swap_vert, label: 'Exchange', color: const Color(0xFF7FB0FF), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExchangeScreen()))),
-              _Action(icon: Icons.send, label: 'Send to\nfriend', color: const Color(0xFF3DDC84), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SendScreen()))),
+              if (isStaffRole(App.i.me.value?['role']))
+                _Action(icon: Icons.send, label: 'Send to\nuser', color: const Color(0xFF3DDC84), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SendScreen())))
+              else
+                _Action(icon: Icons.group_add, label: 'Invite\n& earn', color: const Color(0xFF3DDC84), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReferralScreen()))),
               _Action(icon: Icons.receipt_long, label: 'History', color: const Color(0xFFE0485A), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen()))),
             ],
           ),

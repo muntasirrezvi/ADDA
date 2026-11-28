@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'games_kit.dart' show art, Floaty;
 import 'profile_screen.dart';
+import 'room_treasure.dart';
 import 'room_screen.dart' show openRoom;
 import 'wallet_screen.dart';
 
@@ -664,84 +666,19 @@ class _RoomBoxesButtonState extends State<RoomBoxesButton> {
   }
 
   void _sheet(BuildContext context) {
-    _load();
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
-        final d = _d;
-        final boxes = List<Map>.from(d?['boxes'] as List? ?? const []);
-        final tot = (d?['total'] as num?) ?? 0;
-        final mine = (d?['mine'] as num?) ?? 0;
-        Future<void> claim(int lv) async {
-          try {
-            final r = Map<String, dynamic>.from(await App.i.rpc('room_box_claim', {'p_room': widget.roomId, 'p_level': lv}) as Map);
-            App.i.coins.value = (r['coins'] as num).toInt();
-            await _load();
-            set(() {});
-            if (ctx.mounted) {
-              showDialog<void>(
-                context: ctx,
-                builder: (dc) => AlertDialog(
-                  icon: Floaty(child: art('chest_$lv', size: 90)),
-                  title: Text('Box $lv opened!', textAlign: TextAlign.center, style: serif(22)),
-                  content: CoinText('+${grouped((r['amount'] as num).toInt())}', size: 26),
-                  actions: [TextButton(onPressed: () => Navigator.pop(dc), child: const Text('Nice!', style: TextStyle(color: C.gold)))],
-                ),
-              );
-            }
-          } catch (e) {
-            if (ctx.mounted) toast(ctx, errText(e), bad: true);
-          }
-        }
-
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('Room treasure boxes', style: serif(22), textAlign: TextAlign.center),
-              const SizedBox(height: 4),
-              Text('Room played ${compact(tot)} coins today · you played ${compact(mine)}', textAlign: TextAlign.center, style: const TextStyle(color: C.mute, fontSize: 12)),
-              const SizedBox(height: 4),
-              const Text('Every game played in this room fills the boxes. Each box opens one by one; everyone who played today can open each box once. Bigger boxes give a bigger share of your play.',
-                  textAlign: TextAlign.center, style: TextStyle(color: C.mute, fontSize: 11.5)),
-              const SizedBox(height: 14),
-              Row(children: [
-                for (final b in boxes)
-                  Expanded(
-                    child: Column(children: [
-                      Opacity(
-                        opacity: b['open'] == true ? 1 : .4,
-                        child: b['open'] == true && b['claimed'] == null && mine > 0 ? Floaty(child: art('chest_${b['level']}', size: 48)) : art('chest_${b['level']}', size: 44),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(compact(b['need'] as num), style: TextStyle(fontWeight: FontWeight.w900, color: b['open'] == true ? C.gold : C.mute, fontSize: 12)),
-                      const SizedBox(height: 4),
-                      if (b['claimed'] != null)
-                        Text('+${compact(b['claimed'] as num)}', style: const TextStyle(color: C.emerald, fontSize: 11, fontWeight: FontWeight.w800))
-                      else if (b['open'] == true)
-                        SizedBox(
-                          height: 26,
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(backgroundColor: C.gold, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 8)),
-                            onPressed: mine > 0 ? () => claim((b['level'] as num).toInt()) : () => toast(ctx, 'Play a game in this room first'),
-                            child: const Text('Open', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
-                          ),
-                        )
-                      else
-                        const Icon(Icons.lock, size: 16, color: C.mute),
-                    ]),
-                  ),
-              ]),
-              const SizedBox(height: 14),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: LinearProgressIndicator(minHeight: 8, value: _progress, backgroundColor: Colors.white12, color: C.gold),
-              ),
-            ]),
-          ),
-        );
-      }),
-    );
+    Navigator.of(context).push(PageRouteBuilder<void>(
+      opaque: false,
+      barrierColor: Colors.black54,
+      barrierDismissible: true,
+      transitionDuration: const Duration(milliseconds: 380),
+      pageBuilder: (_, a, __) => FadeTransition(
+        opacity: a,
+        child: SlideTransition(
+          position: Tween(begin: const Offset(0, .08), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
+          child: RoomTreasure(roomId: widget.roomId, onChanged: _load),
+        ),
+      ),
+    ));
   }
 }
 
@@ -1029,4 +966,150 @@ Future<void> showLuckyWin(BuildContext context, int mult, int won) async {
       );
     },
   );
+}
+
+// =====================================================================  referrals
+class ReferralScreen extends StatefulWidget {
+  const ReferralScreen({super.key});
+  @override
+  State<ReferralScreen> createState() => _ReferralScreenState();
+}
+
+class _ReferralScreenState extends State<ReferralScreen> {
+  Map<String, dynamic>? _d;
+  final _code = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      _d = Map<String, dynamic>.from(await App.i.rpc('my_referrals') as Map);
+    } catch (e) {
+      if (mounted) toast(context, errText(e), bad: true);
+    }
+    if (mounted) setState(() {});
+  }
+
+  String _tk(num v) => '৳${v % 1 == 0 ? grouped(v.toInt()) : v.toStringAsFixed(2)}';
+
+  @override
+  Widget build(BuildContext context) {
+    final d = _d;
+    final people = List<Map<String, dynamic>>.from(d?['people'] as List? ?? const []);
+    final history = List<Map<String, dynamic>>.from(d?['history'] as List? ?? const []);
+    final pct = (((d?['pct'] as num?) ?? 0.1) * 100).round();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Invite & earn')),
+      body: d == null
+          ? const Center(child: CircularProgressIndicator(color: C.gold))
+          : RefreshIndicator(
+              color: C.gold,
+              onRefresh: _load,
+              child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [Color(0xFF145244), Color(0xFF0B1F1A)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: C.emerald),
+                  ),
+                  child: Column(children: [
+                    Text('Earn $pct% of every purchase', style: serif(22), textAlign: TextAlign.center),
+                    const SizedBox(height: 6),
+                    const Text('Friends who join with your code and buy coins earn you a commission in taka. The Adda team pays it to you.',
+                        textAlign: TextAlign.center, style: TextStyle(color: C.text)),
+                    const SizedBox(height: 14),
+                    const Text('YOUR REFERRAL CODE', style: TextStyle(color: C.mute, fontSize: 11, letterSpacing: 2)),
+                    const SizedBox(height: 4),
+                    GestureDetector(
+                      onTap: () {
+                        Clipboard.setData(ClipboardData(text: '${d['code']}'));
+                        toast(context, 'Code copied');
+                      },
+                      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Text('${d['code']}', style: serif(36, color: C.gold)),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.copy, color: C.gold, size: 20),
+                      ]),
+                    ),
+                    const SizedBox(height: 10),
+                    GoldButton(
+                      label: 'Share invite',
+                      icon: Icons.share,
+                      onTap: () {
+                        Clipboard.setData(ClipboardData(text: 'Join me on Adda — voice rooms, gifts and games! Use my referral code ${d['code']} when you sign up.'));
+                        toast(context, 'Invite message copied — paste it to your friends');
+                      },
+                    ),
+                  ]),
+                ),
+                const SizedBox(height: 12),
+                Row(children: [
+                  _stat('${d['joined']}', 'Friends joined'),
+                  _stat(_tk(d['pending'] as num), 'To be paid'),
+                  _stat(_tk(d['paid'] as num), 'Paid to you'),
+                ]),
+                if (d['referred_by'] != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text('You were invited by ${(d['referred_by'] as Map)['username']} (ID ${(d['referred_by'] as Map)['public_id']})', style: const TextStyle(color: C.mute)),
+                  )
+                else if (d['can_add'] == true) ...[
+                  const Section('Were you invited?'),
+                  Row(children: [
+                    Expanded(child: TextField(controller: _code, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Friend\'s referral code'))),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: C.gold, foregroundColor: Colors.black),
+                      onPressed: () async {
+                        if (await attempt(context, () => App.i.rpc('set_referrer', {'p_code': _code.text.trim()}), ok: 'Saved. Thanks!')) _load();
+                      },
+                      child: const Text('Add'),
+                    ),
+                  ]),
+                ],
+                const Section('Friends you invited'),
+                if (people.isEmpty) const EmptyState('No one yet — share your code!', icon: Icons.group_add),
+                for (final p in people)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Avatar(profile: p, size: 40),
+                    title: Text('${p['username']}'),
+                    subtitle: Text('ID ${p['public_id']} · bought ${_tk(p['bought_bdt'] as num)}', style: const TextStyle(color: C.mute, fontSize: 12)),
+                    trailing: Text('+${_tk(p['earned'] as num)}', style: const TextStyle(color: C.emerald, fontWeight: FontWeight.w800)),
+                  ),
+                if (history.isNotEmpty) ...[
+                  const Section('Commission history'),
+                  for (final h in history)
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('${h['username']} bought ${compact(h['coins'] as num)} coins'),
+                      subtitle: Text('${ago(h['created_at'] as String?)} · paid ${_tk(h['paid_bdt'] as num)}', style: const TextStyle(color: C.mute, fontSize: 12)),
+                      trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                        Text(_tk(h['bdt'] as num), style: const TextStyle(fontWeight: FontWeight.w800)),
+                        Text(h['status'] == 'paid' ? 'Paid' : 'Pending', style: TextStyle(fontSize: 11, color: h['status'] == 'paid' ? C.emerald : C.gold)),
+                      ]),
+                    ),
+                ],
+              ]),
+            ),
+    );
+  }
+
+  Widget _stat(String v, String l) => Expanded(
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
+          child: Column(children: [
+            FittedBox(child: Text(v, style: serif(20, color: C.gold))),
+            Text(l, style: const TextStyle(color: C.mute, fontSize: 11)),
+          ]),
+        ),
+      );
 }
