@@ -979,7 +979,7 @@ def cp_cake():
 @gift(view=(-18, 16))
 def friend_cheers():
     k = M()
-    beer = pbr('beer', (0.95, 0.55, 0.1), rough=0.03, trans=0.9, ior=1.33)
+    beer = pbr('beer', (1.0, 0.62, 0.12), rough=0.03, trans=0.6, ior=1.33, sss=0.4, sss_radius=(1, 0.6, 0.2))
     foam = pbr('foam', (0.98, 0.96, 0.92), rough=0.8, sss=0.5, sss_radius=(1, 1, 1))
     for s in (-1, 1):
         g = revolve([(0, 0), (0.42, 0), (0.45, 0.03), (0.5, 1.5), (0.47, 1.5), (0.42, 0.06), (0, 0.06)], k.glass, 64)
@@ -1034,8 +1034,9 @@ def friend_boombox():
     k = M()
     cube((2.6, 0.7, 1.3), (0, 0, 0.65), k.black_lacquer, 0.12)
     for x in (-0.78, 0.78):
-        revolve([(0, 0), (0.48, 0), (0.48, 0.04), (0.42, 0.06), (0.3, 0.02), (0.12, -0.08), (0, -0.06)], k.chrome, 64).rotation_euler = (math.pi / 2, 0, 0)
-        bpy.context.object.location = (x, -0.37, 0.65)
+        spk = revolve([(0, 0), (0.48, 0), (0.48, 0.04), (0.42, 0.06), (0.3, 0.02), (0.12, -0.08), (0, -0.06)], k.chrome, 64)
+        spk.rotation_euler = (math.pi / 2, 0, 0)
+        spk.location = (x, -0.37, 0.65)
         cone_ = revolve([(0.05, 0), (0.4, 0.0), (0.4, 0.02), (0.1, 0.12), (0.0, 0.12)], pbr('cone', (0.05, 0.05, 0.05), rough=0.6), 64)
         cone_.rotation_euler = (-math.pi / 2, 0, 0)
         cone_.location = (x, -0.36, 0.65)
@@ -1049,35 +1050,37 @@ def friend_boombox():
 
 
 # ================================================================== LUCKY
-@gift(view=(-8, 20))
+@gift(view=(-8, 14))
 def lucky_coin():
     k = M()
-    c = cyl(1.0, 0.18, (0, 0, 0), 128, k.gold, (math.pi / 2 - 0.25, 0, 0.2))
-    bev(c, 0.03, 3)
-    rim = torus(0.88, 0.04, (0, 0, 0), k.gold, rot=(math.pi / 2 - 0.25, 0, 0.2))
-    clover_leaf = pbr('clover', (0.05, 0.55, 0.18), rough=0.15, coat=1.0, sss=0.3)
+    c = revolve([(0, -0.1), (1.0, -0.1), (1.05, -0.05), (1.05, 0.05), (1.0, 0.1), (0.85, 0.1), (0.82, 0.06), (0, 0.06)], k.gold, 128)
+    c.rotation_euler = (math.pi / 2, 0, 0)
+    clover = pbr('clover', (0.02, 0.55, 0.12), rough=0.15, coat=1.0)
     for i in range(4):
         a = math.pi / 4 + math.pi / 2 * i
-        h = heart(0.28, 0.06, clover_leaf, (0, 0, 0), (0, 0, 0))
-        h.parent = c
-        h.location = (0.24 * math.cos(a), 0.24 * math.sin(a), 0.11)
-        h.rotation_euler = (math.pi / 2, a - math.pi / 2, 0)
-        h.rotation_mode = 'XYZ'
+        h = heart(0.36, 0.12, clover)
+        h.rotation_euler = (0, a + math.pi, 0)
+        h.location = (0.3 * math.cos(a), -0.12, 0.3 * math.sin(a))
+    sphere(0.09, (0, -0.16, 0), 16, 8, k.gold)
+    for i in range(24):
+        a = 2 * math.pi * i / 24
+        sphere(0.035, (0.92 * math.cos(a), -0.08, 0.92 * math.sin(a)), 12, 6, k.gold)
 
 
-@gift(view=(-14, 16))
+@gift(view=(-6, 10))
 def lucky_clover():
     k = M()
-    leafm = pbr('cl', (0.06, 0.5, 0.12), rough=0.2, coat=0.6, sss=0.4, sss_radius=(0.3, 1, 0.3))
+    leafm = pbr('cl', (0.03, 0.55, 0.1), rough=0.2, coat=0.8, sss=0.3, sss_radius=(0.3, 1, 0.3))
     for i in range(4):
         a = math.pi / 4 + math.pi / 2 * i
-        h = heart(0.55, 0.06, leafm, (0.5 * math.cos(a), 0.5 * math.sin(a) * 0.3, 1.2 + 0.5 * math.sin(a)), (0, 0, 0))
-        h.rotation_euler = (0, a + math.pi / 2, 0)
-    sphere(0.08, (0, 0, 1.2), 16, 8, k.gold)
-    stem([(0, 0, 1.15), (0.1, 0, 0.5), (0.25, 0, -0.2)], 0.05, leafm)
-    for i in range(8):
-        a = 2 * math.pi * i / 8
-        gem(k.diamond, 0.04, (1.3 * math.cos(a), -0.1, 1.2 + 1.0 * math.sin(a)), (0, 0, a))
+        h = heart(0.6, 0.08, leafm)
+        h.rotation_euler = (0, a + math.pi, 0)
+        h.location = (0.5 * math.cos(a), 0, 1.4 + 0.5 * math.sin(a))
+    sphere(0.1, (0, -0.06, 1.4), 16, 8, k.gold)
+    st = curve_tube([Vector((0, 0, 1.35)), Vector((0.1, 0, 0.8)), Vector((0.35, 0, 0.1))], 0.06, leafm)
+    for i in range(10):
+        a = 2 * math.pi * i / 10
+        gem(k.diamond, 0.05, (1.45 * math.cos(a), -0.2, 1.4 + 1.3 * math.sin(a)), (math.pi / 2, 0, a))
 
 
 @gift(view=(-24, 20))
@@ -1172,19 +1175,24 @@ def kiss():
 @gift(view=(-10, 12))
 def moon():
     k = M()
-    me = sphere(1.0, (0, 0, 0), 96, 48, k.gold)
-    cut = sphere(0.88, (0.42, -0.05, 0.12), 96, 48)
-    md = me.modifiers.new('b', 'BOOLEAN'); md.object = cut; md.operation = 'DIFFERENCE'
-    bpy.context.view_layer.objects.active = me
-    bpy.ops.object.modifier_apply(modifier=md.name)
-    bpy.data.objects.remove(cut)
-    me.rotation_euler = (math.pi / 2, 0, 0)
+    pts = []
+    for i in range(48):
+        a = math.pi * 0.15 + (2 * math.pi - 0.3 * math.pi) * i / 47
+        pts.append((math.cos(a), math.sin(a)))
+    for i in range(47, -1, -1):
+        a = math.pi * 0.15 + (2 * math.pi - 0.3 * math.pi) * i / 47
+        pts.append((0.45 + 0.78 * math.cos(a) * 0.9, 0.78 * math.sin(a) * 0.98))
+    pts = [(-y, x) for x, y in pts]
+    c = extrude_shape([(x * 1.2, y * 1.2) for x, y in pts], 0.35, k.gold, 0.12, 'crescent')
+    c.rotation_euler = (0, 0, 0)
+    c.rotation_euler.y = -0.5
     st = star_mesh(k.gold, 0.2)
-    st.scale = (0.32, 0.32, 0.32); st.location = (0.55, 0, 0.25); st.rotation_euler = (math.pi / 2, 0, 0.3)
-    lamp = pbr('lantern_glow', (1, 0.8, 0.4), emit=(1.0, 0.7, 0.3), emit_str=8)
+    st.scale = (0.32, 0.32, 0.32); st.location = (0.55, -0.1, 0.45); st.rotation_euler = (math.pi / 2, 0, 0.3)
+    gem(k.diamond, 0.08, (0.55, -0.18, 0.45), (math.pi / 2, 0, 0))
+    lamp = pbr('lantern_glow', (1, 0.8, 0.4), emit=(1.0, 0.7, 0.3), emit_str=4)
     for i in range(10):
         a = random.Random(i).uniform(0, 2 * math.pi)
-        ico(0.03, (1.4 * math.cos(a), 0.2, 1.2 * math.sin(a)), 1, lamp)
+        ico(0.03, (1.5 * math.cos(a), 0.2, 1.3 * math.sin(a)), 1, lamp)
 
 
 @gift(view=(-14, 14))
@@ -1210,7 +1218,7 @@ def firework():
         u, v = rnd.uniform(-1, 1), rnd.uniform(0, 2 * math.pi)
         d = Vector((math.sqrt(1 - u * u) * math.cos(v), math.sqrt(1 - u * u) * math.sin(v), u))
         c = cols[i % 4]
-        m = pbr('fw%d' % i, c, emit=c, emit_str=10)
+        m = pbr('fw%d' % i, c, emit=c, emit_str=3)
         curve_tube([d * 0.3 + Vector((0, 0, 1.6)), d * 1.2 + Vector((0, 0, 1.6)) - Vector((0, 0, 0.1))], 0.015, m)
         ico(0.04, d * 1.25 + Vector((0, 0, 1.5)), 1, m)
     tube = pbr('fwt', (0.75, 0.05, 0.1), rough=0.3, coat=1)

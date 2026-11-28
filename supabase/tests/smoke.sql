@@ -399,3 +399,17 @@ select bdt, paid_bdt from referral_earnings order by id desc limit 1;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
 select (my_referrals())->>'joined' as joined, (my_referrals())->>'pending' as pending_bdt;
 reset role;
+-- casino two
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select (wheel_state('fruit777'))->>'phase' is not null as f777, (wheel_state('sicbo'))->>'phase' is not null as sb;
+\set ON_ERROR_STOP 0
+-- may say "betting is closed" during the 10 s show phase
+select (wheel_bet('fruit777', 'seven', 10000))->>'coins' is not null as f777_bet;
+select (wheel_bet('sicbo', 'big', 10000))->>'coins' is not null as sb_bet, (wheel_bet('sicbo', 'total_10', 5000)) is not null as sb_bet2;
+\set ON_ERROR_STOP 1
+select jsonb_array_length((slot_gems_spin(10000))->'grid') as gems_cells;
+select jsonb_array_length((slot_ace_spin(10000))->'steps') >= 1 as ace_steps;
+select (fish_shoot(10000, 'shark'))->>'caught' is not null as fish;
+reset role;
+select _sicbo_mult('big', '456') as big15, _sicbo_mult('total_15', '456') as t15, _sicbo_mult('single_4', '446') as s4, _sicbo_mult('big', '666') as big_triple;

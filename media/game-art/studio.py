@@ -37,11 +37,9 @@ def studio(size=512, samples=None, env='spruit_sunrise_1k.hdr', env_strength=0.5
     sc.render.resolution_x = sc.render.resolution_y = size
     sc.render.image_settings.file_format = 'PNG'
     sc.render.image_settings.color_mode = 'RGBA'
-    sc.view_settings.view_transform = 'AgX'
-    try:
-        sc.view_settings.look = 'AgX - Medium High Contrast'
-    except TypeError:
-        sc.view_settings.look = 'AgX - Punchy'
+    # Standard keeps colours rich and saturated like casino/game art (AgX washes reds into pinks)
+    sc.view_settings.view_transform = 'Standard'
+    sc.view_settings.exposure = float(os.environ.get('EXPOSURE', '-0.45'))
     w = bpy.data.worlds.new('w')
     sc.world = w
     w.use_nodes = True

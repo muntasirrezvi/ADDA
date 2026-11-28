@@ -14,6 +14,10 @@ import 'crash_live.dart';
 import 'greedy_live.dart';
 import 'mines.dart';
 import 'sicbo.dart';
+import 'fishing.dart';
+import 'fruit777.dart';
+import 'super_ace.dart';
+import 'super_gems.dart';
 import 'lucky777.dart';
 import 'party_games.dart';
 
@@ -109,13 +113,17 @@ class LuckyGame {
 }
 
 final luckyGames = <LuckyGame>[
+  LuckyGame('Fruit 777', 'sym_seven', 'Live · x8', 'Live fruit wheel: Watermelon x2, 777 x8, Mango x2', const Color(0xFF5A2BB0), (m, r) => Fruit777(minBet: m)),
   LuckyGame('Greedy', 'food_chicken', 'Live · up to x45', 'Live rounds with everyone: bet on foods, the light stops on a winner', const Color(0xFF5A2A8A), (m, r) => GreedyLive(minBet: m)),
   LuckyGame('Lucky 777', 'sym_seven', '5 lines · x500', 'Slot machine: 3 reels, 5 lines, auto spin', const Color(0xFF9A1860), (m, r) => Lucky777(minBet: m)),
   LuckyGame('Rocket', 'rocket', 'Live · cash out', 'Live crash game: cash out before the rocket explodes', const Color(0xFF3A2A9A), (m, r) => CrashLive(minBet: m)),
   LuckyGame('Fruit Party', 'fruit_watermelon', 'Live · up to x45', 'Live fruit wheel with everyone, Small and Big bets', const Color(0xFF1E7A3A), (m, r) => GreedyLive(minBet: m, cfg: fruitCfg)),
   LuckyGame('Gems', 'gem_diamond', 'Mines · cash out', 'Find gems, dodge bombs, cash out any time', const Color(0xFF1A4A8A), (m, r) => MinesGame(minBet: m)),
   LuckyGame('Lucky Wheel', 'wheel', 'Big Six · x51', 'Casino wheel with 54 segments', const Color(0xFF8A5A0A), (m, r) => BigSixGame(minBet: m)),
-  LuckyGame('Dice', 'die_6', 'Sic Bo · x61', 'Three dice: Big, Small, totals and triples', const Color(0xFF0F6A4A), (m, r) => SicBoGame(minBet: m)),
+  LuckyGame('Dice', 'die_6', 'Live Sic Bo · x61', 'Live three-dice table for everyone: Big, Small, totals and triples', const Color(0xFF0F6A4A), (m, r) => SicBoGame(minBet: m)),
+  LuckyGame('Super Ace', 'ace_A', 'Cascades · x5', '5×4 card slot, 1024 ways, multipliers up to x5', const Color(0xFF0E6A3A), (m, r) => SuperAce(minBet: m)),
+  LuckyGame('Super Gems', 'slot_red', 'Jewel slot · x15', '3×3 jewel slot with a win-multiplier reel', const Color(0xFF8A4A12), (m, r) => SuperGems(minBet: m)),
+  LuckyGame('Fishing', 'fish_golden_shark', 'Shoot fish · x200', 'Tap fish to fire — big fish pay up to x200', const Color(0xFF0A4A8A), (m, r) => FishingGame(minBet: m)),
 ];
 
 Widget _grid(List<Widget> tiles) => GridView.count(

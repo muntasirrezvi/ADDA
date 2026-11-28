@@ -8,8 +8,9 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'casino_kit.dart';
 import 'games_kit.dart';
+import 'live_round.dart';
 
-/// Dice: Sic Bo with three dice. Put chips on the table, then roll. Coins only.
+/// Dice: live Sic Bo. Everyone bets on the same three dice; a new roll every 35 seconds. Coins only.
 class SicBoGame extends StatefulWidget {
   const SicBoGame({super.key, this.minBet = 1000});
   final int minBet;
@@ -19,104 +20,70 @@ class SicBoGame extends StatefulWidget {
 
 const _totalPays = {4: 61, 5: 31, 6: 18, 7: 13, 8: 9, 9: 7, 10: 7, 11: 7, 12: 7, 13: 9, 14: 13, 15: 18, 16: 31, 17: 61};
 
-class _SicBoGameState extends State<SicBoGame> {
+/// does bet [k] win on dice [d]?
+bool sicboWins(String k, List<int> d) {
+  final s = d.fold(0, (a, b) => a + b);
+  final tr = d[0] == d[1] && d[1] == d[2];
+  if (k == 'big') return !tr && s >= 11;
+  if (k == 'small') return !tr && s <= 10;
+  if (k == 'odd') return !tr && s.isOdd;
+  if (k == 'even') return !tr && s.isEven;
+  if (k == 'any_triple') return tr;
+  if (k.startsWith('total_')) return int.parse(k.substring(6)) == s;
+  if (k.startsWith('single_')) return d.contains(int.parse(k.substring(7)));
+  return false;
+}
+
+class _SicBoGameState extends State<SicBoGame> with LiveRound<SicBoGame> {
+  @override
+  String get liveGame => 'sicbo';
+  @override
+  int get minBet => widget.minBet;
+
   final _rnd = math.Random();
-  int _chip = 10000;
-  Map<String, int> _bets = {};
-  Map<String, int> _last = {};
   List<int> _dice = [1, 2, 3];
   Set<String> _winKeys = {};
   bool _rolling = false;
   int _frame = 0;
-  int _lastWin = 0;
-  Map<String, dynamic>? _chests;
-  List _history = [];
-
-  int get _total => _bets.values.fold(0, (a, b) => a + b);
 
   @override
   void initState() {
     super.initState();
-    App.i.holdCoins(true);
-    _chip = casinoChips.firstWhere((c) => c >= math.max(widget.minBet, 10000), orElse: () => casinoChips.first);
-    App.i.rpc('game_chests_info', {'p_game': 'sicbo'}).then((r) {
-      if (mounted) setState(() => _chests = Map<String, dynamic>.from(r as Map));
-    }).catchError((_) {});
-  }
-
-  void _place(String k) {
-    if (_rolling) return;
-    if (App.i.coins.value < _total + _chip) {
-      toast(context, 'Not enough coins', bad: true);
-      return;
-    }
-    Sfx.play('pop', volume: .5);
-    setState(() {
-      _bets[k] = (_bets[k] ?? 0) + _chip;
-      _winKeys = {};
-    });
-  }
-
-  Future<void> _roll() async {
-    if (_rolling) return;
-    if (_bets.isEmpty) {
-      if (_last.isNotEmpty) {
-        setState(() => _bets = Map.of(_last));
-      } else {
-        toast(context, 'Tap the table to place chips first');
-        return;
-      }
-    }
-    setState(() {
-      _rolling = true;
-      _winKeys = {};
-      _lastWin = 0;
-    });
-    Sfx.play('dice');
-    final stake = _total;
-    App.i.coins.value -= stake;
-    final anim = Timer.periodic(const Duration(milliseconds: 80), (_) {
-      if (mounted) setState(() => _frame = _rnd.nextInt(8));
-    });
-    Map<String, dynamic>? r;
-    try {
-      final res = await Future.wait([
-        App.i.rpc('sicbo_roll', {'p_bets': _bets}),
-        Future.delayed(const Duration(milliseconds: 1300)),
-      ]);
-      r = Map<String, dynamic>.from(res[0] as Map);
-    } catch (e) {
-      if (mounted) toast(context, errText(e), bad: true);
-    }
-    anim.cancel();
-    if (!mounted) return;
-    if (r == null) {
-      App.i.coins.value += stake;
-      setState(() => _rolling = false);
-      return;
-    }
-    final res = r;
-    final payout = (r['payout'] as num).toInt();
-    coinsAfterReveal((r['coins'] as num).toInt(), delayMs: payout > 0 ? 900 : 0);
-    setState(() {
-      _dice = [for (final d in res['dice'] as List) (d as num).toInt()];
-      _winKeys = (res['wins'] as Map).keys.map((e) => '$e').toSet();
-      _lastWin = payout;
-      _chests = Map<String, dynamic>.from(res['chests'] as Map);
-      _history = (res['history'] as List? ?? const []);
-      _last = Map.of(_bets);
-      _bets = {};
-      _rolling = false;
-    });
-    Sfx.play(payout > 0 ? 'win' : 'lose');
-    if (payout > 0) Future.delayed(const Duration(milliseconds: 250), () => Sfx.play('coin'));
+    startLive();
   }
 
   @override
   void dispose() {
-    App.i.holdCoins(false);
+    stopLive();
     super.dispose();
   }
+
+  @override
+  Future<void> onResult(String result) async {
+    setState(() {
+      _rolling = true;
+      _winKeys = {};
+    });
+    Sfx.play('dice');
+    final anim = Timer.periodic(const Duration(milliseconds: 80), (_) {
+      if (mounted) setState(() => _frame = _rnd.nextInt(8));
+    });
+    await Future.delayed(const Duration(milliseconds: 1800));
+    anim.cancel();
+    if (!mounted) return;
+    final d = [for (final c in result.split('')) int.parse(c)];
+    final bets = (live?['my_bets'] as Map?)?.keys.map((e) => '$e') ?? const <String>[];
+    setState(() {
+      _dice = d;
+      _rolling = false;
+      _winKeys = {for (final k in [...bets, 'big', 'small', 'odd', 'even', 'any_triple', for (var t = 4; t <= 17; t++) 'total_$t', for (var n = 1; n <= 6; n++) 'single_$n']) if (sicboWins(k, d)) k};
+    });
+    finishReveal();
+  }
+
+  void _place(String k) => placeBet(k);
+
+  int get _total => [for (final k in ['big', 'small', 'odd', 'even', 'any_triple', for (var t = 4; t <= 17; t++) 'total_$t', for (var n = 1; n <= 6; n++) 'single_$n']) mine(k)].fold(0, (a, b) => a + b);
 
   @override
   Widget build(BuildContext context) {
@@ -161,12 +128,24 @@ class _SicBoGameState extends State<SicBoGame> {
           ),
           const SizedBox(height: 6),
           Center(
-            child: Text(
-              _rolling ? 'Rolling…' : (triple ? 'Triple $sum' : '$sum · ${sum >= 11 ? 'BIG' : 'SMALL'} · ${sum.isOdd ? 'ODD' : 'EVEN'}'),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18),
+            child: Container(
+              margin: const EdgeInsets.only(top: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFE9B949))),
+              child: Text(
+                live == null
+                    ? 'Connecting…'
+                    : phase == 'bet'
+                        ? 'Place your bets · $secondsLeft s'
+                        : _rolling
+                            ? 'Rolling…'
+                            : (triple ? 'Triple $sum' : '$sum · ${sum >= 11 ? 'BIG' : 'SMALL'} · ${sum.isOdd ? 'ODD' : 'EVEN'}  ·  next in $secondsLeft s'),
+                style: TextStyle(color: phase == 'bet' && secondsLeft <= 5 ? const Color(0xFFFF8A80) : Colors.white, fontWeight: FontWeight.w900, fontSize: 17),
+              ),
             ),
           ),
-          if (_lastWin > 0) Center(child: SizedBox(height: 44, child: CountUp(_lastWin, size: 28))),
+          if (revealed && myWin > 0) Center(child: SizedBox(height: 44, child: CountUp(myWin, size: 28))),
+          if (live != null) Center(child: Padding(padding: const EdgeInsets.only(top: 4), child: Text("Today's win ${grouped(todayWin)}  ·  ${live?['players'] ?? 0} playing", style: const TextStyle(color: Colors.white70, fontSize: 12)))),
           const SizedBox(height: 8),
           // table
           Row(children: [
@@ -185,41 +164,11 @@ class _SicBoGameState extends State<SicBoGame> {
               Expanded(child: _cell('single_$n', '', 'x2–4', h: 64, small: true, icon: 'die_$n')),
           ]),
           const SizedBox(height: 10),
-          SizedBox(
-            height: 64,
-            child: ListView(scrollDirection: Axis.horizontal, children: [
-              for (final c in casinoChips.where((c) => c >= widget.minBet))
-                GestureDetector(
-                  onTap: () => setState(() => _chip = c),
-                  child: Padding(padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4), child: PokerChip(value: c, size: 50, selected: c == _chip)),
-                ),
-            ]),
-          ),
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: _rolling || _bets.isEmpty ? null : () => setState(() => _bets = {}),
-                style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38), minimumSize: const Size(0, 50)),
-                child: const Text('Clear'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              flex: 2,
-              child: PressButton(
-                label: _bets.isEmpty && _last.isNotEmpty ? 'REBET & ROLL ${compact(_last.values.fold(0, (a, b) => a + b))}' : 'ROLL ${_total > 0 ? compact(_total) : ''}',
-                busy: _rolling,
-                onTap: _roll,
-              ),
-            ),
-          ]),
+          chipRow(),
+          Center(child: Text(_total > 0 ? 'Your bets this round: ${compact(_total)}' : 'Tap the table to bet with the chosen chip', style: const TextStyle(color: Colors.white70, fontSize: 12))),
           const SizedBox(height: 10),
-          ChestBar(state: _chests, onClaim: (lv) async {
-            final r = await claimChest(context, 'sicbo', lv);
-            if (r != null && mounted) setState(() => _chests = r);
-          }),
-          if (_history.isNotEmpty) ...[
+          chestRow(),
+          if (history.isNotEmpty) ...[
             const SizedBox(height: 10),
             GoldPanel(
               color: const Color(0xFF0D4A2A),
@@ -230,9 +179,9 @@ class _SicBoGameState extends State<SicBoGame> {
                   child: SizedBox(
                     height: 30,
                     child: ListView(scrollDirection: Axis.horizontal, children: [
-                      for (final h in _history)
+                      for (final h in history)
                         Builder(builder: (_) {
-                          final s = ((h as Map)['sum'] as num? ?? 0).toInt();
+                          final s = '$h'.split('').fold(0, (a, c) => a + (int.tryParse(c) ?? 0));
                           return Container(
                             margin: const EdgeInsets.only(right: 5),
                             width: 30,
@@ -253,8 +202,8 @@ class _SicBoGameState extends State<SicBoGame> {
   }
 
   Widget _cell(String k, String title, String sub, {double h = 52, bool small = false, String? icon}) {
-    final mine = _bets[k] ?? 0;
-    final won = _winKeys.contains(k);
+    final mine = this.mine(k);
+    final won = _winKeys.contains(k) && revealed;
     return GestureDetector(
       onTap: () => _place(k),
       child: AnimatedContainer(
@@ -284,7 +233,7 @@ class _SicBoGameState extends State<SicBoGame> {
           title: Text('Sic Bo', style: serif(22)),
           content: const SingleChildScrollView(
             child: Text(
-              'Put chips anywhere on the table, then ROLL. Three dice are rolled.\n\n'
+              'Live table: pick a chip and tap the table while the timer runs. When betting closes three dice are rolled for everyone; a new round starts every 35 seconds.\n\n'
               '• Small (4–10) / Big (11–17): x2. Lose on any triple.\n'
               '• Odd / Even: x2. Lose on any triple.\n'
               '• Any triple (all three the same): x31.\n'
