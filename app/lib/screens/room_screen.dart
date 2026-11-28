@@ -979,8 +979,11 @@ class _RoomScreenState extends State<RoomScreen> {
                 TextSpan(children: [
                   TextSpan(text: '${p?['username'] ?? 'Someone'} ', style: const TextStyle(fontWeight: FontWeight.w800, color: C.gold)),
                   const TextSpan(text: 'sent '),
-                  TextSpan(text: to, style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFFFFC6F0))),
-                  TextSpan(text: ' $name', style: const TextStyle(color: Colors.white70)),
+                  TextSpan(text: name, style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white)),
+                  if (to.isNotEmpty) ...[
+                    const TextSpan(text: ' to '),
+                    TextSpan(text: to, style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFFFFC6F0))),
+                  ],
                 ]),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
