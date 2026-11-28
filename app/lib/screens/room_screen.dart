@@ -913,6 +913,7 @@ class _RoomScreenState extends State<RoomScreen> {
           final m = _msgs[i];
           final p = Profiles.get(m['user_id'] as String?);
           if (m['kind'] == 'system' && m['body'] == 'joined the room') return _joinBubble(m, p);
+          if (m['kind'] == 'system' && '${m['body']}'.startsWith('sent 🎁 ')) return _giftBubble(m, p);
           if (m['kind'] == 'system') {
             final joined = m['body'] == 'joined the room';
             return Padding(
@@ -942,6 +943,56 @@ class _RoomScreenState extends State<RoomScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+
+  /// Gift message: "sent 🎁 <Gift> xN to <name>" shown like a chat message with the gift art.
+  Widget _giftBubble(Map<String, dynamic> m, Map<String, dynamic>? p) {
+    final body = '${m['body']}'.substring('sent 🎁 '.length);
+    final match = RegExp(r'^(.*) x(\d+) to (.*)$').firstMatch(body);
+    final name = match?.group(1) ?? body;
+    final qty = match?.group(2) ?? '1';
+    final to = match?.group(3) ?? '';
+    final gift = _gifts.where((g) => g['name'] == name).firstOrNull;
+    final uid = m['user_id'] as String?;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: GestureDetector(
+        onTap: uid == null || uid == myId ? null : () => _userSheet(uid, null),
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 3),
+          padding: const EdgeInsets.fromLTRB(4, 4, 8, 4),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: [const Color(0xFF8B2F86).withValues(alpha: .8), const Color(0xFF3A1460).withValues(alpha: .55), Colors.black.withValues(alpha: .3)]),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFFF8BE0).withValues(alpha: .45)),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Avatar(profile: p, size: 26),
+            const SizedBox(width: 6),
+            LevelBadge((p?['wealth_level'] as num?)?.toInt() ?? 1),
+            if (isPremium(p)) ...[const SizedBox(width: 4), VipBadge(p)],
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: '${p?['username'] ?? 'Someone'} ', style: const TextStyle(fontWeight: FontWeight.w800, color: C.gold)),
+                  const TextSpan(text: 'sent '),
+                  TextSpan(text: to, style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFFFFC6F0))),
+                  TextSpan(text: ' $name', style: const TextStyle(color: Colors.white70)),
+                ]),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12.5),
+              ),
+            ),
+            const SizedBox(width: 6),
+            if (gift != null) GiftIcon(gift: gift, size: 30) else const Text('🎁', style: TextStyle(fontSize: 22)),
+            const SizedBox(width: 3),
+            Text('x$qty', style: const TextStyle(fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, fontSize: 15, color: Color(0xFFFFE27A))),
+          ]),
+        ),
       ),
     );
   }

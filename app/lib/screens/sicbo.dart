@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'casino_fx.dart';
 import 'casino_kit.dart';
 import 'games_kit.dart';
 import 'live_round.dart';
@@ -102,10 +103,20 @@ class _SicBoGameState extends State<SicBoGame> with LiveRound<SicBoGame> {
           ),
         ],
       ),
-      body: Container(
-        decoration: const BoxDecoration(gradient: RadialGradient(center: Alignment(0, -.6), radius: 1.2, colors: [Color(0xFF1F8A4C), Color(0xFF0D5A30), Color(0xFF052414)])),
-        child: ListView(padding: const EdgeInsets.fromLTRB(10, 0, 10, 16), children: [
-          // dice bowl
+      body: DesignStage(
+        width: 400,
+        height: 820,
+        background: Stack(children: [
+          Container(decoration: const BoxDecoration(gradient: RadialGradient(center: Alignment(0, -.6), radius: 1.2, colors: [Color(0xFF1F8A4C), Color(0xFF0D5A30), Color(0xFF052414)]))),
+          const Positioned.fill(child: Sparkles(count: 22, color: Color(0xFFFFE9A8))),
+        ]),
+        child: Stack(children: [
+        ListView(padding: const EdgeInsets.fromLTRB(10, 0, 10, 16), children: [
+          // dice bowl with shaking cup
+          SizedBox(
+            height: 150,
+            child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+              if (revealed && !_rolling && _winKeys.isNotEmpty) const Positioned.fill(child: Rays(opacity: .3, count: 14)),
           Container(
             height: 130,
             margin: const EdgeInsets.symmetric(horizontal: 30),
@@ -122,8 +133,31 @@ class _SicBoGameState extends State<SicBoGame> with LiveRound<SicBoGame> {
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: _rolling
                       ? Transform.rotate(angle: (_frame + i) * .7, child: art('die_roll_${(_frame + i * 3) % 8}', size: 66))
-                      : art('die_${_dice[i]}', size: 66),
+                      : TweenAnimationBuilder<double>(
+                          key: ValueKey('d$i${_dice.join()}${history.length}'),
+                          tween: Tween(begin: 0, end: 1),
+                          duration: Duration(milliseconds: 500 + i * 120),
+                          curve: Curves.elasticOut,
+                          builder: (_, t, child) => Transform.scale(scale: .6 + .4 * t, child: child),
+                          child: art('die_${_dice[i]}', size: 66),
+                        ),
                 ),
+            ]),
+          ),
+              // the cup: covers the bowl and shakes while rolling, then lifts away
+              AnimatedSlide(
+                offset: _rolling ? Offset.zero : const Offset(0, -1.5),
+                duration: Duration(milliseconds: _rolling ? 250 : 650),
+                curve: _rolling ? Curves.easeIn : Curves.easeOutBack,
+                child: AnimatedOpacity(
+                  opacity: _rolling ? 1 : 0,
+                  duration: Duration(milliseconds: _rolling ? 150 : 500),
+                  child: Transform.translate(
+                    offset: _rolling ? Offset(((_frame % 3) - 1) * 6.0, ((_frame % 2) * 2 - 1) * 3.0) : Offset.zero,
+                    child: Transform.rotate(angle: _rolling ? ((_frame % 3) - 1) * .05 : 0, child: const _Cup()),
+                  ),
+                ),
+              ),
             ]),
           ),
           const SizedBox(height: 6),
@@ -197,6 +231,8 @@ class _SicBoGameState extends State<SicBoGame> with LiveRound<SicBoGame> {
             ),
           ],
         ]),
+        if (revealed && myWin > 0) Positioned.fill(child: CoinBurst(key: ValueKey('sw${history.length}$myWin'), count: 34, origin: const Alignment(0, -.6), big: myWin >= _total * 5)),
+        ]),
       ),
     );
   }
@@ -244,5 +280,42 @@ class _SicBoGameState extends State<SicBoGame> with LiveRound<SicBoGame> {
           ),
           actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK', style: TextStyle(color: C.gold)))],
         ),
+      );
+}
+
+/// Golden dice cup used to cover the bowl while the dice roll.
+class _Cup extends StatelessWidget {
+  const _Cup();
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 230,
+        height: 140,
+        child: Stack(alignment: Alignment.bottomCenter, children: [
+          Container(
+            width: 220,
+            height: 132,
+            decoration: BoxDecoration(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(110), bottom: Radius.circular(18)),
+              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFE85A4A), Color(0xFF9A1420), Color(0xFF5A0A12)]),
+              border: Border.all(color: const Color(0xFFFFD36B), width: 4),
+              boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 18, offset: Offset(0, 8))],
+            ),
+          ),
+          // shine
+          Positioned(top: 18, left: 52, child: Container(width: 40, height: 60, decoration: BoxDecoration(borderRadius: BorderRadius.circular(30), gradient: LinearGradient(colors: [Colors.white.withValues(alpha: .45), Colors.white.withValues(alpha: 0)], begin: Alignment.topCenter, end: Alignment.bottomCenter)))),
+          // band
+          Positioned(
+            bottom: 18,
+            child: Container(
+              width: 214,
+              height: 26,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFFC98A1E), Color(0xFFFFE9A8), Color(0xFFC98A1E)])),
+              child: const Text('SIC  BO', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 4, color: Color(0xFF5A0A12))),
+            ),
+          ),
+          // knob
+          Positioned(top: -2, child: Container(width: 34, height: 18, decoration: BoxDecoration(color: const Color(0xFFFFD36B), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFF8A5A12), width: 2)))),
+        ]),
       );
 }

@@ -8,9 +8,10 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'games_kit.dart' show art;
 import 'profile_screen.dart';
+import 'social_vip.dart' show ago;
 
 /// Full-screen room treasure showcase: five levels on the left, the current box on a glowing
-/// launch pad, room progress, reset countdown, your reward and today's game ranking.
+/// launch pad, room progress, round info, your reward and today's game ranking.
 class RoomTreasure extends StatefulWidget {
   const RoomTreasure({super.key, required this.roomId, this.onChanged});
   final int roomId;
@@ -24,7 +25,7 @@ class _RoomTreasureState extends State<RoomTreasure> with TickerProviderStateMix
   List<Map<String, dynamic>> _rank = [];
   int _sel = 1;
   bool _picked = false;
-  Timer? _tick, _poll;
+  Timer? _poll;
   late final _spin = AnimationController(vsync: this, duration: const Duration(seconds: 6), animationBehavior: AnimationBehavior.preserve)..repeat();
   late final _float = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400), animationBehavior: AnimationBehavior.preserve)..repeat(reverse: true);
   late final _open = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200), animationBehavior: AnimationBehavior.preserve);
@@ -35,15 +36,11 @@ class _RoomTreasureState extends State<RoomTreasure> with TickerProviderStateMix
   void initState() {
     super.initState();
     _load();
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
     _poll = Timer.periodic(const Duration(seconds: 15), (_) => _load());
   }
 
   @override
   void dispose() {
-    _tick?.cancel();
     _poll?.cancel();
     _spin.dispose();
     _float.dispose();
@@ -79,12 +76,8 @@ class _RoomTreasureState extends State<RoomTreasure> with TickerProviderStateMix
     return (next?['level'] as num?)?.toInt() ?? 5;
   }
 
-  Duration get _untilReset {
-    // boxes reset at midnight Bangladesh time (UTC+6)
-    final now = DateTime.now().toUtc().add(const Duration(hours: 6));
-    final next = DateTime.utc(now.year, now.month, now.day).add(const Duration(days: 1));
-    return next.difference(now);
-  }
+  /// When the first box of this round was opened (null = nobody opened one yet).
+  DateTime? get _started => DateTime.tryParse('${_d?['started'] ?? ''}')?.toLocal();
 
   Future<void> _claim() async {
     if (_busy) return;
@@ -111,8 +104,7 @@ class _RoomTreasureState extends State<RoomTreasure> with TickerProviderStateMix
     final claimed = box?['claimed'];
     final pct = ((box?['pct'] as num?) ?? 0.01).toDouble();
     final progress = (_total / need).clamp(0, 1).toDouble();
-    final left = _untilReset;
-    String two(int v) => v.toString().padLeft(2, '0');
+    final started = _started;
     return Material(
       color: Colors.transparent,
       child: Align(
@@ -189,15 +181,15 @@ class _RoomTreasureState extends State<RoomTreasure> with TickerProviderStateMix
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                                 decoration: BoxDecoration(color: Colors.black45, borderRadius: BorderRadius.circular(14)),
                                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                  const Text('Reset countdown  ', style: TextStyle(color: Colors.white70, fontSize: 12)),
-                                  for (final (i, v) in [left.inHours, left.inMinutes % 60, left.inSeconds % 60].indexed) ...[
-                                    if (i > 0) const Text(' : ', style: TextStyle(color: Colors.white70)),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                                      decoration: BoxDecoration(color: const Color(0xFF0E3B44), borderRadius: BorderRadius.circular(5)),
-                                      child: Text(two(v), style: const TextStyle(fontWeight: FontWeight.w900, fontFeatures: [])),
+                                  const Icon(Icons.sports_esports, size: 14, color: Color(0xFF2FD3C6)),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      started == null ? 'Play games in this room to unlock boxes' : 'Round opened ${ago('${_d?['started']}')} · restarts 24h after first open',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(color: Colors.white70, fontSize: 11.5, fontWeight: FontWeight.w700),
                                     ),
-                                  ],
+                                  ),
                                 ]),
                               ),
                             ),
@@ -231,7 +223,7 @@ class _RoomTreasureState extends State<RoomTreasure> with TickerProviderStateMix
                           Text('  ${(progress * 100).floor()}%', style: const TextStyle(fontWeight: FontWeight.w800)),
                         ]),
                         const SizedBox(height: 4),
-                        Text('Room played ${compact(_total)} / ${compact(need)} today · you played ${compact(_mine)}', style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                        Text('Room played ${compact(_total)} / ${compact(need)} this round · you played ${compact(_mine)}', style: const TextStyle(color: Colors.white60, fontSize: 12)),
                       ]),
                     ),
                     // reward panel
@@ -249,7 +241,7 @@ class _RoomTreasureState extends State<RoomTreasure> with TickerProviderStateMix
                                 Text('Opened · +${grouped((claimed as num).toInt())}', style: const TextStyle(fontWeight: FontWeight.w800, color: C.emerald)),
                               ])
                             : !open
-                                ? Text('Unlocks when the room plays ${compact(need)} coins of games today. Every bet in this room counts!',
+                                ? Text('Unlocks when the room plays ${compact(need)} coins of games. Every bet in this room counts!',
                                     style: const TextStyle(color: Colors.white70, fontSize: 12.5))
                                 : _mine <= 0
                                     ? const Text('This box is open! Play any game in this room to get your share.', style: TextStyle(color: Color(0xFFFFE08A), fontSize: 12.5))
@@ -275,7 +267,7 @@ class _RoomTreasureState extends State<RoomTreasure> with TickerProviderStateMix
                       child: _panel(
                         'Ranking',
                         _rank.isEmpty
-                            ? const Center(child: Text('No games played here today yet', style: TextStyle(color: Colors.white54)))
+                            ? const Center(child: Text('No games played here this round yet', style: TextStyle(color: Colors.white54)))
                             : ListView.builder(
                                 padding: EdgeInsets.zero,
                                 itemCount: _rank.length,
@@ -388,9 +380,9 @@ class _RoomTreasureState extends State<RoomTreasure> with TickerProviderStateMix
         builder: (ctx) => AlertDialog(
           title: Text('How room treasure works', style: serif(20)),
           content: const Text(
-              'Every coin bet on any game while you are in this room fills the room\'s treasure. There are 5 boxes; each opens when the room reaches its target today.\n\n'
-              'Everyone who played in this room today can open each open box once. Your reward is a share of what you played — bigger boxes give a bigger share.\n\n'
-              'Boxes reset every night at 12:00 AM.'),
+              'Every coin bet on any game while you are in this room fills the room\'s treasure. There are 5 boxes; each one opens as soon as the room reaches its target — there is no timer.\n\n'
+              'Everyone who played in this room during the round can open each open box once. Your reward is a share of what you played — bigger boxes give a bigger share.\n\n'
+              '24 hours after the first box of a round is opened, a new round starts again from box 1.'),
           actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Got it', style: TextStyle(color: C.gold)))],
         ),
       );

@@ -4,8 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../services/api.dart';
-import '../theme.dart';
 import '../widgets/common.dart';
+import 'casino_fx.dart';
 import 'casino_kit.dart';
 import 'games_kit.dart' show art, Sfx;
 
@@ -29,7 +29,7 @@ class _SuperGemsState extends State<SuperGems> with TickerProviderStateMixin {
   int _mult = 1;
   int _betIdx = 3;
   bool _busy = false, _turbo = false, _auto = false;
-  int _win = 0;
+  int _win = 0, _winKey = 0;
   List<Map> _wonLines = [];
   Map<String, dynamic>? _chests;
   int _today = 0;
@@ -134,8 +134,10 @@ class _SuperGemsState extends State<SuperGems> with TickerProviderStateMixin {
     });
     if (payout > 0) {
       _flash.repeat(reverse: true);
+      setState(() => _winKey++);
       Sfx.play(payout >= _bet * 10 ? 'win' : 'coin');
       coinsAfterReveal((res['coins'] as num).toInt(), delayMs: 600);
+      if (payout >= _bet * 10 && mounted) await showBigWin(context, payout, _bet);
       await Future.delayed(Duration(milliseconds: _turbo ? 700 : 1500));
       _flash.stop();
       _flash.value = 0;
@@ -152,15 +154,23 @@ class _SuperGemsState extends State<SuperGems> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final w = MediaQuery.of(context).size.width;
+    const w = 400.0;
     return Scaffold(
-      backgroundColor: const Color(0xFF2A1A0E),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFE7B46A), Color(0xFF8A5A2A), Color(0xFF3A2312), Color(0xFF1E120A)], stops: [0, .18, .45, 1]),
-        ),
-        child: SafeArea(
-          child: Column(children: [
+      backgroundColor: const Color(0xFF1E120A),
+      body: DesignStage(
+        width: 400,
+        height: 820,
+        background: Stack(children: [
+          Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFE7B46A), Color(0xFF8A5A2A), Color(0xFF3A2312), Color(0xFF1E120A)], stops: [0, .18, .45, 1]),
+            ),
+          ),
+          const Positioned(left: 0, right: 0, top: -120, height: 420, child: Rays(color: Color(0xFFFFE9A8), opacity: .28)),
+          const Positioned.fill(child: Sparkles(count: 30)),
+        ]),
+        child: Stack(children: [
+          Column(children: [
             // top bar
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
@@ -175,15 +185,13 @@ class _SuperGemsState extends State<SuperGems> with TickerProviderStateMixin {
             // temple header
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
-              child: ShaderMask(
-                shaderCallback: (r) => const LinearGradient(colors: [Color(0xFFFFE9A8), Color(0xFFE08A1E), Color(0xFFB0420A)], begin: Alignment.topCenter, end: Alignment.bottomCenter).createShader(r),
-                child: Text('SUPER GEMS', style: serif(34, color: Colors.white).copyWith(letterSpacing: 3, shadows: const [Shadow(color: Colors.black, blurRadius: 8)])),
-              ),
+              child: const GoldTitle('SUPER GEMS', size: 36),
             ),
             // machine
+            Stack(children: [
             Container(
               margin: const EdgeInsets.symmetric(horizontal: 8),
-              padding: const EdgeInsets.all(6),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(10),
                 gradient: const LinearGradient(colors: [Color(0xFF7A5A34), Color(0xFF4A3218)]),
@@ -191,8 +199,9 @@ class _SuperGemsState extends State<SuperGems> with TickerProviderStateMixin {
                 boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 14, offset: Offset(0, 6))],
               ),
               child: SizedBox(
-                height: w * .72,
-                child: Row(children: [
+                height: w * .70,
+                child: Stack(children: [
+                Row(children: [
                   // line markers
                   Column(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [for (final n in const [4, 1, 3]) _lineTag(n)]),
                   Expanded(
@@ -207,9 +216,12 @@ class _SuperGemsState extends State<SuperGems> with TickerProviderStateMixin {
                               borderRadius: BorderRadius.circular(6),
                               border: Border.all(color: const Color(0xFF3A2812), width: 2),
                             ),
-                            child: Column(children: [
-                              for (var r = 0; r < 3; r++) Expanded(child: _cell(r * 3 + c, c == 1)),
-                            ]),
+                            child: ReelColumn(
+                              rows: 3,
+                              spinning: _spinning[c],
+                              cell: (r) => _cell(r * 3 + c, c == 1),
+                              randomCell: (seed) => Padding(padding: const EdgeInsets.all(8), child: art(_symArt.values.elementAt((seed * 5 + c * 3) % 8), fit: BoxFit.contain)),
+                            ),
                           ),
                         ),
                     ]),
@@ -227,8 +239,23 @@ class _SuperGemsState extends State<SuperGems> with TickerProviderStateMixin {
                     ),
                   ),
                 ]),
+                // winning lines
+                if (_win > 0 && _wonLines.isNotEmpty)
+                  Positioned.fill(
+                    left: 16,
+                    right: (w - 56) / 4,
+                    child: IgnorePointer(
+                      child: AnimatedBuilder(
+                        animation: _flash,
+                        builder: (_, __) => CustomPaint(painter: _LinePainter([for (final l in _wonLines) (l['line'] as num).toInt()], _flash.value)),
+                      ),
+                    ),
+                  ),
+                ]),
               ),
             ),
+            Positioned.fill(left: 8, right: 8, child: Marquee(fast: _busy || _win > 0, radius: 10, spacing: 20)),
+            ]),
             // GOOD LUCK / WIN
             Container(
               margin: const EdgeInsets.fromLTRB(8, 8, 8, 0),
@@ -278,7 +305,10 @@ class _SuperGemsState extends State<SuperGems> with TickerProviderStateMixin {
                   ]),
                 ),
                 // big spin button
-                GestureDetector(
+                Pulse(
+                  on: !_busy,
+                  radius: 96,
+                  child: GestureDetector(
                   onTap: _busy ? null : _spin,
                   child: AnimatedRotation(
                     turns: _busy ? 2 : 0,
@@ -295,6 +325,7 @@ class _SuperGemsState extends State<SuperGems> with TickerProviderStateMixin {
                       child: const Icon(Icons.autorenew, size: 58, color: Color(0xFFC0300A)),
                     ),
                   ),
+                ),
                 ),
                 Expanded(
                   child: Column(children: [
@@ -313,7 +344,8 @@ class _SuperGemsState extends State<SuperGems> with TickerProviderStateMixin {
               if (r != null && mounted) setState(() => _chests = r);
             })),
           ]),
-        ),
+          if (_winKey > 0 && _win > 0) Positioned.fill(child: CoinBurst(key: ValueKey('gw$_winKey'), count: _win >= _bet * 5 ? 40 : 22, origin: const Alignment(-.1, -.25))),
+        ]),
       ),
     );
   }
@@ -425,4 +457,31 @@ class _SuperGemsState extends State<SuperGems> with TickerProviderStateMixin {
           actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
         ),
       );
+}
+
+/// Glowing paths over the 3x3 grid for each winning line.
+class _LinePainter extends CustomPainter {
+  _LinePainter(this.lines, this.t);
+  final List<int> lines;
+  final double t;
+  static const _colors = [Color(0xFFFF5A5A), Color(0xFFFFD36B), Color(0xFF5AD0FF), Color(0xFF7CF5B5), Color(0xFFE07CFF)];
+  @override
+  void paint(Canvas canvas, Size s) {
+    final cw = s.width / 3, ch = s.height / 3;
+    Offset at(int i) => Offset(cw * (i % 3) + cw / 2, ch * (i ~/ 3) + ch / 2);
+    for (final l in lines) {
+      final cells = _lines[l];
+      final path = Path()..moveTo(at(cells[0]).dx - cw * .45, at(cells[0]).dy);
+      for (final c in cells) {
+        path.lineTo(at(c).dx, at(c).dy);
+      }
+      path.lineTo(at(cells[2]).dx + cw * .45, at(cells[2]).dy);
+      final col = _colors[l % 5];
+      canvas.drawPath(path, Paint()..color = col.withValues(alpha: .35 + .3 * t)..style = PaintingStyle.stroke..strokeWidth = 10..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+      canvas.drawPath(path, Paint()..color = Color.lerp(col, Colors.white, .4 * t)!..style = PaintingStyle.stroke..strokeWidth = 3.5..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LinePainter o) => o.t != t || o.lines != lines;
 }

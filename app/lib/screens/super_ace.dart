@@ -4,8 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../services/api.dart';
-import '../theme.dart';
 import '../widgets/common.dart';
+import 'casino_fx.dart';
 import 'casino_kit.dart';
 import 'games_kit.dart' show art, Sfx;
 
@@ -30,7 +30,9 @@ class _SuperAceState extends State<SuperAce> with TickerProviderStateMixin {
   bool _busy = false, _auto = false, _turbo = false;
   int _win = 0, _stepWin = 0, _today = 0;
   Map<String, dynamic>? _chests;
-  int _dropKey = 0;
+  int _dropKey = 0, _burst = 0;
+  bool _shuffling = false;
+  late final _shuf = AnimationController(vsync: this, duration: const Duration(milliseconds: 420), animationBehavior: AnimationBehavior.preserve);
   late final _glow = AnimationController(vsync: this, duration: const Duration(milliseconds: 500), animationBehavior: AnimationBehavior.preserve);
 
   int get _bet => _bets[_betIdx];
@@ -49,6 +51,7 @@ class _SuperAceState extends State<SuperAce> with TickerProviderStateMixin {
   void dispose() {
     App.i.holdCoins(false);
     _glow.dispose();
+    _shuf.dispose();
     super.dispose();
   }
 
@@ -66,7 +69,9 @@ class _SuperAceState extends State<SuperAce> with TickerProviderStateMixin {
       _stepWin = 0;
       _mult = 1;
       _hit = List.filled(20, false);
+      _shuffling = true;
     });
+    _shuf.repeat();
     App.i.coins.value -= _bet;
     Sfx.play('whoosh', volume: .5);
     Map<String, dynamic>? r;
@@ -75,6 +80,13 @@ class _SuperAceState extends State<SuperAce> with TickerProviderStateMixin {
     } catch (e) {
       if (mounted) toast(context, errText(e), bad: true);
     }
+    if (_turbo) {
+      await Future.delayed(const Duration(milliseconds: 250));
+    } else {
+      await Future.delayed(const Duration(milliseconds: 700));
+    }
+    _shuf.stop();
+    if (mounted) setState(() => _shuffling = false);
     if (r == null || !mounted) {
       App.i.coins.value += _bet;
       if (mounted) setState(() => _busy = _auto = false);
@@ -100,6 +112,7 @@ class _SuperAceState extends State<SuperAce> with TickerProviderStateMixin {
         _hit = [for (final x in s['hit'] as List) x == true];
         _stepWin = w;
         _win = running;
+        _burst++;
       });
       _glow.repeat(reverse: true);
       Sfx.play('coin');
@@ -117,7 +130,7 @@ class _SuperAceState extends State<SuperAce> with TickerProviderStateMixin {
     if (payout > 0) {
       Sfx.play(payout >= _bet * 10 ? 'win' : 'coin');
       coinsAfterReveal((r['coins'] as num).toInt(), delayMs: 400);
-      if (payout >= _bet * 10) await _bigWin(payout);
+      if (payout >= _bet * 10) await showBigWin(context, payout, _bet);
     } else {
       App.i.coins.value = (r['coins'] as num).toInt();
     }
@@ -127,46 +140,26 @@ class _SuperAceState extends State<SuperAce> with TickerProviderStateMixin {
     }
   }
 
-  Future<void> _bigWin(int v) async {
-    final nav = Navigator.of(context);
-    unawaited(Future.delayed(const Duration(milliseconds: 2600), () {
-      if (nav.canPop()) nav.maybePop();
-    }));
-    await showGeneralDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: 'win',
-      barrierColor: Colors.black54,
-      pageBuilder: (_, __, ___) => Center(
-        child: Material(
-          color: Colors.transparent,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            ShaderMask(
-              shaderCallback: (r) => const LinearGradient(colors: [Color(0xFFFFF6D8), Color(0xFFF2B83A), Color(0xFFC0620A)], begin: Alignment.topCenter, end: Alignment.bottomCenter).createShader(r),
-              child: Text(v >= _bet * 30 ? 'SUPER WIN' : 'BIG WIN', style: serif(54, color: Colors.white).copyWith(letterSpacing: 2)),
-            ),
-            TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: v.toDouble()),
-              duration: const Duration(milliseconds: 1800),
-              builder: (_, x, __) => CoinText(grouped(x.round()), size: 34),
-            ),
-          ]),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final w = MediaQuery.of(context).size.width;
-    final cell = (w - 40) / 5;
+    const w = 400.0;
+    const cell = (w - 40) / 5;
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(center: Alignment(0, -.3), radius: 1.2, colors: [Color(0xFF1E7A4A), Color(0xFF0A4A2A), Color(0xFF041E12)]),
-        ),
-        child: SafeArea(
-          child: Column(children: [
+      backgroundColor: const Color(0xFF041E12),
+      body: DesignStage(
+        width: 400,
+        height: 860,
+        background: Stack(children: [
+          Container(
+            decoration: const BoxDecoration(
+              gradient: RadialGradient(center: Alignment(0, -.3), radius: 1.2, colors: [Color(0xFF1E7A4A), Color(0xFF0A4A2A), Color(0xFF041E12)]),
+            ),
+          ),
+          const Positioned(left: 0, right: 0, top: -140, height: 440, child: Rays(color: Color(0xFFFFE08A), opacity: .22, count: 16)),
+          const Positioned.fill(child: Sparkles(count: 28, color: Color(0xFFFFE9A8))),
+        ]),
+        child: Stack(children: [
+          Column(children: [
             Row(children: [
               IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back, color: Colors.white)),
               const Spacer(),
@@ -174,15 +167,16 @@ class _SuperAceState extends State<SuperAce> with TickerProviderStateMixin {
               const Spacer(),
               IconButton(onPressed: _help, icon: const Icon(Icons.help_outline, color: Colors.white)),
             ]),
-            ShaderMask(
-              shaderCallback: (r) => const LinearGradient(colors: [Color(0xFFFFF1B8), Color(0xFFE9A020), Color(0xFF8A4A0A)], begin: Alignment.topCenter, end: Alignment.bottomCenter).createShader(r),
-              child: Text('SUPER ACE', style: serif(38, color: Colors.white).copyWith(letterSpacing: 4, shadows: const [Shadow(color: Colors.black, blurRadius: 10)])),
-            ),
+            const GoldTitle('SUPER ACE', size: 38),
             const SizedBox(height: 6),
             // multiplier bar
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               for (final m in const [1, 2, 3, 5])
-                AnimatedContainer(
+                AnimatedScale(
+                  scale: m == _mult ? 1.15 : 1,
+                  duration: const Duration(milliseconds: 350),
+                  curve: Curves.elasticOut,
+                  child: AnimatedContainer(
                   duration: const Duration(milliseconds: 300),
                   margin: const EdgeInsets.symmetric(horizontal: 5),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -194,12 +188,14 @@ class _SuperAceState extends State<SuperAce> with TickerProviderStateMixin {
                   ),
                   child: Text('x$m', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: m == _mult ? const Color(0xFF4A2A06) : const Color(0xFFFFD36B))),
                 ),
+                ),
             ]),
             const SizedBox(height: 8),
             // reels
+            Stack(children: [
             Container(
               margin: const EdgeInsets.symmetric(horizontal: 10),
-              padding: const EdgeInsets.all(6),
+              padding: const EdgeInsets.all(9),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(colors: [Color(0xFFFFD36B), Color(0xFF8A5A12), Color(0xFFFFD36B)]),
                 borderRadius: BorderRadius.circular(14),
@@ -212,12 +208,15 @@ class _SuperAceState extends State<SuperAce> with TickerProviderStateMixin {
                   for (var c = 0; c < 5; c++)
                     Expanded(
                       child: Column(children: [
-                        for (var r = 0; r < 4; r++) SizedBox(height: cell * 1.28, child: _card(c * 4 + r, r)),
+                        for (var r = 0; r < 4; r++) SizedBox(height: cell * 1.24, child: _card(c * 4 + r, r)),
                       ]),
                     ),
                 ]),
               ),
             ),
+            Positioned.fill(left: 10, right: 10, child: Marquee(fast: _busy, radius: 14, spacing: 19, color: const Color(0xFFFFF1B8))),
+            if (_burst > 0 && _win > 0) Positioned.fill(child: CoinBurst(key: ValueKey('ab$_burst'), count: 18, origin: const Alignment(0, -.1))),
+            ]),
             const SizedBox(height: 8),
             SizedBox(
               height: 46,
@@ -248,7 +247,11 @@ class _SuperAceState extends State<SuperAce> with TickerProviderStateMixin {
                 ),
                 _pill(Icons.add, _busy ? null : () => setState(() => _betIdx = math.min(_bets.length - 1, _betIdx + 1))),
                 const SizedBox(width: 12),
-                GestureDetector(
+                Pulse(
+                  on: !_busy,
+                  radius: 92,
+                  color: const Color(0xFF7CF5B5),
+                  child: GestureDetector(
                   onTap: _busy ? null : _spin,
                   child: Container(
                     width: 88,
@@ -261,6 +264,7 @@ class _SuperAceState extends State<SuperAce> with TickerProviderStateMixin {
                     ),
                     child: _busy ? const Padding(padding: EdgeInsets.all(26), child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3)) : const Icon(Icons.play_arrow_rounded, size: 60, color: Colors.white),
                   ),
+                ),
                 ),
                 const SizedBox(width: 12),
                 Column(children: [
@@ -278,7 +282,7 @@ class _SuperAceState extends State<SuperAce> with TickerProviderStateMixin {
               if (r != null && mounted) setState(() => _chests = r);
             })),
           ]),
-        ),
+        ]),
       ),
     );
   }
@@ -304,7 +308,31 @@ class _SuperAceState extends State<SuperAce> with TickerProviderStateMixin {
             child: child,
           ),
         ),
-        child: art('ace_${_grid[i]}', fit: BoxFit.contain),
+        child: AnimatedBuilder(
+          animation: _shuf,
+          builder: (_, child) {
+            if (!_shuffling) return child!;
+            final a = (_shuf.value + (i % 5) * .13) % 1;
+            return Transform(
+              alignment: Alignment.center,
+              transform: Matrix4.identity()
+                ..setEntry(3, 2, .002)
+                ..rotateY(a * math.pi * 2),
+              child: Opacity(opacity: .85, child: child),
+            );
+          },
+          child: Stack(fit: StackFit.expand, children: [
+            art('ace_${_grid[i]}', fit: BoxFit.contain),
+            if (hit)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: const Color(0xFFFFE08A), width: 2.5),
+                  gradient: LinearGradient(colors: [Colors.white.withValues(alpha: .0), Colors.white.withValues(alpha: .28), Colors.white.withValues(alpha: .0)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                ),
+              ),
+          ]),
+        ),
       ),
     );
   }

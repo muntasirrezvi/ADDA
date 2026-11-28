@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'casino_fx.dart';
 import 'casino_kit.dart';
 import 'games_kit.dart' show art, Sfx;
 import 'live_round.dart';
@@ -77,7 +78,7 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
 
   @override
   Widget build(BuildContext context) {
-    final w = MediaQuery.of(context).size.width;
+    const w = 400.0;
     return Scaffold(
       backgroundColor: const Color(0xFF1A0B3A),
       appBar: AppBar(
@@ -85,15 +86,28 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
         title: const Text('Fruit 777'),
         actions: [IconButton(icon: const Icon(Icons.help_outline), onPressed: _help), const Padding(padding: EdgeInsets.only(right: 12), child: Center(child: LiveCoins()))],
       ),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(center: Alignment(0, -.5), radius: 1.2, colors: [Color(0xFF5A2BB0), Color(0xFF2A1168), Color(0xFF12063A)]),
-        ),
+      body: DesignStage(
+        width: 400,
+        height: 820,
+        background: Stack(children: [
+          Container(
+            decoration: const BoxDecoration(
+              gradient: RadialGradient(center: Alignment(0, -.5), radius: 1.2, colors: [Color(0xFF5A2BB0), Color(0xFF2A1168), Color(0xFF12063A)]),
+            ),
+          ),
+          const Positioned.fill(child: Sparkles(count: 34, color: Color(0xFFE2C8FF))),
+        ]),
         child: live == null
             ? const Center(child: CircularProgressIndicator(color: C.gold))
             : Stack(children: [
                 ListView(padding: const EdgeInsets.only(bottom: 20), children: [
-                  SizedBox(height: w * .92, child: _wheel(w * .86)),
+                  SizedBox(
+                    height: w * .92,
+                    child: Stack(alignment: Alignment.center, children: [
+                      if (_winner != null && revealed) const Positioned.fill(child: Rays(color: Color(0xFFFFE08A), opacity: .4, count: 16)),
+                      _wheel(w * .86),
+                    ]),
+                  ),
                   Center(
                     child: Container(
                       margin: const EdgeInsets.only(top: 4),
@@ -118,6 +132,7 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
                   Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: chestRow()),
                 ]),
                 if (revealed && phase == 'show' && myBetTotal > 0) Positioned(left: 0, right: 0, top: w * .32, child: _winBanner()),
+                if (revealed && phase == 'show' && myWin > 0) Positioned.fill(child: CoinBurst(key: ValueKey('fw${history.length}$myWin'), count: 36, origin: const Alignment(0, -.45), big: myWin >= myBetTotal * 5)),
               ]),
       ),
     );
@@ -159,9 +174,24 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
             ),
           ),
           // pointer
-          Positioned(top: size * .02, child: CustomPaint(size: Size(size * .1, size * .1), painter: _Pointer())),
+          Positioned(
+            top: size * .02,
+            child: AnimatedBuilder(
+              animation: _spin,
+              builder: (_, child) {
+                final frac = (_angle * _segs.length) % 1;
+                final tilt = _spin.isAnimating ? -(1 - frac) * .45 * (1 - _spin.value) : 0.0;
+                return Transform.rotate(angle: tilt, alignment: Alignment.topCenter, child: child);
+              },
+              child: CustomPaint(size: Size(size * .1, size * .1), painter: _Pointer()),
+            ),
+          ),
           // hub with countdown
-          Container(
+          Pulse(
+            on: bet && secondsLeft <= 5,
+            radius: size * .3,
+            color: const Color(0xFFFF9A3A),
+            child: Container(
             width: size * .3,
             height: size * .3,
             decoration: BoxDecoration(
@@ -176,6 +206,7 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
                 : _winner != null
                     ? art(_art[_winner]!, size: size * .17)
                     : Icon(Icons.autorenew, color: Colors.white, size: size * .1),
+          ),
           ),
         ]),
       ),

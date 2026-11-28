@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'casino_fx.dart';
 import 'casino_kit.dart';
 import 'games_kit.dart' show art, Sfx;
 
@@ -64,6 +65,21 @@ class _Shot {
   double t = 0;
 }
 
+class _Net {
+  _Net(this.pos, this.big);
+  final Offset pos;
+  final bool big;
+  double t = 0;
+}
+
+class _Catch {
+  _Catch(this.id, this.pos, this.big);
+  final int id;
+  final Offset pos;
+  final bool big;
+  double t = 0;
+}
+
 class _Float {
   _Float(this.pos, this.text, this.big);
   final Offset pos;
@@ -77,6 +93,9 @@ class _FishingGameState extends State<FishingGame> with SingleTickerProviderStat
   final List<_Fish> _fish = [];
   final List<_Shot> _shots = [];
   final List<_Float> _floats = [];
+  final List<_Net> _nets = [];
+  final List<_Catch> _catches = [];
+  double _recoil = 0;
   late final Ticker _ticker;
   Duration _last = Duration.zero;
   double _clock = 0, _spawnIn = 0;
@@ -157,6 +176,15 @@ class _FishingGameState extends State<FishingGame> with SingleTickerProviderStat
       fl.t += dt;
     }
     _floats.removeWhere((f) => f.t > 1.6);
+    for (final n in _nets) {
+      n.t += dt * 2.2;
+    }
+    _nets.removeWhere((n) => n.t >= 1);
+    for (final c in _catches) {
+      c.t += dt;
+    }
+    _catches.removeWhere((c) => c.t > 2);
+    _recoil = math.max(0, _recoil - dt * 6);
     if (_auto) {
       _autoIn -= dt;
       if (_autoIn <= 0) {
@@ -167,6 +195,9 @@ class _FishingGameState extends State<FishingGame> with SingleTickerProviderStat
     }
     if (mounted) setState(() {});
   }
+
+  /// fish are sized from the smaller side so they look right on phones, tablets and landscape
+  double get _unit => math.min(_size.width, _size.height * .62);
 
   Offset _pos(_Fish f) {
     final h = _size.height - 150;
@@ -181,7 +212,7 @@ class _FishingGameState extends State<FishingGame> with SingleTickerProviderStat
     for (final f in _fish) {
       if (f.dying) continue;
       final c = _pos(f);
-      final r = f.kind.size * _size.width * .55;
+      final r = f.kind.size * _unit * .55;
       final d = (c - p).distance;
       if (d < r && d < best) {
         best = d;
@@ -202,11 +233,13 @@ class _FishingGameState extends State<FishingGame> with SingleTickerProviderStat
     _aim = math.atan2(to.dy - _cannon.dy, to.dx - _cannon.dx);
     _shots.add(_Shot(_cannon + Offset(math.cos(_aim), math.sin(_aim)) * 40, to, f));
     App.i.coins.value -= _bet;
+    _recoil = 1;
     Sfx.play('pop', volume: .45);
   }
 
   Future<void> _impact(_Shot s) async {
     final f = s.fish;
+    _nets.add(_Net(s.to, f.kind.mult >= 30));
     if (f.dying) {
       // someone else's shot already caught it: refund instantly, nothing was sent
       App.i.coins.value += _bet;
@@ -221,6 +254,8 @@ class _FishingGameState extends State<FishingGame> with SingleTickerProviderStat
         f.dying = true;
         f.caught = true;
         _floats.add(_Float(_pos(f), '+${compact(pay)}', f.kind.mult >= 30));
+        _catches.add(_Catch(_ids++, _pos(f), f.kind.mult >= 20));
+        if (f.kind.mult >= 50) unawaited(showBigWin(context, pay, _bet));
         _today += pay;
         Sfx.play(f.kind.mult >= 30 ? 'win' : 'coin');
         Future.delayed(const Duration(milliseconds: 700), () => App.i.coins.value = (r['coins'] as num).toInt());
@@ -243,6 +278,7 @@ class _FishingGameState extends State<FishingGame> with SingleTickerProviderStat
       body: LayoutBuilder(builder: (context, box) {
         _size = Size(box.maxWidth, box.maxHeight);
         final w = box.maxWidth;
+        final unit = _unit;
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapDown: (d) => _tap(d.localPosition),
@@ -250,9 +286,18 @@ class _FishingGameState extends State<FishingGame> with SingleTickerProviderStat
             // sea
             Positioned.fill(child: CustomPaint(painter: _Sea(_clock))),
             // fish
-            for (final f in _fish) _fishView(f, w),
+            for (final f in _fish) _fishView(f, unit),
             // shots
-            Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _Shots(_shots, _clock)))),
+            Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _Shots(_shots, _nets, _clock)))),
+            // coin bursts from caught fish
+            for (final c in _catches)
+              Positioned(
+                left: c.pos.dx - 140,
+                top: c.pos.dy - 140,
+                width: 280,
+                height: 280,
+                child: CoinBurst(key: ValueKey('fc${c.id}'), count: c.big ? 26 : 12, big: c.big),
+              ),
             // coin floats
             for (final fl in _floats)
               Positioned(
@@ -334,7 +379,23 @@ class _FishingGameState extends State<FishingGame> with SingleTickerProviderStat
               width: 100,
               height: 100,
               child: IgnorePointer(
-                child: Transform.rotate(angle: _aim + math.pi / 2, child: art('cannon', size: 100)),
+                child: Transform.rotate(
+                  angle: _aim + math.pi / 2,
+                  child: Transform.translate(
+                    offset: Offset(0, _recoil * 10),
+                    child: Stack(alignment: Alignment.topCenter, clipBehavior: Clip.none, children: [
+                      art('cannon', size: 100),
+                      if (_recoil > .3)
+                        Positioned(
+                          top: -14,
+                          child: Opacity(
+                            opacity: ((_recoil - .3) / .7).clamp(0, 1),
+                            child: Container(width: 34, height: 34, decoration: const BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [Colors.white, Color(0xFF7FE8FF), Color(0x007FE8FF)]))),
+                          ),
+                        ),
+                    ]),
+                  ),
+                ),
               ),
             ),
           ]),
@@ -365,11 +426,16 @@ class _FishingGameState extends State<FishingGame> with SingleTickerProviderStat
             child: Transform.scale(
               scaleX: (f.dir == 1 ? 1 : -1) * sc,
               scaleY: sc,
-              child: Stack(alignment: Alignment.center, children: [
+              child: Transform(
+                alignment: Alignment.center,
+                transform: Matrix4.skewY(f.dying ? 0 : math.sin(f.t * (6 + f.kind.speed * 30) + f.phase) * .07),
+                child: Stack(alignment: Alignment.center, children: [
                 if (f.kind.mult >= 50)
                   Container(decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: (f.kind.id == 'golden_shark' ? const Color(0xFFFFD36B) : const Color(0xFFFF5A3A)).withValues(alpha: .35), blurRadius: s * .3)])),
                 art('fish_${f.kind.id}', size: s),
+                if (f.caught) Opacity(opacity: (1 - f.dieT).clamp(0, 1), child: Container(decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: const Color(0xFFFFE08A).withValues(alpha: .7), blurRadius: s * .4)]))),
               ]),
+              ),
             ),
           ),
         ),
@@ -452,11 +518,29 @@ class _Sea extends CustomPainter {
 }
 
 class _Shots extends CustomPainter {
-  _Shots(this.shots, this.t);
+  _Shots(this.shots, this.nets, this.t);
   final List<_Shot> shots;
+  final List<_Net> nets;
   final double t;
   @override
   void paint(Canvas canvas, Size s) {
+    for (final n in nets) {
+      final r = (n.big ? 70 : 46) * Curves.easeOutBack.transform(n.t.clamp(0, 1));
+      final a = (1 - n.t).clamp(0.0, 1.0);
+      final line = Paint()
+        ..color = const Color(0xFFBFF4FF).withValues(alpha: a * .9)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6;
+      canvas.drawCircle(n.pos, r, Paint()..color = const Color(0xFF7FE8FF).withValues(alpha: a * .18));
+      canvas.drawCircle(n.pos, r, line..strokeWidth = 3);
+      line.strokeWidth = 1.3;
+      for (var i = 0; i < 8; i++) {
+        final ang = i * math.pi / 8;
+        final d = Offset(math.cos(ang), math.sin(ang)) * r;
+        canvas.drawLine(n.pos - d, n.pos + d, line);
+      }
+      canvas.drawCircle(n.pos, r * .5, line);
+    }
     for (final sh in shots) {
       final p = Offset.lerp(sh.from, sh.to, sh.t)!;
       final tail = Offset.lerp(sh.from, sh.to, math.max(0, sh.t - .12))!;
