@@ -305,9 +305,11 @@ class ActiveRoom extends ChangeNotifier {
     }
   }
 
-  Future<void> _onMessage(Map<String, dynamic> row) async {
+  Future<void> _onMessage(Map<String, dynamic> raw) async {
+    final row = Map<String, dynamic>.from(raw);
     await Profiles.load([row['user_id'] as String?]);
     if (_left) return;
+    _mergeGiftCombo(row);
     msgs.add(row);
     if (msgs.length > 200) msgs.removeRange(0, msgs.length - 200);
     if (row['kind'] == 'system') {
@@ -321,6 +323,28 @@ class ActiveRoom extends ChangeNotifier {
       }
     }
     _notify();
+  }
+
+  static final _giftRe = RegExp(r'^sent 🎁 (.*) x(\d+) to (.*)$');
+
+  /// Combo: the same gift sent again and again by the same person shows as one chat line with a growing count.
+  void _mergeGiftCombo(Map<String, dynamic> row) {
+    final m = row['kind'] == 'system' ? _giftRe.firstMatch('${row['body']}') : null;
+    if (m == null) return;
+    final at = DateTime.now().millisecondsSinceEpoch;
+    row['_at'] = at;
+    for (var i = msgs.length - 1; i >= 0 && i >= msgs.length - 8; i--) {
+      final o = msgs[i];
+      if (o['user_id'] != row['user_id'] || o['kind'] != 'system') continue;
+      final om = _giftRe.firstMatch('${o['body']}');
+      if (om == null || om.group(1) != m.group(1) || om.group(3) != m.group(3)) continue;
+      if (at - ((o['_at'] as int?) ?? 0) > 12000) return;
+      final total = int.parse(om.group(2)!) + int.parse(m.group(2)!);
+      row['body'] = 'sent 🎁 ${m.group(1)} x$total to ${m.group(3)}';
+      row['combo'] = ((o['combo'] as int?) ?? 1) + 1;
+      msgs.removeAt(i);
+      return;
+    }
   }
 
   Future<void> _onGift(Map<String, dynamic> row) async {

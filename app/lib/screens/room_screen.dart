@@ -17,7 +17,9 @@ import '../widgets/entry_fx.dart';
 import '../widgets/gift_fx.dart';
 import 'create_room.dart';
 import 'games.dart';
+import 'gift_combo.dart';
 import 'party_games.dart';
+import 'pk.dart';
 import 'profile_screen.dart';
 import 'room_people.dart';
 import 'social_vip.dart';
@@ -86,6 +88,10 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   int get _id => widget.roomId;
+  late final PkLive _pk = PkLive(widget.roomId)..start();
+  late final GiftCombo _combo = GiftCombo(widget.roomId);
+  bool _typing = false;
+  final _inputFocus = FocusNode();
   Map<String, dynamic>? get _room => _r?.room;
   List<Map<String, dynamic>> get _seats => _r?.seats ?? const [];
   List<Map<String, dynamic>> get _msgs => _r?.msgs ?? const [];
@@ -202,6 +208,9 @@ class _RoomScreenState extends State<RoomScreen> {
     _noticeSub?.cancel();
     _scroll.dispose();
     _input.dispose();
+    _inputFocus.dispose();
+    _pk.dispose();
+    _combo.dispose();
     super.dispose();
   }
 
@@ -676,7 +685,10 @@ class _RoomScreenState extends State<RoomScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => GiftSheet(roomId: _id, gifts: _gifts, people: people, preselect: preselect ?? people.first),
+      builder: (_) => GiftSheet(roomId: _id, gifts: _gifts, people: people, preselect: preselect ?? people.first, onSent: (g, to, qty) {
+        _combo.begin(g, to, qty);
+        Future.delayed(const Duration(seconds: 1), _pk.refresh);
+      }),
     );
   }
 
@@ -697,6 +709,7 @@ class _RoomScreenState extends State<RoomScreen> {
           })),
       ('Start a Lucky Bag event 🧧', Icons.celebration, () => showEventBagSetup(context, _id)),
       ('Room ranking', Icons.emoji_events, () => showRoomTop(context, _id)),
+      if (_isAdmin) ('Start a PK ⚔️ (team or 1 vs 1)', Icons.bolt, () => startPartyGame(context, roomId: _id, kind: 'pk', room: _r)),
       if (_isOwner)
         ('Edit room, cover and theme', Icons.edit, () async {
           final changed = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => RoomEditor(room: _room)));
@@ -772,6 +785,7 @@ class _RoomScreenState extends State<RoomScreen> {
               ]),
             ),
             RoomBagBanner(roomId: _id),
+            PkBar(pk: _pk, onStop: _isAdmin ? () => attempt(context, () => App.i.rpc('pk_stop', {'p_room': _id}).then((_) => _pk.refresh()), ok: 'PK stopped') : null),
             if ('${r['announcement'] ?? ''}'.isNotEmpty)
               Container(
                 margin: const EdgeInsets.fromLTRB(12, 4, 12, 0),
@@ -788,14 +802,17 @@ class _RoomScreenState extends State<RoomScreen> {
             const SizedBox(height: 6),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: LayoutBuilder(builder: (context, box) {
+              child: Stack(children: [
+                Positioned.fill(child: PkSeatTint(pk: _pk)),
+                LayoutBuilder(builder: (context, box) {
                 // seats numbered No.1, No.2 … row by row from the top; size follows the screen width
                 final cell = box.maxWidth / 4;
                 final avatar = (cell - 26).clamp(36.0, 58.0);
                 return Wrap(children: [
-                  for (final s in others) SizedBox(width: cell, child: Padding(padding: const EdgeInsets.only(bottom: 6), child: _seatView(s, avatar: avatar))),
+                  for (final s in others) SizedBox(width: cell, child: Padding(padding: const EdgeInsets.only(top: 4, bottom: 4), child: _seatView(s, avatar: avatar))),
                 ]);
               }),
+              ]),
             ),
             Expanded(child: _chat()),
             _bottomBar(),
@@ -813,11 +830,12 @@ class _RoomScreenState extends State<RoomScreen> {
           ),
         Positioned(
           right: 6,
-          bottom: MediaQuery.of(context).padding.bottom + 70,
+          bottom: MediaQuery.of(context).padding.bottom + 160,
           child: RoomBoxesButton(roomId: _id, refresh: _r!),
         ),
         if (_r != null) Positioned.fill(child: PartyLayer(key: ValueKey('party${_r!.id}'), room: _r!)),
         if (_r != null) Positioned.fill(child: GiftStage(controller: _r!.stage)),
+        Positioned.fill(child: ComboLayer(combo: _combo, bottom: MediaQuery.of(context).padding.bottom + 66, top: MediaQuery.of(context).padding.top + 56)),
       ]),
     );
   }
@@ -993,7 +1011,14 @@ class _RoomScreenState extends State<RoomScreen> {
             const SizedBox(width: 6),
             if (gift != null) GiftIcon(gift: gift, size: 30) else const Text('🎁', style: TextStyle(fontSize: 22)),
             const SizedBox(width: 3),
-            Text('x$qty', style: const TextStyle(fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, fontSize: 15, color: Color(0xFFFFE27A))),
+            TweenAnimationBuilder<double>(
+              key: ValueKey('${m['id']}$qty'),
+              tween: Tween(begin: m['combo'] != null ? 1.7 : 1, end: 1),
+              duration: const Duration(milliseconds: 420),
+              curve: Curves.elasticOut,
+              builder: (_, v, child) => Transform.scale(scale: v, child: child),
+              child: Text(m['combo'] != null ? 'x$qty Combo' : 'x$qty', style: const TextStyle(fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, fontSize: 15, color: Color(0xFFFFE27A))),
+            ),
           ]),
         ),
       ),
@@ -1053,83 +1078,160 @@ class _RoomScreenState extends State<RoomScreen> {
 
   Widget _bottomBar() {
     final onSeat = _mySeat != null;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
-      child: Row(children: [
-        Expanded(
-          child: SizedBox(
-            height: 42,
-            child: TextField(
-              controller: _input,
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) => _send(),
-              maxLength: 200,
-              decoration: InputDecoration(
-                counterText: '',
-                hintText: 'Say hi…',
-                filled: true,
-                fillColor: Colors.black45,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: const BorderSide(color: C.gold)),
-                suffixIcon: IconButton(icon: const Icon(Icons.send, size: 18, color: C.gold), onPressed: _send),
+    if (_typing) {
+      return Container(
+        padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+        color: Colors.black.withValues(alpha: .55),
+        child: Row(children: [
+          Expanded(
+            child: SizedBox(
+              height: 42,
+              child: TextField(
+                controller: _input,
+                focusNode: _inputFocus,
+                autofocus: true,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) {
+                  _send();
+                  setState(() => _typing = false);
+                },
+                onTapOutside: (_) {
+                  if (_input.text.trim().isEmpty) setState(() => _typing = false);
+                },
+                maxLength: 200,
+                decoration: InputDecoration(
+                  counterText: '',
+                  hintText: 'Say hi…',
+                  filled: true,
+                  fillColor: Colors.white10,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: const BorderSide(color: C.gold)),
+                ),
               ),
             ),
           ),
-        ),
-        const SizedBox(width: 8),
-        if (onSeat && _rtc != null)
-          ValueListenableBuilder<bool>(
-            valueListenable: _rtc!.micOn,
-            builder: (_, on, __) => _round(on ? Icons.mic : Icons.mic_off, on ? C.emerald : Colors.black45, () {
-              if (!on && _mySeat?['muted'] == true) {
-                toast(context, 'A room admin muted you. Ask them to unmute you.');
-                return;
-              }
-              _rtc!.setMic(!on);
-            }),
-          )
-        else if (_applyMode && !_isAdmin)
-          _round(_applied ? Icons.hourglass_top : Icons.front_hand, _applied ? const Color(0xFF8F6A1E) : Colors.black45, _applySheet)
-        else
-          _round(Icons.event_seat, Colors.black45, () {
-            final free = _seats.where((s) => (s['seat'] as num) > 0 && s['user_id'] == null && s['locked'] != true).firstOrNull;
-            if (free == null) {
-              toast(context, 'All seats are taken');
-            } else {
-              _takeSeat((free['seat'] as num).toInt());
-            }
-          }),
-        if (_isAdmin && (_applyMode || (_r?.micQueue.isNotEmpty ?? false))) ...[
           const SizedBox(width: 8),
+          Container(
+            decoration: const BoxDecoration(gradient: C.goldGrad, shape: BoxShape.circle),
+            child: IconButton(
+              onPressed: () {
+                _send();
+                setState(() => _typing = false);
+              },
+              icon: const Icon(Icons.send, color: Color(0xFF1A1206), size: 20),
+            ),
+          ),
+        ]),
+      );
+    }
+    Widget mic;
+    if (onSeat && _rtc != null) {
+      mic = ValueListenableBuilder<bool>(
+        valueListenable: _rtc!.micOn,
+        builder: (_, on, __) => _barBtn(on ? Icons.mic : Icons.mic_off, () {
+          if (!on && _mySeat?['muted'] == true) {
+            toast(context, 'A room admin muted you. Ask them to unmute you.');
+            return;
+          }
+          _rtc!.setMic(!on);
+        }, color: on ? C.emerald : null),
+      );
+    } else if (_applyMode && !_isAdmin) {
+      mic = _barBtn(_applied ? Icons.hourglass_top : Icons.front_hand, _applySheet, color: _applied ? const Color(0xFF8F6A1E) : null);
+    } else {
+      mic = _barBtn(Icons.event_seat, () {
+        final free = _seats.where((s) => (s['seat'] as num) > 0 && s['user_id'] == null && s['locked'] != true).firstOrNull;
+        if (free == null) {
+          toast(context, 'All seats are taken');
+        } else {
+          _takeSeat((free['seat'] as num).toInt());
+        }
+      });
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+      child: Row(children: [
+        mic,
+        const SizedBox(width: 10),
+        _barBtn(Icons.chat_bubble_outline, () => setState(() => _typing = true)),
+        const SizedBox(width: 10),
+        _barBtn(Icons.emoji_emotions_outlined, _quickEmoji),
+        if (_isAdmin && (_applyMode || (_r?.micQueue.isNotEmpty ?? false))) ...[
+          const SizedBox(width: 10),
           Badge(
             isLabelVisible: (_r?.micQueue.length ?? 0) > 0,
             label: Text('${_r?.micQueue.length ?? 0}'),
-            child: _round(Icons.front_hand, const Color(0xFF8F6A1E), _queueSheet),
+            child: _barBtn(Icons.front_hand, _queueSheet, color: const Color(0xFF8F6A1E)),
           ),
         ],
-        const SizedBox(width: 8),
-        _round(Icons.sports_esports, const Color(0xFF6A3DE8), () => openGames(context, roomId: _id)),
-        const SizedBox(width: 8),
-        Container(
-          decoration: const BoxDecoration(gradient: C.goldGrad, shape: BoxShape.circle),
-          child: IconButton(onPressed: () => _openGifts(), icon: const Icon(Icons.card_giftcard, color: Color(0xFF1A1206))),
+        const Spacer(),
+        _barBtn(Icons.sports_esports, () => openGames(context, roomId: _id), color: const Color(0xFF6A3DE8)),
+        const SizedBox(width: 10),
+        GestureDetector(
+          onTap: () => _openGifts(),
+          child: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              gradient: const RadialGradient(colors: [Color(0xFFFFE9A8), Color(0xFFF2B83A), Color(0xFFC0620A)]),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white70, width: 1.5),
+              boxShadow: [BoxShadow(color: const Color(0xFFF2B83A).withValues(alpha: .55), blurRadius: 12)],
+            ),
+            child: const Icon(Icons.card_giftcard, color: Color(0xFF5A1A06), size: 26),
+          ),
         ),
       ]),
     );
   }
 
-  Widget _round(IconData icon, Color bg, VoidCallback onTap) => Material(
-        color: bg,
-        shape: const CircleBorder(),
-        child: IconButton(onPressed: onTap, icon: Icon(icon, color: Colors.white)),
+  /// one-tap emoji reactions sent as chat messages
+  void _quickEmoji() {
+    const emojis = ['😂', '😍', '🔥', '👏', '🎉', '❤️', '😮', '😢', '🙏', '💯', '🌹', '👋'];
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF141019),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: GridView.count(
+            crossAxisCount: 6,
+            shrinkWrap: true,
+            children: [
+              for (final e in emojis)
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _input.text = e;
+                    _send();
+                  },
+                  child: Center(child: Text(e, style: const TextStyle(fontSize: 30))),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _barBtn(IconData icon, VoidCallback onTap, {Color? color}) => Material(
+        color: color ?? Colors.black.withValues(alpha: .45),
+        shape: const CircleBorder(side: BorderSide(color: Colors.white24)),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(width: 42, height: 42, child: Icon(icon, color: Colors.white, size: 21)),
+        ),
       );
 }
 
 class GiftSheet extends StatefulWidget {
-  const GiftSheet({super.key, required this.roomId, required this.gifts, required this.people, required this.preselect});
+  const GiftSheet({super.key, required this.roomId, required this.gifts, required this.people, required this.preselect, this.onSent});
   final int? roomId;
+  final void Function(Map<String, dynamic> gift, List<String> to, int qty)? onSent;
   final List<Map<String, dynamic>> gifts;
   final List<String> people;
   final String preselect;
@@ -1181,6 +1283,7 @@ class _GiftSheetState extends State<GiftSheet> {
       final to = _to.take(17).toList();
       final r = Map<String, dynamic>.from(await App.i.rpc('send_gift', {'p_room': widget.roomId, 'p_receivers': to, 'p_gift': g['id'], 'p_qty': _qty}) as Map);
       App.i.coins.value = (r['coins'] as num).toInt();
+      widget.onSent?.call(g, to, _qty);
       if (r['level_up'] == true && mounted) toast(context, 'Level up! You are now level ${r['level']}');
       final mult = (r['lucky_mult'] as num?)?.toInt() ?? 0;
       if (mult > 0 && mounted) {

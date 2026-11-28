@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,7 +11,7 @@ import 'games_kit.dart' show art, Floaty;
 import 'profile_screen.dart';
 import 'room_treasure.dart';
 import 'salary.dart';
-import 'room_screen.dart' show openRoom;
+import 'party_games.dart' show grabBagById;
 import 'wallet_screen.dart';
 
 // =====================================================================  VIP premium
@@ -712,9 +713,10 @@ class LiveBags {
   }
 }
 
-/// Go to the room of a bag and grab it.
-void goGrab(BuildContext context, Map<String, dynamic> bag) {
-  openRoom(context, (bag['room_id'] as num).toInt(), grabBag: (bag['id'] as num).toInt());
+/// Grab a bag from anywhere — lucky bags are worldwide, no need to join the room.
+Future<void> goGrab(BuildContext context, Map<String, dynamic> bag) async {
+  await grabBagById(context, (bag['id'] as num).toInt());
+  await LiveBags.refresh();
 }
 
 class LiveBagsStrip extends StatefulWidget {
@@ -838,26 +840,81 @@ class _RoomBagBannerState extends State<RoomBagBanner> {
     return ValueListenableBuilder<List<Map<String, dynamic>>>(
       valueListenable: LiveBags.list,
       builder: (_, all, __) {
-        final bags = all.where((b) => b['room_id'] != widget.roomId && b['grabbed'] != true && !_closed.contains(b['id'])).toList();
+        // every live bag in the world that I have not grabbed yet; up to two at a time, rotating
+        final bags = all.where((b) => b['grabbed'] != true && !_closed.contains(b['id'])).toList();
         if (bags.isEmpty) return const SizedBox.shrink();
-        final b = bags[_i % bags.length];
-        return AnimatedSwitcher(
-          duration: const Duration(milliseconds: 450),
-          transitionBuilder: (c, a) => SlideTransition(position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(a), child: c),
-          child: Padding(
-            key: ValueKey(b['id']),
-            padding: const EdgeInsets.fromLTRB(10, 4, 10, 0),
-            child: Row(children: [
-              Expanded(child: BagCard(bag: b, width: double.infinity)),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                onPressed: () => setState(() => _closed.add((b['id'] as num).toInt())),
-                icon: const Icon(Icons.close, size: 16, color: Colors.white54),
+        final show = [for (var k = 0; k < math.min(2, bags.length); k++) bags[(_i + k) % bags.length]];
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+          child: Column(children: [
+            for (final b in show)
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 450),
+                transitionBuilder: (c, a) => SlideTransition(position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(a), child: c),
+                child: Padding(
+                  key: ValueKey(b['id']),
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: BagStrip(bag: b, onClose: () => setState(() => _closed.add((b['id'] as num).toInt()))),
+                ),
               ),
-            ]),
-          ),
+          ]),
         );
       },
+    );
+  }
+}
+
+/// Slim red-gold lucky bag strip (like the event banners in big voice apps): host, amount, people left and Go.
+class BagStrip extends StatelessWidget {
+  const BagStrip({super.key, required this.bag, this.onClose});
+  final Map<String, dynamic> bag;
+  final VoidCallback? onClose;
+  @override
+  Widget build(BuildContext context) {
+    final host = <String, dynamic>{'avatar_url': bag['host_avatar'], 'avatar_preset': bag['host_preset'], 'username': bag['host']};
+    return GestureDetector(
+      onTap: () => goGrab(context, bag),
+      child: Container(
+        height: 44,
+        padding: const EdgeInsets.fromLTRB(4, 3, 4, 3),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [Color(0xFFFF7A2A), Color(0xFFE2412F), Color(0xFFB0121E)]),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: const Color(0xFFFFD36B), width: 1.2),
+          boxShadow: [BoxShadow(color: const Color(0xFFE2412F).withValues(alpha: .4), blurRadius: 8)],
+        ),
+        child: Row(children: [
+          Avatar(profile: host, size: 36),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text('${bag['host'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
+              Text('${compact(bag['total'] as num)} coins ${bag['title'] ?? 'Lucky Bag'}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11, color: Color(0xFFFFE9A8), fontWeight: FontWeight.w700)),
+            ]),
+          ),
+          Container(
+            width: 22,
+            height: 22,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: const Color(0xFF7A0A14), shape: BoxShape.circle, border: Border.all(color: const Color(0xFFFFD36B))),
+            child: FittedBox(child: Padding(padding: const EdgeInsets.all(2), child: Text('${bag['left_count']}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11)))),
+          ),
+          const SizedBox(width: 4),
+          Floaty(child: art('luckybag', size: 34)),
+          const SizedBox(width: 2),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFFF1B8), Color(0xFFF2B83A)]), borderRadius: BorderRadius.circular(16)),
+            child: const Text('Go', style: TextStyle(color: Color(0xFF5A1A06), fontWeight: FontWeight.w900)),
+          ),
+          if (onClose != null)
+            GestureDetector(
+              onTap: onClose,
+              child: const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Icon(Icons.close, size: 14, color: Colors.white70)),
+            ),
+        ]),
+      ),
     );
   }
 }
@@ -877,7 +934,7 @@ Future<void> showEventBagSetup(BuildContext context, int roomId) async {
           Center(child: Floaty(child: art('luckybag', size: 70))),
           Text('Start a Lucky Bag event', style: serif(22), textAlign: TextAlign.center),
           const SizedBox(height: 4),
-          const Text('Your event shows on everyone\'s home screen. People tap Go, join your room and grab coins from the bag.',
+          const Text('Your event shows to every active user worldwide — on the home screen and at the top of every room. Anyone can tap Go and grab coins.',
               textAlign: TextAlign.center, style: TextStyle(color: C.mute, fontSize: 12)),
           const SizedBox(height: 14),
           TextField(controller: title, maxLength: 24, decoration: const InputDecoration(labelText: 'Event name', counterText: '')),

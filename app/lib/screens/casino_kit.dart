@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../services/api.dart';
 import '../widgets/common.dart';
+import 'casino_fx.dart' show CoinBurst;
 import 'games_kit.dart';
 
 /// Chip values for the live games (no maximum: the big chips go up to 100M).
@@ -92,13 +93,47 @@ class GoldPanel extends StatelessWidget {
 }
 
 /// Five treasure chests that open as you bet more today. Tap a glowing chest to collect it.
-class ChestBar extends StatelessWidget {
+/// Game reward chests. They open by themselves: once today's bets reach a chest's target the coins are added
+/// on the server and the chest pops open here.
+class ChestBar extends StatefulWidget {
   const ChestBar({super.key, required this.state, required this.onClaim});
   final Map<String, dynamic>? state;
   final void Function(int level) onClaim;
   @override
+  State<ChestBar> createState() => _ChestBarState();
+}
+
+class _ChestBarState extends State<ChestBar> {
+  Set<int>? _seen;
+
+  Set<int> _opened(Map<String, dynamic>? s) => {for (final o in (s?['opened'] as List? ?? const [])) (o as num).toInt()};
+
+  @override
+  void didUpdateWidget(ChestBar old) {
+    super.didUpdateWidget(old);
+    final now = _opened(widget.state);
+    if (widget.state != null && _seen != null) {
+      final fresh = now.difference(_seen!);
+      final rewards = [for (final r in (widget.state?['rewards'] as List? ?? const [])) (r as num).toInt()];
+      for (final lv in fresh) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) showChestPop(context, lv, lv - 1 < rewards.length ? rewards[lv - 1] : 0);
+        });
+      }
+    }
+    if (widget.state != null) _seen = now;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.state != null) _seen = _opened(widget.state);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final s = state;
+    final onClaim = widget.onClaim;
+    final s = widget.state;
     final bet = (s?['bet'] as num? ?? 0).toInt();
     final levels = [for (final l in (s?['levels'] as List? ?? const [5000000, 50000000, 250000000, 500000000, 2500000000])) (l as num).toInt()];
     final rewards = [for (final r in (s?['rewards'] as List? ?? const [])) (r as num).toInt()];
@@ -147,7 +182,7 @@ class ChestBar extends StatelessWidget {
                     } else if (bet >= levels[i]) {
                       onClaim(i + 1);
                     } else {
-                      toast(context, 'Bet ${compact(levels[i] - bet)} more today to open it${i < rewards.length ? ' (${compact(rewards[i])} coins)' : ''}');
+                      toast(context, 'Play ${compact(levels[i] - bet)} more today — it opens by itself${i < rewards.length ? ' (+${compact(rewards[i])} coins)' : ''}');
                     }
                   },
                   child: Column(children: [
@@ -200,6 +235,53 @@ class _ChestIconState extends State<_ChestIcon> with SingleTickerProviderStateMi
       ]),
     );
   }
+}
+
+/// A chest popping open in the middle of the screen with coins flying out.
+void showChestPop(BuildContext context, int level, int reward) {
+  final overlay = Overlay.maybeOf(context);
+  if (overlay == null) return;
+  Sfx.play('win');
+  late OverlayEntry e;
+  e = OverlayEntry(
+    builder: (_) => IgnorePointer(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 2600),
+        onEnd: () {
+          e.remove();
+          App.i.refreshWallet();
+        },
+        builder: (_, t, __) {
+          final inT = Curves.elasticOut.transform((t / .35).clamp(0, 1));
+          final out = t > .8 ? (1 - (t - .8) / .2) : 1.0;
+          return Opacity(
+            opacity: out.clamp(0, 1),
+            child: Container(
+              color: Colors.black.withValues(alpha: .45 * out),
+              child: Stack(alignment: Alignment.center, children: [
+                const Positioned.fill(child: CoinBurst(count: 30, origin: Alignment(0, -.05), big: true)),
+                Column(mainAxisSize: MainAxisSize.min, children: [
+                  Transform.scale(scale: .3 + .7 * inT, child: Transform.rotate(angle: math.sin(t * 40) * .08 * (1 - t), child: art('chest_$level', size: 150))),
+                  const SizedBox(height: 6),
+                  Material(
+                    color: Colors.transparent,
+                    child: Column(children: [
+                      const Text('REWARD BOX OPENED', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 2, color: Color(0xFFFFE9A8), fontSize: 16, shadows: [Shadow(color: Colors.black, blurRadius: 6)])),
+                      const SizedBox(height: 4),
+                      CoinText('+${grouped(reward)}', size: 30),
+                      const Text('Collected automatically', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                    ]),
+                  ),
+                ]),
+              ]),
+            ),
+          );
+        },
+      ),
+    ),
+  );
+  overlay.insert(e);
 }
 
 /// Collect a chest and show the reward.

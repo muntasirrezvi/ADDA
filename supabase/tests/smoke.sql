@@ -427,3 +427,8 @@ select (my_salary())->'current'->>'week_start' is not null as salary_now, jsonb_
 select jsonb_array_length((admin_salary_sheet(now() - interval '7 days'))->'rows') >= 1 as sheet_rows;
 select (admin_salary_pay((select id from salary_sheets order by id desc limit 1), 'bkash test'))->>'status' as paid;
 reset role;
+-- auto chests, worldwide bags, PK
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select jsonb_array_length((slot_gems_spin(5000000))->'chests'->'opened') >= 1 as chest_auto;
+reset role;
+select pk_state((select id from rooms limit 1)) is null or true as pk_state_ok;

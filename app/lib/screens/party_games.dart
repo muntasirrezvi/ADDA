@@ -9,6 +9,7 @@ import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'games_kit.dart';
+import 'pk.dart';
 
 /// Party games are played live by people in the same room. All moves go through
 /// `party_*` functions on the server; everyone sees the same table through realtime updates.
@@ -51,9 +52,10 @@ Future<void> startPartyGame(BuildContext context, {required int roomId, required
       if (seated.length < 2) return toast(context, 'Two people need to be on the mic');
       await Profiles.load(seated);
       if (!context.mounted) return;
-      final opts = await showModalBottomSheet<Map<String, dynamic>>(context: context, isScrollControlled: true, builder: (_) => _PkSetup(people: seated));
+      final opts = await showPkSetup(context, seated);
       if (opts == null || !context.mounted) return;
-      await _call(context, 'party_create', {'p_room': roomId, 'p_kind': 'pk', 'p_opts': opts});
+      final ok = await _call(context, 'pk_start', {'p_room': roomId, 'p_mode': opts['mode'], 'p_minutes': opts['minutes'], 'p_a': opts['a'], 'p_b': opts['b']});
+      if (ok != null) Sfx.play('whoosh');
       return;
     default:
       final opts = await showModalBottomSheet<Map<String, dynamic>>(context: context, builder: (_) => _TableSetup(kind: kind, minBet: minBet));
@@ -157,56 +159,6 @@ class _LuckyBagSetupState extends State<_LuckyBagSetup> {
   }
 }
 
-class _PkSetup extends StatefulWidget {
-  const _PkSetup({required this.people});
-  final List<String> people;
-  @override
-  State<_PkSetup> createState() => _PkSetupState();
-}
-
-class _PkSetupState extends State<_PkSetup> {
-  final List<String> _pick = [];
-  int _mins = 3;
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [art('vs', size: 48), const SizedBox(width: 10), Text('PK Battle', style: serif(22))]),
-          const Text('Pick two people on the mic. Gifts they receive during the battle are their score.', style: TextStyle(color: C.mute, fontSize: 12)),
-          const SizedBox(height: 12),
-          Wrap(spacing: 10, runSpacing: 10, children: [
-            for (final id in widget.people)
-              GestureDetector(
-                onTap: () => setState(() {
-                  if (_pick.contains(id)) {
-                    _pick.remove(id);
-                  } else if (_pick.length < 2) {
-                    _pick.add(id);
-                  }
-                }),
-                child: Column(children: [
-                  Avatar(profile: Profiles.get(id), size: 52, ring: _pick.contains(id) ? (_pick.indexOf(id) == 0 ? const Color(0xFFE0485A) : const Color(0xFF3A7BFF)) : null),
-                  SizedBox(width: 64, child: Text(_name(id), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11))),
-                ]),
-              ),
-          ]),
-          const SizedBox(height: 12),
-          Wrap(spacing: 8, children: [
-            for (final m in const [1, 3, 5, 10]) ChoiceChip(label: Text('$m min'), selected: _mins == m, selectedColor: C.gold, onSelected: (_) => setState(() => _mins = m)),
-          ]),
-          const SizedBox(height: 18),
-          PressButton(
-            label: 'START PK',
-            onTap: _pick.length == 2 ? () => Navigator.pop(context, {'a': _pick[0], 'b': _pick[1], 'minutes': _mins}) : null,
-          ),
-        ]),
-      ),
-    );
-  }
-}
-
 // ---------------------------------------------------------------- live layer inside the room
 
 /// Floating party UI on top of the room: PK scoreboard, lucky bags, open tables,
@@ -295,7 +247,6 @@ class _PartyLayerState extends State<PartyLayer> {
   @override
   Widget build(BuildContext context) {
     final list = _games.values.toList()..sort((a, b) => (b['id'] as num).compareTo(a['id'] as num));
-    final pk = list.where((g) => g['kind'] == 'pk').firstOrNull;
     final rest = list.where((g) => g['kind'] != 'pk').take(4).toList();
     final top = MediaQuery.of(context).size.height * .36;
     return Stack(children: [
@@ -303,7 +254,6 @@ class _PartyLayerState extends State<PartyLayer> {
         right: 8,
         top: top,
         child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          if (pk != null) _PkCard(game: pk, onTidy: _runTidy),
           for (final g in rest)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -532,90 +482,6 @@ class _GrabDialogState extends State<_GrabDialog> with TickerProviderStateMixin 
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close', style: TextStyle(color: C.gold))),
         ]),
       ),
-    );
-  }
-}
-
-class _PkCard extends StatefulWidget {
-  const _PkCard({required this.game, required this.onTidy});
-  final Map<String, dynamic> game;
-  final Future<void> Function() onTidy;
-  @override
-  State<_PkCard> createState() => _PkCardState();
-}
-
-class _PkCardState extends State<_PkCard> {
-  Timer? _t;
-  Map<String, num> _scores = {};
-  @override
-  void initState() {
-    super.initState();
-    _poll();
-    _t = Timer.periodic(const Duration(seconds: 3), (_) => _poll());
-  }
-
-  @override
-  void dispose() {
-    _t?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _poll() async {
-    try {
-      final r = await App.i.rpc('pk_scores', {'p_id': widget.game['id']});
-      if (!mounted) return;
-      setState(() => _scores = Map<String, num>.from(r as Map));
-      final end = DateTime.tryParse('${widget.game['ends_at']}');
-      if (widget.game['status'] == 'playing' && end != null && DateTime.now().isAfter(end.add(const Duration(seconds: 2)))) await widget.onTidy();
-    } catch (_) {}
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = List<String>.from(widget.game['players'] as List);
-    final a = _scores[p[0]] ?? 0, b = _scores[p[1]] ?? 0;
-    final share = a + b == 0 ? .5 : a / (a + b);
-    final end = DateTime.tryParse('${widget.game['ends_at']}')?.toLocal();
-    final left = end == null ? Duration.zero : end.difference(DateTime.now());
-    final done = widget.game['status'] == 'done';
-    final winner = widget.game['winner'] as String?;
-    return Container(
-      width: 150,
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: .6),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: C.gold2),
-      ),
-      child: Column(children: [
-        Row(children: [
-          Avatar(profile: Profiles.get(p[0]), size: 30, ring: const Color(0xFFE0485A)),
-          Expanded(child: Center(child: art('vs', size: 34))),
-          Avatar(profile: Profiles.get(p[1]), size: 30, ring: const Color(0xFF3A7BFF)),
-        ]),
-        const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: SizedBox(
-            height: 12,
-            child: Row(children: [
-              Expanded(flex: (share * 1000).round().clamp(1, 999), child: Container(decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFFFF6A7A), Color(0xFFB0122B)])))),
-              Expanded(flex: ((1 - share) * 1000).round().clamp(1, 999), child: Container(decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF1A4ACF), Color(0xFF6A9BFF)])))),
-            ]),
-          ),
-        ),
-        const SizedBox(height: 4),
-        Row(children: [
-          Text(compact(a), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFFFF8A9A))),
-          const Spacer(),
-          Text(
-            done ? (winner == null ? 'Draw' : '${_name(winner)} wins!') : '${left.inMinutes}:${(left.inSeconds % 60).clamp(0, 59).toString().padLeft(2, '0')}',
-            style: const TextStyle(fontSize: 10, color: C.gold, fontWeight: FontWeight.w800),
-          ),
-          const Spacer(),
-          Text(compact(b), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF8AB0FF))),
-        ]),
-      ]),
     );
   }
 }
