@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { fmt, rpc, supabase, when } from "@/lib/supabase";
+import { amount, fmt, rpc, supabase, when } from "@/lib/supabase";
 import { useMe, useRun } from "@/components/Shell";
 import { Badge, Empty, Loading, Page, useAsync } from "@/components/ui";
 
@@ -27,10 +27,12 @@ export default function Transfers() {
     return data as unknown as T[];
   }, [kind]);
   const send = async () => {
+    const c = amount(coins, "Coins"), d = amount(dia, "Diamonds");
+    if (c === 0 && d === 0) throw new Error("Type an amount of coins or diamonds");
     const u = await rpc<{ username: string } | null>("find_user", { p_public: Number(to) });
     if (!u) throw new Error("No user with that ID");
-    if (!confirm(`Send ${fmt(Number(coins || 0))} coins and ${fmt(Number(dia || 0))} diamonds to ${u.username}?`)) return;
-    await rpc("store_transfer", { p_to_public: Number(to), p_coins: Number(coins || 0), p_diamonds: Number(dia || 0), p_note: note });
+    if (!confirm(`Send ${fmt(c)} coins and ${fmt(d)} diamonds to ${u.username}?`)) return;
+    await rpc("store_transfer", { p_to_public: Number(to), p_coins: c, p_diamonds: d, p_note: note });
     setCoins(""); setDia(""); setNote(""); reload();
   };
   const totals = (data ?? []).reduce((a, t) => ({ c: a.c + Number(t.coins), d: a.d + Number(t.diamonds) }), { c: 0, d: 0 });

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { fmt, money, rpc, supabase, when } from "@/lib/supabase";
+import { amount, fmt, money, rpc, supabase, when } from "@/lib/supabase";
 import { useMe, useRun } from "@/components/Shell";
 import { Badge, Empty, Field, Loading, Modal, Page, useAsync } from "@/components/ui";
 
@@ -91,7 +91,7 @@ function UserModal({ u, onClose }: { u: U; onClose: () => void }) {
               <input placeholder="Reason (optional, shown in the log)" value={reason} onChange={(e) => setReason(e.target.value)} style={{ marginTop: 8, width: "100%" }} />
               <div className="row end" style={{ marginTop: 8 }}>
                 {[1000000, 10000000, 100000000].map((v) => <button key={v} className="sm ghost" onClick={() => setDelta(String(v))}>{fmt(v)}</button>)}
-                <button className="gold sm" onClick={() => run(async () => { await rpc("admin_grant", { p_user: u.id, p_coins: Number(delta || 0), p_diamonds: Number(dia || 0), p_reason: reason }); onClose(); }, "Wallet updated")}>Apply</button>
+                <button className="gold sm" onClick={() => run(async () => { await rpc("admin_grant", { p_user: u.id, p_coins: amount(delta, "Coins", true), p_diamonds: amount(dia, "Diamonds", true), p_reason: reason }); onClose(); }, "Wallet updated")}>Apply</button>
               </div>
             </div>
           )}

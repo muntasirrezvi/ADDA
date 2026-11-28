@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { fmt, rpc, supabase, when } from "@/lib/supabase";
+import { amount, fmt, rpc, supabase, when } from "@/lib/supabase";
 import { useMe, useRun } from "@/components/Shell";
 import { Badge, Empty, Field, Loading, Modal, Page, Toggle, useAsync } from "@/components/ui";
 
@@ -77,7 +77,7 @@ export default function Agents() {
                 <div className="row">
                   <input type="number" placeholder="Coins (+ add / - remove)" value={amt[a.agent_id] ?? ""} onChange={(e) => setAmt({ ...amt, [a.agent_id]: e.target.value })} style={{ flex: 1 }} />
                   <input type="number" placeholder="Diamonds" value={damt[a.agent_id] ?? ""} onChange={(e) => setDamt({ ...damt, [a.agent_id]: e.target.value })} style={{ flex: 1 }} />
-                  <button className="sm gold" onClick={() => run(async () => { await rpc("admin_stock", { p_agent: a.agent_id, p_coins: Number(amt[a.agent_id] || 0), p_diamonds: Number(damt[a.agent_id] || 0), p_note: "console" }); setAmt({ ...amt, [a.agent_id]: "" }); setDamt({ ...damt, [a.agent_id]: "" }); agents.reload(); stores.reload(); }, "Store updated")}>Update store</button>
+                  <button className="sm gold" onClick={() => run(async () => { await rpc("admin_stock", { p_agent: a.agent_id, p_coins: amount(amt[a.agent_id] || "", "Coins", true), p_diamonds: amount(damt[a.agent_id] || "", "Diamonds", true), p_note: "console" }); setAmt({ ...amt, [a.agent_id]: "" }); setDamt({ ...damt, [a.agent_id]: "" }); agents.reload(); stores.reload(); }, "Store updated")}>Update store</button>
                   <button className="sm ghost" onClick={() => { const n = prompt("Name shown in the console", a.display_name ?? a.username); if (n !== null) run(async () => { await rpc("admin_set_topup_agent", { p_agent: a.agent_id, p_accepts: a.accepts_topups, p_name: n }); agents.reload(); }); }}>Rename</button>
                 </div>
               )}

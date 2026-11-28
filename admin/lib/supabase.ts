@@ -25,3 +25,17 @@ export const fmt = (n: number | string | null | undefined) => Number(n ?? 0).toL
 export const when = (d?: string | null) => (d ? new Date(d).toLocaleString() : "—");
 export const money = (n: number | string | null | undefined) =>
   "$" + Number(n ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Largest amount one send can move: 1 quadrillion. The database stores whole numbers up to ~9.2 quintillion,
+ *  so anything bigger (e.g. 99999999999999999999) used to fail with "invalid input syntax for type bigint". */
+export const MAX_AMOUNT = 1_000_000_000_000_000;
+
+/** Reads an amount typed in a box: whole numbers only, 0..MAX_AMOUNT (negative allowed when `signed`). */
+export function amount(text: string, label: string, signed = false): number {
+  const t = (text ?? "").trim().replace(/[,\s]/g, "");
+  if (t === "") return 0;
+  if (!(signed ? /^-?\d+$/ : /^\d+$/).test(t)) throw new Error(`${label}: type a whole number`);
+  const n = Number(t);
+  if (Math.abs(n) > MAX_AMOUNT) throw new Error(`${label}: too big. The most you can send at once is ${MAX_AMOUNT.toLocaleString()}`);
+  return n;
+}
