@@ -23,6 +23,7 @@ const NAV: [string, string, string][] = [
   ["/payments/", "Payments", "M3 6h18v12H3zM3 10h18"],
   ["/ledger/", "Coin ledger", "M5 4h14v16H5zM9 8h6M9 12h6M9 16h3"],
   ["/gifts/", "Gifts", "M4 10h16v10H4zM2 7h20v3H2zM12 7v13"],
+  ["/shop/", "Frames & crowns", "M3 8l4 4 5-7 5 7 4-4-2 11H5z"],
   ["/packs/", "Coin packs", "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"],
   ["/agents/", "Coin agents", "M16 11a3 3 0 1 0 0-6M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-6 9a6 6 0 0 1 12 0m4 0a6 6 0 0 0-3-5"],
   ["/reports/", "Reports", "M5 21V4h11l-1 4h5l-2 7H5"],

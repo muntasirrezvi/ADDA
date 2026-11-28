@@ -37,4 +37,5 @@ flutter:
     - assets/games/
     - assets/gifts/
     - assets/sfx/
+    - assets/store/
     - shorebird.yaml

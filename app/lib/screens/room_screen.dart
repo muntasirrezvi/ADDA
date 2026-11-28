@@ -15,6 +15,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/entry_fx.dart';
 import '../widgets/gift_fx.dart';
+import '../widgets/theme_fx.dart';
 import 'create_room.dart';
 import 'games.dart';
 import 'gift_combo.dart';
@@ -38,6 +39,10 @@ const themeLook = <String, List<Color>>{
   'galaxy': [Color(0xFF3A1E7A), Color(0xFF140A33), Color(0xFF05030F)],
   'sakura': [Color(0xFF7A2E4F), Color(0xFF3A1226), Color(0xFF14060D)],
   'gold': [Color(0xFF8A6A2B), Color(0xFF3A2A12), Color(0xFF120D06)],
+  'love': [Color(0xFF8A1A3E), Color(0xFF3A0A1E), Color(0xFF14040A)],
+  'aurora': [Color(0xFF0A3A4A), Color(0xFF071C2E), Color(0xFF030A14)],
+  'neon': [Color(0xFF2A0A4A), Color(0xFF12052A), Color(0xFF05020F)],
+  'diamond': [Color(0xFF2A4A6A), Color(0xFF12223A), Color(0xFF060C16)],
 };
 
 class RoomBackground extends StatelessWidget {
@@ -49,8 +54,9 @@ class RoomBackground extends StatelessWidget {
     final g = Container(
       decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: themeLook[themeId] ?? themeLook['majlis']!)),
     );
-    if (image == null || image!.isEmpty) return g;
-    return CachedNetworkImage(imageUrl: image!, fit: BoxFit.cover, placeholder: (_, __) => g, errorWidget: (_, __, ___) => g);
+    final base = (image == null || image!.isEmpty) ? g : CachedNetworkImage(imageUrl: image!, fit: BoxFit.cover, placeholder: (_, __) => g, errorWidget: (_, __, ___) => g);
+    if (!animatedThemes.contains(themeId)) return base;
+    return Stack(fit: StackFit.expand, children: [base, ThemeFx(themeId: themeId)]);
   }
 }
 

@@ -29,14 +29,58 @@ Future<bool> attempt(BuildContext context, Future<void> Function() fn, {String? 
 }
 
 /// User avatar: uploaded photo, otherwise a preset illustrated avatar, otherwise initials.
+/// The store frame / crown someone is wearing right now (null when none or expired).
+String? activeDecor(Map<String, dynamic>? p, String kind) {
+  final id = p?['${kind}_id'] as String?;
+  if (id == null) return null;
+  final until = DateTime.tryParse('${p?['${kind}_until'] ?? ''}');
+  if (until == null || until.isBefore(DateTime.now())) return null;
+  return id;
+}
+
 class Avatar extends StatelessWidget {
-  const Avatar({super.key, this.profile, this.size = 44, this.ring});
+  const Avatar({super.key, this.profile, this.size = 44, this.ring, this.decor = true});
   final Map<String, dynamic>? profile;
   final double size;
   final Color? ring;
+  /// show the frame and crown the person bought in the store (only drawn on avatars 30 px and bigger)
+  final bool decor;
 
   @override
   Widget build(BuildContext context) {
+    final base = _base();
+    if (!decor || size < 30) return base;
+    final frame = activeDecor(profile, 'frame');
+    final crown = activeDecor(profile, 'crown');
+    if (frame == null && crown == null) return base;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(clipBehavior: Clip.none, children: [
+        Positioned.fill(child: base),
+        if (frame != null)
+          Positioned(
+            left: -size * .3,
+            top: -size * .3,
+            width: size * 1.6,
+            height: size * 1.6,
+            child: IgnorePointer(child: Image.asset('assets/store/$frame.webp', fit: BoxFit.contain, filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+          ),
+        if (crown != null)
+          Positioned(
+            left: size * .2,
+            top: -size * (frame != null ? .58 : .42),
+            width: size * .6,
+            height: size * .6,
+            child: IgnorePointer(
+              child: Transform.rotate(angle: -.2, child: Image.asset('assets/store/$crown.webp', fit: BoxFit.contain, filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  Widget _base() {
     final p = profile;
     final url = p?['avatar_url'] as String?;
     final preset = (p?['avatar_preset'] as num?)?.toInt() ?? 0;

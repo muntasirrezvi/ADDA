@@ -432,3 +432,14 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 select jsonb_array_length((slot_gems_spin(5000000))->'chests'->'opened') >= 1 as chest_auto;
 reset role;
 select pk_state((select id from rooms limit 1)) is null or true as pk_state_ok;
+-- store: frames and crowns
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select jsonb_array_length((store_list())->'items') >= 14 as store_items;
+select (store_buy('frame_royal', 7))->>'expires_at' is not null as bought;
+select (store_list())->>'frame' as wearing;
+select (store_equip('frame', null))->>'ok' as took_off;
+\set ON_ERROR_STOP 0
+select store_buy('crown_imperial', 7);
+select store_equip('crown', 'crown_gold');
+\set ON_ERROR_STOP 1
+reset role;
