@@ -9,6 +9,7 @@ import '../widgets/common.dart';
 import 'games_kit.dart' show art, Floaty;
 import 'profile_screen.dart';
 import 'room_treasure.dart';
+import 'salary.dart';
 import 'room_screen.dart' show openRoom;
 import 'wallet_screen.dart';
 
@@ -1053,6 +1054,7 @@ class _ReferralScreenState extends State<ReferralScreen> {
                   _stat(_tk(d['pending'] as num), 'To be paid'),
                   _stat(_tk(d['paid'] as num), 'Paid to you'),
                 ]),
+                const WeeklySalaryCard(),
                 if (d['referred_by'] != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),

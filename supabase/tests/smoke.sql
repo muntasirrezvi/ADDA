@@ -417,3 +417,13 @@ select _sicbo_mult('big', '456') as big15, _sicbo_mult('total_15', '456') as t15
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 select id, owner_id, name, topic, language, announcement, cover_url, cover_template, theme, seats, locked, status, listeners, score_today, mic_mode from rooms limit 1;
 reset role;
+-- weekly referral salary
+select _salary_week('2026-11-29 03:00+06') = '2026-11-28 00:00+06'::timestamptz as week_sat;
+insert into referral_earnings(referrer_id, buyer_id, coins, paid_bdt, bdt, created_at)
+select r.id, b.id, 25000000, 1200, 120, _salary_week(now()) - interval '2 days'
+  from profiles r, profiles b where r.username = 'rezvi' and b.id <> r.id limit 2;
+select pg_temp.as_user((select id::text from profiles where username = 'rezvi'));
+select (my_salary())->'current'->>'week_start' is not null as salary_now, jsonb_array_length((my_salary())->'history') >= 1 as salary_hist;
+select jsonb_array_length((admin_salary_sheet(now() - interval '7 days'))->'rows') >= 1 as sheet_rows;
+select (admin_salary_pay((select id from salary_sheets order by id desc limit 1), 'bkash test'))->>'status' as paid;
+reset role;
