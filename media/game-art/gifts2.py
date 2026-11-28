@@ -609,17 +609,47 @@ def supercar(k, paint):
             wheel(k, (x, s * 0.92, 0.38))
 
 
+MODELS = os.path.join(os.path.dirname(__file__), 'models')
+KHRONOS = 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/'
+
+
+def load_glb(name):
+    """CC0 / CC-BY sample models from the Khronos glTF sample set (credited in the app)."""
+    p = os.path.join(MODELS, name + '.glb')
+    if not os.path.exists(p):
+        import urllib.request
+        os.makedirs(MODELS, exist_ok=True)
+        urllib.request.urlretrieve(KHRONOS + name + '/glTF-Binary/' + name + '.glb', p)
+    bpy.ops.import_scene.gltf(filepath=p)
+
+
+def concept_car(paint):
+    load_glb('CarConcept')
+    k = M()
+    for o in list(bpy.context.scene.objects):
+        if o.type != 'MESH':
+            continue
+        for slot in o.material_slots:
+            m = slot.material
+            if not m:
+                continue
+            if m.name.startswith('Paint'):
+                slot.material = paint
+            elif m.name.startswith('License'):
+                slot.material = k.black_lacquer
+            elif m.name.startswith('Rim'):
+                slot.material = k.gold
+
+
 @gift(view=(-35, 12))
 def car():
     k = M()
-    supercar(k, k.paint((0.62, 0.0, 0.02), 'red_paint'))
+    concept_car(k.paint((0.55, 0.0, 0.02), 'red_paint'))
 
 
 @gift(view=(-35, 12))
 def vip_car():
-    k = M()
-    supercar(k, pbr('gold_paint', (0.95, 0.68, 0.25), rough=0.2, metal=1.0, coat=1.0, coat_rough=0.02))
-    text('VIP', 0.3, 0.02, 0.006, k.black_lacquer, (2.36, 0, 0.32), (math.pi / 2, 0, math.pi / 2))
+    concept_car(pbr('gold_paint', (0.95, 0.66, 0.22), rough=0.18, metal=1.0, coat=1.0, coat_rough=0.02))
 
 
 @gift(view=(-30, 14))
@@ -1029,24 +1059,16 @@ def friend_trophy():
     star.rotation_euler = (math.pi / 2, 0, 0)
 
 
-@gift(view=(-20, 12))
+@gift(view=(-24, 10))
 def friend_boombox():
     k = M()
-    cube((2.6, 0.7, 1.3), (0, 0, 0.65), k.black_lacquer, 0.12)
-    for x in (-0.78, 0.78):
-        spk = revolve([(0, 0), (0.48, 0), (0.48, 0.04), (0.42, 0.06), (0.3, 0.02), (0.12, -0.08), (0, -0.06)], k.chrome, 64)
-        spk.rotation_euler = (math.pi / 2, 0, 0)
-        spk.location = (x, -0.37, 0.65)
-        cone_ = revolve([(0.05, 0), (0.4, 0.0), (0.4, 0.02), (0.1, 0.12), (0.0, 0.12)], pbr('cone', (0.05, 0.05, 0.05), rough=0.6), 64)
-        cone_.rotation_euler = (-math.pi / 2, 0, 0)
-        cone_.location = (x, -0.36, 0.65)
-        torus(0.47, 0.03, (x, -0.37, 0.65), k.gold, rot=(math.pi / 2, 0, 0))
-    cube((0.7, 0.05, 0.35), (0, -0.36, 0.95), pbr('lcd', (0.1, 0.8, 1.0), emit=(0.15, 0.7, 1.0), emit_str=3), 0.02)
-    for i in range(5):
-        cyl(0.05, 0.08, (-0.25 + i * 0.12, -0.36, 0.55), 16, k.gold, (math.pi / 2, 0, 0))
-    curve_tube([Vector((-1.0, 0, 1.3)), Vector((-0.9, 0, 1.75)), Vector((0.9, 0, 1.75)), Vector((1.0, 0, 1.3))], 0.06, k.chrome)
-    for i in range(4):
-        note = text('♪', 0.4, 0.04, 0.01, k.gold, (-1.2 + i * 0.8, -0.2, 2.0 + 0.2 * (i % 2)), (math.pi / 2, 0, 0.2 * (i - 1.5)))
+    load_glb('BoomBox')
+    for o in bpy.context.scene.objects:
+        if o.type == 'MESH':
+            o.scale = (40, 40, 40)
+    bpy.context.view_layer.update()
+    for i in range(3):
+        n = text('♪', 0.25, 0.03, 0.008, k.gold, (-0.5 + i * 0.5, -0.3, 0.75 + 0.15 * (i % 2)), (math.pi / 2, 0, 0.2 * (i - 1)))
 
 
 # ================================================================== LUCKY

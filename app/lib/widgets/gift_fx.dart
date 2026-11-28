@@ -28,8 +28,14 @@ const giftLook = <String, (IconData, List<Color>)>{
 };
 
 /// Gifts with bundled 3D art (assets/gifts/<id>.webp) and full-screen animations (anim_<id>.webp).
-const _bundledGifts = {'rose', 'coffee', 'kiss', 'perfume', 'teddy', 'snowflake', 'moon', 'firework', 'ring', 'crown', 'car', 'falcon', 'yacht', 'jet', 'palace', 'dragon', 'phoenix'};
-const _animatedGifts = {'ring', 'crown', 'car', 'falcon', 'yacht', 'jet', 'palace', 'dragon', 'phoenix'};
+const _bundledGifts = {
+  'rose', 'coffee', 'kiss', 'perfume', 'teddy', 'snowflake', 'moon', 'firework', 'ring', 'crown', 'car', 'falcon', 'yacht', 'jet', 'palace', 'dragon', 'phoenix',
+  'lipstick', 'chocolate', 'cake', 'champagne', 'handbag', 'watch', 'briefcase', 'gold_bars', 'diamond', 'ferris', 'treasure', 'throne', 'helicopter',
+  'castle', 'cruise', 'galaxy_rocket', 'lucky_coin', 'lucky_clover', 'lucky_box', 'lucky_star', 'friend_cheers', 'friend_band', 'friend_trophy',
+  'friend_boombox', 'cp_letter', 'cp_lock', 'cp_rings', 'cp_swans', 'cp_cake', 'cp_castle', 'vip_crown', 'vip_car', 'vip_sceptre', 'vip_palace',
+};
+// the photo-real icons replaced the old cartoon models, so the big show uses the 3D turn of the icon for every gift
+const _animatedGifts = <String>{};
 
 class GiftIcon extends StatelessWidget {
   const GiftIcon({super.key, required this.gift, this.size = 44});

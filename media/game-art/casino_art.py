@@ -176,14 +176,15 @@ def fish_body(body_col, belly_col=None, length=2.0, height=0.9, width=0.45, tail
     if belly_col:
         bl = sphere(1.0, (0.05, -0.02, -height * 0.12), 48, 24, pbr('belly', belly_col, rough=0.3, coat=0.6, sss=0.3))
         bl.scale = (length / 2 * 0.85, width / 2 * 1.02, height / 2 * 0.65)
-    tc = pbr('tail', tail_col or body_col, rough=0.3, coat=0.5, sss=0.4, trans=0.0)
+    tcol = tail_col or tuple(c * 0.75 for c in body_col)
+    tc = pbr('tail', tcol, rough=0.3, coat=0.6)
     tail = extrude_shape([(0, 0), (0.7, 0.55), (0.55, 0), (0.7, -0.55)], 0.06, tc, 0.02, 'tail')
     tail.rotation_euler = (0, 0, 0)
     tail.location = (-length / 2 - 0.0, 0, 0)
-    tail.scale = (-height * 1.1, 1, height * 1.1)
+    tail.scale = (-height * 0.75, 1, height * 0.75)
     top = extrude_shape([(-0.4, 0), (0.3, 0), (-0.1, 0.45)], 0.05, tc, 0.02, 'dorsal')
     top.location = (0, 0, height / 2 * 0.9)
-    top.scale = (length * 0.6, 1, height * 0.8)
+    top.scale = (length * 0.5, 1, height * 0.55)
     for s in (-1, 1):
         e = sphere(0.11 * height, (length / 2 * 0.62, s * width / 2 * 0.75, height * 0.12), 24, 12, pbr('eyew', (1, 1, 1), rough=0.1, coat=1))
         sphere(0.07 * height, (length / 2 * 0.66, s * width / 2 * 0.86, height * 0.12), 16, 8, k.black_lacquer)
@@ -204,17 +205,17 @@ def fish_body(body_col, belly_col=None, length=2.0, height=0.9, width=0.45, tail
 
 
 @art(view=(0, 5))
-def fish_clown(): fish_body((1.0, 0.4, 0.05), (1.0, 0.55, 0.15), 1.6, 0.9, 0.45, stripes=(0.97, 0.97, 0.95))
+def fish_clown(): fish_body((1.0, 0.1, 0.0), None, 1.6, 0.9, 0.45, stripes=(0.97, 0.97, 0.95), tail_col=(0.9, 0.05, 0.0))
 @art(view=(0, 5))
-def fish_angel(): fish_body((0.2, 0.55, 1.0), (0.95, 0.85, 0.2), 1.4, 1.5, 0.3, tail_col=(1.0, 0.85, 0.15))
+def fish_angel(): fish_body((0.01, 0.12, 0.85), (1.0, 0.6, 0.0), 1.4, 1.5, 0.3, tail_col=(1.0, 0.55, 0.0))
 @art(view=(0, 5))
-def fish_lion(): fish_body((0.85, 0.2, 0.15), (0.98, 0.9, 0.85), 1.8, 1.0, 0.5, stripes=(0.98, 0.95, 0.9), tail_col=(0.9, 0.4, 0.3))
+def fish_lion(): fish_body((0.55, 0.01, 0.02), (0.9, 0.5, 0.3), 1.8, 1.0, 0.5, stripes=(0.98, 0.95, 0.9), tail_col=(0.7, 0.05, 0.05))
 
 
 @art(view=(0, 5))
 def fish_puffer():
     k = M()
-    fish_body((0.9, 0.75, 0.3), (0.98, 0.95, 0.85), 1.5, 1.4, 1.3, spots=True)
+    fish_body((0.75, 0.45, 0.02), (0.95, 0.85, 0.6), 1.5, 1.4, 1.3, spots=True)
     rnd = random.Random(2)
     sp = pbr('spike', (0.9, 0.8, 0.5), rough=0.4)
     for i in range(40):
@@ -254,18 +255,22 @@ def fish_octopus():
             bp.radius = 1.0 - j * 0.28
 
 
-@art(view=(-20, 40))
+@art(view=(0, 62))
 def fish_ray():
     k = M()
-    sk = pbr('ray', (0.25, 0.35, 0.55), rough=0.35, coat=0.6, sss=0.2)
-    body = extrude_shape([(0, 1.0), (1.6, 0.1), (0.9, -0.3), (0, -0.6), (-0.9, -0.3), (-1.6, 0.1)], 0.25, sk, 0.12, 'ray')
-    body.rotation_euler = (math.pi / 2, 0, 0)
-    curve_tube([Vector((0, -0.6, 0)), Vector((0, -1.4, 0.1)), Vector((0.1, -2.3, -0.1))], 0.05, sk)
-    for s in (-1, 1):
-        sphere(0.07, (s * 0.25, 0.55, 0.14), 16, 8, k.black_lacquer)
+    sk = pbr('ray', (0.18, 0.3, 0.6), rough=0.3, coat=0.8)
+    body = sphere(1.0, (0, 0, 0), 64, 32, sk)
+    body.scale = (1.0, 1.6, 0.16)
+    for v in body.data.vertices:
+        # pointed wing tips
+        v.co.y *= 1 + 0.35 * max(0, 1 - abs(v.co.x) * 1.6)
+    belly = pbr('rayb', (0.9, 0.93, 0.98), rough=0.4)
+    curve_tube([Vector((-0.95, 0, 0)), Vector((-1.8, 0.1, 0.05)), Vector((-2.6, -0.15, 0.0))], 0.05, sk)
+    for s_ in (-1, 1):
+        sphere(0.08, (0.55, s_ * 0.22, 0.14), 16, 8, k.black_lacquer)
     rnd = random.Random(1)
-    for i in range(18):
-        sphere(0.05, (rnd.uniform(-1, 1), rnd.uniform(-0.3, 0.6), 0.13), 12, 6, pbr('rs', (0.6, 0.8, 1.0), emit=(0.4, 0.8, 1.0), emit_str=2))
+    for i in range(16):
+        sphere(0.05, (rnd.uniform(-0.6, 0.5), rnd.uniform(-1.2, 1.2), 0.15), 12, 6, pbr('rs%d' % i, (0.6, 0.85, 1.0), emit=(0.4, 0.8, 1.0), emit_str=2))
 
 
 def _shark(col, belly, metal=0.0, glow=None):
@@ -316,9 +321,9 @@ def fish_dragon():
     sk = pbr('sea_dragon', (0.7, 0.05, 0.08), rough=0.2, coat=1.0, metal=0.3)
     micro_bump(sk, 60, 0.15, 'voronoi')
     pts = [Vector((2.2 * math.cos(t) * (1 - 0.2 * t), 0.6 * math.sin(2 * t), 0.5 * math.sin(t * 1.5))) for t in [i * 0.22 for i in range(16)]]
-    body = curve_tube(pts, 0.32, sk, 64)
+    body = curve_tube(pts, 0.5, sk, 64)
     for j, bp in enumerate(body.data.splines[0].bezier_points):
-        bp.radius = 1.0 - j * 0.05
+        bp.radius = 1.0 - j * 0.055
     head = pts[0]
     h = sphere(0.45, head + Vector((0.25, 0, 0.1)), 48, 24, sk); h.scale = (1.4, 0.8, 0.75)
     for s in (-1, 1):
