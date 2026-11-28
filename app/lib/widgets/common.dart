@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -254,4 +256,43 @@ class HostTag extends StatelessWidget {
           Text('HOST', style: TextStyle(fontSize: small ? 8.5 : 10, fontWeight: FontWeight.w900, letterSpacing: .6, color: const Color(0xFF3A2406))),
         ]),
       );
+}
+
+/// Active VIP premium (bought coins in the last few days).
+bool isPremium(Map<String, dynamic>? p) {
+  final u = DateTime.tryParse('${p?['vip_until'] ?? ''}');
+  return u != null && u.isAfter(DateTime.now());
+}
+
+int vipLevelOf(Map<String, dynamic>? p) => isPremium(p) ? math.max(1, (p?['vip_level'] as num?)?.toInt() ?? 1) : 0;
+
+/// Gold "VIP n" badge, shown only while premium is active.
+class VipBadge extends StatelessWidget {
+  const VipBadge(this.profile, {super.key, this.big = false});
+  final Map<String, dynamic>? profile;
+  final bool big;
+  @override
+  Widget build(BuildContext context) {
+    final lv = vipLevelOf(profile);
+    if (lv == 0) return const SizedBox.shrink();
+    final colors = lv >= 7
+        ? const [Color(0xFFFF4E6A), Color(0xFF8A1030)]
+        : lv >= 4
+            ? const [Color(0xFFB36BFF), Color(0xFF4A1B8C)]
+            : const [Color(0xFFFFE3A0), Color(0xFFC08A2E)];
+    final dark = lv < 4;
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: big ? 9 : 6, vertical: big ? 3 : 1.5),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withValues(alpha: .55), width: .8),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.workspace_premium, size: big ? 14 : 11, color: dark ? const Color(0xFF3A2306) : Colors.white),
+        const SizedBox(width: 2),
+        Text('VIP $lv', style: TextStyle(fontSize: big ? 12 : 9.5, fontWeight: FontWeight.w900, color: dark ? const Color(0xFF3A2306) : Colors.white, height: 1.1)),
+      ]),
+    );
+  }
 }

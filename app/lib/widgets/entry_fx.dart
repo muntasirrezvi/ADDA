@@ -39,7 +39,9 @@ class _EntryShowState extends State<EntryShow> with SingleTickerProviderStateMix
   Widget build(BuildContext context) {
     final p = Profiles.get(widget.row['user_id'] as String?);
     final lv = (p?['wealth_level'] as num?)?.toInt() ?? 1;
-    final tier = lv >= 30 ? 3 : (lv >= 15 ? 2 : (lv >= 5 ? 1 : 0));
+    final vip = vipLevelOf(p);
+    // VIP premium members always get the golden entrance
+    final tier = vip > 0 ? 3 : (lv >= 30 ? 3 : (lv >= 15 ? 2 : (lv >= 5 ? 1 : 0)));
     const frames = [
       [Color(0xFF1E8C6E), Color(0xFF0B3D33), Color(0xFF7CF5B5)],
       [Color(0xFF4A2BC2), Color(0xFF1A0E52), Color(0xFFB9A6FF)],
@@ -66,7 +68,7 @@ class _EntryShowState extends State<EntryShow> with SingleTickerProviderStateMix
                 width: w - 20,
                 child: _banner(p, lv, f, shine),
               ),
-              if (tier >= 1) Positioned.fill(top: 80, child: _levelShow(lv, f, t)),
+              if (tier >= 1) Positioned.fill(top: 80, child: _levelShow(lv, f, t, vip: vip)),
             ]);
           },
         );
@@ -105,6 +107,7 @@ class _EntryShowState extends State<EntryShow> with SingleTickerProviderStateMix
           ),
           const SizedBox(width: 8),
           LevelBadge(lv),
+          if (isPremium(p)) ...[const SizedBox(width: 4), VipBadge(p)],
           const SizedBox(width: 6),
           Flexible(
             child: Text.rich(
@@ -124,7 +127,7 @@ class _EntryShowState extends State<EntryShow> with SingleTickerProviderStateMix
   }
 
   /// Big metallic "Lv.N" with light sweep and sparks.
-  Widget _levelShow(int lv, List<Color> f, double t) {
+  Widget _levelShow(int lv, List<Color> f, double t, {int vip = 0}) {
     final appear = Curves.elasticOut.transform(((t - .05) / .35).clamp(0.0, 1.0));
     final fade = 1 - ((t - .75) / .25).clamp(0.0, 1.0);
     final sweep = ((t - .2) / .5).clamp(0.0, 1.0);
@@ -148,7 +151,7 @@ class _EntryShowState extends State<EntryShow> with SingleTickerProviderStateMix
                 ),
               ),
               CustomPaint(size: const Size(260, 120), painter: _SparkPainter(_sparks, t, f[2])),
-              MetalText('Lv.$lv', size: 64, sweep: sweep, tint: f[2]),
+              MetalText(vip > 0 ? 'VIP $vip' : 'Lv.$lv', size: 64, sweep: sweep, tint: f[2]),
             ]),
           ),
         ),

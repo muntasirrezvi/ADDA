@@ -9,6 +9,7 @@ import '../services/tour.dart' show tourEnabled;
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/home_fx.dart';
+import 'social_vip.dart';
 import 'games_kit.dart';
 import 'inbox_screen.dart';
 import 'leaderboard_screen.dart';
@@ -117,6 +118,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final top = <Widget>[];
     for (final s in layout) {
       if (s == 'banners' && banners.isNotEmpty) top.add(SliverToBoxAdapter(child: _Banners(banners: banners, onTap: _banner)));
+      if (s == 'banners') top.add(const SliverToBoxAdapter(child: LiveBagsStrip()));
       if (s == 'banners') top.add(SliverToBoxAdapter(child: LeaderboardStrip(key: ValueKey(_refreshes))));
       if (s == 'events' && events.isNotEmpty) top.add(SliverToBoxAdapter(child: _Events(events: events, onChanged: _load)));
     }

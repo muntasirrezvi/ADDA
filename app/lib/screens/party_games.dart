@@ -1656,3 +1656,16 @@ class _LudoViewState extends State<_LudoView> with TickerProviderStateMixin {
     ]);
   }
 }
+
+/// Opens the lucky-bag grab dialog for a bag by id (used when arriving from a Lucky Bag event).
+Future<void> grabBagById(BuildContext context, int gameId) async {
+  try {
+    final g = await db.from('room_games').select().eq('id', gameId).maybeSingle();
+    if (g == null || !context.mounted) return;
+    await Profiles.load([g['host_id'] as String?]);
+    if (!context.mounted) return;
+    await showDialog<void>(context: context, builder: (_) => _GrabDialog(game: Map<String, dynamic>.from(g)));
+  } catch (e) {
+    if (context.mounted) toast(context, errText(e), bad: true);
+  }
+}

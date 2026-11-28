@@ -353,3 +353,34 @@ select mic_answer(1, true); -- not an admin
 reset role;
 select seat, user_id from room_seats where room_id = 200 and user_id is not null order by seat;
 select (select title from notifications where data->>'type' = 'mic_invite' limit 1) as invite_note;
+-- VIP from purchases, room ranking & boxes, relationships, lucky gifts, visitors, event bags
+reset role;
+select _wallet_add('00000000-0000-0000-0000-00000000000c', 20000000, 0, 'topup', 'smoke', '{}') is not null as cara_bought;
+select vip_level, vip_coins, vip_until > now() + interval '7 days' as premium_7d from profiles where id = '00000000-0000-0000-0000-00000000000c';
+select _wallet_add('00000000-0000-0000-0000-00000000000c', -3000000, 0, 'game_bet', 'greedy', '{"room": 200}') is not null as cara_played;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select (room_top(200))->>'total' as room_total, jsonb_array_length((room_top(200))->'list') as ranked;
+select (b->>'open')::boolean as box_open from jsonb_array_elements((room_boxes(200))->'boxes') b limit 2;
+select (room_box_claim(200, 1))->>'amount' is not null as box1_claimed;
+\set ON_ERROR_STOP 0
+select room_box_claim(200, 1); -- twice
+select room_box_claim(200, 2); -- needs 5M
+\set ON_ERROR_STOP 1
+select rel_request('00000000-0000-0000-0000-00000000000d', 'cp') > 0 as cp_requested;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+select jsonb_array_length((rel_list())->'incoming') as d_incoming;
+select rel_answer((select id from relationships order by id desc limit 1), true);
+select record_visit('00000000-0000-0000-0000-00000000000c');
+select (my_visitors())->>'premium' as d_premium, (my_visitors())->>'total' as d_visits;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select (rel_list())->'cp'->>'username' as cara_cp;
+select (send_gift(200, array['00000000-0000-0000-0000-00000000000d']::uuid[], 'cp_letter', 1))->>'total' as cp_gift_ok;
+\set ON_ERROR_STOP 0
+select send_gift(200, array['00000000-0000-0000-0000-00000000000b']::uuid[], 'cp_letter', 1); -- Bob is not her CP
+\set ON_ERROR_STOP 1
+select (send_gift(200, array['00000000-0000-0000-0000-00000000000d']::uuid[], 'vip_crown', 1))->>'total' as vip_gift_ok;
+select (send_gift(200, array['00000000-0000-0000-0000-00000000000d']::uuid[], 'lucky_coin', 99)) ? 'lucky_mult' as lucky_ok;
+select (my_visitors())->>'premium' as cara_premium, (my_visitors())->'list'->0->>'username' is not null as sees_who;
+select (event_bag_create(200, 200000, 10, 30, 'Welcome party'))->>'id' is not null as event_made;
+select jsonb_array_length(live_bags()) as live_bags;
+reset role;

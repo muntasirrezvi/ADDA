@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -21,6 +23,7 @@ import 'wallet_screen.dart';
 import 'wallet_tools.dart';
 import 'history_screen.dart';
 import 'legal_screen.dart';
+import 'social_vip.dart';
 
 /// Your own profile tab.
 class MeScreen extends StatelessWidget {
@@ -66,6 +69,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _followers = a.count;
       _following = b.count;
       if (!_mine) {
+        unawaited(App.i.rpc('record_visit', {'p_user': id}).then((_) {}, onError: (_) {}));
         _iFollow = await db.from('user_follows').select('follower_id').eq('follower_id', myId!).eq('followee_id', id).maybeSingle() != null;
         _blocked = await db.from('blocks').select('blocked_id').eq('blocker_id', myId!).eq('blocked_id', id).maybeSingle() != null;
       }
@@ -189,7 +193,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         const SizedBox(height: 4),
                         Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                           LevelBadge((p['wealth_level'] as num?)?.toInt() ?? 1),
-                          if (p['vip_tier'] != null) _tag('${p['vip_tier']}'.toUpperCase(), C.gold),
+                          if (isPremium(p)) VipBadge(p, big: true),
                           if (p['role'] == 'host') _tag('HOST', C.ruby),
                           if (p['role'] == 'agent') _tag('COIN AGENT', C.emerald),
                           Text('ID ${p['public_id']}${p['country'] != null ? ' · ${p['country']}' : ''}', style: const TextStyle(color: C.mute, fontSize: 12)),
@@ -238,6 +242,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ])
                 else
                   const Text('You blocked this person.', style: TextStyle(color: C.ruby)),
+                RelationsCard(key: ValueKey('rel${widget.userId}'), userId: widget.userId),
                 if (_mine) ...[
                   const SizedBox(height: 14),
                   _MyMenu(onChanged: _load),
@@ -355,6 +360,11 @@ class _MyMenu extends StatelessWidget {
           ]),
         ),
       ),
+      group('VIP premium', [
+        tile(Icons.workspace_premium, C.gold, isPremium(me) ? 'VIP ${vipLevelOf(me)} premium' : 'Get VIP premium',
+            isPremium(me) ? 'Active — see visitors, VIP gifts and badge' : 'Buy coins to unlock — 3 to 30 days per purchase', () => go(const PremiumScreen())),
+        tile(Icons.visibility, const Color(0xFF7FB0FF), 'Profile visitors', 'See who checked out your profile (VIP)', () => go(const VisitorsScreen())),
+      ]),
       group('Rewards & fun', [
         tile(Icons.card_giftcard, C.gold, 'Daily reward', 'Collect free coins every day — more each day for 7 days', () => showDailyRewards(context)),
         tile(Icons.emoji_events, const Color(0xFFFFB347), 'Leaderboard', 'Top gifters and most-loved people', () => go(const LeaderboardScreen())),

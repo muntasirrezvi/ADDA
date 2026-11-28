@@ -33,6 +33,8 @@ const _kinds = <String, _Kind>{
   'game_bet': _Kind('Game bet', Icons.sports_esports, Color(0xFF8A7BFF)),
   'game_win': _Kind('Game win', Icons.emoji_events, Color(0xFFFFD54F)),
   'game_chest': _Kind('Game chest', Icons.inventory_2, Color(0xFFFFB347)),
+  'room_box': _Kind('Room treasure box', Icons.inventory_2, Color(0xFFFFB347)),
+  'lucky_gift_win': _Kind('Lucky gift win', Icons.casino, Color(0xFF6BE675)),
   'transfer_in': _Kind('Received', Icons.call_received, Color(0xFF3DDC84)),
   'transfer_out': _Kind('Sent', Icons.call_made, Color(0xFF7FB0FF)),
   'store_transfer': _Kind('Store transfer', Icons.storefront, Color(0xFF3DDC84)),

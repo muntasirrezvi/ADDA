@@ -60,6 +60,17 @@ class App {
     } catch (_) {/* keep defaults */}
   }
 
+  /// Fresh copy of my profile (VIP status changes after a purchase).
+  Future<void> reloadMe() async {
+    final id = myId;
+    if (id == null) return;
+    try {
+      final p = await db.from('profiles').select().eq('id', id).single();
+      me.value = p;
+      Profiles.put(p);
+    } catch (_) {}
+  }
+
   Future<void> loadMe() async {
     final id = myId;
     if (id == null) return;
@@ -177,7 +188,7 @@ class App {
 /// Small cache of public profiles so rooms and chats can show names and avatars.
 class Profiles {
   static final Map<String, Map<String, dynamic>> _c = {};
-  static const cols = 'id, public_id, username, avatar_url, avatar_preset, wealth_level, charm_xp, vip_tier, verified, bio, cover_url, country, role';
+  static const cols = 'id, public_id, username, avatar_url, avatar_preset, wealth_level, charm_xp, vip_tier, vip_level, vip_until, verified, bio, cover_url, country, role';
 
   static Map<String, dynamic>? get(String? id) => id == null ? null : _c[id];
   static void put(Map<String, dynamic> p) => _c[p['id'] as String] = p;

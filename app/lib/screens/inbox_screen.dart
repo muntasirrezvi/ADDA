@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'profile_screen.dart';
 import 'room_screen.dart';
+import 'social_vip.dart';
 import 'wallet_screen.dart';
 
 class InboxScreen extends StatefulWidget {
@@ -346,6 +347,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         'call' => Icons.call,
         'donation' => Icons.volunteer_activism,
         'promo' => Icons.campaign,
+        'relationship' => Icons.favorite,
+        'vip' => Icons.workspace_premium,
+        'mic_invite' => Icons.mic,
         _ => Icons.notifications,
       };
 
@@ -353,6 +357,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final d = Map<String, dynamic>.from(n['data'] as Map? ?? {});
     if (d['room'] != null) {
       openRoom(context, (d['room'] as num).toInt());
+    } else if (d['type'] == 'relationship') {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => ProfileScreen(userId: myId!)));
+    } else if (d['type'] == 'vip') {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const PremiumScreen()));
     } else if (d['type'] == 'topup') {
       Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()));
     }
