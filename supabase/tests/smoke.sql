@@ -413,3 +413,7 @@ select jsonb_array_length((slot_ace_spin(10000))->'steps') >= 1 as ace_steps;
 select (fish_shoot(10000, 'shark'))->>'caught' is not null as fish;
 reset role;
 select _sicbo_mult('big', '456') as big15, _sicbo_mult('total_15', '456') as t15, _sicbo_mult('single_4', '446') as s4, _sicbo_mult('big', '666') as big_triple;
+-- every column the app selects from rooms must be readable
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select id, owner_id, name, topic, language, announcement, cover_url, cover_template, theme, seats, locked, status, listeners, score_today, mic_mode from rooms limit 1;
+reset role;
