@@ -242,6 +242,7 @@ class _SicBoGameState extends State<SicBoGame> with LiveRound<SicBoGame> {
     final won = _winKeys.contains(k) && revealed;
     return GestureDetector(
       onTap: () => _place(k),
+      onLongPress: () => withdrawBets(k),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         height: h,

@@ -1,11 +1,11 @@
 "use client";
 import { useState } from "react";
 import { rpc } from "@/lib/supabase";
-import { useRun } from "@/components/Shell";
+import { useRun, useToast } from "@/components/Shell";
 import { Empty, Loading, Page, useAsync } from "@/components/ui";
 
 type Row = {
-  id: number; user_id: string; username: string; public_id: number; role: string; phone: string | null;
+  id: number; user_id: string; username: string; public_id: number; role: string; verified: boolean; phone: string | null;
   payers: number; new_refs: number; sales: number; commission: number; level: number; bonus: number; total: number;
   status: "pending" | "paid"; paid_at: string | null; note: string | null;
 };
@@ -17,6 +17,7 @@ const prevWeek = () => new Date(Date.now() - 7 * 864e5).toISOString();
 
 export default function Salary() {
   const run = useRun();
+  const toast = useToast();
   const [week, setWeek] = useState<string>(prevWeek());
   const sheet = useAsync(() => rpc<Sheet>("admin_salary_sheet", { p_week: week }), [week]);
   const s = sheet.data;
@@ -27,7 +28,8 @@ export default function Salary() {
   const pay = async (r: Row) => {
     const note = prompt(`Mark ${tk(r.total)} as paid to ${r.username}? Add a note (e.g. bKash TrxID):`, "");
     if (note === null) return;
-    await rpc("admin_salary_pay", { p_id: r.id, p_note: note });
+    const res = await rpc<{ pending_approval?: boolean }>("admin_salary_pay", { p_id: r.id, p_note: note });
+    toast(res?.pending_approval ? "Sent to the owner for approval" : "Marked as paid");
     sheet.reload();
   };
 
@@ -65,12 +67,12 @@ export default function Salary() {
             <thead><tr><th>Name</th><th>ID</th><th>Phone</th><th>Paying friends</th><th>New friends</th><th>Friends bought</th><th>Commission</th><th>Level</th><th>Bonus</th><th>Salary</th><th>Status</th><th /></tr></thead>
             <tbody>{rows.map((r) => (
               <tr key={r.id}>
-                <td><b>{r.username}</b> <span className="muted sm">{r.role !== "user" ? r.role : ""}</span></td>
+                <td><b>{r.username}</b> <span className="muted sm">{r.role !== "user" ? r.role : ""}</span> {r.verified ? <span className="sm" style={{ color: "#6fd08c" }}>✓ ID</span> : <span className="sm" style={{ color: "#e85a4a" }}>no ID</span>}</td>
                 <td>{r.public_id}</td><td className="sm">{r.phone ?? "—"}</td><td>{r.payers}</td><td>{r.new_refs}</td><td>{tk(r.sales)}</td>
                 <td>{tk(r.commission)}</td><td>{r.level ? `Lv.${r.level}` : "—"}</td><td>{tk(r.bonus)}</td>
                 <td style={{ color: "#f2c46b" }}><b>{tk(r.total)}</b></td>
                 <td className="sm">{r.status === "paid" ? `Paid ${r.paid_at ? day(r.paid_at) : ""}${r.note ? " · " + r.note : ""}` : "To pay"}</td>
-                <td className="act">{r.status === "pending" && s?.finished && <button className="gold sm" onClick={() => run(() => pay(r), "Marked as paid")}>Mark paid</button>}</td>
+                <td className="act">{r.status === "pending" && s?.finished && r.verified && <button className="gold sm" onClick={() => run(() => pay(r))}>Mark paid</button>}</td>
               </tr>
             ))}</tbody>
           </table>

@@ -36,6 +36,8 @@ const NAV: [string, string, string][] = [
   ["/settings/", "Settings", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"],
   ["/referrals/", "Referrals", "M16 11a4 4 0 1 0-8 0M3 21a9 9 0 0 1 18 0M19 8v6M16 11h6"],
   ["/salary/", "Weekly salary", "M3 6h18v12H3zM3 10h18M7 15h4"],
+  ["/approvals/", "Payment approvals", "M9 12l2 2 4-4M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"],
+  ["/money/", "Money check", "M4 19V9M10 19V5M16 19v-7M22 19H2"],
   ["/staff/", "Staff & roles", "M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"],
   ["/audit/", "Audit log", "M12 8v4l3 2M21 12a9 9 0 1 1-9-9"],
 ];

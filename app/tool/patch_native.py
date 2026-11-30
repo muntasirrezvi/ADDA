@@ -62,6 +62,12 @@ class MainActivity : FlutterActivity() {{
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "adda/exit").setMethodCallHandler {{ call, result ->
+            if (call.method == "id") {{
+                // ANDROID_ID stays the same for this app on this phone, even after reinstalling
+                val id = try {{ android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID) }} catch (_: Throwable) {{ null }}
+                result.success(mapOf("id" to id, "model" to (Build.MANUFACTURER + " " + Build.MODEL)))
+                return@setMethodCallHandler
+            }}
             if (call.method != "reasons") {{ result.notImplemented(); return@setMethodCallHandler }}
             val out = ArrayList<Map<String, Any?>>()
             try {{

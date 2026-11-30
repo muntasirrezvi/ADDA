@@ -221,12 +221,14 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
 
   int get _myOpen => ((_s?['my_bets'] as Map?)?.values ?? const []).fold<int>(0, (a, v) => a + (v as num).toInt());
 
-  Future<void> _withdraw() async {
+  Future<void> _withdraw([String? item]) async {
     if (_phase != 'bet') return toast(context, 'Betting is closed — bets can only be taken back before the timer ends');
-    final yes = await confirm(context, 'Take back your bets?', 'You get ${grouped(_myOpen)} coins back. Bets that opened a reward chest today take that chest back too.', yes: 'Take back');
+    final total = item == null ? _myOpen : ((_s?['my_bets'] as Map?)?[item] as num? ?? 0).toInt();
+    if (total <= 0) return toast(context, 'You have no bets here');
+    final yes = await confirm(context, item == null ? 'Take back all your bets?' : 'Take back this bet?', '${item == null ? 'Tip: hold down on one item to take back only that bet. ' : ''}You get ${grouped(total)} coins back. Bets that opened a reward chest today take that chest back too.', yes: 'Take back');
     if (!yes || !mounted) return;
     try {
-      final r = Map<String, dynamic>.from(await App.i.rpc('wheel_withdraw', {'p_game': widget.cfg.game}) as Map);
+      final r = Map<String, dynamic>.from(await App.i.rpc('wheel_withdraw', {'p_game': widget.cfg.game, 'p_item': item}) as Map);
       App.i.coins.value = (r['coins'] as num).toInt();
       Sfx.play('coin');
       if (!mounted) return;
@@ -289,7 +291,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
                         child: ListView(scrollDirection: Axis.horizontal, children: [
                           if (_phase == 'bet' && _myOpen > 0)
                             GestureDetector(
-                              onTap: _withdraw,
+                              onTap: () => _withdraw(),
                               child: Container(
                                 margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
                                 padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -302,7 +304,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
                                 child: const Row(mainAxisSize: MainAxisSize.min, children: [
                                   Icon(Icons.undo, size: 18, color: Colors.white),
                                   SizedBox(width: 4),
-                                  Text('Withdraw', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                                  Text('Withdraw all', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
                                 ]),
                               ),
                             ),
@@ -356,7 +358,9 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
               top: cy + r * math.sin(-math.pi / 2 + i * math.pi / 4) - item / 2,
               width: item,
               height: item,
-              child: _FoodButton(
+              child: GestureDetector(
+                onLongPress: () => _withdraw(widget.cfg.items[i].id),
+                child: _FoodButton(
                 food: widget.cfg.items[i],
                 mine: _mine(widget.cfg.items[i].id),
                 total: (allBets[widget.cfg.items[i].id] as num? ?? 0).toInt(),
@@ -364,6 +368,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
                 winner: _phase == 'show' && _showPopup && s['result'] == widget.cfg.items[i].id,
                 dim: _phase == 'show' && _light != i && _light >= 0,
                 onTap: () => _bet(widget.cfg.items[i].id),
+              ),
               ),
             ),
           // center hub with the countdown
@@ -393,8 +398,8 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
             ),
           ),
           // group bets
-          Positioned(left: 0, bottom: 0, width: w * .25, child: _GroupButton(food: widget.cfg.left, label: widget.cfg.leftLabel, mine: _mine(widget.cfg.left.id), onTap: () => _bet(widget.cfg.left.id))),
-          Positioned(right: 0, bottom: 0, width: w * .25, child: _GroupButton(food: widget.cfg.right, label: widget.cfg.rightLabel, mine: _mine(widget.cfg.right.id), onTap: () => _bet(widget.cfg.right.id))),
+          Positioned(left: 0, bottom: 0, width: w * .25, child: GestureDetector(onLongPress: () => _withdraw(widget.cfg.left.id), child: _GroupButton(food: widget.cfg.left, label: widget.cfg.leftLabel, mine: _mine(widget.cfg.left.id), onTap: () => _bet(widget.cfg.left.id)))),
+          Positioned(right: 0, bottom: 0, width: w * .25, child: GestureDetector(onLongPress: () => _withdraw(widget.cfg.right.id), child: _GroupButton(food: widget.cfg.right, label: widget.cfg.rightLabel, mine: _mine(widget.cfg.right.id), onTap: () => _bet(widget.cfg.right.id)))),
           Positioned(
             left: 0,
             top: 0,

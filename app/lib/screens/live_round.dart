@@ -128,7 +128,7 @@ mixin LiveRound<T extends StatefulWidget> on State<T> {
     if (phase != 'bet') return toast(context, 'Betting is closed — bets can only be taken back before the timer ends');
     final total = item == null ? myOpenBets : mine(item);
     if (total <= 0) return toast(context, 'You have no bets in this round');
-    final yes = await confirm(context, 'Take back your bets?', 'You get ${grouped(total)} coins back. Bets that opened a reward chest today take that chest back too.', yes: 'Take back');
+    final yes = await confirm(context, item == null ? 'Take back all your bets?' : 'Take back this bet?', '${item == null ? 'Tip: hold down on one item to take back only that bet. ' : ''}You get ${grouped(total)} coins back. Bets that opened a reward chest today take that chest back too.', yes: 'Take back');
     if (!yes || !mounted) return;
     try {
       final r = Map<String, dynamic>.from(await App.i.rpc('wheel_withdraw', {'p_game': liveGame, 'p_item': item}) as Map);
@@ -157,7 +157,7 @@ mixin LiveRound<T extends StatefulWidget> on State<T> {
           child: const Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.undo, size: 18, color: Colors.white),
             SizedBox(width: 4),
-            Text('Withdraw', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+            Text('Withdraw all', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
           ]),
         ),
       );

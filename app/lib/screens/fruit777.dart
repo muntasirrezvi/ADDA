@@ -249,6 +249,7 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
             Expanded(
               child: GestureDetector(
                 onTap: () => placeBet(id),
+                onLongPress: () => withdrawBets(id),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
                   margin: const EdgeInsets.all(4),

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'store_screen.dart';
 import 'wallet_screen.dart';
 
 Future<Map<String, dynamic>> _walletInfo() async => Map<String, dynamic>.from(await App.i.rpc('wallet_info') as Map);
@@ -304,6 +305,22 @@ class _ExchangeScreenState extends State<ExchangeScreen> {
             ),
           ],
         ),
+        if (_info != null && _info?['diamond_exchange_enabled'] != true) ...[
+          const Section('Diamonds'),
+          _card(
+            children: [
+              const Text('Diamonds are for the Premium store 💎', style: TextStyle(color: C.gold, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              const Text('Use them for premium frames, crowns and themes. They cannot be changed back into coins.', style: TextStyle(color: C.mute)),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StoreScreen())),
+                icon: const Icon(Icons.storefront, color: C.gold),
+                label: const Text('Open the store'),
+              ),
+            ],
+          ),
+        ] else ...[
         const Section('Diamonds → Coins'),
         _card(
           children: [
@@ -320,6 +337,7 @@ class _ExchangeScreenState extends State<ExchangeScreen> {
             ),
           ],
         ),
+        ],
       ]),
     );
   }

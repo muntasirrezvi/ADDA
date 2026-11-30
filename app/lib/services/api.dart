@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Values passed at build time:
@@ -77,10 +80,38 @@ class App {
     final p = await db.from('profiles').select().eq('id', id).single();
     me.value = p;
     Profiles.put(p);
+    await registerDevice();
     await refreshWallet();
     await refreshUnread();
     _listen(id);
   }
+
+  /// Tells the server which phone this is (free rewards go to the first accounts on a phone; also pays the welcome bonus).
+  Future<void> registerDevice() async {
+    try {
+      String? id;
+      String? model;
+      try {
+        final r = await const MethodChannel('adda/exit').invokeMapMethod<String, dynamic>('id');
+        id = r?['id'] as String?;
+        model = r?['model'] as String?;
+      } catch (_) {}
+      if (id == null || id.length < 6) {
+        final sp = await SharedPreferences.getInstance();
+        id = sp.getString('device_key');
+        if (id == null) {
+          final rnd = Random.secure();
+          id = 'k${List.generate(24, (_) => rnd.nextInt(16).toRadixString(16)).join()}';
+          await sp.setString('device_key', id);
+        }
+      }
+      final res = await db.rpc('register_device', params: {'p_device': id, 'p_model': model});
+      rewardsOk = (res is Map && res['rewards'] == false) ? false : true;
+    } catch (_) {}
+  }
+
+  /// false when this phone already has too many accounts for free rewards
+  bool rewardsOk = true;
 
   Future<void> refreshWallet() async {
     final id = myId;

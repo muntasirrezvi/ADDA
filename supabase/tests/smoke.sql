@@ -6,6 +6,7 @@ insert into auth.users(id,email,phone,raw_user_meta_data) values
  ('00000000-0000-0000-0000-00000000000b','b@x.com','+8802','{"username":"bob"}'),
  ('00000000-0000-0000-0000-00000000000c','c@x.com','+8803','{"username":"cara"}');
 update profiles set role='admin' where username='rezvi';
+insert into user_devices(device_id, user_id) select 'DEV-' || username, id from profiles;
 select username, public_id, (select coins from wallets w where w.user_id=p.id) coins from profiles p order by public_id;
 
 create or replace function pg_temp.as_user(u text) returns void language plpgsql as $$ begin
@@ -425,7 +426,9 @@ select r.id, b.id, 25000000, 1200, 120, _salary_week(now()) - interval '2 days'
 select pg_temp.as_user((select id::text from profiles where username = 'rezvi'));
 select (my_salary())->'current'->>'week_start' is not null as salary_now, jsonb_array_length((my_salary())->'history') >= 1 as salary_hist;
 select jsonb_array_length((admin_salary_sheet(now() - interval '7 days'))->'rows') >= 1 as sheet_rows;
+\set ON_ERROR_STOP 0
 select (admin_salary_pay((select id from salary_sheets order by id desc limit 1), 'bkash test'))->>'status' as paid;
+\set ON_ERROR_STOP 1
 reset role;
 -- auto chests, worldwide bags, PK
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
@@ -464,3 +467,45 @@ select pg_temp.as_user((select owner_id::text from rooms order by id limit 1));
 select delete_room((select id from rooms order by id limit 1));
 reset role;
 select deleted_at is not null as deleted from rooms order by id limit 1;
+
+-- phones, free rewards, finance approvals
+\set ON_ERROR_STOP 1
+insert into auth.users(id,email,phone,raw_user_meta_data) values
+ ('00000000-0000-0000-0000-0000000000d1','d1@x.com','+88091',jsonb_build_object('username','dee1','ref',(select public_id from profiles where username='bob')::text)),
+ ('00000000-0000-0000-0000-0000000000d2','d2@x.com','+88092','{"username":"dee2"}'::jsonb),
+ ('00000000-0000-0000-0000-0000000000d3','d3@x.com','+88093','{"username":"dee3"}'::jsonb);
+select username, welcome_pending, referred_by is not null as has_ref from profiles where username like 'dee%' order by username;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select register_device('PHONE-AAAA', 'Pixel') as bob_dev;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
+select register_device('PHONE-AAAA', 'Pixel') as d1_dev;
+reset role;
+select referred_by is null as same_phone_ref_removed from profiles where username='dee1';
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d2');
+select register_device('PHONE-AAAA', 'Pixel') as d2_dev;
+select (daily_checkin())->>'error' as d2_checkin_blocked;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d3');
+select register_device('PHONE-BBBB', 'Galaxy') as d3_dev;
+select (daily_checkin())->>'ok' as d3_checkin;
+reset role;
+select username, coins from profiles p join wallets w on w.user_id = p.id where username like 'dee%' order by username;
+select jsonb_array_length((select admin_money_check(7) from (select pg_temp.as_user('00000000-0000-0000-0000-00000000000a')) x)->'shared_phones') as shared_phones;
+reset role;
+-- superintendent asks, owner approves
+update profiles set role='superintendent', verified=false where username='cara';
+update profiles set verified=true where username='bob';
+insert into referral_earnings(referrer_id, buyer_id, coins, paid_bdt, bdt) select (select id from profiles where username='bob'), (select id from profiles where username='dee3'), 1, 90000, 9000;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select admin_referral_pay((select id from profiles where username='bob'), 'bkash') as sent_for_ok;
+\set ON_ERROR_STOP 0
+select admin_referral_pay((select id from profiles where username='cara'), 'self');
+select exchange_diamonds(5000);
+\set ON_ERROR_STOP 1
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select (admin_finance_decide((select id from finance_requests order by id desc limit 1), true))->>'ok' as owner_ok;
+select jsonb_array_length(admin_finance_requests()) as requests;
+reset role;
+select status, count(*) from referral_earnings where referrer_id = (select id from profiles where username='bob') group by status order by status;
