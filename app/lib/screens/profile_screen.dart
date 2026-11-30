@@ -24,6 +24,8 @@ import 'wallet_tools.dart';
 import 'history_screen.dart';
 import 'legal_screen.dart';
 import 'store_screen.dart';
+import 'agent_desk.dart';
+import 'mod_panel.dart';
 import 'diamond_tasks.dart';
 import 'social_vip.dart';
 
@@ -133,6 +135,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
               }, ok: _blocked ? 'Unblocked' : 'Blocked. They can no longer message, call or gift you.');
             },
           ),
+          if (isModRole(App.i.me.value?['role']) && widget.userId != myId)
+            ListTile(
+              leading: const Icon(Icons.gavel, color: C.ruby),
+              title: const Text('Ban / unban (moderator)'),
+              onTap: () {
+                Navigator.pop(ctx);
+                showBanSheet(context, widget.userId, '${_p?['username'] ?? ''}');
+              },
+            ),
           ListTile(
             leading: const Icon(Icons.flag, color: C.ruby),
             title: const Text('Report'),
@@ -383,6 +394,11 @@ class _MyMenu extends StatelessWidget {
         group(me['role'] == 'admin' ? 'Admin tools' : 'Agent tools', [
           tile(Icons.storefront, C.emerald, me['role'] == 'admin' ? 'Admin store' : 'My agent store',
               me['role'] == 'admin' ? 'Send any amount of coins or diamonds to anyone' : 'Send coins and diamonds from your store to users', () => go(const SendScreen(fromStore: true))),
+          tile(Icons.receipt_long, const Color(0xFFFFB347), 'Top-up orders', 'Check payments and approve — coins go from your stock', () => go(const AgentDeskScreen())),
+        ]),
+      if (isModRole(me['role']))
+        group('Moderator tools', [
+          tile(Icons.shield, const Color(0xFF7FB0FF), 'Moderator panel', 'Reports from users — warn, ban, remove', () => go(const ModPanelScreen())),
         ]),
       group('Account', [
         tile(Icons.edit, const Color(0xFF7FB0FF), 'Edit profile', 'Name, photo, cover and bio', () => go(const EditProfileScreen())),
