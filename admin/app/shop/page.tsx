@@ -4,7 +4,7 @@ import { supabase, fmt } from "@/lib/supabase";
 import { useRun } from "@/components/Shell";
 import { Loading, Page, useAsync } from "@/components/ui";
 
-type Item = { id: string; kind: "frame" | "crown"; name: string; price_7: number; price_30: number; min_vip: number; sort: number; active: boolean };
+type Item = { id: string; kind: "frame" | "crown"; currency: "coins" | "diamonds"; name: string; price_7: number; price_30: number; min_vip: number; sort: number; active: boolean };
 
 const ART = "https://raw.githubusercontent.com/muntasirrezvi/ADDA/main/app/assets/store/";
 
@@ -32,16 +32,22 @@ export default function Shop() {
   };
 
   return (
-    <Page title="Store — frames & crowns" sub="Prices people pay in coins to wear a photo frame or crown for 7 or 30 days. Buying again adds days. VIP sets the lowest VIP level that can buy it. Room themes are on the Homepage page.">
+    <Page title="Store — frames & crowns" sub="Prices people pay (in coins, or in diamonds for the premium collection) to wear a photo frame or crown for 7 or 30 days. Buying again adds days. VIP sets the lowest VIP level that can buy it. Room themes are on the Homepage page.">
       {list.loading ? <Loading err={list.err} /> : (
         <div className="card tw">
           <table>
-            <thead><tr><th /><th>Name</th><th>Type</th><th>7 days</th><th>30 days</th><th>VIP</th><th>Order</th><th>On sale</th><th /></tr></thead>
+            <thead><tr><th /><th>Name</th><th>Type</th><th>Paid with</th><th>7 days</th><th>30 days</th><th>VIP</th><th>Order</th><th>On sale</th><th /></tr></thead>
             <tbody>{(list.data ?? []).map((it) => (
               <tr key={it.id}>
                 <td><img src={`${ART}${it.id}.webp`} alt="" width={44} height={44} style={{ objectFit: "contain" }} /></td>
                 <td><input value={val(it, "name")} onChange={(e) => set(it.id, "name", e.target.value)} /></td>
                 <td className="sm">{it.kind}</td>
+                <td>
+                  <select value={val(it, "currency")} onChange={(e) => set(it.id, "currency", e.target.value)}>
+                    <option value="coins">Coins</option>
+                    <option value="diamonds">💎 Diamonds</option>
+                  </select>
+                </td>
                 <td><input type="number" value={val(it, "price_7")} onChange={(e) => set(it.id, "price_7", Number(e.target.value))} style={{ width: 110 }} /><div className="muted sm">{fmt(val(it, "price_7"))}</div></td>
                 <td><input type="number" value={val(it, "price_30")} onChange={(e) => set(it.id, "price_30", Number(e.target.value))} style={{ width: 110 }} /><div className="muted sm">{fmt(val(it, "price_30"))}</div></td>
                 <td><input type="number" value={val(it, "min_vip")} onChange={(e) => set(it.id, "min_vip", Number(e.target.value))} style={{ width: 56 }} /></td>

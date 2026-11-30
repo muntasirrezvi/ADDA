@@ -28,6 +28,18 @@ class AvatarStudio extends StatefulWidget {
 class _AvatarStudioState extends State<AvatarStudio> with SingleTickerProviderStateMixin {
   Uint8List? _photo;
   String _style = '3d';
+  String _mode = 'design'; // design (works for everyone) or photo (needs the photo engine switched on)
+  bool _photoReady = false;
+  final Map<String, String> _traits = {'gender': 'young man', 'skin': 'light brown', 'hair': 'short', 'hairColor': 'black', 'outfit': 'hoodie', 'extra': 'none', 'mood': 'smiling'};
+  static const _options = {
+    'gender': ('Who', ['young man', 'young woman', 'boy', 'girl', 'man', 'woman']),
+    'skin': ('Skin', ['fair', 'light brown', 'brown', 'dark brown', 'deep dark']),
+    'hair': ('Hair', ['short', 'long straight', 'long wavy', 'curly', 'buzz cut', 'bun', 'ponytail', 'hijab', 'bald']),
+    'hairColor': ('Hair colour', ['black', 'dark brown', 'brown', 'blonde', 'red', 'silver', 'blue', 'pink']),
+    'outfit': ('Outfit', ['hoodie', 'suit and tie', 'panjabi', 'saree', 't-shirt', 'leather jacket', 'sherwani', 'kurti', 'abaya']),
+    'extra': ('Extra', ['none', 'glasses', 'sunglasses', 'beard', 'headphones', 'cap', 'earrings', 'crown']),
+    'mood': ('Mood', ['smiling', 'confident', 'cool', 'cute', 'serious']),
+  };
   String? _result;
   bool _busy = false;
   Map<String, dynamic>? _quota;
@@ -48,6 +60,10 @@ class _AvatarStudioState extends State<AvatarStudio> with SingleTickerProviderSt
 
   Future<void> _load() async {
     try {
+      App.i.fn('make-avatar', {'check': true}).then((r) {
+        final ok = (r as Map?)?['photo'] == true;
+        if (mounted) setState(() => _photoReady = ok);
+      }).catchError((_) {});
       final q = Map<String, dynamic>.from(await App.i.rpc('ai_avatar_quota') as Map);
       final m = await db.from('ai_avatars').select().eq('user_id', myId!).order('id', ascending: false).limit(24);
       if (mounted) setState(() {
@@ -68,10 +84,11 @@ class _AvatarStudioState extends State<AvatarStudio> with SingleTickerProviderSt
   }
 
   Future<void> _make() async {
-    if (_photo == null) return toast(context, 'Add a clear photo of your face first');
+    if (_mode == 'photo' && _photo == null) return toast(context, 'Add a clear photo of your face first');
     setState(() => _busy = true);
     try {
-      final r = Map<String, dynamic>.from(await App.i.fn('make-avatar', {'image': base64Encode(_photo!), 'style': _style}) as Map);
+      final body = _mode == 'design' ? {'mode': 'design', 'traits': _traits, 'style': _style} : {'image': base64Encode(_photo!), 'style': _style};
+      final r = Map<String, dynamic>.from(await App.i.fn('make-avatar', body) as Map);
       if (r['error'] != null) throw Exception(r['error']);
       if (mounted) setState(() => _result = r['url'] as String);
       await _load();
@@ -106,8 +123,53 @@ class _AvatarStudioState extends State<AvatarStudio> with SingleTickerProviderSt
     return Scaffold(
       appBar: AppBar(title: const Text('AI avatar studio')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        const Text('Turn your photo into a fancy cartoon avatar that still looks like you. Use a clear, front-facing photo with good light.', style: TextStyle(color: C.mute)),
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: 'design', icon: Icon(Icons.brush), label: Text('Design me')),
+            ButtonSegment(value: 'photo', icon: Icon(Icons.face), label: Text('From my photo')),
+          ],
+          selected: {_mode},
+          onSelectionChanged: _busy ? null : (v) => setState(() => _mode = v.first),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          _mode == 'design'
+              ? 'Pick your look and our AI paints a fancy avatar for you.'
+              : _photoReady
+                  ? 'Turn your photo into a fancy cartoon avatar that still looks like you. Use a clear, front-facing photo with good light.'
+                  : 'Photo avatars are not switched on yet — use "Design me" for now.',
+          style: const TextStyle(color: C.mute),
+        ),
         const SizedBox(height: 16),
+        if (_mode == 'design') ...[
+          Center(
+            child: SizedBox(
+              width: 230,
+              child: _frame(
+                label: 'Your avatar',
+                glow: _result != null,
+                child: _busy
+                    ? _painting()
+                    : _result == null
+                        ? Center(child: Icon(_styles.firstWhere((s) => s.$1 == _style).$3, size: 56, color: Colors.white24))
+                        : CachedNetworkImage(imageUrl: _result!, fit: BoxFit.cover),
+              ),
+            ),
+          ),
+          for (final e in _options.entries) ...[
+            Padding(padding: const EdgeInsets.only(top: 12, bottom: 6), child: Text(e.value.$1, style: const TextStyle(fontWeight: FontWeight.w800))),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final o in e.value.$2)
+                ChoiceChip(
+                  label: Text(o),
+                  selected: _traits[e.key] == o,
+                  selectedColor: C.gold,
+                  labelStyle: TextStyle(color: _traits[e.key] == o ? Colors.black : null, fontSize: 12.5),
+                  onSelected: _busy ? null : (_) => setState(() => _traits[e.key] = o),
+                ),
+            ]),
+          ],
+        ] else ...[
         Row(children: [
           Expanded(child: _frame(child: _photo == null ? _placeholder() : Image.memory(_photo!, fit: BoxFit.cover), label: 'Your photo')),
           const Padding(padding: EdgeInsets.symmetric(horizontal: 6), child: Icon(Icons.arrow_forward, color: C.gold)),
@@ -129,6 +191,7 @@ class _AvatarStudioState extends State<AvatarStudio> with SingleTickerProviderSt
           const SizedBox(width: 10),
           Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : () => _pick(ImageSource.camera), icon: const Icon(Icons.photo_camera, color: C.gold, size: 18), label: const Text('Selfie'))),
         ]),
+        ],
         const Section('Style'),
         SizedBox(
           height: 92,
@@ -159,14 +222,20 @@ class _AvatarStudioState extends State<AvatarStudio> with SingleTickerProviderSt
         if (q != null && q['enabled'] != true)
           const Text('The avatar studio is switched off right now.', style: TextStyle(color: C.mute))
         else ...[
-          GoldButton(label: _result == null ? 'Create my avatar' : 'Make another', icon: Icons.auto_awesome, busy: _busy, onTap: _photo == null || left == 0 ? null : _make),
+          GoldButton(
+            label: _result == null ? 'Create my avatar' : 'Make another',
+            icon: Icons.auto_awesome,
+            busy: _busy,
+            onTap: left == 0 || (_mode == 'photo' && (_photo == null || !_photoReady)) ? null : _make,
+          ),
+          if (_busy) const Padding(padding: EdgeInsets.only(top: 6), child: Text('This can take up to a minute…', textAlign: TextAlign.center, style: TextStyle(color: C.mute, fontSize: 12))),
           if (left != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('$left left today', textAlign: TextAlign.center, style: const TextStyle(color: C.mute, fontSize: 12))),
         ],
         if (_result != null) ...[
           const SizedBox(height: 10),
           GoldButton(label: 'Use as my profile picture', icon: Icons.check_circle, onTap: () => _use(_result!)),
         ],
-        if (_photo != null)
+        if (_photo != null && _mode == 'photo')
           TextButton(onPressed: _busy ? null : _useOwnPhoto, child: const Text('Use my real photo instead', style: TextStyle(color: C.mute))),
         if (_mine.isNotEmpty) ...[
           const Section('My avatars'),

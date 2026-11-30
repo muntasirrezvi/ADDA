@@ -1,17 +1,25 @@
-// POST { image: "<base64 jpeg/png, max 512x512>", style: "3d" | "anime" | "comic" | "royal" }
-// Turns the user's photo into a stylised avatar with FLUX.2 [klein] on Cloudflare Workers AI
-// (free daily allowance), stores it in the avatars bucket and returns its public URL.
-// Secrets: CF_ACCOUNT_ID, CF_API_TOKEN (Cloudflare → Workers AI → API token with "Workers AI: Read/Edit").
+// Two ways to make an AI avatar, both free:
+//  - photo:   POST { image: "<base64>", style }  → turns the user's photo into a stylised avatar with FLUX.2 [klein]
+//             on Cloudflare Workers AI (free daily allowance). Needs secrets CF_ACCOUNT_ID, CF_API_TOKEN.
+//  - design:  POST { mode: "design", traits: {...}, style } → draws an avatar from the look the user picks
+//             (gender, skin, hair, outfit …) with Pollinations FLUX. Works with no key at all; set POLLINATIONS_TOKEN
+//             (free at enter.pollinations.ai) to lift the rate limit.
+//  - check:   POST { check: true } → { photo: bool, design: true }
+// The result is stored in the avatars bucket and its public URL returned.
 import { adminClient, env, HttpError, json, requireUser, serve } from "../_shared/util.ts";
 
 const MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
 
 const KEEP = "Keep the same person: same face shape, eyes, nose, hairstyle, hair colour, skin tone, facial hair, glasses and expression.";
 const STYLES: Record<string, string> = {
-  "3d": `Turn the person in image 0 into a fancy 3D animated movie character portrait. ${KEEP} Glossy realistic 3D render with a playful cartoon vibe, big expressive eyes, soft subsurface skin, detailed hair strands, cinematic rim lighting, smooth colourful gradient background, head and shoulders, centered, high detail.`,
-  anime: `Turn the person in image 0 into a beautiful modern anime character portrait. ${KEEP} Clean line art, rich cel shading, sparkling eyes, vibrant colours, soft glowing background, head and shoulders, centered, high detail.`,
-  comic: `Turn the person in image 0 into a bold comic book hero portrait. ${KEEP} Realistic proportions with a cartoon vibe, strong ink outlines, halftone shading, punchy colours, dynamic light, head and shoulders, centered.`,
-  royal: `Turn the person in image 0 into a regal fantasy portrait with a cartoon vibe. ${KEEP} Elegant gold-trimmed outfit, warm candle lighting, painterly yet realistic 3D style, luxurious dark background with golden bokeh, head and shoulders, centered.`,
+  "3d":
+    `Turn the person in image 0 into a fancy 3D animated movie character portrait. ${KEEP} Glossy realistic 3D render with a playful cartoon vibe, big expressive eyes, soft subsurface skin, detailed hair strands, cinematic rim lighting, smooth colourful gradient background, head and shoulders, centered, high detail.`,
+  anime:
+    `Turn the person in image 0 into a beautiful modern anime character portrait. ${KEEP} Clean line art, rich cel shading, sparkling eyes, vibrant colours, soft glowing background, head and shoulders, centered, high detail.`,
+  comic:
+    `Turn the person in image 0 into a bold comic book hero portrait. ${KEEP} Realistic proportions with a cartoon vibe, strong ink outlines, halftone shading, punchy colours, dynamic light, head and shoulders, centered.`,
+  royal:
+    `Turn the person in image 0 into a regal fantasy portrait with a cartoon vibe. ${KEEP} Elegant gold-trimmed outfit, warm candle lighting, painterly yet realistic 3D style, luxurious dark background with golden bokeh, head and shoulders, centered.`,
 };
 
 function b64ToBytes(b64: string): Uint8Array {
@@ -22,11 +30,59 @@ function b64ToBytes(b64: string): Uint8Array {
   return out;
 }
 
+const LOOK: Record<string, string> = {
+  "3d":
+    "fancy 3D animated movie character portrait, glossy realistic 3D render with a playful cartoon vibe, big expressive eyes, soft subsurface skin, detailed hair strands, cinematic rim lighting, smooth colourful gradient background",
+  anime: "beautiful modern anime character portrait, clean line art, rich cel shading, sparkling eyes, vibrant colours, soft glowing background",
+  comic: "bold comic book hero portrait, strong ink outlines, halftone shading, punchy colours, dynamic light",
+  royal:
+    "regal fantasy portrait with a cartoon vibe, elegant gold-trimmed outfit, warm candle lighting, painterly yet realistic 3D style, luxurious dark background with golden bokeh",
+};
+
+const pick = (v: unknown, allowed: string[], d: string) => (typeof v === "string" && allowed.includes(v) ? v : d);
+
+function designPrompt(t: Record<string, unknown>, style: string): string {
+  const who = pick(t.gender, ["young man", "young woman", "boy", "girl", "man", "woman"], "young man");
+  const skin = pick(t.skin, ["fair", "light brown", "brown", "dark brown", "deep dark"], "light brown");
+  const hair = pick(t.hair, ["short", "long straight", "long wavy", "curly", "buzz cut", "bun", "ponytail", "hijab", "bald"], "short");
+  const colour = pick(t.hairColor, ["black", "dark brown", "brown", "blonde", "red", "silver", "blue", "pink"], "black");
+  const outfit = pick(t.outfit, ["hoodie", "suit and tie", "panjabi", "saree", "t-shirt", "leather jacket", "sherwani", "kurti", "abaya"], "hoodie");
+  const extra = pick(t.extra, ["none", "glasses", "sunglasses", "beard", "headphones", "cap", "earrings", "crown"], "none");
+  const mood = pick(t.mood, ["smiling", "confident", "cool", "cute", "serious"], "smiling");
+  const hairText = hair === "hijab" ? `wearing a ${colour === "black" ? "black" : "pastel"} hijab` : hair === "bald" ? "bald head" : `${hair} ${colour} hair`;
+  return `${LOOK[style] ?? LOOK["3d"]}. A ${mood} South Asian ${who} with ${skin} skin, ${hairText}, wearing a ${outfit}${
+    extra !== "none" ? `, with ${extra}` : ""
+  }. Head and shoulders, centered, looking at the viewer, high detail, no text, no watermark.`;
+}
+
+async function pollinations(prompt: string): Promise<Uint8Array> {
+  const token = env("POLLINATIONS_TOKEN", false);
+  const seed = Math.floor(Math.random() * 1_000_000);
+  const q = `width=768&height=768&model=flux&nologo=true&private=true&safe=true&seed=${seed}`;
+  const url = token
+    ? `https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}?${q}`
+    : `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?${q}`;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (res.ok && (res.headers.get("content-type") ?? "").startsWith("image/")) return new Uint8Array(await res.arrayBuffer());
+    console.error("pollinations", res.status, (await res.text().catch(() => "")).slice(0, 200));
+    if (res.status !== 429 && res.status < 500) break;
+    await new Promise((r) => setTimeout(r, 16000));
+  }
+  throw new HttpError(503, "The avatar studio is busy right now. Please try again in a minute.");
+}
+
 serve(async (req) => {
   const user = await requireUser(req);
-  const { image, style = "3d" } = await req.json().catch(() => ({}));
-  if (typeof image !== "string" || image.length < 100) throw new HttpError(400, "Choose a photo first");
-  if (image.length > 1_500_000) throw new HttpError(413, "Photo is too large");
+  const body0 = await req.json().catch(() => ({}));
+  const { image, style = "3d", mode = "photo", traits = {} } = body0;
+  const cfReady = !!(env("CF_ACCOUNT_ID", false) && env("CF_API_TOKEN", false));
+  if (body0.check) return json({ photo: cfReady, design: true });
+  const design = mode === "design";
+  if (!design) {
+    if (typeof image !== "string" || image.length < 100) throw new HttpError(400, "Choose a photo first");
+    if (image.length > 1_500_000) throw new HttpError(413, "Photo is too large");
+  }
   const prompt = STYLES[style];
   if (!prompt) throw new HttpError(400, "Unknown style");
 
@@ -43,35 +99,40 @@ serve(async (req) => {
   const { count } = await db.from("ai_avatars").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", since.toISOString());
   if ((count ?? 0) >= limit) throw new HttpError(429, `You can make ${limit} avatars a day. Try again tomorrow.`);
 
-  const account = env("CF_ACCOUNT_ID", false);
-  const token = env("CF_API_TOKEN", false);
-  if (!account || !token) throw new HttpError(503, "AI avatars are not set up yet");
+  let bytes: Uint8Array;
+  if (design) {
+    bytes = await pollinations(designPrompt(traits ?? {}, style));
+  } else {
+    const account = env("CF_ACCOUNT_ID", false);
+    const token = env("CF_API_TOKEN", false);
+    if (!account || !token) throw new HttpError(503, "Photo avatars are not switched on yet — use Design instead");
 
-  const photo = b64ToBytes(image);
-  const form = new FormData();
-  form.append("prompt", prompt);
-  form.append("input_image_0", new Blob([photo], { type: "image/jpeg" }), "photo.jpg");
-  form.append("width", "768");
-  form.append("height", "768");
-  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${MODEL}`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}` },
-    body: form,
-  });
-  const body = await res.json().catch(() => null) as { success?: boolean; result?: { image?: string }; errors?: { message?: string }[] } | null;
-  const out = body?.result?.image;
-  if (!res.ok || !out) {
-    console.error("cloudflare", res.status, JSON.stringify(body?.errors ?? body));
-    if (res.status === 429) throw new HttpError(429, "The avatar studio is busy today. Please try again later.");
-    throw new HttpError(502, "Could not create the avatar. Try a clearer, front-facing photo.");
+    const photo = b64ToBytes(image);
+    const form = new FormData();
+    form.append("prompt", prompt);
+    form.append("input_image_0", new Blob([photo as BlobPart], { type: "image/jpeg" }), "photo.jpg");
+    form.append("width", "768");
+    form.append("height", "768");
+    const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${MODEL}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+    });
+    const body = await res.json().catch(() => null) as { success?: boolean; result?: { image?: string }; errors?: { message?: string }[] } | null;
+    const out = body?.result?.image;
+    if (!res.ok || !out) {
+      console.error("cloudflare", res.status, JSON.stringify(body?.errors ?? body));
+      if (res.status === 429) throw new HttpError(429, "The avatar studio is busy today. Please try again later.");
+      throw new HttpError(502, "Could not create the avatar. Try a clearer, front-facing photo.");
+    }
+
+    bytes = b64ToBytes(out);
   }
-
-  const bytes = b64ToBytes(out);
   const isPng = bytes[0] === 0x89 && bytes[1] === 0x50;
   const path = `${user.id}/ai-${Date.now()}.${isPng ? "png" : "jpg"}`;
   const up = await db.storage.from("avatars").upload(path, bytes, { contentType: isPng ? "image/png" : "image/jpeg", upsert: false });
   if (up.error) throw new Error(up.error.message);
   const url = db.storage.from("avatars").getPublicUrl(path).data.publicUrl;
-  await db.from("ai_avatars").insert({ user_id: user.id, image_url: url, style });
+  await db.from("ai_avatars").insert({ user_id: user.id, image_url: url, style: design ? `design-${style}` : style });
   return json({ url, left: Math.max(0, limit - (count ?? 0) - 1) });
 });

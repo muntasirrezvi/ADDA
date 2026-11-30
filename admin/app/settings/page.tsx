@@ -57,6 +57,7 @@ const KNOWN: [string, string, string][] = [
   ["lucky_gift_table", "Lucky gifts: win table", "JSON list of [multiplier, chance]. [[10,0.01]] = 1% chance to win 10× what was spent."],
   ["event_bag_min", "Lucky Bag events: minimum coins", ""],
   ["referral_pct", "Referral commission", "0.10 = the inviter earns 10% of what their friends pay (in taka)."],
+  ["diamond_tasks", "Diamond tasks", "Diamonds each task pays: reel_share (+ reel_share_daily limit), reel_likes_100/500/1000, reel_views_10k, checkin_week, gifts_week (+ gifts_week_coins target), invite_buyer, room_week (+ room_week_coins target). Keep them small — diamonds are the premium currency."],
   ["salary_levels", "Weekly salary levels", "List of {lv, payers, sales, bonus}: in a week (Sat–Fri) with at least `payers` paying friends and `sales` taka of their purchases, the inviter gets `bonus` taka on top of the commission."],
   ["coin_bdt_rate", "Taka per coin", "Used for referral commission when a purchase has no taka price. 0.00004 = 15M coins for 600 taka."],
   ["blocked_words", "Blocked chat words", 'JSON list, e.g. ["word1","word2"]. Matching words are masked with ***.'],

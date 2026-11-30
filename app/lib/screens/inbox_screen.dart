@@ -6,6 +6,7 @@ import '../services/presence.dart';
 import '../services/calls.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'chat_extras.dart';
 import 'profile_screen.dart';
 import 'room_screen.dart';
 import 'social_vip.dart';
@@ -65,7 +66,7 @@ class _InboxScreenState extends State<InboxScreen> {
       case 'call':
         return '📞 ${m['body'] ?? 'Call'}';
       case 'voice':
-        return '🎤 Voice message';
+        return '${m['sender_id'] == myId ? 'You: ' : ''}🎤 Voice message';
       case 'gift':
         return '🎁 ${m['body'] ?? 'Gift'}';
       default:
@@ -145,6 +146,9 @@ class _ChatScreenState extends State<ChatScreen> {
   final _scroll = ScrollController();
   RealtimeChannel? _ch;
   Map<String, dynamic>? _other;
+  ChatTheme _theme = chatThemes.first;
+  final _voice = VoiceRecorder();
+  bool _uploading = false, _hasText = false;
 
   String get _o => widget.userId;
 
@@ -152,6 +156,13 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     _load();
+    loadChatTheme(_o).then((id) {
+      if (mounted) setState(() => _theme = chatThemeById(id));
+    });
+    _input.addListener(() {
+      final has = _input.text.trim().isNotEmpty;
+      if (has != _hasText) setState(() => _hasText = has);
+    });
     _ch = db
         .channel('dm:${myId}_$_o')
         .onPostgresChanges(
@@ -204,9 +215,60 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  Future<void> _insert(Map<String, dynamic> fields) async {
+    final row = await db.from('direct_messages').insert({'sender_id': myId, 'receiver_id': _o, ...fields}).select().single();
+    if (mounted && !_msgs.any((x) => x['id'] == row['id'])) setState(() => _msgs.insert(0, row));
+  }
+
+  Future<void> _attach() async {
+    try {
+      setState(() => _uploading = true);
+      final f = await pickAndUploadAttachment(context);
+      if (f != null) await _insert(f);
+    } catch (e) {
+      if (mounted) toast(context, errText(e), bad: true);
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  Future<void> _recStart() async {
+    final ok = await _voice.start();
+    if (!ok) {
+      if (mounted) toast(context, 'Allow the microphone to send voice messages', bad: true);
+      return;
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _recStop({bool cancel = false}) async {
+    if (!_voice.recording) return;
+    setState(() => _uploading = !cancel);
+    try {
+      final f = await _voice.stop(cancel: cancel);
+      if (f != null) {
+        await _insert(f);
+      } else if (!cancel && mounted) {
+        toast(context, 'Hold the mic button to record');
+      }
+    } catch (e) {
+      if (mounted) toast(context, errText(e), bad: true);
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  Future<void> _pickTheme() async {
+    final r = await pickChatTheme(context, _theme.id);
+    if (r == null) return;
+    await saveChatTheme(_o, r.$1, all: r.$2);
+    if (mounted) setState(() => _theme = chatThemeById(r.$1));
+  }
+
   @override
   void dispose() {
     if (_ch != null) db.removeChannel(_ch!);
+    _voice.dispose();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -232,11 +294,14 @@ class _ChatScreenState extends State<ChatScreen> {
           ]),
         ),
         actions: [
+          IconButton(tooltip: 'Chat theme', icon: const Icon(Icons.palette_outlined, color: C.gold), onPressed: _pickTheme),
           IconButton(icon: const Icon(Icons.call, color: C.gold), onPressed: () => CallService.i.call(context, _o, video: false)),
           IconButton(icon: const Icon(Icons.videocam, color: C.gold), onPressed: () => CallService.i.call(context, _o, video: true)),
         ],
       ),
-      body: Column(children: [
+      body: Stack(children: [
+        Positioned.fill(child: ChatBackground(theme: _theme)),
+        Column(children: [
         Expanded(
           child: ListView.builder(
             controller: _scroll,
@@ -267,8 +332,8 @@ class _ChatScreenState extends State<ChatScreen> {
                   margin: const EdgeInsets.symmetric(vertical: 3),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                   decoration: BoxDecoration(
-                    gradient: mine ? C.goldGrad : null,
-                    color: mine ? null : C.card,
+                    gradient: mine ? LinearGradient(colors: _theme.mine) : null,
+                    color: mine ? null : _theme.theirs,
                     borderRadius: BorderRadius.only(
                       topLeft: const Radius.circular(18),
                       topRight: const Radius.circular(18),
@@ -277,39 +342,65 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
                   ),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    Text('${m['body'] ?? ''}', style: TextStyle(color: mine ? const Color(0xFF1A1206) : C.text)),
+                    if (m['kind'] == 'voice' && m['media_url'] != null)
+                      VoiceBubble(msg: m, color: mine ? _theme.mineText : C.text)
+                    else if (m['media_url'] != null && (m['meta'] as Map?)?['type'] != null)
+                      AttachmentBubble(msg: m, color: mine ? _theme.mineText : C.text)
+                    else
+                      Text('${m['body'] ?? ''}', style: TextStyle(color: mine ? _theme.mineText : C.text)),
                     const SizedBox(height: 2),
-                    Text(shortTime('${m['created_at']}') + (mine && m['read_at'] != null ? '  ✓✓' : ''), style: TextStyle(fontSize: 10, color: mine ? const Color(0x991A1206) : C.mute)),
+                    Text(shortTime('${m['created_at']}') + (mine && m['read_at'] != null ? '  ✓✓' : ''), style: TextStyle(fontSize: 10, color: mine ? _theme.mineText.withValues(alpha: .6) : C.mute)),
                   ]),
                 ),
               );
             },
           ),
         ),
+        if (_uploading) const LinearProgressIndicator(minHeight: 2, color: C.gold, backgroundColor: Colors.transparent),
         SafeArea(
           top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
-            child: Row(children: [
-              Expanded(
-                child: TextField(
-                  controller: _input,
-                  minLines: 1,
-                  maxLines: 4,
-                  maxLength: 1000,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => _send(),
-                  decoration: const InputDecoration(hintText: 'Message', counterText: ''),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                decoration: const BoxDecoration(gradient: C.goldGrad, shape: BoxShape.circle),
-                child: IconButton(onPressed: _send, icon: const Icon(Icons.send, color: Color(0xFF1A1206))),
-              ),
-            ]),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(6, 6, 8, 8),
+            color: Colors.black.withValues(alpha: .35),
+            child: _voice.recording
+                ? Row(children: [
+                    IconButton(icon: const Icon(Icons.delete_outline, color: Color(0xFFFF8A80)), onPressed: () => _recStop(cancel: true)),
+                    const Icon(Icons.fiber_manual_record, color: Color(0xFFFF4A4A), size: 14),
+                    const SizedBox(width: 6),
+                    ValueListenableBuilder<int>(
+                      valueListenable: _voice.seconds,
+                      builder: (_, v, __) => Text('Recording ${v ~/ 60}:${(v % 60).toString().padLeft(2, '0')}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                    const Spacer(),
+                    Container(
+                      decoration: BoxDecoration(gradient: LinearGradient(colors: _theme.mine), shape: BoxShape.circle),
+                      child: IconButton(onPressed: () => _recStop(), icon: Icon(Icons.send, color: _theme.mineText)),
+                    ),
+                  ])
+                : Row(children: [
+                    IconButton(tooltip: 'Photo or file', icon: const Icon(Icons.add_circle_outline, color: C.gold), onPressed: _uploading ? null : _attach),
+                    Expanded(
+                      child: TextField(
+                        controller: _input,
+                        minLines: 1,
+                        maxLines: 4,
+                        maxLength: 1000,
+                        textInputAction: TextInputAction.send,
+                        onSubmitted: (_) => _send(),
+                        decoration: const InputDecoration(hintText: 'Message', counterText: ''),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      decoration: BoxDecoration(gradient: LinearGradient(colors: _theme.mine), shape: BoxShape.circle),
+                      child: _hasText
+                          ? IconButton(onPressed: _send, icon: Icon(Icons.send, color: _theme.mineText))
+                          : IconButton(tooltip: 'Record a voice message', onPressed: _uploading ? null : _recStart, icon: Icon(Icons.mic, color: _theme.mineText)),
+                    ),
+                  ]),
           ),
         ),
+      ]),
       ]),
     );
   }
