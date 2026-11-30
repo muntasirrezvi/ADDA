@@ -120,9 +120,52 @@ mixin LiveRound<T extends StatefulWidget> on State<T> {
     }
   }
 
+  /// all my bets in this round (only while betting is open)
+  int get myOpenBets => ((live?['my_bets'] as Map?)?.values ?? const []).fold<int>(0, (a, v) => a + (v as num).toInt());
+
+  /// take back my bets while the timer is still running
+  Future<void> withdrawBets([String? item]) async {
+    if (phase != 'bet') return toast(context, 'Betting is closed — bets can only be taken back before the timer ends');
+    final total = item == null ? myOpenBets : mine(item);
+    if (total <= 0) return toast(context, 'You have no bets in this round');
+    final yes = await confirm(context, 'Take back your bets?', 'You get ${grouped(total)} coins back. Bets that opened a reward chest today take that chest back too.', yes: 'Take back');
+    if (!yes || !mounted) return;
+    try {
+      final r = Map<String, dynamic>.from(await App.i.rpc('wheel_withdraw', {'p_game': liveGame, 'p_item': item}) as Map);
+      App.i.coins.value = (r['coins'] as num).toInt();
+      Sfx.play('coin');
+      if (mounted) {
+        setState(() => live = {...?live, 'my_bets': r['my_bets'], 'chests': r['chests']});
+        toast(context, '${grouped((r['refunded'] as num).toInt())} coins back');
+      }
+    } catch (e) {
+      if (mounted) toast(context, errText(e), bad: true);
+    }
+  }
+
+  Widget withdrawChip() => GestureDetector(
+        onTap: withdrawBets,
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [Color(0xFFE85A4A), Color(0xFF9A1420)]),
+            borderRadius: BorderRadius.circular(25),
+            border: Border.all(color: const Color(0xFFFFD36B), width: 1.5),
+          ),
+          child: const Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.undo, size: 18, color: Colors.white),
+            SizedBox(width: 4),
+            Text('Withdraw', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+          ]),
+        ),
+      );
+
   Widget chipRow({Color bg = const Color(0x33000000)}) => SizedBox(
         height: 74,
         child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), children: [
+          if (phase == 'bet' && myOpenBets > 0) withdrawChip(),
           for (final c in casinoChips.where((c) => c >= minBet))
             GestureDetector(
               onTap: () {

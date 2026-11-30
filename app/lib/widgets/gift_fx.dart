@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
 
+import '../screens/games_kit.dart' show Sfx;
 import '../theme.dart';
 
 /// Built-in look for each gift when the admin has not uploaded an icon or animation.
@@ -132,6 +133,7 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
     final pos = g.toId == null ? null : widget.controller.seatPos?.call(g.toId!);
     if (box != null && pos != null) _target = box.globalToLocal(pos);
     _a.duration = Duration(milliseconds: big ? (_animatedGifts.contains(id) ? 4200 : 3600) : 1900);
+    Sfx.play(giftSound(id, price), volume: big ? 1 : .8);
     setState(() => _now = g);
     _a.forward(from: 0);
   }
@@ -482,3 +484,20 @@ class MetalText extends StatelessWidget {
     );
   }
 }
+
+
+/// Each gift has its own sound so people in the room can tell what was sent without looking.
+const _giftSounds = {
+  'rose': 'g_chime', 'snowflake': 'g_sparkle', 'lipstick': 'g_kiss', 'kiss': 'g_kiss', 'coffee': 'g_sip',
+  'friend_cheers': 'g_clink', 'champagne': 'g_champagne', 'cake': 'g_party', 'chocolate': 'g_heart', 'perfume': 'g_sparkle',
+  'teddy': 'g_heart', 'moon': 'g_harp', 'handbag': 'g_sparkle', 'ring': 'g_sparkle', 'watch': 'g_sparkle', 'diamond': 'g_sparkle',
+  'cp_letter': 'g_heart', 'cp_lock': 'g_heart', 'cp_rings': 'g_bells', 'cp_swans': 'g_harp', 'cp_cake': 'g_bells', 'cp_castle': 'g_bells',
+  'friend_band': 'g_chime', 'friend_trophy': 'g_fanfare', 'friend_boombox': 'g_boombox',
+  'lucky_coin': 'g_coins', 'lucky_clover': 'g_chime', 'lucky_box': 'g_coins', 'lucky_star': 'g_sparkle',
+  'crown': 'g_fanfare', 'vip_crown': 'g_fanfare', 'throne': 'g_fanfare', 'vip_sceptre': 'g_fanfare', 'palace': 'g_fanfare', 'vip_palace': 'g_fanfare', 'castle': 'g_musicbox',
+  'briefcase': 'g_coins', 'gold_bars': 'g_coins', 'treasure': 'g_coins', 'firework': 'g_firework', 'ferris': 'g_musicbox',
+  'car': 'g_engine', 'vip_car': 'g_engine', 'yacht': 'g_boat', 'cruise': 'g_boat', 'helicopter': 'g_heli', 'jet': 'g_jet',
+  'galaxy_rocket': 'g_rocket', 'dragon': 'g_roar', 'phoenix': 'g_phoenix', 'falcon': 'g_phoenix',
+};
+
+String giftSound(String id, int price) => _giftSounds[id] ?? (price >= 10000000 ? 'g_fanfare' : price >= 1000000 ? 'g_sparkle' : 'g_chime');

@@ -282,7 +282,8 @@ class _FishingGameState extends State<FishingGame> with SingleTickerProviderStat
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapDown: (d) => _tap(d.localPosition),
-          child: Stack(children: [
+          // Scaffold gives the body loose constraints; expand so the sea fills the whole screen
+          child: Stack(fit: StackFit.expand, children: [
             // sea
             Positioned.fill(child: CustomPaint(painter: _Sea(_clock))),
             // fish
@@ -312,7 +313,11 @@ class _FishingGameState extends State<FishingGame> with SingleTickerProviderStat
                 ),
               ),
             // top bar
-            SafeArea(
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              child: SafeArea(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Row(children: [
@@ -327,6 +332,7 @@ class _FishingGameState extends State<FishingGame> with SingleTickerProviderStat
                   _glassBtn(Icons.help_outline, _help),
                 ]),
               ),
+            ),
             ),
             // cannon deck
             Positioned(

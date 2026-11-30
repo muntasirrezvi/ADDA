@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:video_player/video_player.dart';
@@ -307,9 +308,23 @@ class _ReelPlayerState extends State<ReelPlayer> {
             else
               _side(Icons.mode_comment_outlined, compact(_comments), _openComments),
             if (r['allow_donations'] == true) _side(Icons.monetization_on, 'Gift', _donate, color: C.gold),
-            _side(Icons.share, 'Share', () {
-              Clipboard.setData(ClipboardData(text: 'Watch this on Adda: ${reelLink(r)}'));
-              toast(context, 'Link copied');
+            _side(Icons.share, 'Share', () async {
+              final text = 'Watch this on Adda: ${reelLink(r)}';
+              try {
+                await SharePlus.instance.share(ShareParams(text: text));
+              } catch (_) {
+                await Clipboard.setData(ClipboardData(text: text));
+                if (mounted) toast(context, 'Link copied');
+              }
+              // sharing a reel earns a few diamonds (once per reel, a few a day)
+              try {
+                final res = Map<String, dynamic>.from(await App.i.rpc('reel_shared', {'p_reel': r['id']}) as Map);
+                final got = (res['earned'] as num? ?? 0).toInt();
+                if (got > 0) {
+                  App.i.diamonds.value = (res['diamonds'] as num? ?? App.i.diamonds.value).toInt();
+                  if (mounted) toast(context, '+${grouped(got)} diamonds 💎 for sharing');
+                }
+              } catch (_) {}
             }),
             _side(Icons.more_horiz, '', () async {
               final res = await showReelMenu(context, r);

@@ -443,3 +443,24 @@ select store_buy('crown_imperial', 7);
 select store_equip('crown', 'crown_gold');
 \set ON_ERROR_STOP 1
 reset role;
+-- withdraw live bets
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+\set ON_ERROR_STOP 0
+select wheel_bet('greedy', (select item from _wheel_items('greedy') limit 1), 6000000);
+select (wheel_withdraw('greedy'))->>'refunded' as refunded;
+select wheel_withdraw('greedy');
+\set ON_ERROR_STOP 1
+reset role;
+-- diamond tasks & premium store & delete room
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select jsonb_array_length((diamond_tasks())->'tasks') as dtasks;
+select (reel_shared((select id from reels limit 1)))->>'earned' as share_earned;
+\set ON_ERROR_STOP 0
+select diamond_claim('gifts_week');
+select store_buy('pframe_dragon', 7);
+\set ON_ERROR_STOP 1
+reset role;
+select pg_temp.as_user((select owner_id::text from rooms order by id limit 1));
+select delete_room((select id from rooms order by id limit 1));
+reset role;
+select deleted_at is not null as deleted from rooms order by id limit 1;

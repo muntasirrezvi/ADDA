@@ -219,6 +219,24 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     }
   }
 
+  int get _myOpen => ((_s?['my_bets'] as Map?)?.values ?? const []).fold<int>(0, (a, v) => a + (v as num).toInt());
+
+  Future<void> _withdraw() async {
+    if (_phase != 'bet') return toast(context, 'Betting is closed — bets can only be taken back before the timer ends');
+    final yes = await confirm(context, 'Take back your bets?', 'You get ${grouped(_myOpen)} coins back. Bets that opened a reward chest today take that chest back too.', yes: 'Take back');
+    if (!yes || !mounted) return;
+    try {
+      final r = Map<String, dynamic>.from(await App.i.rpc('wheel_withdraw', {'p_game': widget.cfg.game}) as Map);
+      App.i.coins.value = (r['coins'] as num).toInt();
+      Sfx.play('coin');
+      if (!mounted) return;
+      setState(() => _s = {...?_s, 'my_bets': r['my_bets'], 'chests': r['chests']});
+      toast(context, '${grouped((r['refunded'] as num).toInt())} coins back');
+    } catch (e) {
+      if (mounted) toast(context, errText(e), bad: true);
+    }
+  }
+
   int _mine(String id) => ((_s?['my_bets'] as Map?)?[id] as num? ?? 0).toInt() + (_pending[id] ?? 0);
 
   @override
@@ -269,6 +287,25 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
                       SizedBox(
                         height: 70,
                         child: ListView(scrollDirection: Axis.horizontal, children: [
+                          if (_phase == 'bet' && _myOpen > 0)
+                            GestureDetector(
+                              onTap: _withdraw,
+                              child: Container(
+                                margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(colors: [Color(0xFFE85A4A), Color(0xFF9A1420)]),
+                                  borderRadius: BorderRadius.circular(25),
+                                  border: Border.all(color: const Color(0xFFFFD36B), width: 1.5),
+                                ),
+                                child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                                  Icon(Icons.undo, size: 18, color: Colors.white),
+                                  SizedBox(width: 4),
+                                  Text('Withdraw', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                                ]),
+                              ),
+                            ),
                           for (final c in casinoChips.where((c) => c >= widget.minBet))
                             GestureDetector(
                               onTap: () {

@@ -24,6 +24,7 @@ import 'wallet_tools.dart';
 import 'history_screen.dart';
 import 'legal_screen.dart';
 import 'store_screen.dart';
+import 'diamond_tasks.dart';
 import 'social_vip.dart';
 
 /// Your own profile tab.
@@ -369,6 +370,7 @@ class _MyMenu extends StatelessWidget {
         tile(Icons.workspace_premium, C.gold, isPremium(me) ? 'VIP ${vipLevelOf(me)} premium' : 'Get VIP premium',
             isPremium(me) ? 'Active — see visitors, VIP gifts and badge' : 'Buy coins to unlock — 3 to 30 days per purchase', () => go(const PremiumScreen())),
         tile(Icons.diamond, const Color(0xFFFFB347), 'Store', 'Photo frames, crowns and premium room themes', () => go(const StoreScreen())),
+        tile(Icons.diamond_outlined, const Color(0xFF8FD3FF), 'Earn diamonds', 'Premium currency — share reels, perfect weeks and more', () => go(const DiamondTasksScreen())),
         tile(Icons.visibility, const Color(0xFF7FB0FF), 'Profile visitors', 'See who checked out your profile (VIP)', () => go(const VisitorsScreen())),
         tile(Icons.group_add, const Color(0xFF3DDC84), 'Invite & earn', 'Get 10% in taka of everything your friends buy', () => go(const ReferralScreen())),
       ]),

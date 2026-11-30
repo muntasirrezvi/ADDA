@@ -183,11 +183,20 @@ class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
     return AnimatedBuilder(
       animation: _c,
       child: widget.child,
+      // the ring never takes part in layout, so the pulse can't push neighbours around
       builder: (_, child) => Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-        Container(
-          width: widget.radius * (1 + _c.value * .45),
-          height: widget.radius * (1 + _c.value * .45),
-          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: widget.color.withValues(alpha: (1 - _c.value) * .8), width: 3)),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: OverflowBox(
+              maxWidth: double.infinity,
+              maxHeight: double.infinity,
+              child: Container(
+                width: widget.radius * (1 + _c.value * .45),
+                height: widget.radius * (1 + _c.value * .45),
+                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: widget.color.withValues(alpha: (1 - _c.value) * .8), width: 3)),
+              ),
+            ),
+          ),
         ),
         Transform.scale(scale: 1 + math.sin(_c.value * math.pi) * .04, child: child),
       ]),

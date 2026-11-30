@@ -4,6 +4,7 @@ import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'casino_fx.dart' show Rays, Sparkles;
+import 'diamond_tasks.dart';
 import 'home_screen.dart' show HomeData;
 import 'room_screen.dart' show RoomBackground;
 import 'wallet_screen.dart';
@@ -45,7 +46,14 @@ class _StoreScreenState extends State<StoreScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Store'),
-          actions: const [Padding(padding: EdgeInsets.only(right: 14), child: Center(child: _Coins()))],
+          actions: [
+            IconButton(
+              tooltip: 'Earn diamonds',
+              icon: const Icon(Icons.diamond, color: Color(0xFF8FD3FF)),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DiamondTasksScreen())).then((_) => _load()),
+            ),
+            const Padding(padding: EdgeInsets.only(right: 14), child: Center(child: _Coins())),
+          ],
           bottom: const TabBar(
             indicatorColor: C.gold,
             labelColor: C.gold,
@@ -66,17 +74,25 @@ class _StoreScreenState extends State<StoreScreen> {
 
   Widget _grid(List<Map<String, dynamic>> items, String kind) {
     final wearing = _d?[kind] as String?;
+    final premium = items.where((i) => i['currency'] == 'diamonds').toList();
+    final normal = items.where((i) => i['currency'] != 'diamonds').toList();
     return RefreshIndicator(
       color: C.gold,
       onRefresh: _load,
       child: LayoutBuilder(builder: (context, box) {
         final cols = (box.maxWidth / 170).floor().clamp(2, 5);
-        return GridView.builder(
-          padding: const EdgeInsets.fromLTRB(12, 14, 12, 30),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: .72),
-          itemCount: items.length,
-          itemBuilder: (_, i) => _ItemCard(item: items[i], wearing: wearing == items[i]['id'], onTap: () => _open(items[i], kind)),
-        );
+        SliverGrid grid(List<Map<String, dynamic>> list) => SliverGrid(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: .72),
+              delegate: SliverChildBuilderDelegate((_, i) => _ItemCard(item: list[i], wearing: wearing == list[i]['id'], onTap: () => _open(list[i], kind)), childCount: list.length),
+            );
+        return CustomScrollView(slivers: [
+          if (premium.isNotEmpty) ...[
+            SliverToBoxAdapter(child: _PremiumHeader(diamonds: (_d?['diamonds'] as num? ?? 0).toInt(), onEarn: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DiamondTasksScreen())).then((_) => _load()))),
+            SliverPadding(padding: const EdgeInsets.fromLTRB(12, 4, 12, 8), sliver: grid(premium)),
+            const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.fromLTRB(16, 14, 16, 4), child: Text('With coins', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)))),
+          ],
+          SliverPadding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 30), sliver: grid(normal)),
+        ]);
       }),
     );
   }
@@ -86,7 +102,7 @@ class _StoreScreenState extends State<StoreScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: const Color(0xFF141019),
-      builder: (_) => _ItemSheet(item: item, kind: kind, wearing: _d?[kind] == item['id'], vip: (_d?['vip'] as num? ?? 0).toInt()),
+      builder: (_) => _ItemSheet(item: item, kind: kind, wearing: _d?[kind] == item['id'], vip: (_d?['vip'] as num? ?? 0).toInt(), diamonds: (_d?['diamonds'] as num? ?? 0).toInt()),
     );
     if (changed == true) {
       await App.i.reloadMe();
@@ -186,13 +202,19 @@ class _ItemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final left = _left(item['expires_at'] as String?);
     final vip = (item['min_vip'] as num? ?? 0).toInt();
+    final premium = item['currency'] == 'diamonds';
     return GestureDetector(
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
-          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2A1E3A), Color(0xFF141019)]),
-          border: Border.all(color: wearing ? C.gold : Colors.white12, width: wearing ? 2 : 1),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: premium ? const [Color(0xFF123A5A), Color(0xFF2A1250), Color(0xFF0A0A1A)] : const [Color(0xFF2A1E3A), Color(0xFF141019)],
+          ),
+          border: Border.all(color: wearing ? C.gold : premium ? const Color(0xFF8FD3FF) : Colors.white12, width: wearing || premium ? 2 : 1),
+          boxShadow: premium ? [BoxShadow(color: const Color(0xFF8FD3FF).withValues(alpha: .25), blurRadius: 12)] : null,
         ),
         child: Column(children: [
           Expanded(
@@ -202,8 +224,19 @@ class _ItemCard extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 14),
                 child: Avatar(profile: _wearing('${item['kind']}', '${item['id']}'), size: 64),
               ),
+              if (premium) const Positioned.fill(child: Rays(color: Color(0xFF8FD3FF), opacity: .18, count: 12)),
               if (vip > 0)
                 Positioned(top: 8, left: 8, child: VipBadge({'vip_until': '2999-01-01', 'vip_level': vip})),
+              if (premium)
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF8FD3FF), Color(0xFFB07CFF)]), borderRadius: BorderRadius.circular(8)),
+                    child: const Text('💎 PREMIUM', style: TextStyle(color: Colors.black, fontSize: 9, fontWeight: FontWeight.w900)),
+                  ),
+                ),
               if (wearing)
                 Positioned(
                   top: 8,
@@ -224,7 +257,10 @@ class _ItemCard extends StatelessWidget {
               if (left.isNotEmpty)
                 Text('Owned · $left', style: const TextStyle(color: C.emerald, fontSize: 11.5, fontWeight: FontWeight.w700))
               else
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [CoinText(compact(item['price_7'] as num), size: 13), const Text(' / 7 days', style: TextStyle(color: C.mute, fontSize: 11))]),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  CoinText(compact(item['price_7'] as num), size: 13, diamond: item['currency'] == 'diamonds'),
+                  const Text(' / 7 days', style: TextStyle(color: C.mute, fontSize: 11)),
+                ]),
             ]),
           ),
         ]),
@@ -234,11 +270,11 @@ class _ItemCard extends StatelessWidget {
 }
 
 class _ItemSheet extends StatefulWidget {
-  const _ItemSheet({required this.item, required this.kind, required this.wearing, required this.vip});
+  const _ItemSheet({required this.item, required this.kind, required this.wearing, required this.vip, required this.diamonds});
   final Map<String, dynamic> item;
   final String kind;
   final bool wearing;
-  final int vip;
+  final int vip, diamonds;
   @override
   State<_ItemSheet> createState() => _ItemSheetState();
 }
@@ -263,6 +299,7 @@ class _ItemSheetState extends State<_ItemSheet> {
     final need = (it['min_vip'] as num? ?? 0).toInt();
     final locked = need > widget.vip;
     final price = (it[_days == 7 ? 'price_7' : 'price_30'] as num).toInt();
+    final premium = it['currency'] == 'diamonds';
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
@@ -275,7 +312,8 @@ class _ItemSheetState extends State<_ItemSheet> {
               Padding(padding: const EdgeInsets.only(top: 30), child: Avatar(profile: _wearing(widget.kind, '${it['id']}'), size: 118)),
             ]),
           ),
-          Text('${it['name']}', textAlign: TextAlign.center, style: serif(24, color: C.gold)),
+          Text('${it['name']}', textAlign: TextAlign.center, style: serif(24, color: premium ? const Color(0xFF8FD3FF) : C.gold)),
+          if (premium) const Text('💎 Premium — bought with diamonds only', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFB07CFF), fontWeight: FontWeight.w800, fontSize: 12)),
           const SizedBox(height: 4),
           Text(
             widget.kind == 'frame' ? 'A frame around your photo everywhere: rooms, chat, profile and lists.' : 'A crown on your photo everywhere people see you.',
@@ -301,7 +339,7 @@ class _ItemSheetState extends State<_ItemSheet> {
                     child: Column(children: [
                       Text('$d days', style: const TextStyle(fontWeight: FontWeight.w800)),
                       const SizedBox(height: 2),
-                      CoinText(compact(it[d == 7 ? 'price_7' : 'price_30'] as num), size: 15),
+                      CoinText(compact(it[d == 7 ? 'price_7' : 'price_30'] as num), size: 15, diamond: premium),
                       if (d == 30) const Text('best value', style: TextStyle(color: C.emerald, fontSize: 10.5, fontWeight: FontWeight.w700)),
                     ]),
                   ),
@@ -313,11 +351,16 @@ class _ItemSheetState extends State<_ItemSheet> {
             Text('Needs VIP $need — buy coins to reach it', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFF8A80), fontWeight: FontWeight.w700))
           else
             GoldButton(
-              label: owned ? 'Add $_days days' : 'Buy for ${compact(price)}',
+              label: owned ? 'Add $_days days' : 'Buy for ${compact(price)}${premium ? ' 💎' : ''}',
               icon: Icons.shopping_bag,
               busy: _busy,
               onTap: () {
-                if (App.i.coins.value < price) {
+                if (premium && widget.diamonds < price) {
+                  toast(context, 'You need ${compact(price - widget.diamonds)} more diamonds', bad: true);
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const DiamondTasksScreen()));
+                  return;
+                }
+                if (!premium && App.i.coins.value < price) {
                   toast(context, 'Not enough coins', bad: true);
                   Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()));
                   return;
@@ -325,6 +368,7 @@ class _ItemSheetState extends State<_ItemSheet> {
                 _run(() async {
                   final r = Map<String, dynamic>.from(await App.i.rpc('store_buy', {'p_item': it['id'], 'p_days': _days}) as Map);
                   App.i.coins.value = (r['coins'] as num).toInt();
+                  App.i.diamonds.value = (r['diamonds'] as num? ?? App.i.diamonds.value).toInt();
                 }, 'Bought — you are wearing it now');
               },
             ),
@@ -343,4 +387,32 @@ class _ItemSheetState extends State<_ItemSheet> {
       ),
     );
   }
+}
+
+
+class _PremiumHeader extends StatelessWidget {
+  const _PremiumHeader({required this.diamonds, required this.onEarn});
+  final int diamonds;
+  final VoidCallback onEarn;
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.fromLTRB(12, 14, 12, 6),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          gradient: const LinearGradient(colors: [Color(0xFF1A4A7A), Color(0xFF3A1A6A)]),
+          border: Border.all(color: const Color(0xFF8FD3FF)),
+        ),
+        child: Row(children: [
+          const Icon(Icons.diamond, color: Color(0xFF8FD3FF), size: 34),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Premium collection', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+              Text('Only with diamonds · you have ${compact(diamonds)}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ]),
+          ),
+          TextButton(onPressed: onEarn, child: const Text('Earn 💎', style: TextStyle(color: Color(0xFF8FD3FF), fontWeight: FontWeight.w900))),
+        ]),
+      );
 }

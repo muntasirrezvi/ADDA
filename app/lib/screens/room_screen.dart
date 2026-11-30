@@ -759,6 +759,14 @@ class _RoomScreenState extends State<RoomScreen> {
           final ok = await attempt(context, () => App.i.rpc('close_room', {'p_room': _id}));
           if (ok) await _leave();
         }),
+      if (_isOwner || const {'admin', 'superintendent', 'moderator'}.contains(App.i.me.value?['role']))
+        ('Delete room', Icons.delete_forever, () async {
+          final name = '${_room?['name'] ?? ''}';
+          if (!await confirm(context, 'Delete "$name"?', 'The room is removed for good: everyone is sent out, it disappears from the homepage and cannot be reopened. You can create a new room afterwards.', yes: 'Delete', danger: true)) return;
+          if (!mounted) return;
+          final ok = await attempt(context, () => App.i.rpc('delete_room', {'p_room': _id}), ok: 'Room deleted');
+          if (ok) await _leave();
+        }),
     ]);
   }
 

@@ -227,6 +227,184 @@ def galaxy():
     gem(k.diamond, 0.12, P(-math.pi / 2, R, -0.12), FACE)
 
 
+# ================================================================== premium frames (bought with diamonds)
+def wing(side, m, rows=((9, 0.26, 1.6), (8, 0.21, 1.35), (7, 0.16, 1.1)), base=0.14, tip=None):
+    """a feathered wing fanning out of the ring on one side"""
+    for row, (n, ln, spread) in enumerate(rows):
+        for i in range(n):
+            t = i / max(n - 1, 1)
+            a0 = math.pi * 0.36 - t * spread
+            a = a0 if side > 0 else math.pi - a0
+            L = ln * (1.3 - 0.55 * t)
+            c = P(a, R + base + L, 0.08 - row * 0.03)
+            f = sphere(1, c, 24, 12, tip if (tip and row == 0) else m)
+            f.scale = (0.06 + 0.012 * row, 0.022, L)
+            f.rotation_euler = (0, math.pi / 2 - a - side * (0.3 + 0.12 * row), 0)
+
+
+def mini_crown(k, base, metal, gem_m, w=0.36):
+    revolve([(w, 0), (w + 0.02, 0.02), (w + 0.02, 0.15), (w - 0.02, 0.17), (w - 0.02, 0.02)], metal, 96).location = base + Vector((0, 0, -0.02))
+    for j in range(5):
+        x = -w * 0.8 + j * w * 0.4
+        h = 0.3 if j % 2 == 0 else 0.22
+        cone(0.065, 0.0, h, base + Vector((x, -0.05, 0.15 + h / 2)), m=metal, verts=24)
+        sphere(0.04, base + Vector((x, -0.05, 0.17 + h)), 16, 8, k.pearl)
+    gem(gem_m, 0.08, base + Vector((0, -w - 0.02, 0.08)), FACE)
+
+
+@art
+def pinferno():
+    k = M()
+    obs = pbr('obsidian', (0.02, 0.015, 0.015), rough=0.12, coat=1.0, metal=0.4)
+    lava = pbr('lava', (0.9, 0.2, 0.01), rough=0.4, emit=(1.0, 0.22, 0.01), emit_str=2.5)
+    hot = pbr('hot', (1.0, 0.55, 0.05), rough=0.3, emit=(1.0, 0.5, 0.05), emit_str=3.5)
+    torus(R, 0.13, (0, 0, 0), obs, rot=FACE, maj=160, mino=32)
+    torus(R, 0.03, (0, -0.12, 0), lava, rot=FACE, maj=160, mino=12)
+    for side in (-1, 1):
+        wing(side, lava, tip=hot)
+    rnd = random.Random(5)
+    for i in range(14):
+        a = math.pi / 2 + (i - 6.5) * 0.12
+        h = 0.25 + 0.25 * math.cos((i - 6.5) / 6.5 * math.pi / 2) + rnd.uniform(0, 0.08)
+        f = cone(0.07, 0.0, h, P(a, R + 0.12 + h / 2, 0.0), m=hot if i % 2 else lava, verts=20)
+        outward(f, a)
+    gem(k.gem((0.9, 0.12, 0.02)), 0.18, P(-math.pi / 2, R + 0.02, -0.18), FACE)
+    for i in range(12):
+        cabochon(k.gem((1.0, 0.45, 0.05)), 0.05, P(2 * math.pi * i / 12, R, -0.13), (0, -1, 0))
+
+
+@art
+def pcelestial():
+    k = M()
+    plat = k.silver
+    glow = pbr('starglow', (0.6, 0.85, 1.0), rough=0.05, trans=0.6, ior=1.5, emit=(0.4, 0.75, 1.0), emit_str=4)
+    moonm = pbr('moon', (1.0, 0.86, 0.5), rough=0.3, emit=(1.0, 0.82, 0.45), emit_str=2.5)
+    star_m = pbr('star2', (1, 0.95, 0.8), rough=0.2, emit=(1, 0.9, 0.7), emit_str=6)
+    band(plat, 0.09, k.diamond, 0.03, 60)
+    torus(R + 0.2, 0.014, (0, 0.02, 0), k.gold, rot=FACE, maj=160, mino=8)
+    torus(R + 0.34, 0.01, (0, 0.02, 0), plat, rot=FACE, maj=160, mino=8)
+    rnd = random.Random(11)
+    for i in range(9):
+        a = rnd.uniform(0, 2 * math.pi)
+        sphere(rnd.uniform(0.05, 0.1), P(a, R + rnd.uniform(0.18, 0.4), -0.12), 32, 16, glow)
+    for i in range(16):
+        a = rnd.uniform(0, 2 * math.pi)
+        st = star_mesh(star_m, 0.25)
+        st.scale = [rnd.uniform(0.05, 0.1)] * 3
+        st.location = P(a, R + rnd.uniform(0.12, 0.42), -0.15)
+        st.rotation_euler = (math.pi / 2, 0, 0)
+    m1 = sphere(0.26, P(math.pi * 0.72, R + 0.2, -0.1), 48, 24, moonm)
+    cut = sphere(0.22, m1.location + Vector((0.12, -0.08, 0.06)), 48, 24, pbr('night', (0.01, 0.02, 0.06), rough=0.6))
+    gem(k.gem((0.3, 0.6, 1.0)), 0.15, P(-math.pi / 2, R, -0.15), FACE)
+
+
+@art
+def pimperial():
+    k = M()
+    ruby = k.gem((0.8, 0.02, 0.05))
+    torus(R, 0.13, (0, 0, 0), k.gold, rot=FACE, maj=160, mino=32)
+    torus(R + 0.15, 0.03, (0, -0.03, 0), k.gold, rot=FACE, maj=160, mino=12)
+    torus(R - 0.15, 0.03, (0, -0.03, 0), k.gold, rot=FACE, maj=160, mino=12)
+    for i in range(40):
+        gem(k.diamond, 0.045, P(2 * math.pi * i / 40, R, -0.12), FACE)
+    for side in (-1, 1):
+        wing(side, k.gold, tip=k.gold_satin)
+    mini_crown(k, P(math.pi / 2, R + 0.16, 0), k.gold, ruby, 0.42)
+    # pendant
+    gem(ruby, 0.22, P(-math.pi / 2, R + 0.12, -0.18), FACE)
+    for j in range(5):
+        sphere(0.045, P(-math.pi / 2, R + 0.38 + j * 0.0, -0.1) + Vector((0, 0, -0.1 * j)), 16, 8, k.pearl) if False else None
+    for j, off in enumerate((-0.18, -0.09, 0.09, 0.18)):
+        sphere(0.045, P(-math.pi / 2 + off, R + 0.2, -0.1), 16, 8, k.pearl)
+
+
+@art
+def pdragon():
+    k = M()
+    scale_m = noise_rough(pbr('dragongold', (1.0, 0.68, 0.22), rough=0.22, metal=1.0), 0.15, 0.4)
+    belly = pbr('belly', (0.85, 0.12, 0.05), rough=0.3, coat=0.8)
+    eye = pbr('eye', (1.0, 0.2, 0.0), rough=0.1, emit=(1.0, 0.25, 0.0), emit_str=10)
+    torus(R, 0.07, (0, 0, 0), k.gold, rot=FACE, maj=160, mino=24)
+    # the body coils around the ring, weaving in front and behind
+    pts = []
+    for i in range(41):
+        a = -math.pi / 2 - 0.3 + i * (2 * math.pi - 0.2) / 40
+        r = R + 0.07 + 0.03 * math.sin(i * 0.9)
+        pts.append(Vector((r * math.cos(a), -0.14 * math.cos(i * 0.9), r * math.sin(a))))
+    curve_tube(pts, 0.11, scale_m)
+    for i in range(1, 40, 2):
+        a = -math.pi / 2 - 0.3 + i * (2 * math.pi - 0.2) / 40
+        sp = cone(0.05, 0.0, 0.16, P(a, R + 0.18, -0.12 * math.cos(i * 0.9)), m=belly, verts=12)
+        outward(sp, a)
+    # head at the top right, looking out
+    ha = math.pi * 0.28
+    head = sphere(0.22, P(ha, R + 0.08, -0.12), 48, 24, scale_m)
+    head.scale = (1.25, 0.85, 0.85)
+    head.rotation_euler = (0, -ha, 0)
+    snout = sphere(0.14, P(ha - 0.12, R + 0.3, -0.14), 32, 16, scale_m)
+    snout.scale = (1.3, 0.8, 0.7)
+    for s in (-1, 1):
+        sphere(0.045, P(ha + 0.02 * s, R + 0.12, -0.32) + Vector((0, 0, 0.06 * s)), 16, 8, eye)
+        h = cone(0.05, 0.0, 0.34, P(ha + 0.12 + 0.06 * s, R + 0.2, -0.05), m=k.pearl, verts=16)
+        outward(h, ha + 0.5 + 0.25 * s)
+    gem(k.gem((0.05, 0.6, 0.25)), 0.16, P(-math.pi / 2, R, -0.16), FACE)
+
+
+# ================================================================== premium crowns
+def _p_emperor():
+    k = M()
+    crown_build(k.gold, [k.gem((0.8, 0.02, 0.05)), k.diamond, k.gem((0.05, 0.15, 0.8)), k.gem((0.05, 0.6, 0.2))], k.red_velvet, k.diamond, tall=True)
+    for i in range(16):
+        a = 2 * math.pi * i / 16
+        gem(k.diamond, 0.05, (1.09 * math.cos(a), 1.09 * math.sin(a), 0.08), (math.pi / 2, 0, a + math.pi / 2))
+        gem(k.diamond, 0.05, (1.09 * math.cos(a), 1.09 * math.sin(a), 0.58), (math.pi / 2, 0, a + math.pi / 2))
+    gem(k.gem((0.8, 0.02, 0.05)), 0.24, (0, 0, 2.05), (0, 0, 0))
+
+
+def _p_tiara():
+    k = M()
+    # a diamond tiara: a front arc of brilliants rising to a peak
+    revolve([(1.0, 0), (1.04, 0.02), (1.04, 0.12), (1.0, 0.14)], k.silver, 128)
+    for i in range(23):
+        t = (i - 11) / 11
+        a = -math.pi / 2 + t * 1.25
+        h = 0.25 + 0.75 * (1 - abs(t)) ** 1.6
+        base = Vector((1.02 * math.cos(a), 1.02 * math.sin(a), 0.14))
+        for j in range(max(1, int(h / 0.16))):
+            gem(k.diamond, 0.09 if j == 0 else 0.07, base + Vector((0, 0, 0.1 + j * 0.16)), (math.pi / 2, 0, a + math.pi / 2))
+    gem(k.gem((0.3, 0.6, 1.0)), 0.2, (0, -1.06, 1.15), (math.pi / 2, 0, 0))
+    for s in (-1, 1):
+        gem(k.gem((0.3, 0.6, 1.0)), 0.12, (s * 0.55, -0.9, 0.72), (math.pi / 2, 0, -s * 0.5))
+
+
+def _p_dragon():
+    k = M()
+    obs = pbr('obsidian2', (0.02, 0.015, 0.015), rough=0.12, coat=1.0, metal=0.4)
+    revolve([(1.0, 0.0), (1.08, 0.04), (1.08, 0.55), (1.0, 0.6), (0.96, 0.05)], obs, 128)
+    torus(1.06, 0.035, (0, 0, 0.05), k.gold, maj=128, mino=12)
+    torus(1.06, 0.035, (0, 0, 0.55), k.gold, maj=128, mino=12)
+    for i in range(9):
+        a = 2 * math.pi * i / 9
+        p = Vector((1.0 * math.cos(a), 1.0 * math.sin(a), 0.55))
+        h = 1.0 if i % 3 == 0 else 0.7
+        hn = cone(0.14, 0.0, h, p + Vector((0, 0, h / 2)), m=k.gold if i % 3 == 0 else obs, verts=16)
+        hn.rotation_euler = (math.cos(a) * -0.35, math.sin(a) * 0.35, 0) if False else (-0.35 * math.sin(a), 0.35 * math.cos(a), 0)
+        cabochon(k.gem((0.85, 0.08, 0.02)), 0.09, Vector((1.08 * math.cos(a), 1.08 * math.sin(a), 0.3)), (math.cos(a), math.sin(a), 0))
+    gem(k.gem((0.85, 0.08, 0.02)), 0.2, (0, -1.12, 0.3), (math.pi / 2, 0, 0))
+
+
+def _p_celestial():
+    k = M()
+    glow = pbr('cglow', (0.6, 0.85, 1.0), rough=0.05, trans=0.5, ior=1.5, emit=(0.4, 0.75, 1.0), emit_str=4)
+    crown_build(k.silver, [k.gem((0.3, 0.6, 1.0)), k.diamond], pbr('nightvelvet', (0.0, 0.01, 0.06), rough=0.9, sheen=0.7, sheen_tint=(0.5, 0.7, 1)), glow)
+    torus(0.9, 0.03, (0, 0, 2.05), k.gold, rot=(0.25, 0, 0), maj=128, mino=12)
+    for i in range(8):
+        a = 2 * math.pi * i / 8
+        sphere(0.06, (0.9 * math.cos(a), 0.9 * math.sin(a) * math.cos(0.25), 2.05 + 0.9 * math.sin(a) * math.sin(0.25)), 24, 12, glow)
+
+
+
+
 # ================================================================== crowns (worn on the avatar)
 def crown_build(metal, gems, cap_m, pearl=None, tall=False):
     k = M()
@@ -292,6 +470,9 @@ def _imperial():
 
 
 for _n, _f in (('gold', _gold_ruby), ('silver', _silver_diamond), ('emerald', _emerald), ('rose', _rose), ('onyx', _onyx), ('imperial', _imperial)):
+    crown_art(_n, _f)
+
+for _n, _f in (('pemperor', _p_emperor), ('ptiara', _p_tiara), ('pdragon', _p_dragon), ('pcelestial', _p_celestial)):
     crown_art(_n, _f)
 
 

@@ -58,6 +58,8 @@ class Avatar extends StatelessWidget {
       height: size,
       child: Stack(clipBehavior: Clip.none, children: [
         Positioned.fill(child: base),
+        if ((frame ?? '').startsWith('pframe_') || (crown ?? '').startsWith('pcrown_'))
+          Positioned(left: -size * .22, top: -size * .22, width: size * 1.44, height: size * 1.44, child: const IgnorePointer(child: PremiumAura())),
         if (frame != null)
           Positioned(
             left: -size * .3,
@@ -343,3 +345,43 @@ class VipBadge extends StatelessWidget {
 
 /// Staff who may send coins or diamonds to other people.
 bool isStaffRole(Object? role) => const {'agent', 'moderator', 'superintendent', 'admin'}.contains(role);
+
+
+/// Slowly turning light ring behind premium (diamond) frames and crowns, so they stand out at a glance.
+class PremiumAura extends StatefulWidget {
+  const PremiumAura({super.key});
+  @override
+  State<PremiumAura> createState() => _PremiumAuraState();
+}
+
+class _PremiumAuraState extends State<PremiumAura> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(seconds: 4), animationBehavior: AnimationBehavior.preserve)..repeat();
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (_, __) => Transform.rotate(
+            angle: _c.value * 6.283,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: SweepGradient(colors: [
+                  const Color(0x008FD3FF),
+                  const Color(0xCC8FD3FF),
+                  const Color(0x00B07CFF),
+                  const Color(0xCCFFD36B),
+                  const Color(0x008FD3FF),
+                ]),
+                boxShadow: [BoxShadow(color: const Color(0xFF8FD3FF).withValues(alpha: .25 + .2 * (0.5 + 0.5 * (1 - (2 * _c.value - 1).abs()))), blurRadius: 14)],
+              ),
+            ),
+          ),
+        ),
+      );
+}

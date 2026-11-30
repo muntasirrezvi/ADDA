@@ -284,61 +284,61 @@ class _SuperGemsState extends State<SuperGems> with TickerProviderStateMixin {
                   : Text(_busy ? 'GOOD LUCK' : 'GOOD LUCK', style: _gold(30)),
             ),
             const Spacer(),
-            // controls
+            // controls: turbo | spin | auto, then the bet selector on its own row so nothing overlaps
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(children: [
-                Expanded(
-                  child: Column(children: [
-                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      _stoneBtn(Icons.remove, _busy ? null : () => setState(() => _betIdx = math.max(0, _betIdx - 1)), red: true),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        margin: const EdgeInsets.symmetric(horizontal: 4),
-                        decoration: BoxDecoration(color: const Color(0xFF2A1A0A), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFF8A6A3A))),
-                        child: Text(compact(_bet), style: _gold(20)),
-                      ),
-                      _stoneBtn(Icons.add, _busy ? null : () => setState(() => _betIdx = math.min(_gemBets.length - 1, _betIdx + 1)), red: true),
-                    ]),
-                    const SizedBox(height: 6),
-                    Text("Today's win ${compact(_today)}", style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                  ]),
-                ),
-                // big spin button
+                Expanded(child: _woodBtn('TURBO', Icons.flash_on, _turbo, () => setState(() => _turbo = !_turbo))),
+                const SizedBox(width: 14),
                 Pulse(
                   on: !_busy,
                   radius: 96,
                   child: GestureDetector(
-                  onTap: _busy ? null : _spin,
-                  child: AnimatedRotation(
-                    turns: _busy ? 2 : 0,
-                    duration: const Duration(milliseconds: 900),
-                    child: Container(
-                      width: 92,
-                      height: 92,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: const RadialGradient(colors: [Color(0xFFFFE08A), Color(0xFFE08A1E), Color(0xFF8A4A0A)]),
-                        border: Border.all(color: const Color(0xFF5A3A12), width: 5),
-                        boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 10, offset: Offset(0, 4))],
+                    onTap: _busy ? null : _spin,
+                    child: AnimatedRotation(
+                      turns: _busy ? 2 : 0,
+                      duration: const Duration(milliseconds: 900),
+                      child: Container(
+                        width: 92,
+                        height: 92,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: const RadialGradient(colors: [Color(0xFFFFE08A), Color(0xFFE08A1E), Color(0xFF8A4A0A)]),
+                          border: Border.all(color: const Color(0xFF5A3A12), width: 5),
+                          boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 10, offset: Offset(0, 4))],
+                        ),
+                        child: const Icon(Icons.autorenew, size: 58, color: Color(0xFFC0300A)),
                       ),
-                      child: const Icon(Icons.autorenew, size: 58, color: Color(0xFFC0300A)),
                     ),
                   ),
                 ),
-                ),
+                const SizedBox(width: 14),
                 Expanded(
-                  child: Column(children: [
-                    _woodBtn('TURBO', Icons.flash_on, _turbo, () => setState(() => _turbo = !_turbo)),
-                    const SizedBox(height: 8),
-                    _woodBtn(_auto ? 'STOP' : 'AUTO', Icons.loop, _auto, () {
-                      setState(() => _auto = !_auto);
-                      if (_auto && !_busy) _spin();
-                    }),
-                  ]),
+                  child: _woodBtn(_auto ? 'STOP' : 'AUTO', Icons.loop, _auto, () {
+                    setState(() => _auto = !_auto);
+                    if (_auto && !_busy) _spin();
+                  }),
                 ),
               ]),
             ),
+            const SizedBox(height: 10),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              _stoneBtn(Icons.remove, _busy ? null : () => setState(() => _betIdx = math.max(0, _betIdx - 1)), red: true),
+              Container(
+                width: 120,
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                margin: const EdgeInsets.symmetric(horizontal: 8),
+                decoration: BoxDecoration(color: const Color(0xFF2A1A0A), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFF8A6A3A))),
+                child: Column(children: [
+                  const Text('BET', style: TextStyle(fontSize: 9, color: Colors.white60, fontWeight: FontWeight.w800)),
+                  FittedBox(child: Text(compact(_bet), style: _gold(20))),
+                ]),
+              ),
+              _stoneBtn(Icons.add, _busy ? null : () => setState(() => _betIdx = math.min(_gemBets.length - 1, _betIdx + 1)), red: true),
+            ]),
+            const SizedBox(height: 4),
+            Text("Today's win ${compact(_today)}", style: const TextStyle(color: Colors.white70, fontSize: 12)),
             Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 8), child: ChestBar(state: _chests, onClaim: (lv) async {
               final r = await claimChest(context, 'supergems', lv);
               if (r != null && mounted) setState(() => _chests = r);
@@ -430,8 +430,7 @@ class _SuperGemsState extends State<SuperGems> with TickerProviderStateMixin {
   Widget _woodBtn(String label, IconData icon, bool on, VoidCallback onTap) => GestureDetector(
         onTap: onTap,
         child: Container(
-          height: 40,
-          margin: const EdgeInsets.only(left: 8),
+          height: 44,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(10),
             gradient: LinearGradient(colors: on ? const [Color(0xFFF2B83A), Color(0xFFC0620A)] : const [Color(0xFF9A6A3A), Color(0xFF5A3A18)], begin: Alignment.topCenter, end: Alignment.bottomCenter),
