@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'inbox_screen.dart' show shortTime;
 import 'profile_screen.dart';
 
 bool isModRole(Object? role) => const {'admin', 'superintendent', 'moderator'}.contains(role);
