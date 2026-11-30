@@ -153,7 +153,7 @@ class _Row extends StatelessWidget {
         title: Row(children: [
           Flexible(child: Text('${r['username']}', overflow: TextOverflow.ellipsis)),
           const SizedBox(width: 6),
-          LevelBadge((r['wealth_level'] as num?)?.toInt() ?? 1),
+          LevelBadge(levelOf(r)),
         ]),
         trailing: CoinText(compact(r['score'] as num), size: 13),
       );

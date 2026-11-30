@@ -97,7 +97,7 @@ Future<void> openGames(BuildContext context, {int? roomId}) async {
         const SizedBox(height: 14),
         const _Section('Lucky games', 'Results are drawn on our server — fair for everyone'),
         _grid([
-          for (final g in luckyGames) _GameTile(g.title, g.image, g.short, g.color, () => _go(ctx, context, g.build(minBet, roomId))),
+          for (final g in luckyGames) _GameTile(g.title, g.image, g.short, g.color, () => _go(ctx, context, g.open(minBet, roomId))),
         ]),
       ]),
     ),
@@ -110,6 +110,15 @@ class LuckyGame {
   final String title, image, short, about;
   final Color color;
   final Widget Function(int minBet, int? roomId) build;
+
+  /// the server's name for this game (used for today's top winners)
+  String get key => const {
+        'Fruit 777': 'fruit777', 'Greedy': 'greedy', 'Lucky 777': 'slots777', 'Rocket': 'crash', 'Fruit Party': 'fruit', 'Gems': 'mines',
+        'Lucky Wheel': 'bigsix', 'Dice': 'sicbo', 'Super Ace': 'superace', 'Super Gems': 'supergems', 'Fishing': 'fishing',
+      }[title] ?? title.toLowerCase();
+
+  /// the game with the sound switch and today's top 3 winners on top
+  Widget open(int minBet, int? roomId) => GameHud(game: key, child: build(minBet, roomId));
 }
 
 final luckyGames = <LuckyGame>[

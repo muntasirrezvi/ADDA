@@ -83,6 +83,24 @@ class _RoomScreenState extends State<RoomScreen> {
   int _lastLen = 0;
   Map<String, dynamic>? _roles;
   final Map<int, GlobalKey> _seatKeys = {};
+  StreamSubscription<Map<String, dynamic>>? _emojiSub;
+  /// emoji showing over someone's photo right now: user id -> (emoji, unique key)
+  final Map<String, (String, int)> _seatEmoji = {};
+  int _emojiN = 0;
+
+  static const _emojiList = ['😂', '😍', '🔥', '👏', '🎉', '❤️', '😮', '😢', '🙏', '💯', '🌹', '👋', '😘', '🥰', '😎', '🤣', '😡', '👑', '💋', '🤗', '😴', '🥳', '💔', '🤝'];
+
+  void _onEmoji(Map<String, dynamic> m) {
+    final to = m['to'] as String?;
+    if (!mounted || to == null) return;
+    final n = ++_emojiN;
+    setState(() => _seatEmoji[to] = ('${m['e']}', n));
+    Future.delayed(const Duration(milliseconds: 3200), () {
+      if (mounted && _seatEmoji[to]?.$2 == n) setState(() => _seatEmoji.remove(to));
+    });
+  }
+
+  void _emojiAdmins() => _loadRoles();
 
   /// Screen position of the seat someone is sitting on (for gifts flying to them).
   Offset? _seatCenter(String uid) {
@@ -141,6 +159,8 @@ class _RoomScreenState extends State<RoomScreen> {
     r.closedReason.addListener(_closed);
     _joinSub = r.joins.stream.listen(_showEntry);
     _inviteSub = r.invites.stream.listen(_showInvite);
+    _emojiSub = r.emojis.stream.listen(_onEmoji);
+    r.adminsChanged.addListener(_emojiAdmins);
     _noticeSub = r.notices.stream.listen((m) {
       if (mounted && ActiveRoom.screenOpen.value) toast(context, m);
     });
@@ -212,6 +232,8 @@ class _RoomScreenState extends State<RoomScreen> {
     _joinSub?.cancel();
     _inviteSub?.cancel();
     _noticeSub?.cancel();
+    _emojiSub?.cancel();
+    _r?.adminsChanged.removeListener(_emojiAdmins);
     _scroll.dispose();
     _input.dispose();
     _inputFocus.dispose();
@@ -422,7 +444,7 @@ class _RoomScreenState extends State<RoomScreen> {
                             title: Row(children: [
                               Flexible(child: Text('${r['username']}', overflow: TextOverflow.ellipsis)),
                               const SizedBox(width: 6),
-                              LevelBadge((r['wealth_level'] as num?)?.toInt() ?? 1),
+                              LevelBadge(levelOf(r)),
                             ]),
                             subtitle: Text('No.${i + 1} in line · ID ${r['public_id']}', style: const TextStyle(color: C.mute, fontSize: 12)),
                             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -526,8 +548,16 @@ class _RoomScreenState extends State<RoomScreen> {
               Flexible(child: Text('${p?['username'] ?? ''}', overflow: TextOverflow.ellipsis, style: serif(20))),
               if (uid == _room?['owner_id']) const Padding(padding: EdgeInsets.only(left: 6), child: HostTag()),
               const SizedBox(width: 6),
-              LevelBadge((p?['wealth_level'] as num?)?.toInt() ?? 1),
+              LevelBadge(levelOf(p)),
             ]),
+            if (isPremium(p) || honorBadges(p).isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Wrap(spacing: 6, runSpacing: 4, alignment: WrapAlignment.center, children: [
+                  if (isPremium(p)) VipBadge(p),
+                  ...honorBadges(p, max: 5),
+                ]),
+              ),
             Text('ID ${p?['public_id'] ?? ''}', style: const TextStyle(color: C.mute, fontSize: 12)),
             const SizedBox(height: 4),
             PresenceText(uid),
@@ -547,6 +577,25 @@ class _RoomScreenState extends State<RoomScreen> {
                 _openGifts(preselect: uid);
               })),
             ]),
+            if (seat != null && uid != myId) ...[
+              const SizedBox(height: 12),
+              const Align(alignment: Alignment.centerLeft, child: Text('Send an emoji to their photo', style: TextStyle(color: C.mute, fontSize: 12, fontWeight: FontWeight.w700))),
+              const SizedBox(height: 4),
+              SizedBox(
+                height: 44,
+                child: ListView(scrollDirection: Axis.horizontal, children: [
+                  for (final e in _emojiList)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _r?.sendEmoji(uid, e);
+                      },
+                      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Center(child: Text(e, style: const TextStyle(fontSize: 28)))),
+                    ),
+                ]),
+              ),
+            ],
             if (_isAdmin && uid != _room?['owner_id']) ...[
               const SizedBox(height: 12),
               const Align(alignment: Alignment.centerLeft, child: Text('Room admin tools', style: TextStyle(color: C.mute, fontSize: 12, fontWeight: FontWeight.w700))),
@@ -716,6 +765,21 @@ class _RoomScreenState extends State<RoomScreen> {
       ('Start a Lucky Bag event 🧧', Icons.celebration, () => showEventBagSetup(context, _id)),
       ('Room ranking', Icons.emoji_events, () => showRoomTop(context, _id)),
       if (_isAdmin) ('Start a PK ⚔️ (team or 1 vs 1)', Icons.bolt, () => startPartyGame(context, roomId: _id, kind: 'pk', room: _r)),
+      if (_isAdmin)
+        (_room?['group_mode'] == true ? 'Join the two groups back' : 'Split the room into 2 groups', Icons.groups_2, () async {
+          final on = _room?['group_mode'] != true;
+          String? a, b;
+          if (on) {
+            a = await askText(context, 'Name of group 1', hint: 'e.g. Red, Lions', initial: '${_room?['group_a'] ?? 'Red'}');
+            if (a == null || !mounted) return;
+            b = await askText(context, 'Name of group 2', hint: 'e.g. Blue, Tigers', initial: '${_room?['group_b'] ?? 'Blue'}');
+            if (b == null || !mounted) return;
+          }
+          if (await attempt(context, () => App.i.rpc('set_room_groups', {'p_room': _id, 'p_on': on, 'p_a': a, 'p_b': b}), ok: on ? 'Room split into two groups' : 'Groups joined back')) {
+            await _r?.refreshRoom();
+            if (mounted) setState(() {});
+          }
+        }),
       if (_isOwner)
         ('Edit room, cover and theme', Icons.edit, () async {
           final changed = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => RoomEditor(room: _room)));
@@ -819,6 +883,32 @@ class _RoomScreenState extends State<RoomScreen> {
               child: Stack(children: [
                 Positioned.fill(child: PkSeatTint(pk: _pk)),
                 LayoutBuilder(builder: (context, box) {
+                if (r['group_mode'] == true && others.length >= 2) {
+                  final half = (others.length / 2).ceil();
+                  final cell = (box.maxWidth - 10) / 4;
+                  final avatar = (cell - 26).clamp(34.0, 54.0);
+                  Widget panel(String name, Color c, List<Map<String, dynamic>> seats) => Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.only(top: 4, bottom: 2),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.withValues(alpha: .28), c.withValues(alpha: .06)]),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: c.withValues(alpha: .6)),
+                          ),
+                          child: Column(children: [
+                            Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: c, letterSpacing: .5)),
+                            Wrap(alignment: WrapAlignment.center, children: [
+                              for (final s in seats) SizedBox(width: cell, child: Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: _seatView(s, avatar: avatar))),
+                            ]),
+                          ]),
+                        ),
+                      );
+                  return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    panel('${r['group_a'] ?? 'Red'}', const Color(0xFFFF5A6E), others.sublist(0, half)),
+                    const SizedBox(width: 10),
+                    panel('${r['group_b'] ?? 'Blue'}', const Color(0xFF4CA8FF), others.sublist(half)),
+                  ]);
+                }
                 // seats numbered No.1, No.2 … row by row from the top; size follows the screen width
                 final cell = box.maxWidth / 4;
                 final avatar = (cell - 26).clamp(36.0, 58.0);
@@ -913,7 +1003,13 @@ class _RoomScreenState extends State<RoomScreen> {
                       decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.black38),
                       child: Icon(s['locked'] == true ? Icons.lock : Icons.event_seat, color: Colors.white54, size: size * .4),
                     )
-                  : Avatar(profile: p, size: size),
+                  : Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+                      Avatar(profile: p, size: size),
+                      if (_seatEmoji[uid] != null)
+                        EmojiOnPhoto(key: ValueKey(_seatEmoji[uid]!.$2), emoji: _seatEmoji[uid]!.$1, size: size),
+                      if (_isRoomAdmin(uid) && uid != _room?['owner_id'])
+                        Positioned(bottom: -3, child: _AdminTag(small: size < 50)),
+                    ]),
               muted: uid != null && s['muted'] == true,
             );
           },
@@ -965,8 +1061,9 @@ class _RoomScreenState extends State<RoomScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(color: Colors.black.withValues(alpha: .38), borderRadius: BorderRadius.circular(14)),
                 child: Text.rich(TextSpan(children: [
-                  WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(right: 5), child: LevelBadge((p?['wealth_level'] as num?)?.toInt() ?? 1))),
+                  WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(right: 5), child: LevelBadge(levelOf(p)))),
                   if (isPremium(p)) WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(right: 5), child: VipBadge(p))),
+                  for (final hb in honorBadges(p, max: 1)) WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(right: 5), child: hb)),
                   if (m['user_id'] == _room?['owner_id']) const WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: EdgeInsets.only(right: 5), child: HostTag(small: true))),
                   TextSpan(text: '${p?['username'] ?? '…'}: ', style: const TextStyle(color: C.gold, fontWeight: FontWeight.w700, fontSize: 13)),
                   TextSpan(text: '${m['body'] ?? ''}', style: const TextStyle(fontSize: 13)),
@@ -1003,7 +1100,7 @@ class _RoomScreenState extends State<RoomScreen> {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Avatar(profile: p, size: 26),
             const SizedBox(width: 6),
-            LevelBadge((p?['wealth_level'] as num?)?.toInt() ?? 1),
+            LevelBadge(levelOf(p)),
             if (isPremium(p)) ...[const SizedBox(width: 4), VipBadge(p)],
             const SizedBox(width: 6),
             Flexible(
@@ -1057,7 +1154,7 @@ class _RoomScreenState extends State<RoomScreen> {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           GestureDetector(onTap: uid == null || uid == myId ? null : () => _userSheet(uid, null), child: Avatar(profile: p, size: 24)),
           const SizedBox(width: 6),
-          LevelBadge((p?['wealth_level'] as num?)?.toInt() ?? 1),
+          LevelBadge(levelOf(p)),
           if (vip) ...[const SizedBox(width: 4), VipBadge(p)],
           const SizedBox(width: 6),
           Flexible(
@@ -1203,7 +1300,7 @@ class _RoomScreenState extends State<RoomScreen> {
 
   /// one-tap emoji reactions sent as chat messages
   void _quickEmoji() {
-    const emojis = ['😂', '😍', '🔥', '👏', '🎉', '❤️', '😮', '😢', '🙏', '💯', '🌹', '👋'];
+    const emojis = _emojiList;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: const Color(0xFF141019),
@@ -1219,8 +1316,12 @@ class _RoomScreenState extends State<RoomScreen> {
                   borderRadius: BorderRadius.circular(12),
                   onTap: () {
                     Navigator.pop(ctx);
-                    _input.text = e;
-                    _send();
+                    if (_mySeat != null) {
+                      _r?.sendEmoji(myId!, e); // shows over my own photo on the mic
+                    } else {
+                      _input.text = e;
+                      _send();
+                    }
                   },
                   child: Center(child: Text(e, style: const TextStyle(fontSize: 30))),
                 ),
@@ -1610,6 +1711,82 @@ class _SpeakingSeatState extends State<SpeakingSeat> with SingleTickerProviderSt
               ),
             ),
         ]),
+      ),
+    );
+  }
+}
+
+
+/// Small "ADMIN" tag at the bottom of a room admin's photo.
+class _AdminTag extends StatelessWidget {
+  const _AdminTag({this.small = false});
+  final bool small;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: EdgeInsets.symmetric(horizontal: small ? 4 : 5, vertical: .5),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [Color(0xFF5BC8FF), Color(0xFF2453C9)]),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: Colors.white.withValues(alpha: .85), width: .7),
+          boxShadow: const [BoxShadow(color: Color(0x664CA8FF), blurRadius: 4)],
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.shield, size: small ? 7 : 8, color: Colors.white),
+          const SizedBox(width: 1.5),
+          Text('ADMIN', style: TextStyle(fontSize: small ? 6.5 : 7.5, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: .4, height: 1.2)),
+        ]),
+      );
+}
+
+/// An emoji someone sent: it pops up over the whole photo, wiggles and floats, then fades away.
+class EmojiOnPhoto extends StatefulWidget {
+  const EmojiOnPhoto({super.key, required this.emoji, required this.size});
+  final String emoji;
+  final double size;
+  @override
+  State<EmojiOnPhoto> createState() => _EmojiOnPhotoState();
+}
+
+class _EmojiOnPhotoState extends State<EmojiOnPhoto> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 3000))..forward();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (_, __) {
+          final t = _c.value;
+          final pop = t < .15 ? Curves.elasticOut.transform((t / .15).clamp(0.0, 1.0)) : 1.0;
+          final fade = t > .85 ? (1 - (t - .85) / .15) : 1.0;
+          final wiggle = math.sin(t * math.pi * 10) * .18 * (1 - t);
+          final bob = math.sin(t * math.pi * 6) * widget.size * .06;
+          return Opacity(
+            opacity: fade.clamp(0.0, 1.0),
+            child: Container(
+              width: widget.size,
+              height: widget.size,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black.withValues(alpha: .35 * fade)),
+              alignment: Alignment.center,
+              child: Transform.translate(
+                offset: Offset(0, bob),
+                child: Transform.rotate(
+                  angle: wiggle,
+                  child: Transform.scale(
+                    scale: pop * (1 + .08 * math.sin(t * math.pi * 8)),
+                    child: Text(widget.emoji, style: TextStyle(fontSize: widget.size * .78, height: 1)),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

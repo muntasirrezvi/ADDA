@@ -87,7 +87,7 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
       title: Row(children: [
         Flexible(child: Text('${p['username']}', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: here ? C.text : C.mute))),
         const SizedBox(width: 6),
-        LevelBadge((p['wealth_level'] as num?)?.toInt() ?? 1),
+        LevelBadge(levelOf(p)),
         for (final t in tags) Padding(padding: const EdgeInsets.only(left: 5), child: t),
       ]),
       subtitle: Text(here ? 'In the room · joined ${_ago(p['joined_at'] as String?)}' : 'Left ${_ago(p['left_at'] as String?)}', style: const TextStyle(color: C.mute, fontSize: 12)),

@@ -12,6 +12,7 @@ import '../services/calls.dart';
 import '../services/presence.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'badge_wall.dart';
 import 'avatar_studio.dart';
 import 'games_tab.dart';
 import 'inbox_screen.dart';
@@ -205,8 +206,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ]),
                         const SizedBox(height: 4),
                         Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                          LevelBadge((p['wealth_level'] as num?)?.toInt() ?? 1),
+                          LevelBadge(levelOf(p), big: true),
                           if (isPremium(p)) VipBadge(p, big: true),
+                          ...honorBadges(p, max: 5),
                           if (p['role'] == 'host') _tag('HOST', C.ruby),
                           if (p['role'] == 'agent') _tag('COIN AGENT', C.emerald),
                           if (p['role'] == 'moderator') _tag('MODERATOR', const Color(0xFF7FB0FF)),
@@ -259,6 +261,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 else
                   const Text('You blocked this person.', style: TextStyle(color: C.ruby)),
                 RelationsCard(key: ValueKey('rel${widget.userId}'), userId: widget.userId),
+                BadgeWallCard(key: ValueKey('badges${widget.userId}'), userId: widget.userId),
                 if (_mine) ...[
                   const SizedBox(height: 14),
                   _MyMenu(onChanged: _load),

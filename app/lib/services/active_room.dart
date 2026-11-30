@@ -42,6 +42,21 @@ class ActiveRoom extends ChangeNotifier {
   final invites = StreamController<Map<String, dynamic>>.broadcast();
   /// Short messages for me ("You were taken off the mic", ...).
   final notices = StreamController<String>.broadcast();
+
+  /// someone sent an emoji to a person in the room: {to, from, e}
+  final emojis = StreamController<Map<String, dynamic>>.broadcast();
+
+  /// room admins were changed (reload the admin tags)
+  final adminsChanged = ValueNotifier<int>(0);
+
+  /// Shows an emoji over [to]'s photo for everyone in the room.
+  Future<void> sendEmoji(String to, String e) async {
+    final m = {'to': to, 'from': myId, 'e': e};
+    emojis.add(m);
+    try {
+      await _ch?.sendBroadcastMessage(event: 'emoji', payload: m);
+    } catch (_) {}
+  }
   final Set<int> _seenInvites = {};
   String get micMode => '${room?['mic_mode'] ?? 'free'}';
 
@@ -140,7 +155,7 @@ class ActiveRoom extends ChangeNotifier {
   Future<void> refreshRoom() async {
     final r = await db
         .from('rooms')
-        .select('id, owner_id, name, topic, language, announcement, cover_url, cover_template, theme, seats, locked, status, listeners, score_today, mic_mode')
+        .select('id, owner_id, name, topic, language, announcement, cover_url, cover_template, theme, seats, locked, status, listeners, score_today, mic_mode, group_mode, group_a, group_b')
         .eq('id', id)
         .maybeSingle();
     if (_left) return;
@@ -251,6 +266,11 @@ class ActiveRoom extends ChangeNotifier {
         .onPostgresChanges(event: PostgresChangeEvent.insert, schema: 'public', table: 'room_messages', filter: byRoom(), callback: (p) => _onMessage(p.newRecord))
         .onPostgresChanges(event: PostgresChangeEvent.insert, schema: 'public', table: 'gift_events', filter: byRoom(), callback: (p) => _onGift(p.newRecord))
         .onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'mic_requests', filter: byRoom(), callback: (p) => _onMicRequest(p.newRecord))
+        .onBroadcast(event: 'emoji', callback: (p) {
+          final m = Map<String, dynamic>.from(p['payload'] is Map ? p['payload'] as Map : p);
+          final e = '${m['e'] ?? ''}';
+          if (m['to'] is String && e.isNotEmpty && e.length <= 16) emojis.add(m);
+        })
         .subscribe();
   }
 
@@ -316,6 +336,8 @@ class ActiveRoom extends ChangeNotifier {
       final body = '${row['body']}';
       if (body == 'joined the room' && row['user_id'] != myId) joins.add(row);
       if (body.contains('mic to apply mode') || body.startsWith('opened the mic')) unawaited(refreshRoom());
+      if (body.contains('two groups')) unawaited(refreshRoom());
+      if (body.contains('room admin')) adminsChanged.value++;
       if (body.contains('closed the room') && !isOwner) {
         closedReason.value = 'The host closed the room';
         await leave();

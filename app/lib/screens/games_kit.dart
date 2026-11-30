@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
@@ -27,8 +28,29 @@ class Sfx {
   static final Map<String, int> _next = {};
   static bool muted = false;
 
-  static Future<void> play(String name, {double volume = 1}) async {
-    if (muted) return;
+  /// game sound on/off, remembered on this phone
+  static Future<void> setMuted(bool v) async {
+    muted = v;
+    mutedNow.value = v;
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setBool('game_muted', v);
+    } catch (_) {}
+  }
+
+  static final mutedNow = ValueNotifier<bool>(false);
+
+  static Future<void> loadMuted() async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      muted = sp.getBool('game_muted') ?? false;
+      mutedNow.value = muted;
+    } catch (_) {}
+  }
+
+  /// [always] plays even when game sound is off (gift sounds in rooms)
+  static Future<void> play(String name, {double volume = 1, bool always = false}) async {
+    if (muted && !always) return;
     try {
       final list = _pool.putIfAbsent(name, () => []);
       if (list.length < 3) {
@@ -367,4 +389,126 @@ class GroundShadow extends StatelessWidget {
           gradient: RadialGradient(colors: [Colors.black.withValues(alpha: opacity), Colors.transparent]),
         ),
       );
+}
+
+
+/// Sound switch and today's top 3 winners, floating at the top of every game.
+class GameHud extends StatefulWidget {
+  const GameHud({super.key, required this.game, required this.child});
+  final String game;
+  final Widget child;
+  @override
+  State<GameHud> createState() => _GameHudState();
+}
+
+class _GameHudState extends State<GameHud> {
+  List<Map<String, dynamic>> _top = [];
+  Timer? _t;
+  int _i = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    Sfx.loadMuted();
+    _load();
+    _t = Timer.periodic(const Duration(seconds: 3), (n) {
+      if (!mounted) return;
+      if (n.tick % 20 == 0) _load();
+      if (_top.length > 1) setState(() => _i = (_i + 1) % _top.length);
+    });
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await App.i.rpc('game_top_winners', {'p_game': widget.game});
+      if (mounted && r is List) setState(() => _top = r.map((e) => Map<String, dynamic>.from(e as Map)).toList());
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  void _showAll() {
+    if (_top.isEmpty) return;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF141019),
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text("Today's big winners 🏆", style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 10),
+            for (var i = 0; i < _top.length; i++)
+              ListTile(
+                leading: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(const ['🥇', '🥈', '🥉'][i.clamp(0, 2)], style: const TextStyle(fontSize: 22)),
+                  const SizedBox(width: 8),
+                  Avatar(profile: _top[i], size: 36),
+                ]),
+                title: Text('${_top[i]['username']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                trailing: CoinText(compact((_top[i]['win'] as num?) ?? 0)),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.of(context).padding.top;
+    final w = _top.isEmpty ? null : _top[_i.clamp(0, _top.length - 1)];
+    return Stack(fit: StackFit.expand, children: [
+      widget.child,
+      Positioned(
+        top: top + 50,
+        left: 0,
+        right: 0,
+        child: Center(
+          child: Material(
+            type: MaterialType.transparency,
+            child: Container(
+              height: 26,
+              padding: const EdgeInsets.only(left: 2, right: 8),
+              decoration: BoxDecoration(color: Colors.black.withValues(alpha: .55), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0x55FFD36B))),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                ValueListenableBuilder<bool>(
+                  valueListenable: Sfx.mutedNow,
+                  builder: (_, m, __) => InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => Sfx.setMuted(!m),
+                    child: Padding(padding: const EdgeInsets.all(4), child: Icon(m ? Icons.volume_off : Icons.volume_up, size: 16, color: m ? Colors.white54 : C.gold)),
+                  ),
+                ),
+                if (w != null) ...[
+                  Container(width: 1, height: 14, color: Colors.white24, margin: const EdgeInsets.only(right: 6)),
+                  GestureDetector(
+                    onTap: _showAll,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 350),
+                      transitionBuilder: (c, a) => SlideTransition(position: Tween(begin: const Offset(0, .6), end: Offset.zero).animate(a), child: FadeTransition(opacity: a, child: c)),
+                      child: ConstrainedBox(
+                        key: ValueKey(_i),
+                        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .6),
+                        child: Text(
+                          '${const ['🥇', '🥈', '🥉'][_i.clamp(0, 2)]} ${w['username']} won ${compact((w['win'] as num?) ?? 0)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ]),
+            ),
+          ),
+        ),
+      ),
+    ]);
+  }
 }

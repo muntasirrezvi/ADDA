@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -20,6 +22,7 @@ class InboxScreen extends StatefulWidget {
 
 class _InboxScreenState extends State<InboxScreen> {
   List<Map<String, dynamic>> _threads = [];
+  List<Map<String, dynamic>> _requests = [];
   bool _loading = true;
   RealtimeChannel? _ch;
 
@@ -55,11 +58,42 @@ class _InboxScreenState extends State<InboxScreen> {
       for (final t in threads) {
         t['unread'] = unread[t['other']] ?? 0;
       }
-      await Profiles.load(threads.map((t) => t['other'] as String));
-      if (mounted) setState(() => _threads = threads);
+      final req = await App.i.rpc('dm_requests_in');
+      final requests = req is List ? req.map((e) => Map<String, dynamic>.from(e as Map)).toList() : <Map<String, dynamic>>[];
+      await Profiles.load([...threads.map((t) => t['other'] as String), ...requests.map((r) => r['from_id'] as String)]);
+      if (mounted) {
+        setState(() {
+          _threads = threads;
+          _requests = requests;
+        });
+      }
     } catch (_) {}
     if (mounted) setState(() => _loading = false);
   }
+
+  Future<void> _showRequests() => showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: const Color(0xFF141019),
+        isScrollControlled: true,
+        builder: (ctx) => SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .7),
+            child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(12), children: [
+              const Padding(padding: EdgeInsets.all(8), child: Text('Message requests', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+              for (final r in _requests)
+                ListTile(
+                  leading: Avatar(profile: Profiles.get(r['from_id'] as String?), size: 44),
+                  title: Text('${Profiles.get(r['from_id'] as String?)?['username'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text('${r['body']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.mute)),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(userId: r['from_id'] as String)));
+                  },
+                ),
+            ]),
+          ),
+        ),
+      );
 
   String _preview(Map<String, dynamic> m) {
     switch (m['kind']) {
@@ -88,12 +122,26 @@ class _InboxScreenState extends State<InboxScreen> {
         onRefresh: _load,
         child: _loading
             ? const Center(child: CircularProgressIndicator(color: C.gold))
-            : _threads.isEmpty
+            : _threads.isEmpty && _requests.isEmpty
                 ? ListView(children: const [EmptyState('No messages yet. Say hi to someone from their profile.', icon: Icons.chat_bubble_outline)])
                 : ListView.separated(
-                    itemCount: _threads.length,
+                    itemCount: _threads.length + (_requests.isEmpty ? 0 : 1),
                     separatorBuilder: (_, __) => const Divider(height: 1, indent: 76),
-                    itemBuilder: (_, i) {
+                    itemBuilder: (_, j) {
+                      if (_requests.isNotEmpty && j == 0) {
+                        return ListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                          leading: const CircleAvatar(radius: 24, backgroundColor: Color(0xFF3A2E17), child: Icon(Icons.mark_email_unread, color: C.gold)),
+                          title: Text('Message requests (${_requests.length})', style: const TextStyle(fontWeight: FontWeight.w800)),
+                          subtitle: Text('From ${_requests.map((r) => Profiles.get(r['from_id'] as String?)?['username'] ?? '').where((n) => '$n'.isNotEmpty).take(3).join(', ')}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.mute)),
+                          trailing: const Icon(Icons.chevron_right, color: C.mute),
+                          onTap: () async {
+                            await _showRequests();
+                            _load();
+                          },
+                        );
+                      }
+                      final i = j - (_requests.isEmpty ? 0 : 1);
                       final t = _threads[i];
                       final p = Profiles.get(t['other'] as String);
                       final unread = t['unread'] as int;
@@ -149,6 +197,25 @@ class _ChatScreenState extends State<ChatScreen> {
   ChatTheme _theme = chatThemes.first;
   final _voice = VoiceRecorder();
   bool _uploading = false, _hasText = false;
+  /// can we chat freely? null while loading; otherwise {can, sent, got}
+  Map<String, dynamic>? _dm;
+  bool get _canChat => _dm == null || _dm!['can'] == true;
+
+  Future<void> _loadDm() async {
+    try {
+      final r = await App.i.rpc('dm_status', {'p_user': _o});
+      if (mounted && r is Map) setState(() => _dm = Map<String, dynamic>.from(r));
+    } catch (_) {}
+  }
+
+  Future<void> _answer(bool yes) async {
+    final id = (_dm?['got'] as Map?)?['id'];
+    if (id == null) return;
+    if (await attempt(context, () => App.i.rpc('dm_request_answer', {'p_id': id, 'p_accept': yes}), ok: yes ? 'You can chat now' : 'Request declined')) {
+      await _loadDm();
+      await _load();
+    }
+  }
 
   String get _o => widget.userId;
 
@@ -181,6 +248,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _load() async {
+    if (_dm == null) unawaited(_loadDm());
     _other = await Profiles.fetch(_o);
     final me = myId!;
     final rows = await db
@@ -205,6 +273,15 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _send() async {
     final text = _input.text.trim();
     if (text.isEmpty) return;
+    if (!_canChat) {
+      // not friends yet: the first message goes as a request
+      final ok = await attempt(context, () => App.i.rpc('dm_request', {'p_to': _o, 'p_body': text}), ok: 'Message request sent');
+      if (ok) {
+        _input.clear();
+        await _loadDm();
+      }
+      return;
+    }
     _input.clear();
     try {
       final row = await db.from('direct_messages').insert({'sender_id': myId, 'receiver_id': _o, 'body': text, 'kind': 'text'}).select().single();
@@ -256,6 +333,46 @@ class _ChatScreenState extends State<ChatScreen> {
     } finally {
       if (mounted) setState(() => _uploading = false);
     }
+  }
+
+  Widget _requestBanner() {
+    final got = _dm?['got'] as Map?;
+    final sent = _dm?['sent'] as Map?;
+    final name = '${_other?['username'] ?? 'They'}';
+    Widget box(List<Widget> c) => Container(
+          width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(10, 0, 10, 6),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: Colors.black.withValues(alpha: .6), borderRadius: BorderRadius.circular(14), border: Border.all(color: C.gold.withValues(alpha: .4))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: c),
+        );
+    if (got != null) {
+      return box([
+        Text('💌 $name wants to chat with you', style: const TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text('"${got['body']}"', style: const TextStyle(color: C.mute)),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: OutlinedButton(onPressed: () => _answer(false), child: const Text('Decline', style: TextStyle(color: C.text)))),
+          const SizedBox(width: 8),
+          Expanded(child: GoldButton(label: 'Accept', icon: Icons.check, onTap: () => _answer(true))),
+        ]),
+      ]);
+    }
+    if (sent != null && sent['status'] == 'pending') {
+      return box([
+        const Text('⏳ Message request sent', style: TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text('You can chat when $name accepts. You can change your message below.', style: const TextStyle(color: C.mute, fontSize: 12)),
+      ]);
+    }
+    return box([
+      const Text('You are not friends yet', style: TextStyle(fontWeight: FontWeight.w800)),
+      const SizedBox(height: 4),
+      Text(sent?['status'] == 'declined'
+          ? '$name said no to your last request. Follow each other to chat, or try again later.'
+          : 'Follow each other (or add as close friend) to chat freely — or send one message request below.', style: const TextStyle(color: C.mute, fontSize: 12)),
+    ]);
   }
 
   Future<void> _pickTheme() async {
@@ -357,6 +474,7 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
         ),
         if (_uploading) const LinearProgressIndicator(minHeight: 2, color: C.gold, backgroundColor: Colors.transparent),
+        if (!_canChat) _requestBanner(),
         SafeArea(
           top: false,
           child: Container(
@@ -378,7 +496,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
                   ])
                 : Row(children: [
-                    IconButton(tooltip: 'Photo or file', icon: const Icon(Icons.add_circle_outline, color: C.gold), onPressed: _uploading ? null : _attach),
+                    IconButton(tooltip: 'Photo or file', icon: Icon(Icons.add_circle_outline, color: _canChat ? C.gold : Colors.white24), onPressed: _uploading || !_canChat ? null : _attach),
                     Expanded(
                       child: TextField(
                         controller: _input,
@@ -387,7 +505,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         maxLength: 1000,
                         textInputAction: TextInputAction.send,
                         onSubmitted: (_) => _send(),
-                        decoration: const InputDecoration(hintText: 'Message', counterText: ''),
+                        decoration: InputDecoration(hintText: _canChat ? 'Message' : 'Write a message request…', counterText: ''),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -395,7 +513,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       decoration: BoxDecoration(gradient: LinearGradient(colors: _theme.mine), shape: BoxShape.circle),
                       child: _hasText
                           ? IconButton(onPressed: _send, icon: Icon(Icons.send, color: _theme.mineText))
-                          : IconButton(tooltip: 'Record a voice message', onPressed: _uploading ? null : _recStart, icon: Icon(Icons.mic, color: _theme.mineText)),
+                          : IconButton(tooltip: 'Record a voice message', onPressed: _uploading || !_canChat ? null : _recStart, icon: Icon(Icons.mic, color: _theme.mineText)),
                     ),
                   ]),
           ),
@@ -442,6 +560,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         'vip' => Icons.workspace_premium,
         'referral' => Icons.group_add,
         'mic_invite' => Icons.mic,
+        'dm_request' || 'dm' => Icons.mark_email_unread,
+        'level' => Icons.military_tech,
+        'owner_alert' => Icons.admin_panel_settings,
         _ => Icons.notifications,
       };
 
@@ -455,6 +576,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       Navigator.push(context, MaterialPageRoute(builder: (_) => const ReferralScreen()));
     } else if (d['type'] == 'vip') {
       Navigator.push(context, MaterialPageRoute(builder: (_) => const PremiumScreen()));
+    } else if ((d['type'] == 'dm_request' || d['type'] == 'dm') && d['from'] is String) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(userId: d['from'] as String)));
+    } else if (d['type'] == 'level') {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => ProfileScreen(userId: myId!)));
     } else if (d['type'] == 'topup') {
       Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()));
     }

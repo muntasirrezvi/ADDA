@@ -17,7 +17,7 @@ class GamesTab extends StatelessWidget {
     final minBet = await gamesGate(context);
     if (minBet == null || !context.mounted) return;
     Sfx.play('pop');
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => g.build(minBet, null)));
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => g.open(minBet, null)));
   }
 
   @override

@@ -509,3 +509,29 @@ select (admin_finance_decide((select id from finance_requests order by id desc l
 select jsonb_array_length(admin_finance_requests()) as requests;
 reset role;
 select status, count(*) from referral_earnings where referrer_id = (select id from profiles where username='bob') group by status order by status;
+-- levels, badges, groups, winners, message requests
+select username, user_level, user_xp from profiles where username in ('rezvi','bob','cara') order by username;
+select count(*) > 0 as level_badges from user_badges where badge like 'level_%';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select honor_refresh() as honor_ran;
+select (user_badge_wall('00000000-0000-0000-0000-00000000000c'))->>'level' as wall_level;
+select jsonb_typeof(game_top_winners('greedy')) as winners;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d2');
+select _can_dm(auth.uid(), '00000000-0000-0000-0000-0000000000d3') as can_dm_stranger;
+\set ON_ERROR_STOP 0
+insert into direct_messages(sender_id, receiver_id, kind, body) values (auth.uid(), '00000000-0000-0000-0000-0000000000d3', 'text', 'hi');
+\set ON_ERROR_STOP 1
+select (dm_request('00000000-0000-0000-0000-0000000000d3', 'hello, can we chat?'))->>'id' is not null as requested;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d3');
+select jsonb_array_length(dm_requests_in()) as d3_requests;
+select (dm_request_answer((select id from dm_requests order by id desc limit 1), true))->>'ok' as accepted;
+select _can_dm(auth.uid(), '00000000-0000-0000-0000-0000000000d2') as can_dm_now;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select (set_room_groups(200, true, 'Lions', 'Tigers'))->>'group_a' as groups;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select room_admin_ids(200) is not null as admin_ids;
+reset role;

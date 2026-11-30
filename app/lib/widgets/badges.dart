@@ -1,0 +1,216 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../services/api.dart';
+
+/// ID level of a profile row (activity level). Rows from older lists only carry wealth_level,
+/// so the cached profile is checked before falling back to it.
+int levelOf(Map<String, dynamic>? p) {
+  if (p == null) return 1;
+  final own = p['user_level'] as num?;
+  if (own != null) return own.toInt();
+  final id = (p['id'] ?? p['user_id']) as String?;
+  final cached = Profiles.get(id)?['user_level'] as num?;
+  if (cached != null) return cached.toInt();
+  return (p['wealth_level'] as num?)?.toInt() ?? 1;
+}
+
+/// "VIP 1" … "VIP 6", then "SVIP 1" … "SVIP 4"
+String vipLabel(int lv) => lv <= 6 ? 'VIP$lv' : 'SVIP${lv - 6}';
+
+/// A pill that floats gently and has a light sweeping across it, so badges feel alive.
+class LiveBadge extends StatefulWidget {
+  const LiveBadge({super.key, required this.colors, required this.child, this.border, this.glow, this.radius = 20, this.padding, this.bob = true});
+  final List<Color> colors;
+  final Widget child;
+  final Color? border;
+  final Color? glow;
+  final double radius;
+  final EdgeInsets? padding;
+  final bool bob;
+  @override
+  State<LiveBadge> createState() => _LiveBadgeState();
+}
+
+class _LiveBadgeState extends State<LiveBadge> with SingleTickerProviderStateMixin {
+  // each badge starts at a different point so a row of them does not move in lock-step
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600))
+    ..value = math.Random().nextDouble()
+    ..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _c,
+        child: widget.child,
+        builder: (_, child) {
+          final t = _c.value;
+          final dy = widget.bob ? math.sin(t * 2 * math.pi) * 1.2 : 0.0;
+          final sweep = -1.5 + t * 4; // light band position, mostly off-badge
+          return Transform.translate(
+            offset: Offset(0, dy),
+            child: Container(
+              padding: widget.padding ?? const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: widget.colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
+                borderRadius: BorderRadius.circular(widget.radius),
+                border: Border.all(color: widget.border ?? Colors.white.withValues(alpha: .55), width: .8),
+                boxShadow: widget.glow == null ? null : [BoxShadow(color: widget.glow!.withValues(alpha: .35 + .25 * math.sin(t * 2 * math.pi).abs()), blurRadius: 6)],
+              ),
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(widget.radius),
+                gradient: LinearGradient(
+                  begin: Alignment(sweep - .35, -1),
+                  end: Alignment(sweep + .35, 1),
+                  colors: [Colors.white.withValues(alpha: 0), Colors.white.withValues(alpha: .45), Colors.white.withValues(alpha: 0)],
+                ),
+              ),
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _Tier {
+  const _Tier(this.name, this.colors, this.icon, this.dark, this.glow);
+  final String name;
+  final List<Color> colors;
+  final IconData icon;
+  final bool dark;
+  final Color? glow;
+}
+
+// a new look every 10 levels; inside a tier every level shows its own number
+const _tiers = [
+  _Tier('Sprout', [Color(0xFF3CC79A), Color(0xFF16624C)], Icons.eco, false, null),
+  _Tier('Bronze', [Color(0xFFE0A06A), Color(0xFF7A4520)], Icons.shield, false, null),
+  _Tier('Silver', [Color(0xFFE4ECF5), Color(0xFF7D8DA3)], Icons.shield_moon, true, null),
+  _Tier('Gold', [Color(0xFFFFE7A0), Color(0xFFC08A2E)], Icons.star, true, Color(0xFFFFC94A)),
+  _Tier('Sapphire', [Color(0xFF6FB6FF), Color(0xFF1C3E9E)], Icons.diamond, false, Color(0xFF4C8DFF)),
+  _Tier('Amethyst', [Color(0xFFC08BFF), Color(0xFF4A1B8C)], Icons.auto_awesome, false, Color(0xFFB36BFF)),
+  _Tier('Ruby', [Color(0xFFFF6B88), Color(0xFF8A1030)], Icons.local_fire_department, false, Color(0xFFFF4E6A)),
+  _Tier('Emerald', [Color(0xFF6CF0C2), Color(0xFF0C6B57)], Icons.spa, false, Color(0xFF3FE0A8)),
+  _Tier('Royal', [Color(0xFFFFD36B), Color(0xFFB0285A), Color(0xFF4A1B8C)], Icons.workspace_premium, false, Color(0xFFFFB84A)),
+  _Tier('Legend', [Color(0xFFFF4E6A), Color(0xFFFFD36B), Color(0xFF4CD6FF), Color(0xFFB36BFF)], Icons.emoji_events, false, Color(0xFFFFFFFF)),
+];
+
+_Tier _tierFor(int level) => _tiers[(level.clamp(1, 100) ~/ 10).clamp(0, _tiers.length - 1)];
+String levelTierName(int level) => _tiers.isEmpty ? '' : _tierFor(level).name;
+
+/// The Lv badge: every level has its own badge, and its look changes every 10 levels.
+class LevelBadgeLive extends StatelessWidget {
+  const LevelBadgeLive(this.level, {super.key, this.big = false});
+  final int level;
+  final bool big;
+  @override
+  Widget build(BuildContext context) {
+    final t = _tierFor(level);
+    final fg = t.dark ? const Color(0xFF2A1A06) : Colors.white;
+    return LiveBadge(
+      colors: t.colors,
+      glow: t.glow,
+      bob: level >= 30,
+      padding: EdgeInsets.symmetric(horizontal: big ? 9 : 6, vertical: big ? 3 : 1.5),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(t.icon, size: big ? 14 : 10.5, color: fg),
+        const SizedBox(width: 2),
+        Text('Lv$level', style: TextStyle(fontSize: big ? 12 : 9.5, fontWeight: FontWeight.w900, color: fg, height: 1.1)),
+      ]),
+    );
+  }
+}
+
+class VipBadgeLive extends StatelessWidget {
+  const VipBadgeLive(this.level, {super.key, this.big = false});
+  final int level;
+  final bool big;
+  @override
+  Widget build(BuildContext context) {
+    final svip = level >= 7;
+    final colors = svip
+        ? (level >= 9 ? const [Color(0xFF1A1A1A), Color(0xFFFF4E6A), Color(0xFFFFD36B)] : const [Color(0xFFFF4E6A), Color(0xFF8A1030)])
+        : level >= 4
+            ? const [Color(0xFFB36BFF), Color(0xFF4A1B8C)]
+            : const [Color(0xFFFFE3A0), Color(0xFFC08A2E)];
+    final dark = !svip && level < 4;
+    final fg = dark ? const Color(0xFF3A2306) : Colors.white;
+    return LiveBadge(
+      colors: colors,
+      glow: svip ? const Color(0xFFFF4E6A) : level >= 4 ? const Color(0xFFB36BFF) : const Color(0xFFFFC94A),
+      border: svip ? const Color(0xFFFFD36B) : null,
+      padding: EdgeInsets.symmetric(horizontal: big ? 9 : 6, vertical: big ? 3 : 1.5),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(svip ? Icons.diamond : Icons.workspace_premium, size: big ? 14 : 11, color: fg),
+        const SizedBox(width: 2),
+        Text(vipLabel(level), style: TextStyle(fontSize: big ? 12 : 9.5, fontWeight: FontWeight.w900, color: fg, height: 1.1, letterSpacing: .3)),
+      ]),
+    );
+  }
+}
+
+class HonorInfo {
+  const HonorInfo(this.title, this.short, this.icon);
+  final String title;
+  final String short;
+  final IconData icon;
+}
+
+const honors = {
+  'top_gifter': HonorInfo('Top gift sender', 'Gifter', Icons.card_giftcard),
+  'top_charm': HonorInfo('Top gift receiver', 'Charm', Icons.favorite),
+  'top_gamer': HonorInfo('Top game player', 'Gamer', Icons.sports_esports),
+  'top_winner': HonorInfo('Biggest winner', 'Winner', Icons.emoji_events),
+  'top_sender': HonorInfo('Top coin sender', 'Sender', Icons.send),
+};
+
+const _rankColors = {
+  1: [Color(0xFFFFF0B0), Color(0xFFE0A93A), Color(0xFF9A6410)],
+  2: [Color(0xFFF4F7FB), Color(0xFFAAB6C6), Color(0xFF6B7A90)],
+  3: [Color(0xFFF2C29A), Color(0xFFB8733E), Color(0xFF6E3C17)],
+};
+
+/// Weekly honour: "#1 Gifter", gold / silver / bronze.
+class HonorBadge extends StatelessWidget {
+  const HonorBadge(this.badge, this.rank, {super.key, this.big = false});
+  final String badge;
+  final int rank;
+  final bool big;
+  @override
+  Widget build(BuildContext context) {
+    final h = honors[badge];
+    if (h == null) return const SizedBox.shrink();
+    final colors = _rankColors[rank] ?? _rankColors[3]!;
+    final fg = rank == 3 ? Colors.white : const Color(0xFF2A1A06);
+    return LiveBadge(
+      colors: colors,
+      glow: colors[1],
+      border: Colors.white.withValues(alpha: .8),
+      padding: EdgeInsets.symmetric(horizontal: big ? 9 : 5, vertical: big ? 3 : 1.5),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(h.icon, size: big ? 14 : 10.5, color: fg),
+        const SizedBox(width: 2),
+        Text(big ? '#$rank ${h.title}' : '#$rank ${h.short}', style: TextStyle(fontSize: big ? 12 : 9, fontWeight: FontWeight.w900, color: fg, height: 1.1)),
+      ]),
+    );
+  }
+}
+
+/// Honour badges someone holds right now (best first).
+List<Widget> honorBadges(Map<String, dynamic>? p, {int max = 2, bool big = false}) {
+  final list = (p?['badges'] as List?) ?? const [];
+  return [
+    for (final b in list.take(max))
+      if (b is Map && honors.containsKey(b['b'])) HonorBadge('${b['b']}', (b['r'] as num?)?.toInt() ?? 3, big: big),
+  ];
+}

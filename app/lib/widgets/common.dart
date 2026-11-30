@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
+import 'badges.dart';
+
+export 'badges.dart';
 
 void toast(BuildContext context, String msg, {bool bad = false}) {
   ScaffoldMessenger.of(context)
@@ -196,23 +199,11 @@ class CoinText extends StatelessWidget {
 }
 
 class LevelBadge extends StatelessWidget {
-  const LevelBadge(this.level, {super.key});
+  const LevelBadge(this.level, {super.key, this.big = false});
   final int level;
+  final bool big;
   @override
-  Widget build(BuildContext context) {
-    final colors = level >= 50
-        ? const [Color(0xFFF0D9A6), Color(0xFFB8924F)]
-        : level >= 20
-            ? const [Color(0xFFC9506C), Color(0xFF6E1F35)]
-            : level >= 10
-                ? const [Color(0xFF6A3DE8), Color(0xFF2E1A6E)]
-                : const [Color(0xFF2A9D7F), Color(0xFF145244)];
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(gradient: LinearGradient(colors: colors), borderRadius: BorderRadius.circular(20)),
-      child: Text('Lv $level', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: level >= 50 ? const Color(0xFF1A1206) : Colors.white)),
-    );
-  }
+  Widget build(BuildContext context) => LevelBadgeLive(level, big: big);
 }
 
 class Section extends StatelessWidget {
@@ -321,25 +312,7 @@ class VipBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final lv = vipLevelOf(profile);
     if (lv == 0) return const SizedBox.shrink();
-    final colors = lv >= 7
-        ? const [Color(0xFFFF4E6A), Color(0xFF8A1030)]
-        : lv >= 4
-            ? const [Color(0xFFB36BFF), Color(0xFF4A1B8C)]
-            : const [Color(0xFFFFE3A0), Color(0xFFC08A2E)];
-    final dark = lv < 4;
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: big ? 9 : 6, vertical: big ? 3 : 1.5),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: .55), width: .8),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.workspace_premium, size: big ? 14 : 11, color: dark ? const Color(0xFF3A2306) : Colors.white),
-        const SizedBox(width: 2),
-        Text('VIP $lv', style: TextStyle(fontSize: big ? 12 : 9.5, fontWeight: FontWeight.w900, color: dark ? const Color(0xFF3A2306) : Colors.white, height: 1.1)),
-      ]),
-    );
+    return VipBadgeLive(lv, big: big);
   }
 }
 

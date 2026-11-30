@@ -36,7 +36,7 @@ class _Lucky777State extends State<Lucky777> with TickerProviderStateMixin {
   int _betIx = 0;
   bool _spinning = false;
   bool _auto = false;
-  bool _muted = false;
+  bool _muted = Sfx.muted;
   int _lastWin = 0;
   Map<String, dynamic>? _info;
   Map<String, dynamic>? _chests;
@@ -67,7 +67,6 @@ class _Lucky777State extends State<Lucky777> with TickerProviderStateMixin {
       r.dispose();
     }
     _big.dispose();
-    Sfx.muted = false;
     super.dispose();
   }
 
@@ -232,7 +231,7 @@ class _Lucky777State extends State<Lucky777> with TickerProviderStateMixin {
         const Spacer(),
         _RoundIcon(icon: _muted ? Icons.volume_off : Icons.volume_up, onTap: () => setState(() {
               _muted = !_muted;
-              Sfx.muted = _muted;
+              Sfx.setMuted(_muted);
             })),
         const SizedBox(width: 6),
         _RoundIcon(icon: Icons.question_mark, onTap: _help),

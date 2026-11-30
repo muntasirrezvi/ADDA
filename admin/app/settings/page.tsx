@@ -58,6 +58,8 @@ const KNOWN: [string, string, string][] = [
   ["event_bag_min", "Lucky Bag events: minimum coins", ""],
   ["referral_pct", "Referral commission", "0.10 = the inviter earns 10% of what their friends pay (in taka)."],
   ["diamond_tasks", "Diamond tasks", "Diamonds each task pays: reel_share (+ reel_share_daily limit), reel_likes_100/500/1000, reel_views_10k, checkin_week, gifts_week (+ gifts_week_coins target), invite_buyer, room_week (+ room_week_coins target). Keep them small — diamonds are the premium currency."],
+  ["xp_rules", "ID level XP", "How much XP each activity gives: gift_coins_per_xp, received_diamonds_per_xp, bet_coins_per_xp (+ bet_daily_cap), buy_coins_per_xp, checkin, diamond_task, chat / join / mic / reel / follower (+ their _daily_cap). Lv L needs 50 × (L-1)² XP, up to Lv 100."],
+  ["room_admin_max", "Room admins per room", "How many room admins one room can have at the same time."],
   ["device_reward_accounts", "Accounts per phone for free rewards", "Only this many accounts on one phone get the welcome bonus, daily check-in, diamond tasks, room boxes and lucky bags. Stops people making many accounts to farm coins."],
   ["diamond_exchange_enabled", "Diamonds → coins exchange", "false = diamonds can only be spent in the premium store (recommended). true = people can change diamonds into coins again."],
   ["finance_owner_bdt", "Owner OK above (taka)", "When a superintendent pays a referral commission or weekly salary of this many taka or more, it waits for the owner's approval in Payment approvals."],

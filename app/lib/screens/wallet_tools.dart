@@ -142,7 +142,7 @@ class _SendScreenState extends State<SendScreen> {
                 Avatar(profile: _to, size: 40),
                 const SizedBox(width: 10),
                 Expanded(child: Text('${_to!['username']}', style: const TextStyle(fontWeight: FontWeight.w800))),
-                LevelBadge((_to!['wealth_level'] as num?)?.toInt() ?? 1),
+                LevelBadge(levelOf(_to!)),
                 const SizedBox(width: 6),
                 const Icon(Icons.check_circle, color: C.emerald),
               ]),

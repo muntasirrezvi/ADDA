@@ -133,7 +133,7 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
     final pos = g.toId == null ? null : widget.controller.seatPos?.call(g.toId!);
     if (box != null && pos != null) _target = box.globalToLocal(pos);
     _a.duration = Duration(milliseconds: big ? (_animatedGifts.contains(id) ? 4200 : 3600) : 1900);
-    Sfx.play(giftSound(id, price), volume: big ? 1 : .8);
+    Sfx.play(giftSound(id, price), volume: big ? 1 : .8, always: true);
     setState(() => _now = g);
     _a.forward(from: 0);
   }

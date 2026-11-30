@@ -38,7 +38,7 @@ class _EntryShowState extends State<EntryShow> with SingleTickerProviderStateMix
   @override
   Widget build(BuildContext context) {
     final p = Profiles.get(widget.row['user_id'] as String?);
-    final lv = (p?['wealth_level'] as num?)?.toInt() ?? 1;
+    final lv = levelOf(p);
     final vip = vipLevelOf(p);
     // VIP premium members always get the golden entrance
     final tier = vip > 0 ? 3 : (lv >= 30 ? 3 : (lv >= 15 ? 2 : (lv >= 5 ? 1 : 0)));

@@ -210,7 +210,7 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
                           title: Row(children: [
                             Flexible(child: Text('${v['username']}', overflow: TextOverflow.ellipsis)),
                             const SizedBox(width: 6),
-                            LevelBadge((v['wealth_level'] as num?)?.toInt() ?? 1),
+                            LevelBadge(levelOf(v)),
                           ]),
                           subtitle: Text('ID ${v['public_id']} · ${ago(v['last_at'] as String?)}${(v['visits'] as num? ?? 1) > 1 ? ' · ${v['visits']} visits' : ''}',
                               style: const TextStyle(color: C.mute, fontSize: 12)),
@@ -550,7 +550,7 @@ class _TopList extends StatelessWidget {
               title: Row(children: [
                 Flexible(child: Text('${list[i]['username']}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))),
                 const SizedBox(width: 4),
-                LevelBadge((list[i]['wealth_level'] as num?)?.toInt() ?? 1),
+                LevelBadge(levelOf(list[i])),
               ]),
               subtitle: Text('Gifts ${compact(list[i]['gifts'] as num)} · Games ${compact(list[i]['games'] as num)}', style: const TextStyle(color: C.mute, fontSize: 12)),
               trailing: CoinText(compact(list[i]['total'] as num), size: 14),
