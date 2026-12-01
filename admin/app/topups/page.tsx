@@ -1,7 +1,7 @@
 "use client";
 // The top-up desk. Agents see orders assigned to them; the owner sees every order and can reassign.
 import { useEffect, useRef, useState } from "react";
-import { fmt, rpc, supabase, when } from "@/lib/supabase";
+import { fmt, rpc, supabase, when, exact } from "@/lib/supabase";
 import { useMe, useRun, useToast } from "@/components/Shell";
 import { Badge, Empty, Loading, Modal, Page, useAsync } from "@/components/ui";
 
@@ -58,7 +58,7 @@ export default function Topups() {
       .on("postgres_changes", { event: "*", schema: "public", table: "topup_orders" }, (p) => {
         const row = p.new as Partial<O>;
         if (p.eventType === "UPDATE" && row.status === "submitted" && (owner || row.agent_id === me?.id)) {
-          toast(`New payment to check: ${fmt(row.amount)} ${row.currency} by ${METHOD[row.method ?? ""] ?? row.method}`);
+          toast(`New payment to check: ${exact(row.amount)} ${row.currency} by ${METHOD[row.method ?? ""] ?? row.method}`);
           ding();
         }
         reload(); agents.reload();
@@ -104,7 +104,7 @@ export default function Topups() {
               <td className="sm">{when(o.submitted_at ?? o.created_at)}</td>
               <td>{o.user?.username}<small className="muted">{o.user?.public_id}</small></td>
               <td>{what(o)}</td>
-              <td><b>{fmt(o.amount)} {o.currency}</b></td>
+              <td><b>{exact(o.amount)} {o.currency}</b></td>
               <td className="sm">{METHOD[o.method] ?? o.method}<br /><span className="muted">{o.pay_to}</span></td>
               <td className="sm">{o.sender_number ?? "—"}<br /><b style={{ letterSpacing: 1 }}>{o.trx_id ?? ""}</b></td>
               {owner && <td className="sm">{o.agent?.username ?? "—"}</td>}
@@ -131,7 +131,7 @@ function OrderModal({ o, owner, agents, onClose, onDone, run }:
   const open = ["submitted", "awaiting_payment", "expired"].includes(o.status);
 
   return (
-    <Modal title={`${fmt(o.amount)} ${o.currency} · ${METHOD[o.method] ?? o.method}`} onClose={onClose} wide>
+    <Modal title={`${exact(o.amount)} ${o.currency} · ${METHOD[o.method] ?? o.method}`} onClose={onClose} wide>
       <div className="grid g2">
         <div className="form">
           <dl className="kv">
@@ -145,7 +145,7 @@ function OrderModal({ o, owner, agents, onClose, onDone, run }:
           </dl>
           {open && (
             <div className="card form">
-              <p className="sm" style={{ margin: 0 }}>Approve only after you find <b>{fmt(o.amount)} {o.currency}</b> with TrxID <b>{o.trx_id ?? "?"}</b> in the {METHOD[o.method] ?? o.method} statement for {o.pay_to}.</p>
+              <p className="sm" style={{ margin: 0 }}>Approve only after you find <b>{exact(o.amount)} {o.currency}</b> with TrxID <b>{o.trx_id ?? "?"}</b> in the {METHOD[o.method] ?? o.method} statement for {o.pay_to}.</p>
               <button className="green" onClick={() => { if (confirm(`Send ${what(o)} to ${o.user?.username}?`)) run(async () => { await rpc("approve_topup", { p_order: o.id }); onDone(); }, "Approved and sent"); }}>
                 Payment received, send {what(o)}
               </button>

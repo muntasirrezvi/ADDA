@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { fmt, rpc, supabase, when } from "@/lib/supabase";
+import { fmt, rpc, supabase, when, exact } from "@/lib/supabase";
 import { useMe, useRun } from "@/components/Shell";
 import { Badge, Empty, Loading, Modal, Page, useAsync } from "@/components/ui";
 
@@ -44,7 +44,7 @@ export default function Payments() {
                 <td className="sm">{when(p.created_at)}</td>
                 <td>{p.user?.username}<small className="muted">{p.user?.public_id}</small></td>
                 <td className="sm">{p.provider === "sslcommerz" ? String(p.raw?.card_issuer || p.raw?.card_type || "SSLCommerz") : "Google Play"}</td>
-                <td>{fmt(p.amount)} {p.currency}</td><td>{fmt(p.coins)}</td>
+                <td>{exact(p.amount)} {p.currency}</td><td>{fmt(p.coins)}</td>
                 <td><Badge tone={TONE[p.status]}>{p.status}</Badge>{p.raw?.review === "high_risk" && p.status === "pending" && <Badge tone="red">review</Badge>}</td>
                 <td className="act"><button className="sm" onClick={() => setSel(p)}>Details</button></td>
               </tr>

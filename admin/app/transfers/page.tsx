@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { amount, fmt, rpc, supabase, when } from "@/lib/supabase";
+import { amount, fmt, rpc, supabase, when, exact } from "@/lib/supabase";
 import { useMe, useRun } from "@/components/Shell";
 import { Badge, Empty, Loading, Page, useAsync } from "@/components/ui";
 
@@ -31,7 +31,7 @@ export default function Transfers() {
     if (c === 0 && d === 0) throw new Error("Type an amount of coins or diamonds");
     const u = await rpc<{ username: string } | null>("find_user", { p_public: Number(to) });
     if (!u) throw new Error("No user with that ID");
-    if (!confirm(`Send ${fmt(c)} coins and ${fmt(d)} diamonds to ${u.username}?`)) return;
+    if (!confirm(`Send ${exact(c)} coins and ${exact(d)} diamonds to ${u.username}?`)) return;
     await rpc("store_transfer", { p_to_public: Number(to), p_coins: c, p_diamonds: d, p_note: note });
     setCoins(""); setDia(""); setNote(""); reload();
   };

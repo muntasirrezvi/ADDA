@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { amount, fmt, rpc, supabase, when } from "@/lib/supabase";
+import { amount, fmt, rpc, supabase, when, exact } from "@/lib/supabase";
 import { useMe, useRun } from "@/components/Shell";
 import { Badge, Empty, Field, Loading, Modal, Page, Toggle, useAsync } from "@/components/ui";
 
@@ -97,7 +97,7 @@ export default function Agents() {
       {sales.loading ? <Loading /> : !sales.data?.length ? <Empty /> : (
         <div className="card tw"><table>
           <thead><tr><th>When</th><th>Agent</th><th>Buyer</th><th>Coins</th><th>Paid</th></tr></thead>
-          <tbody>{sales.data.map((s) => <tr key={s.id}><td className="sm">{when(s.created_at)}</td><td>{s.agent?.username}</td><td>{s.buyer?.username} <span className="muted sm">{s.buyer?.public_id}</span></td><td>{fmt(s.coins)}</td><td className="sm">{fmt(s.amount_local)} via {METHOD[s.method] ?? s.method}</td></tr>)}</tbody>
+          <tbody>{sales.data.map((s) => <tr key={s.id}><td className="sm">{when(s.created_at)}</td><td>{s.agent?.username}</td><td>{s.buyer?.username} <span className="muted sm">{s.buyer?.public_id}</span></td><td>{fmt(s.coins)}</td><td className="sm">{exact(s.amount_local)} via {METHOD[s.method] ?? s.method}</td></tr>)}</tbody>
         </table></div>
       )}
       {edit && (

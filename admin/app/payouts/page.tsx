@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { fmt, money, rpc, supabase, when } from "@/lib/supabase";
+import { fmt, money, rpc, supabase, when, exact } from "@/lib/supabase";
 import { useMe, useRun } from "@/components/Shell";
 import { Badge, Empty, Field, Loading, Modal, Page, useAsync } from "@/components/ui";
 
@@ -34,7 +34,7 @@ export default function Payouts() {
               <td className="sm">{when(p.created_at)}</td>
               <td><Link href={`/users/view/?id=${p.user_id}`}><b style={{ color: "var(--gold)" }}>{p.user?.username}</b></Link> <span className="muted sm">{p.user?.public_id}</span>{p.user?.verified && <small className="muted">ID verified</small>}</td>
               <td>{fmt(p.diamonds)}</td>
-              <td><b>{p.amount_bdt != null ? `৳${fmt(Math.round(p.amount_bdt))}` : ""}</b><small className="muted">{money(p.amount_usd)}{p.fee_usd > 0 ? ` · fee ${money(p.fee_usd)}` : ""}</small></td>
+              <td><b>{p.amount_bdt != null ? `৳${exact(Math.round(p.amount_bdt))}` : ""}</b><small className="muted">{money(p.amount_usd)}{p.fee_usd > 0 ? ` · fee ${money(p.fee_usd)}` : ""}</small></td>
               <td className="sm"><b>{METHOD[p.method] ?? p.method}</b> {p.account}{p.holder_name && <small className="muted">{p.holder_name}</small>}</td>
               <td><Badge tone={p.status === "paid" ? "green" : p.status === "rejected" ? "red" : ""}>{p.status}</Badge>{p.paid_ref && <small className="muted">ref {p.paid_ref}</small>}{p.note && <small className="muted">{p.note}</small>}</td>
               <td className="act">{me?.role === "admin" && ["pending", "approved"].includes(p.status) && <>
@@ -58,7 +58,7 @@ function ActModal({ p, to, onClose }: { p: P; to: string; onClose: () => void })
   return (
     <Modal title={`${label} · ${p.user?.username}`} onClose={onClose}>
       <div className="form">
-        <p>{fmt(p.diamonds)} diamonds → <b>{p.amount_bdt != null ? `৳${fmt(Math.round(p.amount_bdt))}` : money(p.amount_usd)}</b> to {METHOD[p.method] ?? p.method} <b>{p.account}</b>{p.holder_name ? ` (${p.holder_name})` : ""}</p>
+        <p>{fmt(p.diamonds)} diamonds → <b>{p.amount_bdt != null ? `৳${exact(Math.round(p.amount_bdt))}` : money(p.amount_usd)}</b> to {METHOD[p.method] ?? p.method} <b>{p.account}</b>{p.holder_name ? ` (${p.holder_name})` : ""}</p>
         {to === "paid" && <Field label="Transaction ID" hint="The bKash/Nagad/bank reference. The person sees it in their history."><input value={ref} onChange={(e) => setRef(e.target.value)} /></Field>}
         <Field label={to === "rejected" ? "Reason (shown to the person)" : "Note (optional)"}><input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
         <div className="row end">

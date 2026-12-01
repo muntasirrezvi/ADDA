@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { rpc } from "@/lib/supabase";
+import { fmt, rpc } from "@/lib/supabase";
 import { Badge, Empty, Loading, Page, useAsync } from "@/components/ui";
 
 type Day = { day: string; coins_bought: number | null; coins_free: number | null; coins_gifted: number | null; coins_bet: number | null; coins_won: number | null;
@@ -11,7 +11,7 @@ type Check = {
   taka: { topups_bdt: number; referral_owed: number; referral_paid: number; salary_paid: number; waiting_owner: number };
   shared_phones: { device: string; model: string | null; accounts: number; users: { username: string; public_id: number }[] }[];
 };
-const n = (v: number | null | undefined) => Number(v ?? 0).toLocaleString();
+const n = (v: number | null | undefined) => fmt(v);
 const tk = (v: number | null | undefined) => "৳" + Number(v ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
 
 export default function Money() {

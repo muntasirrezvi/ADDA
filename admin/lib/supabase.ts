@@ -21,7 +21,24 @@ export async function rpc<T = unknown>(fn: string, args?: Record<string, unknown
   return data as T;
 }
 
-export const fmt = (n: number | string | null | undefined) => Number(n ?? 0).toLocaleString("en-US");
+/** Coins and diamonds the short way, like the app: 950, 12.5K, 1.25M, 4B, 2.1T (rounded down, never more than there is). */
+export const fmt = (n: number | string | null | undefined) => {
+  const v = Number(n ?? 0);
+  const a = Math.abs(v);
+  const sign = v < 0 ? "-" : "";
+  const f = (x: number, s: string) => {
+    const d = x >= 100 ? 0 : x >= 10 ? 1 : 2;
+    const m = 10 ** d;
+    return sign + String(Math.floor(x * m) / m) + s;
+  };
+  if (a >= 1e12) return f(a / 1e12, "T");
+  if (a >= 1e9) return f(a / 1e9, "B");
+  if (a >= 1e6) return f(a / 1e6, "M");
+  if (a >= 1e3) return f(a / 1e3, "K");
+  return v.toLocaleString("en-US");
+};
+/** The full number with commas, for when every coin matters. */
+export const exact = (n: number | string | null | undefined) => Number(n ?? 0).toLocaleString("en-US");
 export const when = (d?: string | null) => (d ? new Date(d).toLocaleString() : "—");
 export const money = (n: number | string | null | undefined) =>
   "$" + Number(n ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
