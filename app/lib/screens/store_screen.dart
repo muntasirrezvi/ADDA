@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/entry_fx.dart';
 import 'casino_fx.dart' show Rays, Sparkles;
 import 'diamond_tasks.dart';
 import 'home_screen.dart' show HomeData;
@@ -41,7 +42,7 @@ class _StoreScreenState extends State<StoreScreen> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 3,
+      length: 4,
       initialIndex: widget.tab,
       child: Scaffold(
         appBar: AppBar(
@@ -58,12 +59,15 @@ class _StoreScreenState extends State<StoreScreen> {
             indicatorColor: C.gold,
             labelColor: C.gold,
             unselectedLabelColor: C.mute,
-            tabs: [Tab(text: 'Frames'), Tab(text: 'Crowns'), Tab(text: 'Room themes')],
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            tabs: [Tab(text: 'Entrances'), Tab(text: 'Frames'), Tab(text: 'Crowns'), Tab(text: 'Room themes')],
           ),
         ),
         body: _d == null
             ? const Center(child: CircularProgressIndicator(color: C.gold))
             : TabBarView(children: [
+                _grid(_items('entrance'), 'entrance'),
                 _grid(_items('frame'), 'frame'),
                 _grid(_items('crown'), 'crown'),
                 _themes(),
@@ -220,10 +224,13 @@ class _ItemCard extends StatelessWidget {
           Expanded(
             child: Stack(alignment: Alignment.center, children: [
               const Positioned.fill(child: Sparkles(count: 10)),
-              Padding(
-                padding: const EdgeInsets.only(top: 14),
-                child: Avatar(profile: _wearing('${item['kind']}', '${item['id']}'), size: 64),
-              ),
+              if (item['kind'] == 'entrance')
+                Padding(padding: const EdgeInsets.fromLTRB(6, 26, 6, 0), child: _EntranceThumb('${item['id']}'))
+              else
+                Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: Avatar(profile: _wearing('${item['kind']}', '${item['id']}'), size: 64),
+                ),
               if (premium) const Positioned.fill(child: Rays(color: Color(0xFF8FD3FF), opacity: .18, count: 12)),
               if (vip > 0)
                 Positioned(top: 8, left: 8, child: VipBadge({'vip_until': '2999-01-01', 'vip_level': vip})),
@@ -309,14 +316,29 @@ class _ItemSheetState extends State<_ItemSheet> {
             child: Stack(alignment: Alignment.center, children: [
               const Positioned.fill(child: Rays(opacity: .25, count: 14)),
               const Positioned.fill(child: Sparkles(count: 20)),
-              Padding(padding: const EdgeInsets.only(top: 30), child: Avatar(profile: _wearing(widget.kind, '${it['id']}'), size: 118)),
+              if (widget.kind == 'entrance')
+                Padding(padding: const EdgeInsets.only(top: 24), child: _EntranceThumb('${it['id']}', big: true))
+              else
+                Padding(padding: const EdgeInsets.only(top: 30), child: Avatar(profile: _wearing(widget.kind, '${it['id']}'), size: 118)),
             ]),
           ),
+          if (widget.kind == 'entrance')
+            Center(
+              child: TextButton.icon(
+                onPressed: () => previewEntrance(context, '${it['id']}'),
+                icon: const Icon(Icons.play_circle_fill, color: C.gold),
+                label: const Text('Watch preview', style: TextStyle(color: C.gold, fontWeight: FontWeight.w800)),
+              ),
+            ),
           Text('${it['name']}', textAlign: TextAlign.center, style: serif(24, color: premium ? const Color(0xFF8FD3FF) : C.gold)),
           if (premium) const Text('💎 Premium — bought with diamonds only', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFB07CFF), fontWeight: FontWeight.w800, fontSize: 12)),
           const SizedBox(height: 4),
           Text(
-            widget.kind == 'frame' ? 'A frame around your photo everywhere: rooms, chat, profile and lists.' : 'A crown on your photo everywhere people see you.',
+            widget.kind == 'entrance'
+                ? _entranceAbout['${it['id']}'] ?? 'Everyone in the room sees it when you come in.'
+                : widget.kind == 'frame'
+                    ? 'A frame around your photo everywhere: rooms, chat, profile and lists.'
+                    : 'A crown on your photo everywhere people see you.',
             textAlign: TextAlign.center,
             style: const TextStyle(color: C.mute, fontSize: 12),
           ),
@@ -369,7 +391,7 @@ class _ItemSheetState extends State<_ItemSheet> {
                   final r = Map<String, dynamic>.from(await App.i.rpc('store_buy', {'p_item': it['id'], 'p_days': _days}) as Map);
                   App.i.coins.value = (r['coins'] as num).toInt();
                   App.i.diamonds.value = (r['diamonds'] as num? ?? App.i.diamonds.value).toInt();
-                }, 'Bought — you are wearing it now');
+                }, widget.kind == 'entrance' ? 'Bought — everyone will see it when you enter a room' : 'Bought — you are wearing it now');
               },
             ),
           if (owned) ...[
@@ -380,7 +402,7 @@ class _ItemSheetState extends State<_ItemSheet> {
                   ? null
                   : () => _run(() => App.i.rpc('store_equip', {'p_kind': widget.kind, 'p_item': widget.wearing ? null : it['id']}).then((_) {}),
                       widget.wearing ? 'Taken off' : 'You are wearing it now'),
-              child: Text(widget.wearing ? 'Take it off' : 'Wear it'),
+              child: Text(widget.wearing ? (widget.kind == 'entrance' ? 'Turn it off' : 'Take it off') : (widget.kind == 'entrance' ? 'Use it' : 'Wear it')),
             ),
           ],
         ]),
@@ -416,3 +438,48 @@ class _PremiumHeader extends StatelessWidget {
         ]),
       );
 }
+
+
+const _entranceAbout = {
+  'ent_spark': 'A golden banner with a big shining level and sparks when you enter a room.',
+  'ent_silver': 'You drive into the room in a silver supercar. Everyone sees it.',
+  'ent_ruby': 'A ruby supercar, a winged level badge and a burst of light.',
+  'ent_black': 'Black and gold supercar. The room goes dark, stars twinkle and sparks fly.',
+  'ent_gold': 'Premium: a solid gold supercar, golden rays, coins raining and the screen shakes.',
+  'ent_royal': 'Premium, VIP 3+: the gold supercar with a falling crown, fireworks and a royal fanfare.',
+};
+
+class _EntranceThumb extends StatelessWidget {
+  const _EntranceThumb(this.id, {this.big = false});
+  final String id;
+  final bool big;
+  @override
+  Widget build(BuildContext context) => Stack(alignment: Alignment.center, children: [
+        Image.asset(entranceThumb(id), height: big ? 150 : 82, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Icon(Icons.auto_awesome, size: big ? 80 : 44, color: C.gold)),
+        if (!big) const Positioned(right: 0, bottom: 0, child: Icon(Icons.play_circle_fill, color: Colors.white70, size: 20)),
+      ]);
+}
+
+/// Plays an entrance full screen over a sample room, as everyone would see it.
+Future<void> previewEntrance(BuildContext context, String id) => Navigator.push(
+      context,
+      PageRouteBuilder(
+        opaque: false,
+        barrierColor: Colors.black54,
+        pageBuilder: (ctx, _, __) => Scaffold(
+          backgroundColor: const Color(0xFF14091F),
+          body: Stack(children: [
+            const Positioned.fill(child: Sparkles(count: 16)),
+            Positioned.fill(
+              top: MediaQuery.of(ctx).padding.top + 54,
+              child: EntryShow(row: {'user_id': myId}, entrance: id, onDone: () => Navigator.of(ctx).maybePop()),
+            ),
+            Positioned(
+              top: MediaQuery.of(ctx).padding.top + 6,
+              right: 8,
+              child: IconButton(icon: const Icon(Icons.close, color: Colors.white), onPressed: () => Navigator.of(ctx).maybePop()),
+            ),
+          ]),
+        ),
+      ),
+    );

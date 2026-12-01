@@ -41,5 +41,10 @@ flutter:
     - assets/games/
     - assets/gifts/
     - assets/sfx/
+    - assets/entrance/
+    - assets/entrance/silver/
+    - assets/entrance/ruby/
+    - assets/entrance/black/
+    - assets/entrance/gold/
     - assets/store/
     - shorebird.yaml

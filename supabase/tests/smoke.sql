@@ -535,3 +535,10 @@ reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select room_admin_ids(200) is not null as admin_ids;
 reset role;
+-- store entrances
+update wallets set coins = coins + 10000000 where user_id = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select (store_buy('ent_silver', 7))->>'expires_at' is not null as bought_entrance;
+select (store_list())->>'entrance' as equipped_entrance;
+select (store_equip('entrance', null))->>'ok' as unequipped;
+reset role;

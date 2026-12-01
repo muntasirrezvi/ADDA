@@ -334,7 +334,7 @@ class ActiveRoom extends ChangeNotifier {
     if (msgs.length > 200) msgs.removeRange(0, msgs.length - 200);
     if (row['kind'] == 'system') {
       final body = '${row['body']}';
-      if (body == 'joined the room' && row['user_id'] != myId) joins.add(row);
+      if (body == 'joined the room') joins.add(row); // you also see your own entrance
       if (body.contains('mic to apply mode') || body.startsWith('opened the mic')) unawaited(refreshRoom());
       if (body.contains('two groups')) unawaited(refreshRoom());
       if (body.contains('room admin')) adminsChanged.value++;

@@ -220,7 +220,7 @@ class App {
 /// Small cache of public profiles so rooms and chats can show names and avatars.
 class Profiles {
   static final Map<String, Map<String, dynamic>> _c = {};
-  static const cols = 'id, public_id, username, avatar_url, avatar_preset, wealth_level, user_level, badges, charm_xp, vip_tier, vip_level, vip_until, verified, bio, cover_url, country, role, frame_id, frame_until, crown_id, crown_until';
+  static const cols = 'id, public_id, username, avatar_url, avatar_preset, wealth_level, user_level, badges, entrance_id, entrance_until, charm_xp, vip_tier, vip_level, vip_until, verified, bio, cover_url, country, role, frame_id, frame_until, crown_id, crown_until';
 
   static Map<String, dynamic>? get(String? id) => id == null ? null : _c[id];
   static void put(Map<String, dynamic> p) => _c[p['id'] as String] = p;

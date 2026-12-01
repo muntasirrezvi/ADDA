@@ -4,7 +4,7 @@ import { supabase, fmt } from "@/lib/supabase";
 import { useRun } from "@/components/Shell";
 import { Loading, Page, useAsync } from "@/components/ui";
 
-type Item = { id: string; kind: "frame" | "crown"; currency: "coins" | "diamonds"; name: string; price_7: number; price_30: number; min_vip: number; sort: number; active: boolean };
+type Item = { id: string; kind: "frame" | "crown" | "entrance"; currency: "coins" | "diamonds"; name: string; price_7: number; price_30: number; min_vip: number; sort: number; active: boolean };
 
 const ART = "https://raw.githubusercontent.com/muntasirrezvi/ADDA/main/app/assets/store/";
 
@@ -32,7 +32,7 @@ export default function Shop() {
   };
 
   return (
-    <Page title="Store — frames & crowns" sub="Prices people pay (in coins, or in diamonds for the premium collection) to wear a photo frame or crown for 7 or 30 days. Buying again adds days. VIP sets the lowest VIP level that can buy it. Room themes are on the Homepage page.">
+    <Page title="Store — entrances, frames & crowns" sub="Prices people pay (in coins, or in diamonds for the premium collection) to use a room entrance, photo frame or crown for 7 or 30 days. Buying again adds days. VIP sets the lowest VIP level that can buy it. Room themes are on the Homepage page.">
       {list.loading ? <Loading err={list.err} /> : (
         <div className="card tw">
           <table>
