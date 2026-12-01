@@ -675,6 +675,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
           title: const Text('Terms of service'),
           onTap: () => LegalScreen.open(context, terms: true),
         ),
+        ListTile(
+          leading: const Icon(Icons.palette, color: C.gold),
+          title: const Text('Art credits'),
+          onTap: () => showDialog<void>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Art credits'),
+              content: const SingleChildScrollView(
+                child: Text(
+                  'Some 3D art is rendered from free sample models of the Khronos glTF Sample Assets:\n\n'
+                  '• "Fox" — model by PixelMannen (CC0), rig and animation © 2014 tomkranis, glTF © 2017 @AsoboStudio and @scurest (CC-BY 4.0)\n'
+                  '• "Car Concept" — © 2024 Darmstadt Graphics Group GmbH (CC-BY 4.0), from a CC0 model by Unity Fan\n\n'
+                  'Studio lighting HDRIs from Poly Haven (CC0). Thank you!',
+                ),
+              ),
+              actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK', style: TextStyle(color: C.gold)))],
+            ),
+          ),
+        ),
         const Divider(),
         ListTile(
           leading: const Icon(Icons.logout, color: C.gold),

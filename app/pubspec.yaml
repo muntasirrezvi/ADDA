@@ -46,5 +46,7 @@ flutter:
     - assets/entrance/ruby/
     - assets/entrance/black/
     - assets/entrance/gold/
+    - assets/entrance/fox/
+    - assets/gifts/seq_treasure/
     - assets/store/
     - shorebird.yaml

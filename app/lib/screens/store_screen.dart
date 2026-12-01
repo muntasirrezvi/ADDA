@@ -444,6 +444,7 @@ const _entranceAbout = {
   'ent_spark': 'A golden banner with a big shining level and sparks when you enter a room.',
   'ent_silver': 'You drive into the room in a silver supercar. Everyone sees it.',
   'ent_ruby': 'A ruby supercar, a winged level badge and a burst of light.',
+  'ent_fox': 'A big glowing spirit fox runs into the room with you and looks around.',
   'ent_black': 'Black and gold supercar. The room goes dark, stars twinkle and sparks fly.',
   'ent_gold': 'Premium: a solid gold supercar, golden rays, coins raining and the screen shakes.',
   'ent_royal': 'Premium, VIP 3+: the gold supercar with a falling crown, fireworks and a royal fanfare.',

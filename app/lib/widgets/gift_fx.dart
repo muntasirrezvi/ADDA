@@ -38,6 +38,51 @@ const _bundledGifts = {
 // the photo-real icons replaced the old cartoon models, so the big show uses the 3D turn of the icon for every gift
 const _animatedGifts = <String>{};
 
+/// Gifts with a rendered 3D animation (frame by frame): folder, number of frames, full screen (9:16) or square.
+const _seqGifts = <String, (String, int, bool)>{
+  'car': ('assets/entrance/ruby', 60, true),
+  'vip_car': ('assets/entrance/gold', 60, true),
+  'treasure': ('assets/gifts/seq_treasure', 48, false),
+};
+
+/// Plays numbered frames once (24 fps) and holds the last one.
+class SeqPlayer extends StatefulWidget {
+  const SeqPlayer({super.key, required this.folder, required this.frames, this.fit = BoxFit.contain});
+  final String folder;
+  final int frames;
+  final BoxFit fit;
+  @override
+  State<SeqPlayer> createState() => _SeqPlayerState();
+}
+
+class _SeqPlayerState extends State<SeqPlayer> with SingleTickerProviderStateMixin {
+  late final List<ImageProvider> _f = [for (var i = 1; i <= widget.frames; i++) AssetImage('${widget.folder}/f_${i.toString().padLeft(2, '0')}.webp')];
+  late final AnimationController _a = AnimationController(vsync: this, duration: Duration(milliseconds: (widget.frames / 24 * 1000).round()));
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    Future.wait([for (final f in _f) precacheImage(f, context).catchError((_) {})])
+        .timeout(const Duration(milliseconds: 1500), onTimeout: () => [])
+        .whenComplete(() => mounted ? _a.forward() : null);
+  }
+
+  @override
+  void dispose() {
+    _a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _a,
+        builder: (_, __) => Image(image: _f[(_a.value * (widget.frames - 1)).round()], fit: widget.fit, gaplessPlayback: true),
+      );
+}
+
 class GiftIcon extends StatelessWidget {
   const GiftIcon({super.key, required this.gift, this.size = 44});
   final Map<String, dynamic> gift;
@@ -122,7 +167,7 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
     final g = widget.controller._queue.removeAt(0);
     final id = '${g.gift['id']}';
     final price = (g.gift['price'] as num?)?.toInt() ?? 0;
-    final big = price >= 1000000 || (g.gift['animation_url'] as String? ?? '').isNotEmpty;
+    final big = price >= 1000000 || _seqGifts.containsKey(id) || id == 'galaxy_rocket' || (g.gift['animation_url'] as String? ?? '').isNotEmpty;
     _ps = List.generate(big ? 120 : 40, (_) => _P(_rnd));
     _theme = _themeFor(id);
     _big = big;
@@ -132,7 +177,7 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
     final box = context.findRenderObject() as RenderBox?;
     final pos = g.toId == null ? null : widget.controller.seatPos?.call(g.toId!);
     if (box != null && pos != null) _target = box.globalToLocal(pos);
-    _a.duration = Duration(milliseconds: big ? (_animatedGifts.contains(id) ? 4200 : 3600) : 1900);
+    _a.duration = Duration(milliseconds: big ? (_animatedGifts.contains(id) || _seqGifts.containsKey(id) ? 4400 : 3600) : 1900);
     Sfx.play(giftSound(id, price), volume: big ? 1 : .8, always: true);
     setState(() => _now = g);
     _a.forward(from: 0);
@@ -236,6 +281,20 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
       hero = Lottie.network(anim, repeat: false, errorBuilder: (_, __, ___) => GiftIcon(gift: g.gift, size: 260));
     } else if (anim != null && anim.isNotEmpty) {
       hero = CachedNetworkImage(imageUrl: anim, errorWidget: (_, __, ___) => GiftIcon(gift: g.gift, size: 260));
+    } else if (id == 'galaxy_rocket') {
+      // the rocket rumbles on the pad, then blasts off out of the top of the room
+      final lift = Curves.easeInCubic.transform(((t - .35) / .5).clamp(0.0, 1.0));
+      final shake = t < .38 ? sin(t * 140) * 4 * (t / .38) : 0.0;
+      hero = Transform.translate(
+        offset: Offset(shake, -lift * size.height * 1.1),
+        child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+          Positioned(bottom: -size.height * .18, child: CustomPaint(size: Size(160, size.height * .4), painter: _Flame(t, (t / .3).clamp(0.0, 1.0)))),
+          GiftIcon(gift: g.gift, size: 250),
+        ]),
+      );
+    } else if (_seqGifts.containsKey(id)) {
+      final q = _seqGifts[id]!;
+      hero = SeqPlayer(key: ValueKey('seq$_playId'), folder: q.$1, frames: q.$2, fit: q.$3 ? BoxFit.fitWidth : BoxFit.contain);
     } else if (_animatedGifts.contains(id)) {
       // pre-rendered 3D animation; a new key restarts it every time
       hero = Image.asset('assets/gifts/anim_$id.webp', key: ValueKey('anim$_playId'), fit: BoxFit.contain, gaplessPlayback: false, errorBuilder: (_, __, ___) => GiftIcon(gift: g.gift, size: 260));
@@ -257,6 +316,9 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
         Container(decoration: BoxDecoration(gradient: RadialGradient(colors: [colors.first.withValues(alpha: .38), Colors.black.withValues(alpha: .7)], radius: .95))),
         CustomPaint(painter: _Rays(t, colors.first)),
         CustomPaint(painter: _Burst(_ps, t, colors, _theme)),
+        if ((_seqGifts[id]?.$3 ?? false) && (anim == null || anim.isEmpty))
+          Align(alignment: const Alignment(0, -.2), child: SizedBox(width: size.width, height: size.width * 16 / 9, child: hero))
+        else
         Align(
           alignment: const Alignment(0, -.12),
           child: Container(
@@ -501,3 +563,43 @@ const _giftSounds = {
 };
 
 String giftSound(String id, int price) => _giftSounds[id] ?? (price >= 10000000 ? 'g_fanfare' : price >= 1000000 ? 'g_sparkle' : 'g_chime');
+
+
+/// Rocket exhaust: a flickering flame with sparks and smoke.
+class _Flame extends CustomPainter {
+  _Flame(this.t, this.power);
+  final double t, power;
+  @override
+  void paint(Canvas c, Size s) {
+    if (power <= 0) return;
+    final top = Offset(s.width / 2, 0);
+    final len = s.height * (.55 + .45 * power) * (1 + .08 * sin(t * 90));
+    for (final (w, col, blur) in [
+      (.9, const Color(0xFFFF4A1A), 26.0),
+      (.6, const Color(0xFFFFB02E), 14.0),
+      (.3, const Color(0xFFFFF4C2), 6.0),
+    ]) {
+      final half = s.width * w / 2;
+      final path = Path()
+        ..moveTo(top.dx - half * .55, top.dy)
+        ..quadraticBezierTo(top.dx - half, top.dy + len * .35, top.dx, top.dy + len)
+        ..quadraticBezierTo(top.dx + half, top.dy + len * .35, top.dx + half * .55, top.dy)
+        ..close();
+      c.drawPath(path, Paint()
+        ..color = col.withValues(alpha: .9 * power)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur));
+    }
+    final r = Random(7);
+    for (var i = 0; i < 40; i++) {
+      final ph = (r.nextDouble() + t * (2 + r.nextDouble() * 2)) % 1.0;
+      final x = top.dx + (r.nextDouble() - .5) * s.width * (.3 + ph);
+      final y = top.dy + ph * len * 1.3;
+      final smoke = i % 3 == 0;
+      c.drawCircle(Offset(x, y), smoke ? 10 + ph * 26 : 1.5 + r.nextDouble() * 2,
+          Paint()..color = (smoke ? const Color(0xFFBBB3C9) : const Color(0xFFFFE08A)).withValues(alpha: (smoke ? .25 : .9) * (1 - ph) * power));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Flame o) => o.t != t;
+}

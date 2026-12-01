@@ -13,9 +13,13 @@ import 'gift_fx.dart' show MetalText;
 ///  3 Ruby Storm    — ruby supercar, winged Lv emblem, light burst
 ///  4 Black Gold    — black-gold supercar, room dims, twinkles
 ///  5 Golden Legend — gold supercar, golden rays and coin rain (premium)
+///  3 Spirit Fox     — a glowing fox runs in and looks around
 ///  6 Royal Emperor — gold supercar, crown, fireworks and fanfare (premium, VIP 3+)
-const entranceTiers = {'ent_spark': 1, 'ent_silver': 2, 'ent_ruby': 3, 'ent_black': 4, 'ent_gold': 5, 'ent_royal': 6};
-const _cars = {2: 'silver', 3: 'ruby', 4: 'black', 5: 'gold', 6: 'gold'};
+const entranceTiers = {'ent_spark': 1, 'ent_silver': 2, 'ent_ruby': 3, 'ent_fox': 3, 'ent_black': 4, 'ent_gold': 5, 'ent_royal': 6};
+/// rendered 3D art for each entrance (assets/entrance/<folder>/f_01..60.webp)
+const _art = {'ent_silver': 'silver', 'ent_ruby': 'ruby', 'ent_fox': 'fox', 'ent_black': 'black', 'ent_gold': 'gold', 'ent_royal': 'gold'};
+/// animals have no headlights
+const _animals = {'ent_fox'};
 
 /// Entrance someone has on right now (null = the free one).
 String? activeEntrance(Map<String, dynamic>? p) {
@@ -45,7 +49,7 @@ class _EntryShowState extends State<EntryShow> {
     final p = Profiles.get(widget.row['user_id'] as String?);
     final id = widget.entrance ?? activeEntrance(p);
     final tier = entranceTiers[id] ?? 0;
-    if (tier >= 2) return _CarEntrance(profile: p, tier: tier, onDone: widget.onDone);
+    if (tier >= 2 && _art[id] != null) return _CarEntrance(profile: p, tier: tier, art: _art[id]!, animal: _animals.contains(id), onDone: widget.onDone);
     return _LightEntrance(profile: p, star: tier == 1, onDone: widget.onDone);
   }
 }
@@ -235,7 +239,9 @@ class _SparkPainter extends CustomPainter {
 const _heads = <List<double>>[[-0.111, 0.450, -0.019, 0.449], [-0.095, 0.451, 0.002, 0.450], [-0.077, 0.453, 0.025, 0.452], [-0.059, 0.454, 0.048, 0.453], [-0.039, 0.455, 0.073, 0.454], [-0.018, 0.457, 0.099, 0.455], [0.003, 0.458, 0.126, 0.457], [0.026, 0.460, 0.154, 0.458], [0.049, 0.462, 0.184, 0.460], [0.073, 0.464, 0.214, 0.462], [0.098, 0.466, 0.245, 0.463], [0.124, 0.468, 0.277, 0.465], [0.151, 0.470, 0.309, 0.467], [0.177, 0.472, 0.342, 0.469], [0.205, 0.474, 0.375, 0.471], [0.232, 0.476, 0.408, 0.473], [0.260, 0.479, 0.441, 0.475], [0.287, 0.481, 0.474, 0.477], [0.314, 0.483, 0.506, 0.479], [0.340, 0.486, 0.536, 0.480], [0.365, 0.488, 0.566, 0.482], [0.390, 0.491, 0.594, 0.484], [0.413, 0.493, 0.620, 0.486], [0.434, 0.494, 0.644, 0.487], [0.453, 0.496, 0.666, 0.488], [0.470, 0.498, 0.685, 0.489], [0.486, 0.499, 0.702, 0.490], [0.499, 0.500, 0.717, 0.491], [0.510, 0.501, 0.729, 0.491], [0.518, 0.502, 0.738, 0.492], [0.525, 0.503, 0.746, 0.492], [0.530, 0.503, 0.752, 0.492], [0.533, 0.503, 0.755, 0.492], [0.534, 0.503, 0.757, 0.492], [0.534, 0.503, 0.758, 0.492], [0.533, 0.503, 0.758, 0.492], [0.532, 0.503, 0.758, 0.492], [0.530, 0.502, 0.757, 0.491], [0.528, 0.502, 0.756, 0.491], [0.526, 0.501, 0.755, 0.490], [0.527, 0.509, 0.756, 0.497], [0.528, 0.515, 0.757, 0.502], [0.529, 0.517, 0.758, 0.504], [0.529, 0.515, 0.758, 0.502], [0.528, 0.512, 0.757, 0.499], [0.528, 0.510, 0.757, 0.498], [0.528, 0.510, 0.757, 0.498], [0.528, 0.512, 0.757, 0.499], [0.528, 0.513, 0.757, 0.500], [0.528, 0.513, 0.757, 0.500], [0.528, 0.513, 0.757, 0.500], [0.528, 0.512, 0.757, 0.499], [0.528, 0.512, 0.757, 0.499], [0.528, 0.512, 0.757, 0.499], [0.528, 0.512, 0.757, 0.500], [0.528, 0.512, 0.757, 0.500], [0.528, 0.512, 0.757, 0.500], [0.528, 0.512, 0.757, 0.500], [0.528, 0.512, 0.757, 0.500], [0.528, 0.512, 0.757, 0.499]];
 
 class _CarEntrance extends StatefulWidget {
-  const _CarEntrance({required this.profile, required this.tier, required this.onDone});
+  const _CarEntrance({required this.profile, required this.tier, required this.art, required this.animal, required this.onDone});
+  final String art;
+  final bool animal;
   final Map<String, dynamic>? profile;
   final int tier;
   final VoidCallback onDone;
@@ -250,7 +256,7 @@ class _CarEntranceState extends State<_CarEntrance> with SingleTickerProviderSta
   late final double _secs = widget.tier >= 6 ? 7.0 : widget.tier >= 5 ? 6.2 : 5.6;
   late final AnimationController _a = AnimationController(vsync: this, duration: Duration(milliseconds: (_secs * 1000).round()), animationBehavior: AnimationBehavior.preserve);
   late final List<ImageProvider> _frames = [
-    for (var i = 1; i <= 60; i++) AssetImage('assets/entrance/${_cars[widget.tier]}/f_${i.toString().padLeft(2, '0')}.webp'),
+    for (var i = 1; i <= 60; i++) AssetImage('assets/entrance/${widget.art}/f_${i.toString().padLeft(2, '0')}.webp'),
   ];
   bool _ready = false;
 
@@ -262,7 +268,7 @@ class _CarEntranceState extends State<_CarEntrance> with SingleTickerProviderSta
     // decode the frames first so the car moves smoothly
     Future.wait([for (final f in _frames) precacheImage(f, context).catchError((_) {})]).timeout(const Duration(seconds: 3), onTimeout: () => []).whenComplete(() {
       if (!mounted) return;
-      Sfx.play('entrance_car', volume: .8, always: true);
+      Sfx.play(widget.animal ? 'entrance_star' : 'entrance_car', volume: .8, always: true);
       if (widget.tier >= 6) Future.delayed(const Duration(milliseconds: 1900), () => Sfx.play('entrance_royal', volume: .8, always: true));
       _a.forward().whenComplete(widget.onDone);
     });
@@ -314,7 +320,7 @@ class _CarEntranceState extends State<_CarEntrance> with SingleTickerProviderSta
                         t: s,
                         stopAt: stopAt,
                         tier: tier,
-                        lights: [Offset(hd[0] * w, top + hd[1] * fh), Offset(hd[2] * w, top + hd[3] * fh)],
+                        lights: widget.animal ? const [] : [Offset(hd[0] * w, top + hd[1] * fh), Offset(hd[2] * w, top + hd[3] * fh)],
                         near: (frame / _stopFrame).clamp(0.0, 1.0),
                         center: Offset(w / 2, top + fh * .49),
                       ),
@@ -417,7 +423,7 @@ class _CarEntranceState extends State<_CarEntrance> with SingleTickerProviderSta
           Flexible(
             child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${p?['username'] ?? 'Someone'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17, shadows: [Shadow(color: Colors.black54, blurRadius: 4)])),
-              Text(tier >= 6 ? 'the emperor has arrived' : 'drove in · joined the room', style: const TextStyle(color: Color(0xFFFFE1A0), fontSize: 11.5, fontWeight: FontWeight.w700)),
+              Text(tier >= 6 ? 'the emperor has arrived' : widget.animal ? 'arrived with the spirit fox' : 'drove in · joined the room', style: const TextStyle(color: Color(0xFFFFE1A0), fontSize: 11.5, fontWeight: FontWeight.w700)),
             ]),
           ),
           const SizedBox(width: 8),
