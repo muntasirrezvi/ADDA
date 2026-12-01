@@ -564,3 +564,14 @@ select username, role, is_owner, public_id from profiles where username in ('rez
 update profiles set public_id = (select last_value + 1 from profiles_public_id_seq) where username = 'dee3';
 insert into auth.users(id,email,phone,raw_user_meta_data) values ('00000000-0000-0000-0000-0000000000d4','d4@x.com','+88094','{"username":"dee4"}'::jsonb);
 select count(*) = count(distinct public_id) as ids_unique from profiles;
+-- owner-only account powers
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select email from admin_find_users('', 3) limit 1;
+\set ON_ERROR_STOP 0
+select owner_delete_account('00000000-0000-0000-0000-0000000000d4');
+\set ON_ERROR_STOP 1
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select email from admin_find_users('', 3) limit 1;
+select (owner_delete_account('00000000-0000-0000-0000-0000000000d4', 'test'))->>'ok' as deleted;
+reset role;

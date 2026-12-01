@@ -72,10 +72,25 @@ class _LoginScreenState extends State<LoginScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+  /// Forgot password: by email, or by phone (we find the email on that account and send the link there).
   Future<void> _forgot() async {
-    final email = await askText(context, 'Reset password', hint: 'Your email address');
-    if (email == null || email.isEmpty || !mounted) return;
-    await attempt(context, () => db.auth.resetPasswordForEmail(email), ok: 'If that email has an account, a reset link is on its way.');
+    final v = (await askText(context, 'Forgot password', hint: 'Your email or phone number', initial: _id.text.trim()))?.trim();
+    if (v == null || v.isEmpty || !mounted) return;
+    final isEmail = v.contains('@');
+    try {
+      final r = await App.i.fn('account-help', {'action': 'forgot', if (isEmail) 'email': v else 'phone': v});
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Check your email', style: serif(20)),
+          content: Text('We sent a reset link to ${(r as Map)['to'] ?? 'your email'}.\n\nOpen it, choose a new password, then come back and sign in with your email or phone.'),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK', style: TextStyle(color: C.gold)))],
+        ),
+      );
+    } catch (e) {
+      if (mounted) toast(context, errText(e), bad: true);
+    }
   }
 
   @override

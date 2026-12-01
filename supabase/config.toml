@@ -24,3 +24,6 @@ verify_jwt = false
 
 [functions.make-avatar]
 verify_jwt = true
+
+[functions.account-help]
+verify_jwt = false # "forgot password" works signed out; owner actions check the token themselves

@@ -66,6 +66,7 @@ function UserModal({ u, onClose }: { u: U; onClose: () => void }) {
   const [banReason, setBanReason] = useState("");
   const [role, setRole] = useState(u.role);
   const [newId, setNewId] = useState(String(u.public_id));
+  const [newPw, setNewPw] = useState("");
   const tx = useAsync(async () => {
     const { data } = await supabase.from("transactions").select("id, kind, coins, diamonds, ref, created_at").eq("user_id", u.id).order("id", { ascending: false }).limit(30);
     return data ?? [];
@@ -110,6 +111,29 @@ function UserModal({ u, onClose }: { u: U; onClose: () => void }) {
               <button className="red sm" onClick={() => run(async () => { await rpc("admin_ban", { p_user: u.id, p_days: Number(days), p_reason: banReason }); onClose(); }, "User banned")}>Ban</button>
             </div>
           </div>
+          {me?.is_owner && (
+            <div className="card" style={{ borderColor: "#6b4a12" }}>
+              <h3 className="mb">👑 Owner only: login & account</h3>
+              <p className="muted sm" style={{ marginTop: 0 }}>Signs in with <b>{u.email ?? "—"}</b> or <b>{u.phone ?? "—"}</b>. Passwords are locked away and can't be seen by anyone — you can set a new one and tell the person.</p>
+              <div className="row">
+                <input type="text" placeholder="New password (8+ characters)" value={newPw} onChange={(e) => setNewPw(e.target.value)} style={{ flex: 1 }} />
+                <button className="sm" onClick={() => run(async () => {
+                  const { error } = await supabase.functions.invoke("account-help", { body: { action: "owner_password", user_id: u.id, password: newPw } });
+                  if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error ?? error.message);
+                  setNewPw("");
+                }, "New password set — tell the person")}>Set password</button>
+              </div>
+              <div className="row end" style={{ marginTop: 10 }}>
+                <button className="red sm" onClick={() => run(async () => {
+                  if (!confirm(`Delete ${u.username}'s account (ID ${u.public_id})? They will be signed out and can never sign in again. Their coin history is kept for your records.`)) return;
+                  const reason = prompt("Reason (kept in the log)") ?? "";
+                  const { error } = await supabase.functions.invoke("account-help", { body: { action: "owner_delete", user_id: u.id, reason } });
+                  if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error ?? error.message);
+                  onClose();
+                }, "Account deleted")}>Delete account</button>
+              </div>
+            </div>
+          )}
           {sup && (
             <Field label="Adda ID" hint="Give a special ID (e.g. 777 or 888888). Works for your own account too. Taken IDs are refused.">
               <div className="row">

@@ -57,7 +57,7 @@ export const canOpen = (role: Role, path: string) => {
 };
 export const isFinance = (role?: Role) => role === "admin" || role === "superintendent";
 
-const PUBLIC = ["/login/", "/privacy/", "/terms/"];
+const PUBLIC = ["/login/", "/privacy/", "/terms/", "/reset/"];
 
 export function Icon({ d, size = 18 }: { d: string; size?: number }) {
   return (
@@ -91,6 +91,16 @@ export default function Shell({ children }: { children: ReactNode }) {
     const { data: sub } = supabase.auth.onAuthStateChange(() => check());
     return () => sub.subscription.unsubscribe();
   }, []);
+
+  // a password-reset email that landed on the console's front page goes on to the reset page
+  useEffect(() => {
+    const h = window.location.hash + window.location.search;
+    if (path !== "/reset/" && (h.includes("type=recovery") || (window.location.search.includes("code=") && h.includes("recovery")))) {
+      const full = window.location.pathname;
+      const base = full.endsWith(path) ? full.slice(0, full.length - path.length) : "";
+      window.location.replace(base + "/reset/" + window.location.search + window.location.hash);
+    }
+  }, [path]);
 
   useEffect(() => {
     if (me === null && !PUBLIC.includes(path)) router.replace("/login/");
