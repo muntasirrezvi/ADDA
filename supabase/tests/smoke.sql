@@ -545,3 +545,22 @@ reset role;
 -- an agent moving coins to his own invited friend earns nothing
 select _wallet_add('00000000-0000-0000-0000-00000000000b', 1000000000, 0, 'store_transfer', '00000000-0000-0000-0000-00000000000d', '{}') is not null as agent_moved;
 select count(*) filter (where t.kind = 'store_transfer') as commission_on_agent_moves from referral_earnings e join transactions t on t.id = e.tx_id;
+-- owner and admins
+update profiles set role = 'admin' where username = 'cara';
+update profiles set is_owner = true where username = 'rezvi';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+\set ON_ERROR_STOP 0
+select admin_set_role('00000000-0000-0000-0000-0000000000d1', 'admin');
+select admin_set_role('00000000-0000-0000-0000-00000000000a', 'user');
+\set ON_ERROR_STOP 1
+select (admin_set_public_id('00000000-0000-0000-0000-00000000000c', 777))->>'to' as cara_new_id;
+select admin_set_role('00000000-0000-0000-0000-0000000000d1', 'superintendent') is not null as admin_made_super;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_set_role('00000000-0000-0000-0000-0000000000d2', 'admin') is not null as owner_made_admin;
+reset role;
+select username, role, is_owner, public_id from profiles where username in ('rezvi','cara','dee1','dee2') order by username;
+-- a new account skips an ID an admin already gave out
+update profiles set public_id = (select last_value + 1 from profiles_public_id_seq) where username = 'dee3';
+insert into auth.users(id,email,phone,raw_user_meta_data) values ('00000000-0000-0000-0000-0000000000d4','d4@x.com','+88094','{"username":"dee4"}'::jsonb);
+select count(*) = count(distinct public_id) as ids_unique from profiles;

@@ -242,9 +242,17 @@ class Profiles {
   }
 }
 
+/// 1,250,000 → "1.25M", 4,000,000,000 → "4B": for showing balances; exact numbers are used when spending.
 String compact(num n) {
   final v = n.abs();
-  String f(double x, String s) => '${x.toStringAsFixed(x >= 100 || x == x.roundToDouble() ? 0 : 1)}$s';
+  String f(double x, String s) {
+    // floor (never show more than someone has), up to 2 decimals for small values
+    final d = x >= 100 ? 0 : (x >= 10 ? 1 : 2);
+    final m = pow(10, d);
+    var t = ((x * m).floor() / m).toStringAsFixed(d);
+    if (t.contains('.')) t = t.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
+    return '$t$s';
+  }
   final sign = n < 0 ? '-' : '';
   if (v >= 1e9) return sign + f(v / 1e9, 'B');
   if (v >= 1e6) return sign + f(v / 1e6, 'M');

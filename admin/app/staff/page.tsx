@@ -23,7 +23,9 @@ export default function Staff() {
   const [role, setRole] = useState("moderator");
   const admin = me?.role === "admin";
   const canManage = admin || me?.role === "superintendent";
-  const roles = admin ? ["moderator", "agent", "host", "superintendent", "admin"] : ["moderator", "agent", "host"];
+  const owner = !!me?.is_owner;
+  // only the owner makes or removes admins
+  const roles = admin ? ["moderator", "agent", "host", "superintendent", ...(owner ? ["admin"] : [])] : ["moderator", "agent", "host"];
   const add = async () => {
     const u = await rpc<{ id: string; username: string } | null>("find_user", { p_public: Number(id) });
     if (!u) throw new Error("No user with that ID");
@@ -39,7 +41,7 @@ export default function Staff() {
   };
   const list = staff.data ?? [];
   return (
-    <Page title="Staff & roles" sub="Who runs Adda. Admin is above everyone; superintendents manage moderators and agents.">
+    <Page title="Staff & roles" sub="Who runs Adda. The owner is above everyone and is the only one who can make or remove admins. Admins can do everything else; superintendents manage moderators and agents.">
       <div className="grid g2 mb">
         {Object.entries(WHAT).map(([r, d]) => (
           <div key={r} className="card"><Badge tone={TONE[r]}>{r}</Badge><p className="muted sm" style={{ marginBottom: 0 }}>{d}</p>
@@ -61,7 +63,7 @@ export default function Staff() {
           <table>
             <thead><tr><th>Name</th><th>ID</th><th>Role</th><th>Member since</th><th /></tr></thead>
             <tbody>{list.map((s) => {
-              const removable = s.id !== me?.id && (admin || ["moderator", "agent", "host"].includes(s.role)) && canManage;
+              const removable = s.id !== me?.id && (s.role === "admin" ? owner : admin || ["moderator", "agent", "host"].includes(s.role)) && canManage;
               return (
                 <tr key={s.id}>
                   <td><b>{s.username}</b></td><td>{s.public_id}</td><td><Badge tone={TONE[s.role]}>{s.role}</Badge></td><td className="sm">{when(s.created_at)}</td>

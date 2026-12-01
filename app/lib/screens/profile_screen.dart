@@ -366,8 +366,8 @@ class _MyMenu extends StatelessWidget {
             ]),
             const SizedBox(height: 6),
             Row(children: [
-              Expanded(child: ValueListenableBuilder<int>(valueListenable: App.i.coins, builder: (_, c, __) => CoinText(grouped(c), size: 20))),
-              Expanded(child: ValueListenableBuilder<int>(valueListenable: App.i.diamonds, builder: (_, d, __) => CoinText(grouped(d), size: 20, diamond: true))),
+              Expanded(child: ValueListenableBuilder<int>(valueListenable: App.i.coins, builder: (_, c, __) => CoinText(compact(c), size: 20))),
+              Expanded(child: ValueListenableBuilder<int>(valueListenable: App.i.diamonds, builder: (_, d, __) => CoinText(compact(d), size: 20, diamond: true))),
             ]),
             const SizedBox(height: 6),
             Row(children: [

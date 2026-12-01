@@ -1556,7 +1556,7 @@ class _GiftSheetState extends State<GiftSheet> {
                     child: GestureDetector(
                       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen())),
                       child: Row(children: [
-                        Flexible(child: ValueListenableBuilder<int>(valueListenable: App.i.coins, builder: (_, c, __) => FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: CoinText(grouped(c))))),
+                        Flexible(child: ValueListenableBuilder<int>(valueListenable: App.i.coins, builder: (_, c, __) => FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: CoinText(compact(c))))),
                         const SizedBox(width: 6),
                         const Text('Recharge ›', style: TextStyle(color: C.gold, fontWeight: FontWeight.w700, fontSize: 12)),
                       ]),

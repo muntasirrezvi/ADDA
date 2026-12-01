@@ -152,7 +152,8 @@ class _WalletScreenState extends State<WalletScreen> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Text('COINS', style: TextStyle(color: C.mute, letterSpacing: 2, fontSize: 11)),
                   const SizedBox(height: 4),
-                  ValueListenableBuilder<int>(valueListenable: App.i.coins, builder: (_, c, __) => FittedBox(child: CoinText(grouped(c), size: 26))),
+                  ValueListenableBuilder<int>(valueListenable: App.i.coins, builder: (_, c, __) => FittedBox(child: CoinText(compact(c), size: 26))),
+                  ValueListenableBuilder<int>(valueListenable: App.i.coins, builder: (_, c, __) => c >= 1000 ? Text(grouped(c), style: const TextStyle(color: C.mute, fontSize: 11)) : const SizedBox.shrink()),
                   const Text('For gifts, games and rooms', style: TextStyle(color: C.mute, fontSize: 11)),
                 ]),
               ),
@@ -162,7 +163,8 @@ class _WalletScreenState extends State<WalletScreen> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Text('DIAMONDS', style: TextStyle(color: C.mute, letterSpacing: 2, fontSize: 11)),
                   const SizedBox(height: 4),
-                  ValueListenableBuilder<int>(valueListenable: App.i.diamonds, builder: (_, d, __) => FittedBox(child: CoinText(grouped(d), size: 26, diamond: true))),
+                  ValueListenableBuilder<int>(valueListenable: App.i.diamonds, builder: (_, d, __) => FittedBox(child: CoinText(compact(d), size: 26, diamond: true))),
+                  ValueListenableBuilder<int>(valueListenable: App.i.diamonds, builder: (_, d, __) => d >= 1000 ? Text(grouped(d), style: const TextStyle(color: C.mute, fontSize: 11)) : const SizedBox.shrink()),
                   const Text('Earned from gifts · send to friends', style: TextStyle(color: C.mute, fontSize: 11)),
                 ]),
               ),

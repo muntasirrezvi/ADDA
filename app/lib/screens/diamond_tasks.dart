@@ -82,7 +82,7 @@ class _DiamondTasksScreenState extends State<DiamondTasksScreen> {
                         const Icon(Icons.diamond, size: 40, color: Color(0xFF8FD3FF)),
                         ValueListenableBuilder<int>(
                           valueListenable: App.i.diamonds,
-                          builder: (_, v, __) => Text(grouped(v), style: serif(30, color: Colors.white)),
+                          builder: (_, v, __) => Text(compact(v), style: serif(30, color: Colors.white)),
                         ),
                         Text('Earned from tasks so far: ${compact(d['earned'] as num)}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
                       ]),

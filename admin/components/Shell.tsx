@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { supabase } from "@/lib/supabase";
 
 export type Role = "admin" | "superintendent" | "moderator" | "agent";
-type Me = { id: string; username: string; role: Role };
+type Me = { id: string; username: string; role: Role; is_owner?: boolean };
 const MeCtx = createContext<Me | null>(null);
 export const useMe = () => useContext(MeCtx);
 
@@ -84,7 +84,7 @@ export default function Shell({ children }: { children: ReactNode }) {
     const check = async () => {
       const { data } = await supabase.auth.getUser();
       if (!data.user) return setMe(null);
-      const { data: p } = await supabase.from("profiles").select("id, username, role").eq("id", data.user.id).single();
+      const { data: p } = await supabase.from("profiles").select("id, username, role, is_owner").eq("id", data.user.id).single();
       setMe(p && ["admin", "superintendent", "moderator", "agent"].includes(p.role) ? (p as Me) : null);
     };
     check();

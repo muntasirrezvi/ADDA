@@ -80,7 +80,7 @@ Future<void> openGames(BuildContext context, {int? roomId}) async {
         Row(children: [
           Text('Games', style: serif(24)),
           const Spacer(),
-          ValueListenableBuilder<int>(valueListenable: App.i.coins, builder: (_, c, __) => CoinText(grouped(c))),
+          ValueListenableBuilder<int>(valueListenable: App.i.coins, builder: (_, c, __) => CoinText(compact(c))),
         ]),
         if (roomId != null) ...[
           const SizedBox(height: 14),

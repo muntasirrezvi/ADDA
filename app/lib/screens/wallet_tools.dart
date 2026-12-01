@@ -190,9 +190,9 @@ class _BalanceRow extends StatelessWidget {
   const _BalanceRow();
   @override
   Widget build(BuildContext context) => Row(children: [
-        Expanded(child: _Bal(label: 'Coins', child: ValueListenableBuilder<int>(valueListenable: App.i.coins, builder: (_, c, __) => CoinText(grouped(c), size: 18)))),
+        Expanded(child: _Bal(label: 'Coins', child: ValueListenableBuilder<int>(valueListenable: App.i.coins, builder: (_, c, __) => CoinText(compact(c), size: 18)))),
         const SizedBox(width: 10),
-        Expanded(child: _Bal(label: 'Diamonds', child: ValueListenableBuilder<int>(valueListenable: App.i.diamonds, builder: (_, d, __) => CoinText(grouped(d), size: 18, diamond: true)))),
+        Expanded(child: _Bal(label: 'Diamonds', child: ValueListenableBuilder<int>(valueListenable: App.i.diamonds, builder: (_, d, __) => CoinText(compact(d), size: 18, diamond: true)))),
       ]);
 }
 
@@ -229,8 +229,8 @@ class _StoreCard extends StatelessWidget {
         ]),
         const SizedBox(height: 10),
         Row(children: [
-          Expanded(child: CoinText(unlimited ? '∞ unlimited' : grouped(store?['coins'] as num? ?? 0), size: 22)),
-          Expanded(child: CoinText(unlimited ? '∞ unlimited' : grouped(store?['diamonds'] as num? ?? 0), size: 22, diamond: true)),
+          Expanded(child: CoinText(unlimited ? '∞ unlimited' : compact(store?['coins'] as num? ?? 0), size: 22)),
+          Expanded(child: CoinText(unlimited ? '∞ unlimited' : compact(store?['diamonds'] as num? ?? 0), size: 22, diamond: true)),
         ]),
       ]),
     );

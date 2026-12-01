@@ -65,6 +65,7 @@ function UserModal({ u, onClose }: { u: U; onClose: () => void }) {
   const [days, setDays] = useState("7");
   const [banReason, setBanReason] = useState("");
   const [role, setRole] = useState(u.role);
+  const [newId, setNewId] = useState(String(u.public_id));
   const tx = useAsync(async () => {
     const { data } = await supabase.from("transactions").select("id, kind, coins, diamonds, ref, created_at").eq("user_id", u.id).order("id", { ascending: false }).limit(30);
     return data ?? [];
@@ -109,10 +110,18 @@ function UserModal({ u, onClose }: { u: U; onClose: () => void }) {
               <button className="red sm" onClick={() => run(async () => { await rpc("admin_ban", { p_user: u.id, p_days: Number(days), p_reason: banReason }); onClose(); }, "User banned")}>Ban</button>
             </div>
           </div>
+          {sup && (
+            <Field label="Adda ID" hint="Give a special ID (e.g. 777 or 888888). Works for your own account too. Taken IDs are refused.">
+              <div className="row">
+                <input type="number" value={newId} onChange={(e) => setNewId(e.target.value)} style={{ flex: 1 }} />
+                <button className="sm" onClick={() => run(async () => { await rpc("admin_set_public_id", { p_user: u.id, p_new: Number(newId) }); onClose(); }, "ID changed")}>Change ID</button>
+              </div>
+            </Field>
+          )}
           {(sup || (me?.role === "superintendent" && SUPER_ROLES.includes(u.role))) && (
             <Field label="Role" hint="user: normal member · host: verified host · agent: coin store, top-ups and transfers (finance only) · moderator: people, rooms, reports and reels (no money) · superintendent: manages moderators and agents, sees finance · admin: everything.">
               <div className="row">
-                <select value={role} onChange={(e) => setRole(e.target.value)} style={{ flex: 1 }}>{(sup ? ROLES : SUPER_ROLES).map((r) => <option key={r}>{r}</option>)}</select>
+                <select value={role} onChange={(e) => setRole(e.target.value)} style={{ flex: 1 }}>{(sup ? ROLES.filter((r) => r !== "admin" || me?.is_owner || u.role === "admin") : SUPER_ROLES).map((r) => <option key={r}>{r}</option>)}</select>
                 <button className="sm" onClick={() => run(() => rpc("admin_set_role", { p_user: u.id, p_role: role }), "Role changed")}>Save role</button>
               </div>
             </Field>

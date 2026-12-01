@@ -125,7 +125,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Text('MY DIAMONDS', style: TextStyle(color: Colors.white60, letterSpacing: 2, fontSize: 11)),
                   const SizedBox(height: 6),
-                  CoinText(grouped(balance), size: 28, diamond: true),
+                  CoinText(compact(balance), size: 28, diamond: true),
                   const SizedBox(height: 4),
                   Text('≈ ৳${all.bdt.toStringAsFixed(0)}  ·  \$${all.usd.toStringAsFixed(2)}', style: const TextStyle(color: Colors.white70)),
                 ]),
