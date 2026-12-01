@@ -46,6 +46,9 @@ const themeLook = <String, List<Color>>{
   'aurora': [Color(0xFF0A3A4A), Color(0xFF071C2E), Color(0xFF030A14)],
   'neon': [Color(0xFF2A0A4A), Color(0xFF12052A), Color(0xFF05020F)],
   'diamond': [Color(0xFF2A4A6A), Color(0xFF12223A), Color(0xFF060C16)],
+  'castle_night': [Color(0xFF1A0E3A), Color(0xFF3A1446), Color(0xFF0C0618)],
+  'sea_palace': [Color(0xFF0A4A5A), Color(0xFF06303A), Color(0xFF031418)],
+  'sky_lounge': [Color(0xFF14082E), Color(0xFF3A1236), Color(0xFF0A0510)],
 };
 
 class RoomBackground extends StatelessWidget {
@@ -57,7 +60,14 @@ class RoomBackground extends StatelessWidget {
     final g = Container(
       decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: themeLook[themeId] ?? themeLook['majlis']!)),
     );
-    final base = (image == null || image!.isEmpty) ? g : CachedNetworkImage(imageUrl: image!, fit: BoxFit.cover, placeholder: (_, __) => g, errorWidget: (_, __, ___) => g);
+    final pic = pictureThemes.contains(themeId)
+        ? Stack(fit: StackFit.expand, children: [
+            Image.asset('assets/themes/$themeId.webp', fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, __, ___) => g),
+            // darker at the top so the seats and names stay easy to read
+            const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .45, .75, 1], colors: [Color(0xCC05030F), Color(0x2205030F), Color(0x0005030F), Color(0x8805030F)]))),
+          ])
+        : g;
+    final base = (image == null || image!.isEmpty) ? pic : CachedNetworkImage(imageUrl: image!, fit: BoxFit.cover, placeholder: (_, __) => pic, errorWidget: (_, __, ___) => pic);
     if (!animatedThemes.contains(themeId)) return base;
     return Stack(fit: StackFit.expand, children: [base, ThemeFx(themeId: themeId)]);
   }
@@ -1067,6 +1077,30 @@ class _RoomScreenState extends State<RoomScreen> {
             );
           },
         ),
+        if (uid != null && _r != null)
+          Transform.translate(
+            offset: const Offset(0, -9),
+            child: ValueListenableBuilder<Map<String, int>>(
+              valueListenable: _r!.seatCoins,
+              builder: (_, coins, __) {
+                final c = coins[uid] ?? 0;
+                return Container(
+                  padding: const EdgeInsets.fromLTRB(7, 1.5, 5, 1.5),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: c > 0 ? const [Color(0xFF4F8CFF), Color(0xFF2B5FE0)] : const [Color(0xFFFF5C93), Color(0xFFD9336E)]),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.white.withValues(alpha: .7), width: 1),
+                    boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 4, offset: Offset(0, 1))],
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text(compact(c), style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Colors.white, height: 1.15)),
+                    const SizedBox(width: 2),
+                    const Icon(Icons.star_rounded, size: 12, color: Color(0xFFFFD84A)),
+                  ]),
+                );
+              },
+            ),
+          ),
         const SizedBox(height: 4),
         SizedBox(
           width: size + 22,
@@ -1078,23 +1112,6 @@ class _RoomScreenState extends State<RoomScreen> {
             style: TextStyle(fontSize: 11, color: uid == null ? Colors.white54 : Colors.white, fontWeight: seat == 0 ? FontWeight.w700 : FontWeight.w500),
           ),
         ),
-        if (uid != null && _r != null)
-          ValueListenableBuilder<Map<String, int>>(
-            valueListenable: _r!.seatCoins,
-            builder: (_, coins, __) {
-              final c = coins[uid] ?? 0;
-              return Container(
-                margin: const EdgeInsets.only(top: 2),
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                decoration: BoxDecoration(color: Colors.black45, borderRadius: BorderRadius.circular(8)),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Text('🪙', style: TextStyle(fontSize: 8)),
-                  const SizedBox(width: 2),
-                  Text(compact(c), style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: C.gold)),
-                ]),
-              );
-            },
-          ),
       ]),
     );
   }

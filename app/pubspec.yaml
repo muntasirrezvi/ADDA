@@ -49,4 +49,5 @@ flutter:
     - assets/entrance/fox/
     - assets/gifts/seq_treasure/
     - assets/store/
+    - assets/themes/
     - shorebird.yaml
