@@ -12,14 +12,25 @@ import 'wallet_screen.dart';
 
 /// Store: avatar frames, crowns and premium room themes, bought with coins.
 class StoreScreen extends StatefulWidget {
-  const StoreScreen({super.key, this.tab = 0});
+  const StoreScreen({super.key, this.tab = 0, this.focus});
   final int tab;
+  /// open this item's buy sheet right away (from "Get same frame" on someone's card)
+  final String? focus;
   @override
   State<StoreScreen> createState() => _StoreScreenState();
 }
 
 class _StoreScreenState extends State<StoreScreen> {
   Map<String, dynamic>? _d;
+  bool _focused = false;
+
+  int get _initialTab {
+    final f = widget.focus ?? '';
+    if (f.startsWith('ent_')) return 0;
+    if (f.contains('frame')) return 1;
+    if (f.contains('crown')) return 2;
+    return widget.tab;
+  }
 
   @override
   void initState() {
@@ -32,6 +43,18 @@ class _StoreScreenState extends State<StoreScreen> {
     try {
       final r = Map<String, dynamic>.from(await App.i.rpc('store_list') as Map);
       if (mounted) setState(() => _d = r);
+      final f = widget.focus;
+      if (f != null && !_focused && mounted) {
+        _focused = true;
+        final item = List<Map<String, dynamic>>.from(r['items'] as List? ?? const []).where((i) => i['id'] == f).firstOrNull;
+        if (item != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _open(item, '${item['kind']}');
+          });
+        } else {
+          toast(context, 'That item is not for sale any more');
+        }
+      }
     } catch (e) {
       if (mounted) toast(context, errText(e), bad: true);
     }
@@ -43,7 +66,7 @@ class _StoreScreenState extends State<StoreScreen> {
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 4,
-      initialIndex: widget.tab,
+      initialIndex: _initialTab,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Store'),

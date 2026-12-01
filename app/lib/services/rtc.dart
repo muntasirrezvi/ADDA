@@ -26,6 +26,15 @@ class RtcSession {
   final remotes = ValueNotifier<Set<int>>({});
   final connected = ValueNotifier<bool>(false);
   final micOn = ValueNotifier<bool>(true);
+  /// people I muted just for myself (their public IDs)
+  final mutedForMe = ValueNotifier<Set<int>>({});
+
+  Future<void> muteForMe(int uid, bool mute) async {
+    mutedForMe.value = mute ? {...mutedForMe.value, uid} : ({...mutedForMe.value}..remove(uid));
+    try {
+      await engine?.muteRemoteAudioStream(uid: uid, mute: mute);
+    } catch (_) {}
+  }
   final Map<int, DateTime> _lastHeard = {};
   Timer? _prune;
 

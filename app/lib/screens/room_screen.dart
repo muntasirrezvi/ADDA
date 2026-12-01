@@ -18,7 +18,9 @@ import '../widgets/entry_fx.dart';
 import '../widgets/gift_fx.dart';
 import '../widgets/theme_fx.dart';
 import 'create_room.dart';
+import 'family_screen.dart' show FamilyTag;
 import 'games.dart';
+import 'store_screen.dart' show StoreScreen;
 import 'gift_combo.dart';
 import 'party_games.dart';
 import 'pk.dart';
@@ -551,11 +553,12 @@ class _RoomScreenState extends State<RoomScreen> {
               const SizedBox(width: 6),
               LevelBadge(levelOf(p)),
             ]),
-            if (isPremium(p) || honorBadges(p).isNotEmpty)
+            if (isPremium(p) || honorBadges(p).isNotEmpty || p?['family_tag'] != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Wrap(spacing: 6, runSpacing: 4, alignment: WrapAlignment.center, children: [
                   if (isPremium(p)) VipBadge(p),
+                  if (p?['family_tag'] != null) FamilyTag('${p!['family_tag']}'),
                   ...honorBadges(p, max: 5),
                 ]),
               ),
@@ -578,6 +581,38 @@ class _RoomScreenState extends State<RoomScreen> {
                 _openGifts(preselect: uid);
               })),
             ]),
+            if (uid != myId) ...[
+              const SizedBox(height: 10),
+              Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
+                _tool(Icons.alternate_email, 'Mention', () {
+                  Navigator.pop(ctx);
+                  final at = '@${p?['username'] ?? ''} ';
+                  _input.text = _input.text.contains(at) ? _input.text : '$at${_input.text}';
+                  _input.selection = TextSelection.collapsed(offset: _input.text.length);
+                  _inputFocus.requestFocus();
+                }),
+                if (seat != null && _rtc != null && p?['public_id'] != null)
+                  Builder(builder: (_) {
+                    final pid = (p!['public_id'] as num).toInt();
+                    final muted = _rtc!.mutedForMe.value.contains(pid);
+                    return _tool(muted ? Icons.volume_up : Icons.volume_off, muted ? 'Unmute for me' : 'Mute for me', () {
+                      Navigator.pop(ctx);
+                      _rtc?.muteForMe(pid, !muted);
+                      toast(context, muted ? 'You can hear ${p['username']} again' : 'Muted ${p['username']} just for you');
+                    });
+                  }),
+                if (activeDecor(p, 'frame') != null)
+                  _tool(Icons.filter_frames, 'Get same frame', () {
+                    Navigator.pop(ctx);
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => StoreScreen(focus: activeDecor(p, 'frame'))));
+                  }),
+                if (activeEntrance(p) != null)
+                  _tool(Icons.directions_car, 'Get same entrance', () {
+                    Navigator.pop(ctx);
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => StoreScreen(focus: activeEntrance(p))));
+                  }),
+              ]),
+            ],
             if (seat != null && uid != myId) ...[
               const SizedBox(height: 12),
               const Align(alignment: Alignment.centerLeft, child: Text('Send an emoji to their photo', style: TextStyle(color: C.mute, fontSize: 12, fontWeight: FontWeight.w700))),
