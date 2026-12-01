@@ -1,0 +1,156 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../screens/room_screen.dart';
+import '../services/active_room.dart';
+import '../services/api.dart';
+
+/// App-wide flying banners: big gifts, lucky bags and room rockets from any room slide across the
+/// top of every screen, with a "Go" button that jumps straight into that room.
+class GlobalBanners extends StatefulWidget {
+  const GlobalBanners({super.key, required this.navigator});
+  final GlobalKey<NavigatorState> navigator;
+  @override
+  State<GlobalBanners> createState() => _GlobalBannersState();
+}
+
+class _GlobalBannersState extends State<GlobalBanners> with SingleTickerProviderStateMixin {
+  RealtimeChannel? _ch;
+  StreamSubscription<AuthState>? _auth;
+  final _queue = <Map<String, dynamic>>[];
+  Map<String, dynamic>? _now;
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 6500));
+
+  @override
+  void initState() {
+    super.initState();
+    _auth = db.auth.onAuthStateChange.listen((s) {
+      if (s.session != null) {
+        _subscribe();
+      } else {
+        _unsubscribe();
+      }
+    });
+    if (db.auth.currentSession != null) _subscribe();
+    _c.addStatusListener((st) {
+      if (st == AnimationStatus.completed) _next();
+    });
+  }
+
+  void _subscribe() {
+    if (_ch != null) return;
+    _ch = db
+        .channel('global_banners')
+        .onPostgresChanges(event: PostgresChangeEvent.insert, schema: 'public', table: 'global_banners', callback: (p) => _add(p.newRecord))
+        .subscribe();
+  }
+
+  void _unsubscribe() {
+    final ch = _ch;
+    _ch = null;
+    if (ch != null) unawaited(db.removeChannel(ch));
+  }
+
+  void _add(Map<String, dynamic> row) {
+    if (!mounted) return;
+    // keep it calm: never pile up more than a few
+    if (_queue.length >= 4) _queue.removeAt(0);
+    _queue.add(row);
+    if (_now == null) _next();
+  }
+
+  void _next() {
+    if (!mounted) return;
+    if (_queue.isEmpty) {
+      setState(() => _now = null);
+      return;
+    }
+    setState(() => _now = _queue.removeAt(0));
+    _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _auth?.cancel();
+    _unsubscribe();
+    _c.dispose();
+    super.dispose();
+  }
+
+  (List<Color>, String) _style(String kind) => switch (kind) {
+        'rocket' => (const [Color(0xFFFF5A1F), Color(0xFF7A1FFF)], '🚀'),
+        'rocket_soon' => (const [Color(0xFF1F8BFF), Color(0xFF7A1FFF)], '🔥'),
+        'luckybag' => (const [Color(0xFFE0182F), Color(0xFFFFB020)], '🧧'),
+        _ => (const [Color(0xFFB8860B), Color(0xFFFF3D8B)], '🎁'),
+      };
+
+  void _go() {
+    final room = (_now?['room_id'] as num?)?.toInt();
+    final ctx = widget.navigator.currentContext;
+    if (room == null || ctx == null) return;
+    _c.value = 1;
+    openRoom(ctx, room);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final b = _now;
+    if (b == null) return const SizedBox.shrink();
+    final (colors, icon) = _style('${b['kind']}');
+    final inRoom = ActiveRoom.current.value?.id == (b['room_id'] as num?)?.toInt() && ActiveRoom.screenOpen.value;
+    final top = MediaQuery.of(context).padding.top + 58;
+    return Positioned(
+      left: 0,
+      right: 0,
+      top: top,
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (context, child) {
+          final t = _c.value;
+          // fly in from the right, hold, fly out to the left
+          final x = t < .15 ? 1 - Curves.easeOutCubic.transform(t / .15) : (t > .85 ? -Curves.easeInCubic.transform((t - .85) / .15) : 0.0);
+          return FractionalTranslation(translation: Offset(x * 1.1, 0), child: child);
+        },
+        child: Center(
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 10),
+              padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: colors),
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(color: Colors.white.withValues(alpha: .55), width: 1.2),
+                boxShadow: [BoxShadow(color: colors.first.withValues(alpha: .55), blurRadius: 16)],
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(icon, style: const TextStyle(fontSize: 22)),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${b['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Colors.white)),
+                    if ('${b['body'] ?? ''}'.isNotEmpty)
+                      Text('${b['body']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.white)),
+                  ]),
+                ),
+                if (b['room_id'] != null && !inRoom) ...[
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTap: _go,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+                      child: Text('Go', style: TextStyle(fontWeight: FontWeight.w900, color: colors.first)),
+                    ),
+                  ),
+                ],
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -19,6 +19,7 @@ import 'services/calls.dart';
 import 'services/tour.dart';
 import 'theme.dart';
 import 'widgets/room_bubble.dart';
+import 'widgets/global_banners.dart';
 
 final navKey = GlobalKey<NavigatorState>();
 
@@ -78,7 +79,7 @@ class AddaApp extends StatelessWidget {
           final mq = MediaQuery.of(context);
           return MediaQuery(
             data: mq.copyWith(textScaler: mq.textScaler.clamp(minScaleFactor: .85, maxScaleFactor: 1.2)),
-            child: Stack(fit: StackFit.expand, children: [child ?? const SizedBox(), RoomBubble(navigator: navKey)]),
+            child: Stack(fit: StackFit.expand, children: [child ?? const SizedBox(), RoomBubble(navigator: navKey), GlobalBanners(navigator: navKey)]),
           );
         },
       );

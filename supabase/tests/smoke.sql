@@ -575,3 +575,13 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select email from admin_find_users('', 3) limit 1;
 select (owner_delete_account('00000000-0000-0000-0000-0000000000d4', 'test'))->>'ok' as deleted;
 reset role;
+-- room rocket and flying banners
+update wallets set coins = coins + 500000000 where user_id = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select (room_rocket(200))->>'target' as rocket_target;
+select (send_gift(200, array['00000000-0000-0000-0000-00000000000c']::uuid[], 'dragon', 1))->>'total' as big_gift;
+select (room_rocket(200))->>'level' as rocket_level_after, (room_rocket(200))->>'launched_today' as launched;
+select (room_rocket(200))->'last'->>'pool' as last_pool;
+reset role;
+select kind, title from global_banners order by id;
+select count(*) as rocket_rewards from transactions where kind = 'rocket_reward';

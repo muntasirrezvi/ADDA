@@ -962,6 +962,24 @@ Future<void> showEventBagSetup(BuildContext context, int roomId) async {
             onTap: () async {
               final t = int.tryParse(total.text.replaceAll(',', '').trim()) ?? 0;
               final c = int.tryParse(count.text.trim()) ?? 0;
+              final have = App.i.coins.value;
+              if (t > have) {
+                final go = await showDialog<bool>(
+                  context: ctx,
+                  builder: (d) => AlertDialog(
+                    title: const Text('Not enough coins'),
+                    content: Text('This Lucky Bag needs ${compact(t)} coins but you have ${compact(have)}.\n\nRecharge, or make the bag smaller.'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Change amount')),
+                      FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Recharge')),
+                    ],
+                  ),
+                );
+                if (go == true && ctx.mounted) {
+                  await Navigator.of(ctx).push(MaterialPageRoute<void>(builder: (_) => const WalletScreen()));
+                }
+                return;
+              }
               final ok = await attempt(ctx, () async {
                 await App.i.rpc('event_bag_create', {'p_room': roomId, 'p_total': t, 'p_count': c, 'p_minutes': minutes, 'p_title': title.text});
                 await App.i.refreshWallet();

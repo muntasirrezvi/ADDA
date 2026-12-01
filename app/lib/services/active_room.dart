@@ -48,6 +48,8 @@ class ActiveRoom extends ChangeNotifier {
 
   /// room admins were changed (reload the admin tags)
   final adminsChanged = ValueNotifier<int>(0);
+  /// text of a rocket that just launched in this room (drives the blast-off show)
+  final rocketShow = ValueNotifier<String?>(null);
 
   /// Shows an emoji over [to]'s photo for everyone in the room.
   Future<void> sendEmoji(String to, String e) async {
@@ -330,6 +332,7 @@ class ActiveRoom extends ChangeNotifier {
     await Profiles.load([row['user_id'] as String?]);
     if (_left) return;
     _mergeGiftCombo(row);
+    _mergeBoxes(row);
     msgs.add(row);
     if (msgs.length > 200) msgs.removeRange(0, msgs.length - 200);
     if (row['kind'] == 'system') {
@@ -338,6 +341,7 @@ class ActiveRoom extends ChangeNotifier {
       if (body.contains('mic to apply mode') || body.startsWith('opened the mic')) unawaited(refreshRoom());
       if (body.contains('two groups')) unawaited(refreshRoom());
       if (body.contains('room admin')) adminsChanged.value++;
+      if (body.startsWith('🚀 launched the Lv')) rocketShow.value = '${Profiles.get(row['user_id'] as String?)?['username'] ?? 'Someone'} $body';
       if (body.contains('closed the room') && !isOwner) {
         closedReason.value = 'The host closed the room';
         await leave();
@@ -345,6 +349,35 @@ class ActiveRoom extends ChangeNotifier {
       }
     }
     _notify();
+  }
+
+  static final _boxRe = RegExp(r'^opened room box (\d+) and won (\d+) coins');
+
+  /// Room box openings come in bursts — fold them into one chat line instead of a wall of spam.
+  void _mergeBoxes(Map<String, dynamic> row) {
+    final m = row['kind'] == 'system' ? _boxRe.firstMatch('${row['body']}') : null;
+    if (m == null) return;
+    final at = DateTime.now().millisecondsSinceEpoch;
+    row['_at'] = at;
+    row['_boxUsers'] = <String>{'${row['user_id']}'};
+    row['_boxCoins'] = int.parse(m.group(2)!);
+    row['_boxCount'] = 1;
+    for (var i = msgs.length - 1; i >= 0 && i >= msgs.length - 10; i--) {
+      final o = msgs[i];
+      if (o['_boxCount'] == null) continue;
+      if (at - ((o['_at'] as int?) ?? 0) > 90000) return;
+      final users = {...(o['_boxUsers'] as Set<String>), '${row['user_id']}'};
+      final coins = (o['_boxCoins'] as int) + (row['_boxCoins'] as int);
+      final n = (o['_boxCount'] as int) + 1;
+      row['_boxUsers'] = users;
+      row['_boxCoins'] = coins;
+      row['_boxCount'] = n;
+      row['body'] = users.length > 1
+          ? 'and ${users.length - 1} more opened $n room boxes · won ${compact(coins)} coins 🎁'
+          : 'opened $n room boxes and won ${compact(coins)} coins 🎁';
+      msgs.removeAt(i);
+      return;
+    }
   }
 
   static final _giftRe = RegExp(r'^sent 🎁 (.*) x(\d+) to (.*)$');

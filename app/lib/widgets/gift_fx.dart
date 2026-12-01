@@ -288,7 +288,7 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
       hero = Transform.translate(
         offset: Offset(shake, -lift * size.height * 1.1),
         child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-          Positioned(bottom: -size.height * .18, child: CustomPaint(size: Size(160, size.height * .4), painter: _Flame(t, (t / .3).clamp(0.0, 1.0)))),
+          Positioned(bottom: -size.height * .18, child: CustomPaint(size: Size(160, size.height * .4), painter: RocketFlame(t, (t / .3).clamp(0.0, 1.0)))),
           GiftIcon(gift: g.gift, size: 250),
         ]),
       );
@@ -566,8 +566,8 @@ String giftSound(String id, int price) => _giftSounds[id] ?? (price >= 10000000 
 
 
 /// Rocket exhaust: a flickering flame with sparks and smoke.
-class _Flame extends CustomPainter {
-  _Flame(this.t, this.power);
+class RocketFlame extends CustomPainter {
+  RocketFlame(this.t, this.power);
   final double t, power;
   @override
   void paint(Canvas c, Size s) {
@@ -601,5 +601,5 @@ class _Flame extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Flame o) => o.t != t;
+  bool shouldRepaint(RocketFlame o) => o.t != t;
 }

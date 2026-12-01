@@ -8,6 +8,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../services/active_room.dart';
 import '../services/api.dart';
+import 'room_rocket.dart';
 import '../services/background.dart';
 import '../services/presence.dart';
 import '../services/rtc.dart';
@@ -937,8 +938,23 @@ class _RoomScreenState extends State<RoomScreen> {
           bottom: MediaQuery.of(context).padding.bottom + 160,
           child: RoomBoxesButton(roomId: _id, refresh: _r!),
         ),
+        if (_r != null)
+          Positioned(
+            right: 6,
+            bottom: MediaQuery.of(context).padding.bottom + 228,
+            child: RoomRocketButton(roomId: _id, refresh: _r!),
+          ),
         if (_r != null) Positioned.fill(child: PartyLayer(key: ValueKey('party${_r!.id}'), room: _r!)),
         if (_r != null) Positioned.fill(child: GiftStage(controller: _r!.stage)),
+        if (_r != null)
+          Positioned.fill(
+            child: ValueListenableBuilder<String?>(
+              valueListenable: _r!.rocketShow,
+              builder: (_, text, __) => text == null
+                  ? const SizedBox.shrink()
+                  : RocketLaunchShow(key: ValueKey(text), text: text, onDone: () => _r?.rocketShow.value = null),
+            ),
+          ),
         Positioned.fill(child: ComboLayer(combo: _combo, bottom: MediaQuery.of(context).padding.bottom + 66, top: MediaQuery.of(context).padding.top + 56)),
       ]),
     );
