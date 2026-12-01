@@ -6,20 +6,31 @@ import '../screens/games_kit.dart' show Sfx;
 import '../services/api.dart';
 import 'common.dart';
 import 'gift_fx.dart' show MetalText;
+import 'real_fx.dart';
 
 /// Entrances sold in the store. The stronger the entrance, the more premium it is.
 ///  1 Star Shine    — big banner, metal Lv text and sparks
 ///  2 Silver Racer  — silver supercar drives in
 ///  3 Ruby Storm    — ruby supercar, winged Lv emblem, light burst
 ///  4 Black Gold    — black-gold supercar, room dims, twinkles
-///  5 Golden Legend — gold supercar, golden rays and coin rain (premium)
-///  3 Spirit Fox     — a glowing fox runs in and looks around
-///  6 Royal Emperor — gold supercar, crown, fireworks and fanfare (premium, VIP 3+)
+///  5 Golden Legend — gold supercar, golden rays, energy ring and real gold confetti rain (premium)
+///  3 Spirit Fox     — a glowing fox runs in and looks around, blue light burst
+///  6 Royal Emperor — gold supercar, crown, real fireworks, gold confetti and fanfare (premium, VIP 3+)
+/// Silver gets a blue energy ring, Ruby a red spark burst, Black Gold sparks and rising fire embers.
 const entranceTiers = {'ent_spark': 1, 'ent_silver': 2, 'ent_ruby': 3, 'ent_fox': 3, 'ent_black': 4, 'ent_gold': 5, 'ent_royal': 6};
 /// rendered 3D art for each entrance (assets/entrance/<folder>/f_01..60.webp)
 const _art = {'ent_silver': 'silver', 'ent_ruby': 'ruby', 'ent_fox': 'fox', 'ent_black': 'black', 'ent_gold': 'gold', 'ent_royal': 'gold'};
 /// animals have no headlights
 const _animals = {'ent_fox'};
+/// real filmed effects when the entrance arrives: (burst at the car, effects over the whole room)
+const _entRealFx = <String, (String?, List<String>)>{
+  'ent_silver': ('ring', []),
+  'ent_ruby': ('redburst', []),
+  'ent_fox': ('blueburst', []),
+  'ent_black': ('redburst', ['embers']),
+  'ent_gold': ('ring', ['goldrain']),
+  'ent_royal': ('blueburst', ['goldrain', 'fireworks']),
+};
 
 /// Entrance someone has on right now (null = the free one).
 String? activeEntrance(Map<String, dynamic>? p) {
@@ -49,7 +60,7 @@ class _EntryShowState extends State<EntryShow> {
     final p = Profiles.get(widget.row['user_id'] as String?);
     final id = widget.entrance ?? activeEntrance(p);
     final tier = entranceTiers[id] ?? 0;
-    if (tier >= 2 && _art[id] != null) return _CarEntrance(profile: p, tier: tier, art: _art[id]!, animal: _animals.contains(id), onDone: widget.onDone);
+    if (tier >= 2 && _art[id] != null) return _CarEntrance(profile: p, tier: tier, art: _art[id]!, animal: _animals.contains(id), fx: _entRealFx[id], onDone: widget.onDone);
     return _LightEntrance(profile: p, star: tier == 1, onDone: widget.onDone);
   }
 }
@@ -239,8 +250,9 @@ class _SparkPainter extends CustomPainter {
 const _heads = <List<double>>[[-0.111, 0.450, -0.019, 0.449], [-0.095, 0.451, 0.002, 0.450], [-0.077, 0.453, 0.025, 0.452], [-0.059, 0.454, 0.048, 0.453], [-0.039, 0.455, 0.073, 0.454], [-0.018, 0.457, 0.099, 0.455], [0.003, 0.458, 0.126, 0.457], [0.026, 0.460, 0.154, 0.458], [0.049, 0.462, 0.184, 0.460], [0.073, 0.464, 0.214, 0.462], [0.098, 0.466, 0.245, 0.463], [0.124, 0.468, 0.277, 0.465], [0.151, 0.470, 0.309, 0.467], [0.177, 0.472, 0.342, 0.469], [0.205, 0.474, 0.375, 0.471], [0.232, 0.476, 0.408, 0.473], [0.260, 0.479, 0.441, 0.475], [0.287, 0.481, 0.474, 0.477], [0.314, 0.483, 0.506, 0.479], [0.340, 0.486, 0.536, 0.480], [0.365, 0.488, 0.566, 0.482], [0.390, 0.491, 0.594, 0.484], [0.413, 0.493, 0.620, 0.486], [0.434, 0.494, 0.644, 0.487], [0.453, 0.496, 0.666, 0.488], [0.470, 0.498, 0.685, 0.489], [0.486, 0.499, 0.702, 0.490], [0.499, 0.500, 0.717, 0.491], [0.510, 0.501, 0.729, 0.491], [0.518, 0.502, 0.738, 0.492], [0.525, 0.503, 0.746, 0.492], [0.530, 0.503, 0.752, 0.492], [0.533, 0.503, 0.755, 0.492], [0.534, 0.503, 0.757, 0.492], [0.534, 0.503, 0.758, 0.492], [0.533, 0.503, 0.758, 0.492], [0.532, 0.503, 0.758, 0.492], [0.530, 0.502, 0.757, 0.491], [0.528, 0.502, 0.756, 0.491], [0.526, 0.501, 0.755, 0.490], [0.527, 0.509, 0.756, 0.497], [0.528, 0.515, 0.757, 0.502], [0.529, 0.517, 0.758, 0.504], [0.529, 0.515, 0.758, 0.502], [0.528, 0.512, 0.757, 0.499], [0.528, 0.510, 0.757, 0.498], [0.528, 0.510, 0.757, 0.498], [0.528, 0.512, 0.757, 0.499], [0.528, 0.513, 0.757, 0.500], [0.528, 0.513, 0.757, 0.500], [0.528, 0.513, 0.757, 0.500], [0.528, 0.512, 0.757, 0.499], [0.528, 0.512, 0.757, 0.499], [0.528, 0.512, 0.757, 0.499], [0.528, 0.512, 0.757, 0.500], [0.528, 0.512, 0.757, 0.500], [0.528, 0.512, 0.757, 0.500], [0.528, 0.512, 0.757, 0.500], [0.528, 0.512, 0.757, 0.500], [0.528, 0.512, 0.757, 0.499]];
 
 class _CarEntrance extends StatefulWidget {
-  const _CarEntrance({required this.profile, required this.tier, required this.art, required this.animal, required this.onDone});
+  const _CarEntrance({required this.profile, required this.tier, required this.art, required this.animal, required this.onDone, this.fx});
   final String art;
+  final (String?, List<String>)? fx;
   final bool animal;
   final Map<String, dynamic>? profile;
   final int tier;
@@ -265,6 +277,9 @@ class _CarEntranceState extends State<_CarEntrance> with SingleTickerProviderSta
     super.didChangeDependencies();
     if (_ready) return;
     _ready = true;
+    // the real effects play when the car stops; start decoding them now
+    final fx = widget.fx;
+    if (fx != null) precacheRealFx(context, [if (fx.$1 != null) fx.$1!, ...fx.$2]);
     // decode the frames first so the car moves smoothly
     Future.wait([for (final f in _frames) precacheImage(f, context).catchError((_) {})]).timeout(const Duration(seconds: 3), onTimeout: () => []).whenComplete(() {
       if (!mounted) return;
@@ -326,6 +341,15 @@ class _CarEntranceState extends State<_CarEntrance> with SingleTickerProviderSta
                       ),
                     ),
                   ),
+                  // real filmed effects once it arrives: a light burst at the car, then rain / fireworks over the room
+                  if (widget.fx != null && since > -.05) ...[
+                    for (final n in widget.fx!.$2)
+                      if (n == 'fireworks')
+                        Positioned(left: 0, right: 0, top: h * .02, height: w * 9 / 16 * 1.25, child: const RealFx('fireworks', loop: true))
+                      else
+                        Positioned.fill(child: RealFx(n, loop: true, opacity: .9)),
+                    if (widget.fx!.$1 != null) RealBurst(widget.fx!.$1!, center: Offset(w / 2, top + fh * .49), size: w * 1.1),
+                  ],
                   if (tier >= 3 && since > 0) Positioned(left: 0, right: 0, top: top + fh * .62, child: _emblem(lv, vip, since)),
                   if (tier == 2 && since > 0)
                     Positioned(
@@ -493,7 +517,7 @@ class _CarFxBack extends CustomPainter {
   bool shouldRepaint(_CarFxBack o) => o.t != t;
 }
 
-/// In front of the car: headlight flares, the burst when it stops, sparks, twinkles, coin rain, fireworks.
+/// In front of the car: headlight flares, the burst when it stops, sparks and twinkles.
 class _CarFxFront extends CustomPainter {
   _CarFxFront({required this.t, required this.stopAt, required this.tier, required this.lights, required this.near, required this.center});
   final double t, stopAt, near;
@@ -509,10 +533,6 @@ class _CarFxFront extends CustomPainter {
   static final _stars = List.generate(24, (i) {
     final r = math.Random(i * 7 + 11);
     return [r.nextDouble(), r.nextDouble() * .75, r.nextDouble() * 6.28, 2 + r.nextDouble() * 3];
-  });
-  static final _coins = List.generate(36, (i) {
-    final r = math.Random(i * 29 + 1);
-    return [r.nextDouble(), r.nextDouble(), .5 + r.nextDouble(), r.nextDouble() * 6.28];
   });
 
   @override
@@ -568,33 +588,7 @@ class _CarFxFront extends CustomPainter {
         c.drawLine(o - Offset(0, L * 2), o + Offset(0, L * 2), p);
       }
     }
-    // coin rain for the gold entrances
-    if (tier >= 5) {
-      for (final cn in _coins) {
-        final y = ((since * .45 * cn[2]) + cn[1] - 1) * s.height * 1.2;
-        if (y < -20 || y > s.height) continue;
-        final x = cn[0] * s.width + math.sin(since * 2 + cn[3]) * 12;
-        final squash = math.cos(since * 5 + cn[3]).abs();
-        final rect = Rect.fromCenter(center: Offset(x, y), width: 18 * squash + 3, height: 18);
-        c.drawOval(rect, Paint()..color = const Color(0xFFE0A93A));
-        c.drawOval(rect.deflate(3), Paint()..color = const Color(0xFFFFE08A));
-      }
-    }
-    // fireworks for the royal entrance
-    if (tier >= 6) {
-      for (var b = 0; b < 4; b++) {
-        final bt = since - .4 - b * .55;
-        if (bt < 0 || bt > 1.3) continue;
-        final bc = Offset(s.width * (.2 + .6 * ((b * .37) % 1)), s.height * (.12 + .12 * (b % 2)));
-        final col = [const Color(0xFFFFD36B), const Color(0xFFFF5A8A), const Color(0xFF8FD3FF), const Color(0xFFB36BFF)][b];
-        for (var i = 0; i < 28; i++) {
-          final a = i / 28 * math.pi * 2;
-          final d = 90 * Curves.easeOutCubic.transform((bt / .9).clamp(0.0, 1.0));
-          final pos = bc + Offset(math.cos(a) * d, math.sin(a) * d + 20 * bt * bt);
-          c.drawCircle(pos, 2.6, Paint()..color = col.withValues(alpha: (1 - bt / 1.3).clamp(0.0, 1.0)));
-        }
-      }
-    }
+    // gold confetti and fireworks for the gold entrances are real filmed effects (see real_fx.dart)
   }
 
   @override

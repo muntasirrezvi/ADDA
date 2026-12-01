@@ -6,6 +6,7 @@ import 'package:lottie/lottie.dart';
 
 import '../screens/games_kit.dart' show Sfx;
 import '../theme.dart';
+import 'real_fx.dart';
 
 /// Built-in look for each gift when the admin has not uploaded an icon or animation.
 const giftLook = <String, (IconData, List<Color>)>{
@@ -316,6 +317,8 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
         Container(decoration: BoxDecoration(gradient: RadialGradient(colors: [colors.first.withValues(alpha: .38), Colors.black.withValues(alpha: .7)], radius: .95))),
         CustomPaint(painter: _Rays(t, colors.first)),
         CustomPaint(painter: _Burst(_ps, t, colors, _theme)),
+        // real filmed effects behind the gift (fireworks, flames, light bursts)
+        for (final fx in giftRealFx[id]?.$1 ?? const <String>[]) giftFxLayer(fx, size, ValueKey('fx$_playId$fx')),
         if ((_seqGifts[id]?.$3 ?? false) && (anim == null || anim.isEmpty))
           Align(alignment: const Alignment(0, -.2), child: SizedBox(width: size.width, height: size.width * 16 / 9, child: hero))
         else
@@ -328,6 +331,8 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
             child: hero,
           ),
         ),
+        // real filmed effects in front of the gift (petals, hearts, gold confetti, embers)
+        for (final fx in giftRealFx[id]?.$2 ?? const <String>[]) giftFxLayer(fx, size, ValueKey('fx$_playId$fx')),
         // gift name in metallic letters
         Align(
           alignment: const Alignment(0, .5),

@@ -50,4 +50,13 @@ flutter:
     - assets/gifts/seq_treasure/
     - assets/store/
     - assets/themes/
+    - assets/fx/hearts/
+    - assets/fx/petals/
+    - assets/fx/goldrain/
+    - assets/fx/embers/
+    - assets/fx/flame/
+    - assets/fx/fireworks/
+    - assets/fx/blueburst/
+    - assets/fx/redburst/
+    - assets/fx/ring/
     - shorebird.yaml
