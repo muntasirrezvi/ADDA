@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'gift_3d.dart';
 import 'package:lottie/lottie.dart';
 
 import '../screens/games_kit.dart' show Sfx;
@@ -168,7 +169,7 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
     final g = widget.controller._queue.removeAt(0);
     final id = '${g.gift['id']}';
     final price = (g.gift['price'] as num?)?.toInt() ?? 0;
-    final big = price >= 1000000 || _seqGifts.containsKey(id) || id == 'galaxy_rocket' || (g.gift['animation_url'] as String? ?? '').isNotEmpty;
+    final big = price >= 1000000 || _seqGifts.containsKey(id) || models3d.containsKey(id) || id == 'galaxy_rocket' || (g.gift['animation_url'] as String? ?? '').isNotEmpty;
     _ps = List.generate(big ? 120 : 40, (_) => _P(_rnd));
     _theme = _themeFor(id);
     _big = big;
@@ -178,7 +179,7 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
     final box = context.findRenderObject() as RenderBox?;
     final pos = g.toId == null ? null : widget.controller.seatPos?.call(g.toId!);
     if (box != null && pos != null) _target = box.globalToLocal(pos);
-    _a.duration = Duration(milliseconds: big ? (_animatedGifts.contains(id) || _seqGifts.containsKey(id) ? 4400 : 3600) : 1900);
+    _a.duration = Duration(milliseconds: models3d.containsKey(id) ? 6500 : big ? (_animatedGifts.contains(id) || _seqGifts.containsKey(id) ? 4400 : 3600) : 1900);
     Sfx.play(giftSound(id, price), volume: big ? 1 : .8, always: true);
     setState(() => _now = g);
     _a.forward(from: 0);
@@ -293,6 +294,9 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
           GiftIcon(gift: g.gift, size: 250),
         ]),
       );
+    } else if (models3d.containsKey(id)) {
+      // live 3D model (flutter_3d_controller)
+      hero = Gift3D(key: ValueKey('3d$_playId'), giftId: id);
     } else if (_seqGifts.containsKey(id)) {
       final q = _seqGifts[id]!;
       hero = SeqPlayer(key: ValueKey('seq$_playId'), folder: q.$1, frames: q.$2, fit: q.$3 ? BoxFit.fitWidth : BoxFit.contain);

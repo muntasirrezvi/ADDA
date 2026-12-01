@@ -27,6 +27,7 @@ import 'legal_screen.dart';
 import 'store_screen.dart';
 import 'family_screen.dart';
 import 'events_screen.dart';
+import '../widgets/gift_3d.dart' show ThreeDLabScreen;
 import 'agent_desk.dart';
 import 'mod_panel.dart';
 import 'diamond_tasks.dart';
@@ -392,6 +393,7 @@ class _MyMenu extends StatelessWidget {
         tile(Icons.group_add, const Color(0xFF3DDC84), 'Invite & earn', 'Get 10% in taka of everything your friends buy', () => go(const ReferralScreen())),
       ]),
       group('Rewards & fun', [
+        tile(Icons.view_in_ar, const Color(0xFF9B4DFF), '3D Lab (test)', 'Try the new live 3D gifts — turn them with your finger', () => go(const ThreeDLabScreen())),
         tile(Icons.task_alt, const Color(0xFF00C2A8), 'Daily tasks & Lucky Wheel', 'Do easy tasks, earn points, spin the wheel for coins', () => go(const TasksScreen())),
         tile(Icons.card_giftcard, C.gold, 'Daily reward', 'Collect free coins every day — more each day for 7 days', () => showDailyRewards(context)),
         tile(Icons.shield_moon, const Color(0xFF7F8CFF), me['family_tag'] != null ? 'My family · ${me['family_tag']}' : 'Family', 'Team up, chat and climb the weekly family ranking', () => go(const FamilyScreen())),
@@ -691,6 +693,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Text(
                   'Some 3D art is rendered from free sample models of the Khronos glTF Sample Assets:\n\n'
                   '• "Fox" — model by PixelMannen (CC0), rig and animation © 2014 tomkranis, glTF © 2017 @AsoboStudio and @scurest (CC-BY 4.0)\n'
+                  '• 3D gifts (White Horse, Sky Whale, T-Rex, Dolphin) — models by Quaternius, quaternius.com (CC0)\n'
                   '• "Car Concept" — © 2024 Darmstadt Graphics Group GmbH (CC-BY 4.0), from a CC0 model by Unity Fan\n\n'
                   'Studio lighting HDRIs from Poly Haven (CC0). Thank you!',
                 ),

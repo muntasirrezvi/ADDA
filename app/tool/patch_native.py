@@ -44,6 +44,9 @@ if 'android:scheme="mailto"' not in s:
 # Real phones crashed on the Vulkan renderer (the emulator, which works, uses OpenGL ES): use OpenGL ES everywhere.
 if "ImpellerBackend" not in s:
     s = s.replace("</application>", '        <meta-data android:name="io.flutter.embedding.android.ImpellerBackend" android:value="opengles" />\n    </application>', 1)
+# flutter_3d_controller shows 3D models in a web view that loads them from a local http address
+if "usesCleartextTraffic" not in s:
+    s = s.replace("<application", '<application android:usesCleartextTraffic="true"', 1)
 man.write_text(s)
 
 # MainActivity: lets the app read why Android closed it last time (crash, out of memory, freeze) and report it.
@@ -177,6 +180,8 @@ if plist.exists():
         "NSPhotoLibraryUsageDescription": "Adda uses your photos for your profile picture, room covers and payment screenshots.",
     }
     extra = "".join(f"\t<key>{k}</key>\n\t<string>{v}</string>\n" for k, v in keys.items() if k not in p)
+    if "io.flutter.embedded_views_preview" not in p:
+        extra += "\t<key>io.flutter.embedded_views_preview</key>\n\t<true/>\n"
     if "UIBackgroundModes" not in p:
         extra += "\t<key>UIBackgroundModes</key>\n\t<array>\n\t\t<string>audio</string>\n\t\t<string>voip</string>\n\t</array>\n"
     if extra:
