@@ -110,9 +110,9 @@ jobs:
       - run: bash tool/setup.sh
         working-directory: app
       - run: flutter pub get
+        working-directory: app
       - name: Fix old plugin build files for the new Android Gradle plugin
         run: find "$HOME/.pub-cache/hosted" -path '*flutter_inappwebview_android*/android/build.gradle' -exec sed -i "s/proguard-android.txt/proguard-android-optimize.txt/g" {} + || true
-        working-directory: app
       - name: Test account
         id: acct
         env:
