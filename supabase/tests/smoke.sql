@@ -651,3 +651,14 @@ select wheel_spin(); select wheel_spin();
 \set ON_ERROR_STOP 1
 select jsonb_array_length(event_banners()) as banners;
 reset role;
+-- room edit from inside the room
+select owner_id as rowner from rooms where id = 200 \gset
+select pg_temp.as_user(:'rowner');
+select (room_edit(200, 'New Name', 'https://x.supabase.co/storage/v1/object/public/room-covers/' || :'rowner' || '/a.jpg', false, null, 'Lions', null))->>'name' as edited;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d2');
+\set ON_ERROR_STOP 0
+select room_edit(200, 'Hacked');
+\set ON_ERROR_STOP 1
+reset role;
+select name, group_a, cover_url like '%a.jpg' as cover from rooms where id = 200;

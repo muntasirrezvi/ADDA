@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -793,6 +794,100 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
+  /// Owner and room admins: change the room picture, name, notice and group names without leaving the room.
+  Future<void> _quickEdit() async {
+    final r = _room ?? const {};
+    final name = TextEditingController(text: '${r['name'] ?? ''}');
+    final notice = TextEditingController(text: '${r['announcement'] ?? ''}');
+    final ga = TextEditingController(text: '${r['group_a'] ?? 'Red'}');
+    final gb = TextEditingController(text: '${r['group_b'] ?? 'Blue'}');
+    String? newCover;
+    var uploading = false;
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: C.card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => Padding(
+          padding: EdgeInsets.fromLTRB(18, 14, 18, MediaQuery.of(ctx).viewInsets.bottom + 20),
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)))),
+              const SizedBox(height: 12),
+              const Text('Edit room', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 14),
+              Row(children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: SizedBox(width: 84, height: 84, child: CoverArt(imageUrl: newCover ?? r['cover_url'] as String?, template: '${r['cover_template']}', radius: 14, iconSize: 30)),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: uploading
+                        ? null
+                        : () async {
+                            final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1400, imageQuality: 85);
+                            if (x == null) return;
+                            set(() => uploading = true);
+                            await attempt(context, () async {
+                              final ext = x.name.split('.').last.toLowerCase();
+                              newCover = await App.i.upload('room-covers', await x.readAsBytes(), ext == 'png' || ext == 'webp' ? ext : 'jpg');
+                            });
+                            set(() => uploading = false);
+                          },
+                    icon: const Icon(Icons.photo_camera),
+                    label: Text(uploading ? 'Uploading…' : 'Change picture'),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 14),
+              TextField(controller: name, maxLength: 30, decoration: const InputDecoration(labelText: 'Room name')),
+              TextField(controller: notice, maxLength: 300, maxLines: 2, decoration: const InputDecoration(labelText: 'Room notice')),
+              const SizedBox(height: 6),
+              const Text('Group names (used when the room is split in 2 groups)', style: TextStyle(color: C.mute, fontSize: 12)),
+              Row(children: [
+                Expanded(child: TextField(controller: ga, maxLength: 12, decoration: const InputDecoration(labelText: 'Group 1'))),
+                const SizedBox(width: 12),
+                Expanded(child: TextField(controller: gb, maxLength: 12, decoration: const InputDecoration(labelText: 'Group 2'))),
+              ]),
+              const SizedBox(height: 10),
+              GoldButton(
+                label: 'Save',
+                icon: Icons.check,
+                onTap: uploading
+                    ? null
+                    : () async {
+                        final n = name.text.trim();
+                        final nothing = newCover == null && n == '${r['name']}' && notice.text.trim() == '${r['announcement'] ?? ''}' &&
+                            ga.text.trim() == '${r['group_a'] ?? ''}' && gb.text.trim() == '${r['group_b'] ?? ''}';
+                        if (nothing) return Navigator.pop(ctx, false);
+                        final ok = await attempt(ctx, () => App.i.rpc('room_edit', {
+                              'p_room': _id,
+                              'p_name': n == '${r['name']}' ? null : n,
+                              'p_cover_url': newCover,
+                              'p_announcement': notice.text.trim() == '${r['announcement'] ?? ''}' ? null : notice.text.trim(),
+                              'p_group_a': ga.text.trim() == '${r['group_a'] ?? ''}' ? null : ga.text.trim(),
+                              'p_group_b': gb.text.trim() == '${r['group_b'] ?? ''}' ? null : gb.text.trim(),
+                            }));
+                        if (ok && ctx.mounted) Navigator.pop(ctx, true);
+                      },
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+    if (saved == true) {
+      await _r?.refreshRoom();
+      if (mounted) {
+        setState(() {});
+        toast(context, 'Room updated');
+      }
+    }
+  }
+
   void _menu() {
     _sheet([
       ('Copy room ID $_id', Icons.copy, () {
@@ -828,8 +923,10 @@ class _RoomScreenState extends State<RoomScreen> {
             if (mounted) setState(() {});
           }
         }),
+      if (_isAdmin)
+        ('Edit room name, picture & group names', Icons.edit_note, _quickEdit),
       if (_isOwner)
-        ('Edit room, cover and theme', Icons.edit, () async {
+        ('Room theme, topic & language', Icons.palette, () async {
           final changed = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => RoomEditor(room: _room)));
           if (changed == true) {
             await _r?.refreshRoom();
@@ -1012,13 +1109,33 @@ class _RoomScreenState extends State<RoomScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
       child: Row(children: [
-        ClipRRect(borderRadius: BorderRadius.circular(10), child: SizedBox(width: 40, height: 40, child: CoverArt(imageUrl: r['cover_url'] as String?, template: '${r['cover_template']}', radius: 10, iconSize: 18))),
-        const SizedBox(width: 8),
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${r['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-            Text('ID $_id · ${owner?['username'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.white70)),
-          ]),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _isAdmin ? _quickEdit : null,
+            child: Row(children: [
+              Stack(clipBehavior: Clip.none, children: [
+                ClipRRect(borderRadius: BorderRadius.circular(10), child: SizedBox(width: 40, height: 40, child: CoverArt(imageUrl: r['cover_url'] as String?, template: '${r['cover_template']}', radius: 10, iconSize: 18))),
+                if (_isAdmin)
+                  Positioned(
+                    right: -3,
+                    bottom: -3,
+                    child: Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(color: C.gold, shape: BoxShape.circle, border: Border.all(color: Colors.black, width: 1)),
+                      child: const Icon(Icons.edit, size: 9, color: Colors.black),
+                    ),
+                  ),
+              ]),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${r['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                  Text('ID $_id · ${owner?['username'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.white70)),
+                ]),
+              ),
+            ]),
+          ),
         ),
         GestureDetector(
           onTap: () => showRoomPeople(context, roomId: _id, onTapUser: (uid) => _userSheet(uid, _seats.where((s) => s['user_id'] == uid).firstOrNull?['seat'] as int?)),

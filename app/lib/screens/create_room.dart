@@ -71,15 +71,16 @@ class _RoomEditorState extends State<RoomEditor> {
     setState(() => _busy = true);
     final ok = await attempt(context, () async {
       if (_editing) {
-        await db.from('rooms').update({
-          'name': name,
-          'topic': _topic,
-          'language': _lang,
-          'announcement': _announce.text.trim(),
-          'cover_url': _cover,
-          'cover_template': _template,
-          'theme': _theme,
-        }).eq('id', widget.room!['id']);
+        final id = widget.room!['id'];
+        final oldCover = widget.room!['cover_url'] as String?;
+        await App.i.rpc('room_edit', {
+          'p_room': id,
+          'p_name': name,
+          'p_cover_url': _cover != null && _cover != oldCover ? _cover : null,
+          'p_clear_cover': _cover == null && oldCover != null,
+          'p_announcement': _announce.text.trim(),
+        });
+        await db.from('rooms').update({'topic': _topic, 'language': _lang, 'cover_template': _template, 'theme': _theme}).eq('id', id);
       } else {
         final r = await App.i.rpc('create_room', {
           'p_name': name,
