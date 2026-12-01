@@ -25,6 +25,7 @@ import 'wallet_tools.dart';
 import 'history_screen.dart';
 import 'legal_screen.dart';
 import 'store_screen.dart';
+import 'family_screen.dart';
 import 'agent_desk.dart';
 import 'mod_panel.dart';
 import 'diamond_tasks.dart';
@@ -209,6 +210,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           LevelBadge(levelOf(p), big: true),
                           if (isPremium(p)) VipBadge(p, big: true),
                           ...honorBadges(p, max: 5),
+                          if (p['family_tag'] != null) FamilyTag('${p['family_tag']}', size: 11),
                           if (p['role'] == 'host') _tag('HOST', C.ruby),
                           if (p['role'] == 'agent') _tag('COIN AGENT', C.emerald),
                           if (p['role'] == 'moderator') _tag('MODERATOR', const Color(0xFF7FB0FF)),
@@ -390,6 +392,7 @@ class _MyMenu extends StatelessWidget {
       ]),
       group('Rewards & fun', [
         tile(Icons.card_giftcard, C.gold, 'Daily reward', 'Collect free coins every day — more each day for 7 days', () => showDailyRewards(context)),
+        tile(Icons.shield_moon, const Color(0xFF7F8CFF), me['family_tag'] != null ? 'My family · ${me['family_tag']}' : 'Family', 'Team up, chat and climb the weekly family ranking', () => go(const FamilyScreen())),
         tile(Icons.emoji_events, const Color(0xFFFFB347), 'Leaderboard', 'Top gifters and most-loved people', () => go(const LeaderboardScreen())),
         tile(Icons.sports_esports, const Color(0xFF8A7BFF), 'Games', 'Play lucky games on your own, any time', () => go(GamesTab(openRooms: () => Navigator.pop(context)))),
       ]),

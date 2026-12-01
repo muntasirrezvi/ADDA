@@ -1043,6 +1043,23 @@ class _RoomScreenState extends State<RoomScreen> {
             style: TextStyle(fontSize: 11, color: uid == null ? Colors.white54 : Colors.white, fontWeight: seat == 0 ? FontWeight.w700 : FontWeight.w500),
           ),
         ),
+        if (uid != null && _r != null)
+          ValueListenableBuilder<Map<String, int>>(
+            valueListenable: _r!.seatCoins,
+            builder: (_, coins, __) {
+              final c = coins[uid] ?? 0;
+              return Container(
+                margin: const EdgeInsets.only(top: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(color: Colors.black45, borderRadius: BorderRadius.circular(8)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Text('🪙', style: TextStyle(fontSize: 8)),
+                  const SizedBox(width: 2),
+                  Text(compact(c), style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: C.gold)),
+                ]),
+              );
+            },
+          ),
       ]),
     );
   }
@@ -1419,6 +1436,7 @@ class _GiftSheetState extends State<GiftSheet> {
       widget.onSent?.call(g, to, _qty);
       if (r['level_up'] == true && mounted) toast(context, 'Level up! You are now level ${r['level']}');
       final mult = (r['lucky_mult'] as num?)?.toInt() ?? 0;
+      if (to.length > 1 && mounted) toast(context, 'Sent to ${to.length} people ×$_qty 🎁');
       if (mult > 0 && mounted) {
         // lucky win: keep the panel open so they can keep sending
         unawaited(showLuckyWin(context, mult, (r['lucky_win'] as num).toInt()));
@@ -1514,6 +1532,7 @@ class _GiftSheetState extends State<GiftSheet> {
                 ]),
               ),
               const Divider(height: 1, color: Colors.white10),
+              if (_tier == 'lucky') _JackpotBar(),
               if (_hint[_tier] != null)
                 Container(
                   width: double.infinity,
@@ -1628,6 +1647,51 @@ class _GiftSheetState extends State<GiftSheet> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Worldwide lucky-gift jackpot shown on the Lucky tab.
+class _JackpotBar extends StatefulWidget {
+  @override
+  State<_JackpotBar> createState() => _JackpotBarState();
+}
+
+class _JackpotBarState extends State<_JackpotBar> {
+  Map? _j;
+
+  @override
+  void initState() {
+    super.initState();
+    App.i.rpc('lucky_jackpot_info').then((v) {
+      if (mounted && v is Map) setState(() => _j = v);
+    }).catchError((_) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final j = _j;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFF8A1238), Color(0xFFD8A21F)]),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(children: [
+        const Text('🎰', style: TextStyle(fontSize: 24)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('JACKPOT  ${j == null ? '…' : compact((j['pool'] as num?) ?? 0)} coins', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Colors.white)),
+            Text(
+              j?['last_winner'] != null ? 'Last hit: ${j!['last_winner']} won ${compact((j['last_amount'] as num?) ?? 0)}' : 'Every lucky gift can hit it!',
+              style: const TextStyle(fontSize: 11, color: Colors.white),
+            ),
+          ]),
+        ),
+      ]),
     );
   }
 }

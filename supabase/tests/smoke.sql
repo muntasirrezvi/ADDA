@@ -600,3 +600,41 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000d2');
 select room_support_claim(200);
 \set ON_ERROR_STOP 1
 reset role;
+-- family
+update wallets set coins = coins + 5000000 where user_id = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select (family_create('Lions', 'lion', 'Welcome'))->>'tag' as fam_tag;
+reset role;
+select id as fid from families where name = 'Lions' \gset
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select family_apply(:fid) as applied;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select jsonb_array_length(family_requests_list()) as fam_requests;
+select family_answer(((family_requests_list())->0->>'id')::bigint, true);
+select (send_gift(200, array['00000000-0000-0000-0000-00000000000c']::uuid[], 'rose', 10))->>'total' as fam_gift;
+select (family_detail())->>'members' as fam_members, (family_detail())->>'points_week' as fam_week_points;
+\set ON_ERROR_STOP 0
+select family_leave();
+\set ON_ERROR_STOP 1
+select family_set_role('00000000-0000-0000-0000-00000000000c', 'owner');
+select family_leave();
+reset role;
+select username, family_tag from profiles where username in ('bob', 'cara') order by 1;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select family_send('hi fam');
+select count(*) as fam_msgs_visible from family_messages;
+select jsonb_array_length(family_list('')) as fam_count;
+select family_disband();
+reset role;
+select status from families;
+-- jackpot + seat coins
+update app_settings set value = '1' where key = 'lucky_jackpot_odds';
+update app_settings set value = '0' where key = 'lucky_jackpot_min';
+select id as lucky_id from gifts where category = 'lucky' order by price limit 1 \gset
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select (send_gift(200, array['00000000-0000-0000-0000-00000000000c']::uuid[], :'lucky_id', 1)) is not null as lucky_sent;
+select lucky_jackpot_info() as jackpot;
+select room_seat_coins(200) ? '00000000-0000-0000-0000-00000000000c' as seat_coins_ok;
+reset role;
+select count(*) as jackpot_tx from transactions where kind = 'lucky_jackpot';

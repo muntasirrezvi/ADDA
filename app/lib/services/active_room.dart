@@ -50,6 +50,8 @@ class ActiveRoom extends ChangeNotifier {
   final adminsChanged = ValueNotifier<int>(0);
   /// text of a rocket that just launched in this room (drives the blast-off show)
   final rocketShow = ValueNotifier<String?>(null);
+  /// coins each person received in this room today (shown under the seats)
+  final seatCoins = ValueNotifier<Map<String, int>>({});
 
   /// Shows an emoji over [to]'s photo for everyone in the room.
   Future<void> sendEmoji(String to, String e) async {
@@ -210,6 +212,14 @@ class ActiveRoom extends ChangeNotifier {
     themeImage = t?['image_url'] as String?;
     final f = await db.from('room_follows').select('room_id').eq('room_id', id).eq('user_id', myId!).maybeSingle();
     following = f != null;
+    unawaited(loadSeatCoins());
+  }
+
+  Future<void> loadSeatCoins() async {
+    try {
+      final m = Map<String, dynamic>.from(await App.i.rpc('room_seat_coins', {'p_room': id}) as Map);
+      seatCoins.value = m.map((k, v) => MapEntry(k, (v as num).toInt()));
+    } catch (_) {}
   }
 
   /// Loads the waiting list (admins), my own application and any invitation waiting for me.
@@ -392,7 +402,20 @@ class ActiveRoom extends ChangeNotifier {
       final o = msgs[i];
       if (o['user_id'] != row['user_id'] || o['kind'] != 'system') continue;
       final om = _giftRe.firstMatch('${o['body']}');
-      if (om == null || om.group(1) != m.group(1) || om.group(3) != m.group(3)) continue;
+      if (om == null || om.group(1) != m.group(1)) continue;
+      // one gift sent to many people at once: one line "to A, B +3"
+      if (om.group(3) != m.group(3)) {
+        if (om.group(2) != m.group(2) || at - ((o['_at'] as int?) ?? 0) > 3000) continue;
+        final before = o['_tos'] as List<String>? ?? [om.group(3)!];
+        if (before.contains(m.group(3))) continue;
+        final names = [...before, m.group(3)!];
+        row['_tos'] = names;
+        row['_firstTo'] = o['_firstTo'] ?? om.group(3);
+        final to = names.length <= 2 ? names.join(', ') : '${names[0]}, ${names[1]} +${names.length - 2}';
+        row['body'] = 'sent 🎁 ${m.group(1)} x${m.group(2)} to $to';
+        msgs.removeAt(i);
+        return;
+      }
       if (at - ((o['_at'] as int?) ?? 0) > 12000) return;
       final total = int.parse(om.group(2)!) + int.parse(m.group(2)!);
       row['body'] = 'sent 🎁 ${m.group(1)} x$total to ${m.group(3)}';
@@ -403,6 +426,8 @@ class ActiveRoom extends ChangeNotifier {
   }
 
   Future<void> _onGift(Map<String, dynamic> row) async {
+    final rid = row['receiver_id'] as String?;
+    if (rid != null) seatCoins.value = {...seatCoins.value, rid: (seatCoins.value[rid] ?? 0) + ((row['total'] as num?)?.toInt() ?? 0)};
     final g = gifts.where((x) => x['id'] == row['gift_id']).firstOrNull;
     if (g == null) return;
     await Profiles.load([row['sender_id'] as String?, row['receiver_id'] as String?]);
