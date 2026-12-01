@@ -765,6 +765,8 @@ class _RoomScreenState extends State<RoomScreen> {
           })),
       ('Start a Lucky Bag event 🧧', Icons.celebration, () => showEventBagSetup(context, _id)),
       ('Room ranking', Icons.emoji_events, () => showRoomTop(context, _id)),
+      ('Room Support (weekly rewards) 🏆', Icons.workspace_premium, () => showRoomSupport(context, _id)),
+      ('Room Rocket 🚀', Icons.rocket_launch, () => showModalBottomSheet<void>(context: context, isScrollControlled: true, backgroundColor: Colors.transparent, builder: (_) => RocketSheet(roomId: _id))),
       if (_isAdmin) ('Start a PK ⚔️ (team or 1 vs 1)', Icons.bolt, () => startPartyGame(context, roomId: _id, kind: 'pk', room: _r)),
       if (_isAdmin)
         (_room?['group_mode'] == true ? 'Join the two groups back' : 'Split the room into 2 groups', Icons.groups_2, () async {

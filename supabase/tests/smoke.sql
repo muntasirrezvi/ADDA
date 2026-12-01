@@ -585,3 +585,18 @@ select (room_rocket(200))->'last'->>'pool' as last_pool;
 reset role;
 select kind, title from global_banners order by id;
 select count(*) as rocket_rewards from transactions where kind = 'rocket_reward';
+-- room support: last week's numbers let the owner claim, a plain user can't
+select (room_support(200))->>'coins' as support_coins_this_week, (room_support(200))->>'users' as support_users;
+insert into room_support_week(room_id, week, coins, users) values (200, _support_week() - 7, 6000000, 25);
+select pg_temp.as_user((select owner_id::text from rooms where id = 200));
+select (room_support(200))->'last'->>'level' as last_level, (room_support(200))->>'role' as my_role;
+select room_support_claim(200) as owner_claim;
+\set ON_ERROR_STOP 0
+select room_support_claim(200);
+\set ON_ERROR_STOP 1
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d2');
+\set ON_ERROR_STOP 0
+select room_support_claim(200);
+\set ON_ERROR_STOP 1
+reset role;

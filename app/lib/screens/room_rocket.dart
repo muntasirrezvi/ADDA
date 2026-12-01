@@ -315,3 +315,180 @@ class _Stars extends CustomPainter {
   @override
   bool shouldRepaint(_Stars o) => o.t != t;
 }
+
+// =====================================================================  room support
+/// Weekly Room Support: the room climbs levels by gift income + unique visitors.
+/// After the week ends the owner and the room admins (partners) claim coins.
+Future<void> showRoomSupport(BuildContext context, int roomId) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => RoomSupportSheet(roomId: roomId),
+    );
+
+class RoomSupportSheet extends StatefulWidget {
+  const RoomSupportSheet({super.key, required this.roomId});
+  final int roomId;
+  @override
+  State<RoomSupportSheet> createState() => _RoomSupportSheetState();
+}
+
+class _RoomSupportSheetState extends State<RoomSupportSheet> {
+  Map<String, dynamic>? _d;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final d = Map<String, dynamic>.from(await App.i.rpc('room_support', {'p_room': widget.roomId}) as Map);
+      if (mounted) setState(() => _d = d);
+    } catch (_) {}
+  }
+
+  Future<void> _claim() async {
+    setState(() => _busy = true);
+    Map? got;
+    final ok = await attempt(context, () async {
+      got = await App.i.rpc('room_support_claim', {'p_room': widget.roomId}) as Map?;
+      await App.i.refreshWallet();
+    });
+    if (ok && mounted) {
+      Sfx.play('win', always: true);
+      toast(context, 'You got ${compact((got?['coins'] as num?) ?? 0)} coins 🎉');
+    }
+    await _load();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  String _left(String? iso) {
+    final end = DateTime.tryParse(iso ?? '');
+    if (end == null) return '';
+    final d = end.difference(DateTime.now());
+    if (d.isNegative) return 'ending now';
+    return d.inDays > 0 ? '${d.inDays}d ${d.inHours % 24}h left' : '${d.inHours}h ${d.inMinutes % 60}m left';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = _d;
+    final levels = List<Map>.from(d?['levels'] as List? ?? const []);
+    final lv = (d?['level'] as num?)?.toInt() ?? 0;
+    final coins = (d?['coins'] as num?) ?? 0;
+    final users = (d?['users'] as num?) ?? 0;
+    final next = lv < levels.length ? levels[lv] : null;
+    final last = d?['last'] as Map?;
+    final role = d?['role'] as String?;
+    final claimed = d?['claimed'] == true;
+    final lastLv = (last?['level'] as num?)?.toInt() ?? 0;
+    final myReward = role == null ? 0 : ((last?[role] as num?) ?? 0);
+    final partners = List<Map>.from(d?['partners'] as List? ?? const []);
+    return Container(
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .85),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2A1240), Color(0xFF0E0718)]),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      child: d == null
+          ? const SizedBox(height: 220, child: Center(child: CircularProgressIndicator()))
+          : ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(18, 14, 18, 26), children: [
+              Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)))),
+              const SizedBox(height: 12),
+              Row(children: [
+                const Text('🏆', style: TextStyle(fontSize: 34)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Room Support · Lv $lv', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+                    Text('This week · ${_left(d['ends_at'] as String?)}', style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                  ]),
+                ),
+              ]),
+              const SizedBox(height: 14),
+              if (next != null) ...[
+                _bar('Gift income', coins, next['coins'] as num),
+                const SizedBox(height: 10),
+                _bar('Visitors', users, next['users'] as num),
+                const SizedBox(height: 6),
+                Text('Reach both to unlock Lv ${lv + 1}', style: const TextStyle(color: Colors.white60, fontSize: 12)),
+              ] else
+                const Text('Top level reached this week! 🎉', style: TextStyle(color: C.gold, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 16),
+              // level table
+              Container(
+                decoration: BoxDecoration(color: Colors.white.withValues(alpha: .05), borderRadius: BorderRadius.circular(12)),
+                child: Column(children: [
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(12, 10, 12, 6),
+                    child: Row(children: [
+                      SizedBox(width: 40, child: Text('Lv', style: TextStyle(color: Colors.white54, fontSize: 11))),
+                      Expanded(child: Text('Gifts / Visitors', style: TextStyle(color: Colors.white54, fontSize: 11))),
+                      SizedBox(width: 62, child: Text('Owner', textAlign: TextAlign.end, style: TextStyle(color: Colors.white54, fontSize: 11))),
+                      SizedBox(width: 62, child: Text('Partner', textAlign: TextAlign.end, style: TextStyle(color: Colors.white54, fontSize: 11))),
+                    ]),
+                  ),
+                  for (var i = 0; i < levels.length; i++)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      color: i + 1 == lv ? const Color(0x33FFC940) : null,
+                      child: Row(children: [
+                        SizedBox(width: 40, child: Text('${i + 1 <= lv ? '✓' : ''}${i + 1}', style: const TextStyle(fontWeight: FontWeight.w900))),
+                        Expanded(child: Text('${compact(levels[i]['coins'] as num)} / ${levels[i]['users']}', style: const TextStyle(fontSize: 12))),
+                        SizedBox(width: 62, child: Text(compact(levels[i]['owner'] as num), textAlign: TextAlign.end, style: const TextStyle(color: C.gold, fontSize: 12, fontWeight: FontWeight.w800))),
+                        SizedBox(width: 62, child: Text(compact(levels[i]['partner'] as num), textAlign: TextAlign.end, style: const TextStyle(color: C.gold, fontSize: 12, fontWeight: FontWeight.w800))),
+                      ]),
+                    ),
+                ]),
+              ),
+              const SizedBox(height: 16),
+              Text('Last week: Lv $lastLv  ·  ${compact((last?['coins'] as num?) ?? 0)} gifts  ·  ${last?['users'] ?? 0} visitors',
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              if (role != null)
+                GoldButton(
+                  label: claimed
+                      ? 'Claimed ✓'
+                      : lastLv == 0
+                          ? 'Nothing to claim yet'
+                          : 'Claim ${compact(myReward)} coins (${role == 'owner' ? 'owner' : 'partner'})',
+                  icon: Icons.redeem,
+                  onTap: (claimed || lastLv == 0 || _busy) ? null : _claim,
+                ),
+              const SizedBox(height: 14),
+              Text('Partners (${partners.length})', style: const TextStyle(fontWeight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              if (partners.isEmpty) const Text('Room admins are partners — the owner can add them from the room menu.', style: TextStyle(color: Colors.white60, fontSize: 12)),
+              Wrap(spacing: 10, runSpacing: 8, children: [
+                for (final p in partners)
+                  Column(mainAxisSize: MainAxisSize.min, children: [
+                    Avatar(profile: Map<String, dynamic>.from(p), size: 40, decor: false),
+                    SizedBox(width: 56, child: Text('${p['username']}', maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10))),
+                  ]),
+              ]),
+              const SizedBox(height: 14),
+              const Text(
+                'Every gift in the room and every new visitor this week counts. When the week ends (Monday 12 AM, Bangladesh time) '
+                'the owner and room admins can claim the reward for the level the room reached.',
+                style: TextStyle(color: Colors.white60, fontSize: 12, height: 1.4),
+              ),
+            ]),
+    );
+  }
+
+  Widget _bar(String label, num have, num need) {
+    final p = need <= 0 ? 1.0 : (have / need).clamp(0, 1).toDouble();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+        const Spacer(),
+        Text('${compact(have)} / ${compact(need)}', style: const TextStyle(fontSize: 12, color: Colors.white70)),
+      ]),
+      const SizedBox(height: 4),
+      ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: p, minHeight: 10, backgroundColor: Colors.white10, color: const Color(0xFFFFC940))),
+    ]);
+  }
+}
