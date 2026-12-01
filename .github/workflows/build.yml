@@ -80,6 +80,10 @@ jobs:
         with: { cache: true }
       - run: bash tool/setup.sh
       - run: flutter pub get
+      - name: Fix old plugin build files for the new Android Gradle plugin
+        run: |
+          # flutter_inappwebview_android (used by flutter_3d_controller) still asks for the old proguard file
+          find "$HOME/.pub-cache/hosted" -path '*flutter_inappwebview_android*/android/build.gradle' -exec sed -i "s/proguard-android.txt/proguard-android-optimize.txt/g" {} + || true
       - name: Analyze (errors fail the build)
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - name: Patch or full release?
