@@ -12,6 +12,7 @@ import 'chat_extras.dart';
 import 'profile_screen.dart';
 import 'room_screen.dart';
 import 'social_vip.dart';
+import 'store_screen.dart';
 import 'wallet_screen.dart';
 
 class InboxScreen extends StatefulWidget {
@@ -568,6 +569,25 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   void _open(Map<String, dynamic> n) {
     final d = Map<String, dynamic>.from(n['data'] as Map? ?? {});
+    // announcements from the admin can say where they open: room:201, store, topup, invite, vip, events
+    final act = '${d['action'] ?? ''}';
+    if (act.isNotEmpty) {
+      if (act.startsWith('room:')) {
+        final id = int.tryParse(act.substring(5));
+        if (id != null) openRoom(context, id);
+      } else if (act.startsWith('store')) {
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const StoreScreen()));
+      } else if (act.startsWith('topup')) {
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()));
+      } else if (act.startsWith('invite')) {
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const ReferralScreen()));
+      } else if (act.startsWith('vip')) {
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const PremiumScreen()));
+      } else if (act == 'events') {
+        Navigator.of(context).popUntil((r) => r.isFirst);
+      }
+      return;
+    }
     if (d['room'] != null) {
       openRoom(context, (d['room'] as num).toInt());
     } else if (d['type'] == 'relationship') {
