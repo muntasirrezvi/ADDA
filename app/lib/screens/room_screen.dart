@@ -139,6 +139,7 @@ class _RoomScreenState extends State<RoomScreen> {
   bool get _following => _r?.following ?? false;
   RtcSession? get _rtc => _r?.rtc;
   bool get _isOwner => _room?['owner_id'] == myId;
+  bool get _canEdit => _r?.isRoomManager ?? false;
   Map<String, dynamic>? get _mySeat => _seats.where((s) => s['user_id'] == myId).firstOrNull;
 
   @override
@@ -719,8 +720,8 @@ class _RoomScreenState extends State<RoomScreen> {
             child: ConstrainedBox(
               constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .75),
               child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), children: [
-                Text('Room admins', style: serif(20)),
-                const Text('Room admins can mute or unmute people, take them off the mic, lock seats and block people. Only the owner can add or remove admins.',
+                Text('Room admins (${admins.length}/${_roles?['max'] ?? 5})', style: serif(20)),
+                const Text('The host can pick up to 5 room admins. They manage the room with the host: rename it, change its picture, mute people, take them off the mic, lock seats and block people. Only the host can add or remove admins.',
                     style: TextStyle(color: C.mute, fontSize: 12)),
                 const SizedBox(height: 6),
                 if (admins.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('No room admins yet. Tap someone in the room and choose "Make room admin".', style: TextStyle(color: C.mute))),
@@ -923,7 +924,7 @@ class _RoomScreenState extends State<RoomScreen> {
             if (mounted) setState(() {});
           }
         }),
-      if (_isAdmin)
+      if (_canEdit)
         ('Edit room name, picture & group names', Icons.edit_note, _quickEdit),
       if (_isOwner)
         ('Room theme, topic & language', Icons.palette, () async {
@@ -1112,11 +1113,11 @@ class _RoomScreenState extends State<RoomScreen> {
         Expanded(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: _isAdmin ? _quickEdit : null,
+            onTap: _canEdit ? _quickEdit : null,
             child: Row(children: [
               Stack(clipBehavior: Clip.none, children: [
                 ClipRRect(borderRadius: BorderRadius.circular(10), child: SizedBox(width: 40, height: 40, child: CoverArt(imageUrl: r['cover_url'] as String?, template: '${r['cover_template']}', radius: 10, iconSize: 18))),
-                if (_isAdmin)
+                if (_canEdit)
                   Positioned(
                     right: -3,
                     bottom: -3,

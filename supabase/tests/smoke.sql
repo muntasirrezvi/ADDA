@@ -658,7 +658,16 @@ select (room_edit(200, 'New Name', 'https://x.supabase.co/storage/v1/object/publ
 reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000d2');
 \set ON_ERROR_STOP 0
-select room_edit(200, 'Hacked');
+select room_edit(200, 'Hacked');  -- app staff who are not room admins can't
 \set ON_ERROR_STOP 1
 reset role;
 select name, group_a, cover_url like '%a.jpg' as cover from rooms where id = 200;
+
+-- 5 room admins besides the host
+select owner_id as rown from rooms where id = 200 \gset
+select id as a1 from profiles where id <> :'rown' order by id limit 1 offset 0 \gset
+select pg_temp.as_user(:'rown');
+select count(*) filter (where ok) as admins_added from (
+  select (set_room_admin(200, id, true) is null) as ok from (select id from profiles where id <> (select owner_id from rooms where id = 200) order by id limit 5) x) y;
+select jsonb_array_length((room_roles(200))->'admins') as admin_count, (room_roles(200))->>'max' as max;
+reset role;

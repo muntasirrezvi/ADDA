@@ -26,6 +26,7 @@ class ActiveRoom extends ChangeNotifier {
   List<Map<String, dynamic>> gifts = [];
   String? themeImage;
   bool isAdmin = false;
+  bool isRoomManager = false;
   bool following = false;
   String? voiceError;
   RtcSession? rtc;
@@ -181,6 +182,8 @@ class ActiveRoom extends ChangeNotifier {
     final m = await db.from('room_members').select('role').eq('room_id', id).eq('user_id', myId!).maybeSingle();
     final role = App.i.me.value?['role'];
     isAdmin = isOwner || m?['role'] == 'admin' || role == 'admin' || role == 'moderator';
+    // the host or one of this room's own admins (they can rename the room and change its picture)
+    isRoomManager = isOwner || m?['role'] == 'admin';
   }
 
   Future<void> _loadMessages() async {
