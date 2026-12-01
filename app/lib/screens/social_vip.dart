@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/badges.dart' show vipLabel;
 import 'games_kit.dart' show art, Floaty;
 import 'profile_screen.dart';
 import 'room_treasure.dart';
@@ -72,7 +73,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Text(next == null ? 'Highest VIP level reached' : 'VIP $lv · ${compact(next - bought)} more bought coins to VIP ${lv + 1}',
+                Text(next == null ? 'Highest level reached — ${vipLabel(lv)}' : '${lv == 0 ? 'No VIP' : vipLabel(lv)} · ${compact(bought)} VIP points · ${compact(next - bought)} more to ${vipLabel(lv + 1)}',
                     style: const TextStyle(color: C.mute, fontSize: 12)),
                 const SizedBox(height: 14),
                 GoldButton(label: on ? 'Buy coins to extend' : 'Buy coins to get premium', icon: Icons.add_card, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()))),
@@ -97,7 +98,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                 trailing: Text('${d.$2} days', style: const TextStyle(color: C.gold, fontWeight: FontWeight.w800)),
               ),
             const Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 0), child: Text('+1 bonus day for every 2 VIP levels', style: TextStyle(color: C.mute, fontSize: 12))),
-            const Section('VIP levels (total coins bought)'),
+            const Section('VIP & SVIP levels (1 coin bought = 1 VIP point)'),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (var i = 0; i < _vipCoins.length; i++)
                 Container(
@@ -108,7 +109,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                     border: Border.all(color: lv > i ? C.gold : C.line),
                   ),
                   child: Column(children: [
-                    Text('VIP ${i + 1}', style: TextStyle(fontWeight: FontWeight.w900, color: lv > i ? C.gold : C.text)),
+                    Text(vipLabel(i + 1), style: TextStyle(fontWeight: FontWeight.w900, color: lv > i ? (i >= 6 ? const Color(0xFFFF4E6A) : C.gold) : C.text)),
                     Text(compact(_vipCoins[i]), style: const TextStyle(color: C.mute, fontSize: 11)),
                   ]),
                 ),

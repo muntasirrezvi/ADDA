@@ -14,6 +14,7 @@ import 'games_kit.dart';
 import 'inbox_screen.dart';
 import 'leaderboard_screen.dart';
 import 'rewards.dart';
+import 'events_screen.dart';
 import 'room_screen.dart';
 import 'wallet_screen.dart';
 
@@ -104,6 +105,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       Navigator.push(context, MaterialPageRoute(builder: (_) => const LeaderboardScreen()));
     } else if (a == 'events') {
       _tabs.animateTo(0);
+    } else if (const {'wheel', 'tasks', 'family', 'vip', 'store'}.contains(a)) {
+      openEventAction(context, a);
     }
   }
 
@@ -118,6 +121,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final top = <Widget>[];
     for (final s in layout) {
       if (s == 'banners' && banners.isNotEmpty) top.add(SliverToBoxAdapter(child: _Banners(banners: banners, onTap: _banner)));
+      if (s == 'banners') top.add(const SliverToBoxAdapter(child: EventCarousel()));
       if (s == 'banners') top.add(const SliverToBoxAdapter(child: LiveBagsStrip()));
       if (s == 'banners') top.add(SliverToBoxAdapter(child: LeaderboardStrip(key: ValueKey(_refreshes))));
       if (s == 'events' && events.isNotEmpty) top.add(SliverToBoxAdapter(child: _Events(events: events, onChanged: _load)));

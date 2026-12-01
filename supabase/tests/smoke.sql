@@ -638,3 +638,16 @@ select lucky_jackpot_info() as jackpot;
 select room_seat_coins(200) ? '00000000-0000-0000-0000-00000000000c' as seat_coins_ok;
 reset role;
 select count(*) as jackpot_tx from transactions where kind = 'lucky_jackpot';
+-- daily tasks + wheel
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select jsonb_array_length((daily_tasks())->'tasks') as task_count;
+select (task_claim('checkin'))->>'points' as pts_after_checkin;
+select (task_claim('gift'))->>'points' as pts_after_gift;
+select (task_claim('gift_big'))->>'points' as pts_after_big;
+select (wheel_spin())->'prize' is not null as spun, (wheel_info())->>'points' as pts_left;
+\set ON_ERROR_STOP 0
+select task_claim('gift');
+select wheel_spin(); select wheel_spin();
+\set ON_ERROR_STOP 1
+select jsonb_array_length(event_banners()) as banners;
+reset role;

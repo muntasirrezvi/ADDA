@@ -19,7 +19,7 @@ export default function Broadcast() {
       }}>
         <Field label="Title"><input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} required /></Field>
         <Field label="Message"><textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={200} required /></Field>
-        <Field label="Opens (optional)" hint="store · room:201 · topup · invite · vip · events"><input value={action} onChange={(e) => setAction(e.target.value)} /></Field>
+        <Field label="Opens (optional)" hint="store · room:201 · topup · invite · vip · events · wheel · tasks · family"><input value={action} onChange={(e) => setAction(e.target.value)} /></Field>
         <div className="row end"><button className="gold" disabled={me?.role !== "admin"}>Send to everyone</button></div>
       </form>
     </Page>

@@ -11,6 +11,7 @@ import '../widgets/common.dart';
 import 'chat_extras.dart';
 import 'profile_screen.dart';
 import 'family_screen.dart';
+import 'events_screen.dart';
 import 'room_screen.dart';
 import 'social_vip.dart';
 import 'store_screen.dart';
@@ -584,6 +585,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         Navigator.push(context, MaterialPageRoute(builder: (_) => const ReferralScreen()));
       } else if (act.startsWith('vip')) {
         Navigator.push(context, MaterialPageRoute(builder: (_) => const PremiumScreen()));
+      } else if (act == 'wheel' || act == 'tasks') {
+        openEventAction(context, act);
       } else if (act == 'family') {
         Navigator.push(context, MaterialPageRoute(builder: (_) => const FamilyScreen()));
       } else if (act == 'events') {
