@@ -395,7 +395,7 @@ reset role;
 -- referrals: Dina refers Eve-like new user via code; purchase pays 10% in taka
 reset role;
 select _apply_referral('00000000-0000-0000-0000-00000000000b', (select public_id::text from profiles where id = '00000000-0000-0000-0000-00000000000d')) as bob_referred;
-select _wallet_add('00000000-0000-0000-0000-00000000000b', 15000000, 0, 'agent_buy', 'smoke', '{}') is not null as bob_bought;
+select _wallet_add('00000000-0000-0000-0000-00000000000b', 15000000, 0, 'topup', 'smoke', '{}') is not null as bob_bought;
 select bdt, paid_bdt from referral_earnings order by id desc limit 1;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
 select (my_referrals())->>'joined' as joined, (my_referrals())->>'pending' as pending_bdt;
@@ -542,3 +542,6 @@ select (store_buy('ent_silver', 7))->>'expires_at' is not null as bought_entranc
 select (store_list())->>'entrance' as equipped_entrance;
 select (store_equip('entrance', null))->>'ok' as unequipped;
 reset role;
+-- an agent moving coins to his own invited friend earns nothing
+select _wallet_add('00000000-0000-0000-0000-00000000000b', 1000000000, 0, 'store_transfer', '00000000-0000-0000-0000-00000000000d', '{}') is not null as agent_moved;
+select count(*) filter (where t.kind = 'store_transfer') as commission_on_agent_moves from referral_earnings e join transactions t on t.id = e.tx_id;
