@@ -12,7 +12,14 @@ import '../theme.dart';
 import 'real_fx.dart';
 
 /// SVGA gifts that ship inside the app (more can be added from admin with an .svga animation).
-const svgaGifts = {'crown_shower': 'assets/svga/crown_shower.svga'};
+const svgaGifts = {
+  'crown_shower': 'assets/svga/crown_shower.svga',
+  'crystal_rose': 'assets/svga/crystal_rose.svga', // svgastore.com free pack
+  'heart_balloons': 'assets/svga/heart_balloons.svga', // svgastore.com free pack
+};
+
+/// how long the built-in SVGA gifts run (ms), so the show lasts as long as the animation
+const _svgaLength = {'crown_shower': 4400, 'crystal_rose': 4800, 'heart_balloons': 9300};
 
 String? svgaSourceOf(Map gift) {
   final a = '${gift['animation_url'] ?? ''}';
@@ -190,7 +197,7 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
     final box = context.findRenderObject() as RenderBox?;
     final pos = g.toId == null ? null : widget.controller.seatPos?.call(g.toId!);
     if (box != null && pos != null) _target = box.globalToLocal(pos);
-    _a.duration = Duration(milliseconds: svgaSourceOf(g.gift) != null ? 6000 : models3d.containsKey(id) ? 6500 : big ? (_animatedGifts.contains(id) || _seqGifts.containsKey(id) ? 4400 : 3600) : 1900);
+    _a.duration = Duration(milliseconds: svgaSourceOf(g.gift) != null ? (_svgaLength[id] ?? 6000) : models3d.containsKey(id) ? 6500 : big ? (_animatedGifts.contains(id) || _seqGifts.containsKey(id) ? 4400 : 3600) : 1900);
     Sfx.play(giftSound(id, price), volume: big ? 1 : .8, always: true);
     setState(() => _now = g);
     _a.forward(from: 0);
@@ -297,7 +304,7 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
         child: Opacity(
           opacity: (fadeIn * fadeOut).clamp(0.0, 1.0),
           child: Stack(fit: StackFit.expand, children: [
-            SvgaView(key: ValueKey('svga$_playId'), source: svga, fit: BoxFit.cover, fallback: Center(child: GiftIcon(gift: g.gift, size: 240))),
+            SvgaView(key: ValueKey('svga$_playId'), source: svga, fallback: Center(child: GiftIcon(gift: g.gift, size: 240))),
             Positioned(
               left: 0,
               right: 0,

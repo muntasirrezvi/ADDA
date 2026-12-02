@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../screens/room_screen.dart';
 import '../services/active_room.dart';
 import '../services/api.dart';
+import 'svga_player.dart';
 
 /// App-wide flying banners: big gifts, lucky bags and room rockets from any room slide across the
 /// top of every screen, with a "Go" button that jumps straight into that room.
@@ -94,6 +95,35 @@ class _GlobalBannersState extends State<GlobalBanners> with SingleTickerProvider
     openRoom(ctx, room);
   }
 
+  /// Big-gift banner on the animated silver gift bar (svgastore.com free pack). The whole bar is the Go button.
+  Widget _svgaBanner(BuildContext context, Map<String, dynamic> b, bool inRoom) {
+    final w = MediaQuery.of(context).size.width;
+    final canGo = b['room_id'] != null && !inRoom;
+    return GestureDetector(
+      onTap: canGo ? _go : null,
+      child: SizedBox(
+        width: w,
+        height: w * 200 / 750,
+        child: Stack(children: [
+          const Positioned.fill(child: SvgaView(source: 'assets/svga/gift_banner.svga', loops: 0, sound: false, fit: BoxFit.contain)),
+          Positioned(
+            left: w * .13,
+            right: w * .2,
+            top: 0,
+            bottom: w * .02,
+            child: Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text('${b['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Colors.white, shadows: [Shadow(color: Color(0xFF5A0A6E), blurRadius: 4)])),
+                if ('${b['body'] ?? ''}'.isNotEmpty)
+                  Text('${b['body']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10.5, color: Colors.white, shadows: [Shadow(color: Color(0xFF5A0A6E), blurRadius: 4)])),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final b = _now;
@@ -113,7 +143,7 @@ class _GlobalBannersState extends State<GlobalBanners> with SingleTickerProvider
           final x = t < .15 ? 1 - Curves.easeOutCubic.transform(t / .15) : (t > .85 ? -Curves.easeInCubic.transform((t - .85) / .15) : 0.0);
           return FractionalTranslation(translation: Offset(x * 1.1, 0), child: child);
         },
-        child: Center(
+        child: '${b['kind']}' == 'gift' ? _svgaBanner(context, b, inRoom) : Center(
           child: Material(
             color: Colors.transparent,
             child: Container(

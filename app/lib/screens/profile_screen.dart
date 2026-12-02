@@ -28,8 +28,7 @@ import 'store_screen.dart';
 import 'family_screen.dart';
 import 'events_screen.dart';
 import '../widgets/gift_3d.dart' show ThreeDLabScreen;
-import '../widgets/svga_player.dart' show SvgaLabScreen;
-import '../widgets/gift_fx.dart' show svgaGifts;
+import '../widgets/svga_player.dart' show SvgaLabScreen, SvgaView;
 import 'agent_desk.dart';
 import 'mod_panel.dart';
 import 'diamond_tasks.dart';
@@ -216,7 +215,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ...honorBadges(p, max: 5),
                           if (p['family_tag'] != null) FamilyTag('${p['family_tag']}', size: 11),
                           if (p['role'] == 'host') _tag('HOST', C.ruby),
-                          if (p['role'] == 'agent') _tag('COIN AGENT', C.emerald),
+                          if (p['role'] == 'agent')
+                            // animated agent plate (svgastore.com free pack)
+                            const SizedBox(width: 93, height: 33, child: SvgaView(source: 'assets/svga/agent_plate.svga', loops: 0, sound: false, fit: BoxFit.contain)),
                           if (p['role'] == 'moderator') _tag('MODERATOR', const Color(0xFF7FB0FF)),
                           if (p['role'] == 'superintendent') _tag('SUPERINTENDENT', const Color(0xFFB36BFF)),
                           if (p['role'] == 'admin') _tag('ADMIN', C.gold),
@@ -395,7 +396,7 @@ class _MyMenu extends StatelessWidget {
         tile(Icons.group_add, const Color(0xFF3DDC84), 'Invite & earn', 'Get 10% in taka of everything your friends buy', () => go(const ReferralScreen())),
       ]),
       group('Rewards & fun', [
-        tile(Icons.animation, const Color(0xFFFF7AC8), 'SVGA Lab (test)', 'Check SVGA gift animations on this phone', () => go(const SvgaLabScreen(builtIn: svgaGifts))),
+        tile(Icons.animation, const Color(0xFFFF7AC8), 'SVGA Lab (test)', 'Check SVGA gift animations on this phone', () => go(const SvgaLabScreen(builtIn: svgaLabFiles))),
         tile(Icons.view_in_ar, const Color(0xFF9B4DFF), '3D Lab (test)', 'Try the new live 3D gifts — turn them with your finger', () => go(const ThreeDLabScreen())),
         tile(Icons.task_alt, const Color(0xFF00C2A8), 'Daily tasks & Lucky Wheel', 'Do easy tasks, earn points, spin the wheel for coins', () => go(const TasksScreen())),
         tile(Icons.card_giftcard, C.gold, 'Daily reward', 'Collect free coins every day — more each day for 7 days', () => showDailyRewards(context)),
@@ -697,6 +698,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   'Some 3D art is rendered from free sample models of the Khronos glTF Sample Assets:\n\n'
                   '• "Fox" — model by PixelMannen (CC0), rig and animation © 2014 tomkranis, glTF © 2017 @AsoboStudio and @scurest (CC-BY 4.0)\n'
                   '• 3D gifts (White Horse, Sky Whale, T-Rex, Dolphin) — models by Quaternius, quaternius.com (CC0)\n'
+                  '• Crystal Rose, Love Balloons, Flame Supercar entrance, Gold Flame VIP frame, agent plate, gift banner, Great and gift box animations — SVGA Store free pack, svgastore.com\n'
                   '• "Car Concept" — © 2024 Darmstadt Graphics Group GmbH (CC-BY 4.0), from a CC0 model by Unity Fan\n\n'
                   'Studio lighting HDRIs from Poly Haven (CC0). Thank you!',
                 ),

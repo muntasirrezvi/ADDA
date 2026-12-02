@@ -7,6 +7,7 @@ import '../services/api.dart';
 import 'common.dart';
 import 'gift_fx.dart' show MetalText;
 import 'real_fx.dart';
+import 'svga_player.dart';
 
 /// Entrances sold in the store. The stronger the entrance, the more premium it is.
 ///  1 Star Shine    — big banner, metal Lv text and sparks
@@ -17,7 +18,9 @@ import 'real_fx.dart';
 ///  3 Spirit Fox     — a glowing fox runs in and looks around, blue light burst
 ///  6 Royal Emperor — gold supercar, crown, real fireworks, gold confetti and fanfare (premium, VIP 3+)
 /// Silver gets a blue energy ring, Ruby a red spark burst, Black Gold sparks and rising fire embers.
-const entranceTiers = {'ent_spark': 1, 'ent_silver': 2, 'ent_ruby': 3, 'ent_fox': 3, 'ent_black': 4, 'ent_gold': 5, 'ent_royal': 6};
+const entranceTiers = {'ent_spark': 1, 'ent_silver': 2, 'ent_ruby': 3, 'ent_fox': 3, 'ent_flame_car': 4, 'ent_black': 4, 'ent_gold': 5, 'ent_royal': 6};
+/// entrances that are SVGA files (svgastore.com free pack)
+const _svgaEntrances = {'ent_flame_car': 'assets/svga/flame_car.svga'};
 /// rendered 3D art for each entrance (assets/entrance/<folder>/f_01..60.webp)
 const _art = {'ent_silver': 'silver', 'ent_ruby': 'ruby', 'ent_fox': 'fox', 'ent_black': 'black', 'ent_gold': 'gold', 'ent_royal': 'gold'};
 /// animals have no headlights
@@ -60,6 +63,7 @@ class _EntryShowState extends State<EntryShow> {
     final p = Profiles.get(widget.row['user_id'] as String?);
     final id = widget.entrance ?? activeEntrance(p);
     final tier = entranceTiers[id] ?? 0;
+    if (_svgaEntrances[id] != null) return _SvgaEntrance(profile: p, source: _svgaEntrances[id]!, onDone: widget.onDone);
     if (tier >= 2 && _art[id] != null) return _CarEntrance(profile: p, tier: tier, art: _art[id]!, animal: _animals.contains(id), fx: _entRealFx[id], onDone: widget.onDone);
     return _LightEntrance(profile: p, star: tier == 1, onDone: widget.onDone);
   }
@@ -593,4 +597,79 @@ class _CarFxFront extends CustomPainter {
 
   @override
   bool shouldRepaint(_CarFxFront o) => o.t != t;
+}
+
+
+/// An SVGA entrance: the animation plays across the room with "<name> joined the room" under it.
+class _SvgaEntrance extends StatefulWidget {
+  const _SvgaEntrance({required this.profile, required this.source, required this.onDone});
+  final Map<String, dynamic>? profile;
+  final String source;
+  final VoidCallback onDone;
+  @override
+  State<_SvgaEntrance> createState() => _SvgaEntranceState();
+}
+
+class _SvgaEntranceState extends State<_SvgaEntrance> with SingleTickerProviderStateMixin {
+  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 5400), animationBehavior: AnimationBehavior.preserve)
+    ..forward().whenComplete(widget.onDone);
+
+  @override
+  void initState() {
+    super.initState();
+    Sfx.play('entrance_car', volume: .8, always: true);
+  }
+
+  @override
+  void dispose() {
+    _a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.profile;
+    final w = MediaQuery.of(context).size.width;
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _a,
+        builder: (_, child) {
+          final t = _a.value;
+          final fade = (t < .06 ? t / .06 : (t > .9 ? (1 - t) / .1 : 1.0)).clamp(0.0, 1.0);
+          return Opacity(opacity: fade, child: child);
+        },
+        child: Align(
+          alignment: const Alignment(0, -.15),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            SizedBox(width: w, height: w * 300 / 720, child: SvgaView(source: widget.source, loops: 2, fit: BoxFit.contain)),
+            Container(
+              margin: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.fromLTRB(4, 4, 14, 4),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xEE8A1E06), Color(0xCC3A0A02)]),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: const Color(0xFFFFB347), width: 1.5),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Avatar(profile: p, size: 34),
+                const SizedBox(width: 8),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: w * .6),
+                  child: Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: '${p?['username'] ?? 'Someone'}', style: const TextStyle(color: Color(0xFFFFD36B), fontWeight: FontWeight.w900)),
+                      const TextSpan(text: '  joined the room', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                    ]),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                ),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
 }

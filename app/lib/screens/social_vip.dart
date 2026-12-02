@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/svga_player.dart' show SvgaView;
 import '../widgets/badges.dart' show vipLabel;
 import 'games_kit.dart' show art, Floaty;
 import 'profile_screen.dart';
@@ -1028,6 +1029,8 @@ Future<void> showLuckyWin(BuildContext context, int mult, int won) async {
                 boxShadow: [BoxShadow(color: const Color(0xFFFFD36B).withValues(alpha: .45), blurRadius: 30)],
               ),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
+                // "Great!" burst (svgastore.com free pack)
+                const SizedBox(width: 170, height: 88, child: SvgaView(source: 'assets/svga/great.svga', sound: false, fit: BoxFit.contain)),
                 Text(big ? 'SUPER WIN' : 'LUCKY WIN', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: 3, color: Color(0xFFFFE9A8))),
                 const SizedBox(height: 4),
                 ShaderMask(

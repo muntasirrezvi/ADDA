@@ -22,6 +22,7 @@ import 'create_room.dart';
 import 'family_screen.dart' show FamilyTag;
 import 'games.dart';
 import 'store_screen.dart' show StoreScreen;
+import '../widgets/svga_player.dart' show SvgaView;
 import 'gift_combo.dart';
 import 'party_games.dart';
 import 'pk.dart';
@@ -565,12 +566,13 @@ class _RoomScreenState extends State<RoomScreen> {
               const SizedBox(width: 6),
               LevelBadge(levelOf(p)),
             ]),
-            if (isPremium(p) || honorBadges(p).isNotEmpty || p?['family_tag'] != null)
+            if (isPremium(p) || honorBadges(p).isNotEmpty || p?['family_tag'] != null || p?['role'] == 'agent')
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Wrap(spacing: 6, runSpacing: 4, alignment: WrapAlignment.center, children: [
                   if (isPremium(p)) VipBadge(p),
                   if (p?['family_tag'] != null) FamilyTag('${p!['family_tag']}'),
+                  if (p?['role'] == 'agent') const SizedBox(width: 76, height: 27, child: SvgaView(source: 'assets/svga/agent_plate.svga', loops: 0, sound: false, fit: BoxFit.contain)),
                   ...honorBadges(p, max: 5),
                 ]),
               ),

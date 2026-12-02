@@ -16,6 +16,79 @@ import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 
+// ------------------------------------------------------------------ SVG path (sprite clip masks)
+/// Reads an SVG path string (M L H V C S Q T Z, absolute and relative) into a Flutter [Path].
+Path svgPath(String d) {
+  final path = Path();
+  final tok = RegExp(r'[MmLlHhVvCcSsQqTtZz]|-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?').allMatches(d).map((m) => m.group(0)!).toList();
+  var i = 0;
+  var cmd = 'M';
+  var cx = 0.0, cy = 0.0, sx = 0.0, sy = 0.0, lcx = 0.0, lcy = 0.0;
+  var last = '';
+  bool isCmd(String t) => RegExp(r'^[A-Za-z]$').hasMatch(t);
+  double n() => double.tryParse(tok[i++]) ?? 0;
+  while (i < tok.length) {
+    if (isCmd(tok[i])) cmd = tok[i++];
+    final rel = cmd == cmd.toLowerCase();
+    final ox = rel ? cx : 0.0, oy = rel ? cy : 0.0;
+    switch (cmd.toUpperCase()) {
+      case 'M':
+        cx = n() + ox;
+        cy = n() + oy;
+        path.moveTo(cx, cy);
+        sx = cx;
+        sy = cy;
+        cmd = rel ? 'l' : 'L';
+      case 'L':
+        cx = n() + ox;
+        cy = n() + oy;
+        path.lineTo(cx, cy);
+      case 'H':
+        cx = n() + ox;
+        path.lineTo(cx, cy);
+      case 'V':
+        cy = n() + oy;
+        path.lineTo(cx, cy);
+      case 'C':
+        final x1 = n() + ox, y1 = n() + oy, x2 = n() + ox, y2 = n() + oy;
+        cx = n() + ox;
+        cy = n() + oy;
+        path.cubicTo(x1, y1, x2, y2, cx, cy);
+        lcx = x2;
+        lcy = y2;
+      case 'S':
+        final x1 = 'CcSs'.contains(last) ? 2 * cx - lcx : cx, y1 = 'CcSs'.contains(last) ? 2 * cy - lcy : cy;
+        final x2 = n() + ox, y2 = n() + oy;
+        cx = n() + ox;
+        cy = n() + oy;
+        path.cubicTo(x1, y1, x2, y2, cx, cy);
+        lcx = x2;
+        lcy = y2;
+      case 'Q':
+        lcx = n() + ox;
+        lcy = n() + oy;
+        cx = n() + ox;
+        cy = n() + oy;
+        path.quadraticBezierTo(lcx, lcy, cx, cy);
+      case 'T':
+        lcx = 'QqTt'.contains(last) ? 2 * cx - lcx : cx;
+        lcy = 'QqTt'.contains(last) ? 2 * cy - lcy : cy;
+        cx = n() + ox;
+        cy = n() + oy;
+        path.quadraticBezierTo(lcx, lcy, cx, cy);
+      case 'Z':
+        path.close();
+        cx = sx;
+        cy = sy;
+        if (i < tok.length && !isCmd(tok[i])) i++; // stray number after Z
+      default:
+        i++;
+    }
+    last = cmd;
+  }
+  return path;
+}
+
 // ------------------------------------------------------------------ protobuf reading
 class _Pb {
   _Pb(this.b);
@@ -70,6 +143,9 @@ class _Pb {
 
 class SvgaFrame {
   double alpha = 0;
+  String clip = '';
+  Path? _clipPath;
+  Path? get clipPath => clip.isEmpty ? null : (_clipPath ??= svgPath(clip));
   double x = 0, y = 0, w = 0, h = 0;
   double a = 1, b = 0, c = 0, d = 1, tx = 0, ty = 0;
 }
@@ -178,6 +254,8 @@ class SvgaData {
           final (g, u) = q.key();
           if (g == 1 && u == 5) {
             fr.alpha = q.float();
+          } else if (g == 4 && u == 2) {
+            fr.clip = String.fromCharCodes(q.bytes());
           } else if ((g == 2 || g == 3) && u == 2) {
             final r = _Pb(q.bytes());
             while (r.more) {
@@ -283,11 +361,12 @@ class SvgaMovie {
 
 /// Plays an SVGA file once (or [loops] times) and calls [onDone].
 class SvgaView extends StatefulWidget {
-  const SvgaView({super.key, required this.source, this.loops = 1, this.onDone, this.fit = BoxFit.contain, this.sound = true, this.fallback});
+  const SvgaView({super.key, required this.source, this.loops = 1, this.onDone, this.fit, this.sound = true, this.fallback});
   final String source;
   final int loops; // 0 = forever
   final VoidCallback? onDone;
-  final BoxFit fit;
+  /// null = fill a phone-shaped screen for tall animations, fit square/wide ones inside
+  final BoxFit? fit;
   final bool sound;
   final Widget? fallback;
   @override
@@ -367,7 +446,7 @@ class _SvgaViewState extends State<SvgaView> with SingleTickerProviderStateMixin
         animation: _c,
         builder: (_, __) {
           final n = (_c.value * m.data.frames).floor().clamp(0, m.data.frames - 1);
-          return CustomPaint(size: Size.infinite, painter: _SvgaPainter(m, n, widget.fit));
+          return CustomPaint(size: Size.infinite, painter: _SvgaPainter(m, n, widget.fit ?? (m.data.height / m.data.width > 1.3 ? BoxFit.cover : BoxFit.contain)));
         },
       ),
     );
@@ -398,6 +477,8 @@ class _SvgaPainter extends CustomPainter {
       if (img == null) continue;
       canvas.save();
       canvas.transform(Float64List.fromList([f.a, f.b, 0, 0, f.c, f.d, 0, 0, 0, 0, 1, 0, f.tx, f.ty, 0, 1]));
+      final clip = f.clipPath;
+      if (clip != null) canvas.clipPath(clip);
       paint.color = Color.fromRGBO(255, 255, 255, f.alpha.clamp(0.0, 1.0));
       canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), Rect.fromLTWH(f.x, f.y, f.w, f.h), paint);
       canvas.restore();
@@ -408,6 +489,19 @@ class _SvgaPainter extends CustomPainter {
   @override
   bool shouldRepaint(_SvgaPainter o) => o.frame != frame || o.m != m;
 }
+
+/// Every SVGA file inside the app, for the SVGA Lab.
+const svgaLabFiles = {
+  'Crown Shower': 'assets/svga/crown_shower.svga',
+  'Crystal Rose': 'assets/svga/crystal_rose.svga',
+  'Love Balloons': 'assets/svga/heart_balloons.svga',
+  'Flame Supercar': 'assets/svga/flame_car.svga',
+  'Gold Flame frame': 'assets/svga/gold_flame_ring.svga',
+  'Agent plate': 'assets/svga/agent_plate.svga',
+  'Gift banner': 'assets/svga/gift_banner.svga',
+  'Great!': 'assets/svga/great.svga',
+  'Gift box': 'assets/svga/charge_open.svga',
+};
 
 /// Settings → SVGA Lab: play the SVGA files inside the app, or any .svga link, to check them on a phone.
 class SvgaLabScreen extends StatefulWidget {

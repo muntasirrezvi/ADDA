@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/svga_player.dart' show SvgaView;
 import 'family_screen.dart';
 import 'games_kit.dart' show Sfx;
 import 'social_vip.dart' show PremiumScreen;
@@ -295,7 +296,11 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
       context: context,
       builder: (d) => AlertDialog(
         title: const Text('You won! 🎉', textAlign: TextAlign.center),
-        content: Text(p['coins'] != null ? '${grouped(p['coins'] as num)} coins' : '${p['points']} bonus points', textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: C.gold)),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          // gift box bursting open (svgastore.com free pack)
+          const SizedBox(width: 180, height: 180, child: SvgaView(source: 'assets/svga/charge_open.svga', sound: false, fit: BoxFit.contain)),
+          Text(p['coins'] != null ? '${grouped(p['coins'] as num)} coins' : '${p['points']} bonus points', textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: C.gold)),
+        ]),
         actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('Nice'))],
       ),
     );

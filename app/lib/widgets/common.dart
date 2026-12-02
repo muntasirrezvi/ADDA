@@ -6,8 +6,12 @@ import 'package:flutter/material.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import 'badges.dart';
+import 'svga_player.dart';
 
 export 'badges.dart';
+
+/// avatar frames that are SVGA animations (svgastore.com free pack)
+const svgaFrames = {'pframe_gold_flame': 'assets/svga/gold_flame_ring.svga'};
 
 void toast(BuildContext context, String msg, {bool bad = false}) {
   ScaffoldMessenger.of(context)
@@ -69,7 +73,12 @@ class Avatar extends StatelessWidget {
             top: -size * .3,
             width: size * 1.6,
             height: size * 1.6,
-            child: IgnorePointer(child: Image.asset('assets/store/$frame.webp', fit: BoxFit.contain, filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+            child: IgnorePointer(
+              child: svgaFrames[frame] != null && size >= 40
+                  // animated SVGA frame (only on bigger avatars, small ones show the still picture)
+                  ? SvgaView(source: svgaFrames[frame]!, loops: 0, sound: false, fit: BoxFit.contain)
+                  : Image.asset('assets/store/$frame.webp', fit: BoxFit.contain, filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+            ),
           ),
         if (crown != null)
           Positioned(
@@ -318,7 +327,6 @@ class VipBadge extends StatelessWidget {
 
 /// Staff who may send coins or diamonds to other people.
 bool isStaffRole(Object? role) => const {'agent', 'moderator', 'superintendent', 'admin'}.contains(role);
-
 
 /// Slowly turning light ring behind premium (diamond) frames and crowns, so they stand out at a glance.
 class PremiumAura extends StatefulWidget {
