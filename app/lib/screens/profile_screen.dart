@@ -28,7 +28,7 @@ import 'store_screen.dart';
 import 'family_screen.dart';
 import 'events_screen.dart';
 import '../widgets/gift_3d.dart' show ThreeDLabScreen;
-import '../widgets/svga_player.dart' show SvgaLabScreen, SvgaView;
+import '../widgets/svga_player.dart' show SvgaLabScreen, SvgaView, svgaLabFiles;
 import 'agent_desk.dart';
 import 'mod_panel.dart';
 import 'diamond_tasks.dart';
