@@ -5,6 +5,12 @@ import 'package:flutter/material.dart';
 import 'gift_3d.dart';
 import 'svga_player.dart';
 
+import 'package:lottie/lottie.dart';
+
+import '../screens/games_kit.dart' show Sfx;
+import '../theme.dart';
+import 'real_fx.dart';
+
 /// SVGA gifts that ship inside the app (more can be added from admin with an .svga animation).
 const svgaGifts = {'crown_shower': 'assets/svga/crown_shower.svga'};
 
@@ -13,11 +19,6 @@ String? svgaSourceOf(Map gift) {
   if (a.toLowerCase().split('?').first.endsWith('.svga')) return a;
   return svgaGifts['${gift['id']}'];
 }
-import 'package:lottie/lottie.dart';
-
-import '../screens/games_kit.dart' show Sfx;
-import '../theme.dart';
-import 'real_fx.dart';
 
 /// Built-in look for each gift when the admin has not uploaded an icon or animation.
 const giftLook = <String, (IconData, List<Color>)>{
