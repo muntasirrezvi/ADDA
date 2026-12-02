@@ -83,6 +83,10 @@ class _RealFxState extends State<RealFx> with SingleTickerProviderStateMixin {
   @override
   void dispose() {
     _a.dispose();
+    // free the decoded frames (memory on old phones)
+    for (final f in _f) {
+      f.evict();
+    }
     super.dispose();
   }
 

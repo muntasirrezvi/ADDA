@@ -139,6 +139,7 @@ class _SuperGemsState extends State<SuperGems> with TickerProviderStateMixin {
       coinsAfterReveal((res['coins'] as num).toInt(), delayMs: 600);
       if (payout >= _bet * 10 && mounted) await showBigWin(context, payout, _bet);
       await Future.delayed(Duration(milliseconds: _turbo ? 700 : 1500));
+      if (!mounted) return;
       _flash.stop();
       _flash.value = 0;
     } else {

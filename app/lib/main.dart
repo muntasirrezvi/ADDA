@@ -25,6 +25,8 @@ final navKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // keep decoded pictures under ~80 MB (default 100 MB); old phones were closing the app for memory
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 80 << 20;
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.light));
   if (supabaseUrl.isEmpty || supabaseAnonKey.isEmpty) {
     runApp(const _MissingConfig());

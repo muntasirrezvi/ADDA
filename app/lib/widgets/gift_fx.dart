@@ -50,6 +50,7 @@ const giftLook = <String, (IconData, List<Color>)>{
 
 /// Gifts with bundled 3D art (assets/gifts/<id>.webp) and full-screen animations (anim_<id>.webp).
 const _bundledGifts = {
+  'crown_shower', 'crystal_rose', 'heart_balloons', 'dolphin3d', 'whale3d', 'horse3d', 'trex3d',
   'rose', 'coffee', 'kiss', 'perfume', 'teddy', 'snowflake', 'moon', 'firework', 'ring', 'crown', 'car', 'falcon', 'yacht', 'jet', 'palace', 'dragon', 'phoenix',
   'lipstick', 'chocolate', 'cake', 'champagne', 'handbag', 'watch', 'briefcase', 'gold_bars', 'diamond', 'ferris', 'treasure', 'throne', 'helicopter',
   'castle', 'cruise', 'galaxy_rocket', 'lucky_coin', 'lucky_clover', 'lucky_box', 'lucky_star', 'friend_cheers', 'friend_band', 'friend_trophy',
@@ -93,6 +94,10 @@ class _SeqPlayerState extends State<SeqPlayer> with SingleTickerProviderStateMix
   @override
   void dispose() {
     _a.dispose();
+    // let go of the decoded frames: a full sequence is tens of MB and old phones run out of memory
+    for (final f in _f) {
+      f.evict();
+    }
     super.dispose();
   }
 
@@ -196,7 +201,7 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
     _target = null;
     final box = context.findRenderObject() as RenderBox?;
     final pos = g.toId == null ? null : widget.controller.seatPos?.call(g.toId!);
-    if (box != null && pos != null) _target = box.globalToLocal(pos);
+    if (box != null && box.attached && box.hasSize && pos != null) _target = box.globalToLocal(pos);
     _a.duration = Duration(milliseconds: svgaSourceOf(g.gift) != null ? (_svgaLength[id] ?? 6000) : models3d.containsKey(id) ? 6500 : big ? (_animatedGifts.contains(id) || _seqGifts.containsKey(id) ? 4400 : 3600) : 1900);
     Sfx.play(giftSound(id, price), volume: big ? 1 : .8, always: true);
     setState(() => _now = g);
@@ -481,7 +486,7 @@ class _Rays extends CustomPainter {
 }
 
 class _Burst extends CustomPainter {
-  _Burst(this.ps, this.t, this.colors, [this.theme = 'sparkle', this.center, this.radius]);
+  _Burst(this.ps, this.t, this.colors, [this.theme = 'sparkle']) : center = null, radius = null;
   _Burst.at(this.ps, this.t, this.colors, this.theme, {this.center, this.radius});
   final List<_P> ps;
   final double t;

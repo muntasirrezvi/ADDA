@@ -296,6 +296,10 @@ class _CarEntranceState extends State<_CarEntrance> with SingleTickerProviderSta
   @override
   void dispose() {
     _a.dispose();
+    // free the 60 decoded car frames (memory on old phones)
+    for (final f in _frames) {
+      f.evict();
+    }
     super.dispose();
   }
 

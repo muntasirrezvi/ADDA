@@ -122,7 +122,8 @@ class _RoomScreenState extends State<RoomScreen> {
     final s = _seats.where((x) => x['user_id'] == uid).firstOrNull;
     if (s == null) return null;
     final box = _seatKeys[(s['seat'] as num).toInt()]?.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null || !box.attached) return null;
+    // the seat may not be laid out yet (room just opened, layout in progress)
+    if (box == null || !box.attached || !box.hasSize) return null;
     return box.localToGlobal(box.size.center(Offset.zero));
   }
 

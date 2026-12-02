@@ -85,8 +85,10 @@ class _SuperAceState extends State<SuperAce> with TickerProviderStateMixin {
     } else {
       await Future.delayed(const Duration(milliseconds: 700));
     }
-    _shuf.stop();
-    if (mounted) setState(() => _shuffling = false);
+    if (mounted) {
+      _shuf.stop();
+      setState(() => _shuffling = false);
+    }
     if (r == null || !mounted) {
       App.i.coins.value += _bet;
       if (mounted) setState(() => _busy = _auto = false);
@@ -117,6 +119,7 @@ class _SuperAceState extends State<SuperAce> with TickerProviderStateMixin {
       _glow.repeat(reverse: true);
       Sfx.play('coin');
       await Future.delayed(_d(900));
+      if (!mounted) return;
       _glow.stop();
     }
     if (!mounted) return;

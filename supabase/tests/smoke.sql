@@ -447,9 +447,10 @@ select store_equip('crown', 'crown_gold');
 \set ON_ERROR_STOP 1
 reset role;
 -- withdraw live bets
+select item as gitem from _wheel_items('greedy') limit 1 \gset
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 \set ON_ERROR_STOP 0
-select wheel_bet('greedy', (select item from _wheel_items('greedy') limit 1), 6000000);
+select wheel_bet('greedy', :'gitem', 6000000);
 select (wheel_withdraw('greedy'))->>'refunded' as refunded;
 select wheel_withdraw('greedy');
 \set ON_ERROR_STOP 1
