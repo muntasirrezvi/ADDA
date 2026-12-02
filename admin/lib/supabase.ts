@@ -10,7 +10,9 @@ export const supabase = createClient(
 export async function uploadPublic(bucket: string, file: File, folder = "admin"): Promise<string> {
   const ext = (file.name.split(".").pop() || "bin").toLowerCase();
   const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-  const { error } = await supabase.storage.from(bucket).upload(path, file, { upsert: false, contentType: file.type });
+  // .svga animations have no standard type; store them as plain binary
+  const type = ext === "svga" ? "application/octet-stream" : file.type || "application/octet-stream";
+  const { error } = await supabase.storage.from(bucket).upload(path, file, { upsert: false, contentType: type });
   if (error) throw error;
   return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
 }

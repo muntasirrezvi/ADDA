@@ -3,6 +3,16 @@ import 'dart:math';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'gift_3d.dart';
+import 'svga_player.dart';
+
+/// SVGA gifts that ship inside the app (more can be added from admin with an .svga animation).
+const svgaGifts = {'crown_shower': 'assets/svga/crown_shower.svga'};
+
+String? svgaSourceOf(Map gift) {
+  final a = '${gift['animation_url'] ?? ''}';
+  if (a.toLowerCase().split('?').first.endsWith('.svga')) return a;
+  return svgaGifts['${gift['id']}'];
+}
 import 'package:lottie/lottie.dart';
 
 import '../screens/games_kit.dart' show Sfx;
@@ -169,7 +179,7 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
     final g = widget.controller._queue.removeAt(0);
     final id = '${g.gift['id']}';
     final price = (g.gift['price'] as num?)?.toInt() ?? 0;
-    final big = price >= 1000000 || _seqGifts.containsKey(id) || models3d.containsKey(id) || id == 'galaxy_rocket' || (g.gift['animation_url'] as String? ?? '').isNotEmpty;
+    final big = price >= 1000000 || _seqGifts.containsKey(id) || models3d.containsKey(id) || svgaSourceOf(g.gift) != null || id == 'galaxy_rocket' || (g.gift['animation_url'] as String? ?? '').isNotEmpty;
     _ps = List.generate(big ? 120 : 40, (_) => _P(_rnd));
     _theme = _themeFor(id);
     _big = big;
@@ -179,7 +189,7 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
     final box = context.findRenderObject() as RenderBox?;
     final pos = g.toId == null ? null : widget.controller.seatPos?.call(g.toId!);
     if (box != null && pos != null) _target = box.globalToLocal(pos);
-    _a.duration = Duration(milliseconds: models3d.containsKey(id) ? 6500 : big ? (_animatedGifts.contains(id) || _seqGifts.containsKey(id) ? 4400 : 3600) : 1900);
+    _a.duration = Duration(milliseconds: svgaSourceOf(g.gift) != null ? 6000 : models3d.containsKey(id) ? 6500 : big ? (_animatedGifts.contains(id) || _seqGifts.containsKey(id) ? 4400 : 3600) : 1900);
     Sfx.play(giftSound(id, price), volume: big ? 1 : .8, always: true);
     setState(() => _now = g);
     _a.forward(from: 0);
@@ -279,6 +289,24 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
     final anim = g.gift['animation_url'] as String?;
     final title = Curves.elasticOut.transform(((t - .08) / .4).clamp(0.0, 1.0));
     Widget hero;
+    final svga = svgaSourceOf(g.gift);
+    if (svga != null) {
+      // SVGA gifts fill the whole room (they are made for a phone-sized canvas)
+      return IgnorePointer(
+        child: Opacity(
+          opacity: (fadeIn * fadeOut).clamp(0.0, 1.0),
+          child: Stack(fit: StackFit.expand, children: [
+            SvgaView(key: ValueKey('svga$_playId'), source: svga, fit: BoxFit.cover, fallback: Center(child: GiftIcon(gift: g.gift, size: 240))),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: size.height * .2,
+              child: Center(child: Transform.scale(scale: title, child: _bigTitle(g, colors, size))),
+            ),
+          ]),
+        ),
+      );
+    }
     if (anim != null && anim.endsWith('.json')) {
       hero = Lottie.network(anim, repeat: false, errorBuilder: (_, __, ___) => GiftIcon(gift: g.gift, size: 260));
     } else if (anim != null && anim.isNotEmpty) {
@@ -345,8 +373,14 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
         // who sent it to whom
         Align(
           alignment: const Alignment(0, .7),
-          child: Container(
-            constraints: BoxConstraints(maxWidth: size.width - 40),
+          child: _bigTitle(g, colors, size),
+        ),
+      ]),
+    );
+  }
+
+  Widget _bigTitle(GiftShow g, List<Color> colors, [Size? size]) => Container(
+            constraints: BoxConstraints(maxWidth: (size ?? MediaQuery.of(context).size).width - 40),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
             decoration: BoxDecoration(
               gradient: const LinearGradient(colors: [Color(0xCC3A0A12), Color(0xCC8A0E12), Color(0xCC3A0A12)]),
@@ -366,11 +400,7 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: Colors.white, fontSize: 14),
             ),
-          ),
-        ),
-      ]),
-    );
-  }
+          );
 
   Widget _metalTitle(String text, double t) => MetalText(text, size: 46, sweep: ((t - .25) / .5).clamp(0.0, 1.0));
 

@@ -86,6 +86,8 @@ jobs:
           find "$HOME/.pub-cache/hosted" -path '*flutter_inappwebview_android*/android/build.gradle' -exec sed -i "s/proguard-android.txt/proguard-android-optimize.txt/g" {} + || true
       - name: Analyze (errors fail the build)
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Unit tests (SVGA reader)
+        run: flutter test test/svga_test.dart
       - name: Patch or full release?
         id: mode
         run: |

@@ -13,7 +13,7 @@ export default function Gifts() {
         { key: "tier", label: "Tier", type: "select", options: ["classic", "luxury", "exclusive", "event"] },
         { key: "category", label: "Tab", type: "select", options: ["gift", "lucky", "friend", "cp", "vip", "country"] },
         { key: "min_vip", label: "Needs VIP level", type: "number", hint: "Only for the VIP tab. 0 = any VIP" },
-        { key: "animation_url", label: "Full-screen animation (Lottie JSON, WebP or MP4)", type: "file", bucket: "gifts", accept: ".json,.webp,.gif,.mp4,application/json,image/*,video/mp4", list: false },
+        { key: "animation_url", label: "Full-screen animation (SVGA, Lottie JSON, WebP or MP4)", type: "file", bucket: "gifts", accept: ".svga,.json,.webp,.gif,.mp4,application/json,image/*,video/mp4", list: false },
         { key: "starts_at", label: "Available from", type: "datetime", list: false },
         { key: "ends_at", label: "Available until", type: "datetime" },
         { key: "sort", label: "Order", type: "number" },

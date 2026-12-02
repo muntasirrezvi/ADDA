@@ -28,6 +28,8 @@ import 'store_screen.dart';
 import 'family_screen.dart';
 import 'events_screen.dart';
 import '../widgets/gift_3d.dart' show ThreeDLabScreen;
+import '../widgets/svga_player.dart' show SvgaLabScreen;
+import '../widgets/gift_fx.dart' show svgaGifts;
 import 'agent_desk.dart';
 import 'mod_panel.dart';
 import 'diamond_tasks.dart';
@@ -393,6 +395,7 @@ class _MyMenu extends StatelessWidget {
         tile(Icons.group_add, const Color(0xFF3DDC84), 'Invite & earn', 'Get 10% in taka of everything your friends buy', () => go(const ReferralScreen())),
       ]),
       group('Rewards & fun', [
+        tile(Icons.animation, const Color(0xFFFF7AC8), 'SVGA Lab (test)', 'Check SVGA gift animations on this phone', () => go(const SvgaLabScreen(builtIn: svgaGifts))),
         tile(Icons.view_in_ar, const Color(0xFF9B4DFF), '3D Lab (test)', 'Try the new live 3D gifts — turn them with your finger', () => go(const ThreeDLabScreen())),
         tile(Icons.task_alt, const Color(0xFF00C2A8), 'Daily tasks & Lucky Wheel', 'Do easy tasks, earn points, spin the wheel for coins', () => go(const TasksScreen())),
         tile(Icons.card_giftcard, C.gold, 'Daily reward', 'Collect free coins every day — more each day for 7 days', () => showDailyRewards(context)),
