@@ -55,6 +55,7 @@ flutter:
     - assets/3d/
     - assets/svga/
     - assets/home/
+    - assets/levels/
     - assets/fx/hearts/
     - assets/fx/petals/
     - assets/fx/goldrain/

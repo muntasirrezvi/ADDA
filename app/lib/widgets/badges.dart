@@ -123,7 +123,9 @@ class LevelBadgeLive extends StatelessWidget {
       bob: level >= 30,
       padding: EdgeInsets.symmetric(horizontal: big ? 9 : 6, vertical: big ? 3 : 1.5),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(t.icon, size: big ? 14 : 10.5, color: fg),
+        // the level's own emblem (a new design every 10 levels)
+        Image.asset(levelEmblemAsset(level), width: big ? 18 : 13, height: big ? 18 : 13, filterQuality: FilterQuality.medium,
+            errorBuilder: (_, __, ___) => Icon(t.icon, size: big ? 14 : 10.5, color: fg)),
         const SizedBox(width: 2),
         Text('Lv$level', style: TextStyle(fontSize: big ? 12 : 9.5, fontWeight: FontWeight.w900, color: fg, height: 1.1)),
       ]),
@@ -213,4 +215,64 @@ List<Widget> honorBadges(Map<String, dynamic>? p, {int max = 2, bool big = false
     for (final b in list.take(max))
       if (b is Map && honors.containsKey(b['b'])) HonorBadge('${b['b']}', (b['r'] as num?)?.toInt() ?? 3, big: big),
   ];
+}
+
+
+/// Emblem picture for a level: one design for each 10 levels (Lv 1-9, 10-19 ... 90-99, 100).
+String levelEmblemAsset(int level) => 'assets/levels/tier_${(level.clamp(1, 100) ~/ 10).clamp(0, 9)}.webp';
+
+/// A level's own badge: the emblem of its 10-level group, its number on a ribbon, and one star for
+/// each level inside the group, so every level from 1 to 100 looks different.
+class LevelEmblem extends StatelessWidget {
+  const LevelEmblem(this.level, {super.key, this.size = 64, this.locked = false});
+  final int level;
+  final double size;
+  final bool locked;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _tierFor(level);
+    final stars = level % 10;
+    Widget body = SizedBox(
+      width: size,
+      height: size,
+      child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+        Positioned.fill(child: Image.asset(levelEmblemAsset(level), fit: BoxFit.contain, filterQuality: FilterQuality.medium)),
+        if (stars > 0)
+          for (var i = 0; i < stars; i++)
+            Builder(builder: (_) {
+              // stars on an arc over the top of the emblem
+              final a = math.pi * (1.15 + .7 * (stars == 1 ? .5 : i / (stars - 1)));
+              return Positioned(
+                left: size / 2 + math.cos(a) * size * .44 - size * .06,
+                top: size / 2 + math.sin(a) * size * .44 - size * .06,
+                child: Icon(Icons.star, size: size * .12, color: const Color(0xFFFFE07A), shadows: const [Shadow(color: Colors.black54, blurRadius: 2)]),
+              );
+            }),
+        Positioned(
+          bottom: -size * .02,
+          child: Container(
+            padding: EdgeInsets.symmetric(horizontal: size * .1, vertical: size * .015),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: t.colors.length > 1 ? t.colors : [t.colors.first, t.colors.first]),
+              borderRadius: BorderRadius.circular(size * .2),
+              border: Border.all(color: Colors.white.withValues(alpha: .8), width: .8),
+              boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 3, offset: Offset(0, 1))],
+            ),
+            child: Text('Lv $level', style: TextStyle(fontSize: size * .16, fontWeight: FontWeight.w900, color: t.dark ? const Color(0xFF2A1A06) : Colors.white, height: 1.1)),
+          ),
+        ),
+      ]),
+    );
+    if (locked) {
+      body = Opacity(
+        opacity: .45,
+        child: ColorFiltered(
+          colorFilter: const ColorFilter.matrix([.33, .33, .33, 0, 0, .33, .33, .33, 0, 0, .33, .33, .33, 0, 0, 0, 0, 0, 1, 0]),
+          child: body,
+        ),
+      );
+    }
+    return body;
+  }
 }
