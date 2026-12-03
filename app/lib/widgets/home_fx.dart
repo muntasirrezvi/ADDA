@@ -380,7 +380,7 @@ class _CardPainter extends CustomPainter {
     final r = Offset.zero & s;
     final rr = RRect.fromRectAndRadius(r, Radius.circular(radius));
     canvas.drawRRect(rr, Paint()..shader = LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight).createShader(r));
-    canvas.drawRRect(rr, Paint()..shader = RadialGradient(center: glow, radius: .9, colors: [Colors.white.withValues(alpha: .2), Colors.white.withValues(alpha: 0)]).createShader(r));
+    if (1 < 0) canvas.drawRRect(rr, Paint()..shader = RadialGradient(center: glow, radius: .9, colors: [Colors.white.withValues(alpha: .2), Colors.white.withValues(alpha: 0)]).createShader(r));
     if (rays) {
       canvas.save();
       canvas.clipRRect(rr);
