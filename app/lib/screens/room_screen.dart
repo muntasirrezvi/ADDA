@@ -24,6 +24,7 @@ import 'games.dart';
 import 'store_screen.dart' show StoreScreen;
 import '../widgets/svga_player.dart' show SvgaView;
 import 'gift_combo.dart';
+import 'home_screen.dart' show HomeData;
 import 'party_games.dart';
 import 'pk.dart';
 import 'profile_screen.dart';
@@ -799,6 +800,86 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   /// Owner and room admins: change the room picture, name, notice and group names without leaving the room.
+  /// Host only: pick one of the room themes and it changes for everyone in the room at once.
+  Future<void> _themeSheet() async {
+    if (HomeData.themes.isEmpty) await HomeData.load();
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: C.card,
+      builder: (sheet) => StatefulBuilder(builder: (sheet, set) {
+        final themes = HomeData.themes;
+        final cur = '${_room?['theme'] ?? 'majlis'}';
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Room theme', style: serif(20)),
+              const SizedBox(height: 4),
+              const Text('Everyone in the room sees the new theme right away.', style: TextStyle(color: C.mute, fontSize: 12)),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 118,
+                child: ListView(scrollDirection: Axis.horizontal, children: [
+                  for (final t in themes)
+                    GestureDetector(
+                      onTap: () async {
+                        final id = t['id'] as String;
+                        if (id == cur) return;
+                        if (t['owned'] != true) {
+                          final yes = await confirm(sheet, 'Buy ${t['name']}?', 'This theme costs ${grouped(t['price'] as num)} coins. You keep it forever for all your rooms.', yes: 'Buy');
+                          if (!yes || !mounted) return;
+                          final bought = await attempt(context, () async {
+                            await App.i.rpc('buy_theme', {'p_theme': id});
+                            await HomeData.load();
+                            await App.i.refreshWallet();
+                          });
+                          if (!bought) return;
+                        }
+                        if (!mounted) return;
+                        final ok = await attempt(context, () => db.from('rooms').update({'theme': id}).eq('id', _id), ok: 'Theme changed');
+                        if (ok) {
+                          await _r?.refreshRoom();
+                          await _r?.loadExtras();
+                          if (mounted) setState(() {});
+                          set(() {});
+                        }
+                      },
+                      child: Container(
+                        width: 96,
+                        margin: const EdgeInsets.only(right: 10),
+                        child: Column(children: [
+                          Container(
+                            height: 84,
+                            decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: cur == t['id'] ? C.gold : C.line, width: 2)),
+                            child: Stack(fit: StackFit.expand, children: [
+                              ClipRRect(borderRadius: BorderRadius.circular(10), child: RoomBackground(themeId: t['id'] as String, image: t['image_url'] as String?)),
+                              if (t['owned'] != true) const Center(child: Icon(Icons.lock, size: 20, color: C.gold)),
+                              if (cur == t['id']) const Positioned(right: 4, top: 4, child: Icon(Icons.check_circle, size: 18, color: C.gold)),
+                            ]),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(t['owned'] == true ? '${t['name']}' : compact(t['price'] as num), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: t['owned'] == true ? C.text : C.gold)),
+                        ]),
+                      ),
+                    ),
+                ]),
+              ),
+            ]),
+          ),
+        );
+      }),
+    );
+  }
+
+  Future<void> _deleteRoom() async {
+    final name = '${_room?['name'] ?? ''}';
+    if (!await confirm(context, 'Delete "$name"?', 'The room is removed for good: everyone is sent out, it disappears from the homepage and cannot be reopened. You can create a new room afterwards.', yes: 'Delete', danger: true)) return;
+    if (!mounted) return;
+    final ok = await attempt(context, () => App.i.rpc('delete_room', {'p_room': _id}), ok: 'Room deleted');
+    if (ok) await _leave();
+  }
+
   Future<void> _quickEdit() async {
     final r = _room ?? const {};
     final name = TextEditingController(text: '${r['name'] ?? ''}');
@@ -898,6 +979,7 @@ class _RoomScreenState extends State<RoomScreen> {
         Clipboard.setData(ClipboardData(text: '$_id'));
         toast(context, 'Room ID copied');
       }),
+      if (_isOwner) ('Change room theme', Icons.wallpaper, _themeSheet),
       (_following ? 'Unfollow room' : 'Follow room', _following ? Icons.favorite : Icons.favorite_border, () => attempt(context, () async {
             if (_following) {
               await db.from('room_follows').delete().eq('room_id', _id).eq('user_id', myId!);
@@ -973,13 +1055,7 @@ class _RoomScreenState extends State<RoomScreen> {
           if (ok) await _leave();
         }),
       if (_isOwner || const {'admin', 'superintendent', 'moderator'}.contains(App.i.me.value?['role']))
-        ('Delete room', Icons.delete_forever, () async {
-          final name = '${_room?['name'] ?? ''}';
-          if (!await confirm(context, 'Delete "$name"?', 'The room is removed for good: everyone is sent out, it disappears from the homepage and cannot be reopened. You can create a new room afterwards.', yes: 'Delete', danger: true)) return;
-          if (!mounted) return;
-          final ok = await attempt(context, () => App.i.rpc('delete_room', {'p_room': _id}), ok: 'Room deleted');
-          if (ok) await _leave();
-        }),
+        ('Delete room', Icons.delete_forever, _deleteRoom),
     ]);
   }
 
