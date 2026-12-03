@@ -40,6 +40,14 @@ Future<void> runTour(NavigatorState nav) async {
   await wait(800);
   shot('home');
   await wait(900);
+  // a real room (the owner's own room), with seats, chat and theme
+  final roomRoute = MaterialPageRoute(builder: (_) => const RoomScreen(roomId: 200));
+  nav.push(roomRoute);
+  await wait(9000);
+  shot('room');
+  await wait(1500);
+  if (roomRoute.isActive) nav.removeRoute(roomRoute);
+  await wait(1500);
   // gift panel (big animations are checked at the end)
   final gifts = List<Map<String, dynamic>>.from(await db.from('gifts').select().eq('active', true).order('sort'));
   final bgRoute = MaterialPageRoute(builder: (_) => const Scaffold(body: RoomBackground(themeId: 'galaxy')));
