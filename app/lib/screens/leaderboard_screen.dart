@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/home_fx.dart' show PremiumCard;
 import 'profile_screen.dart';
 
 Future<List<Map<String, dynamic>>> fetchLeaderboard(String kind, String period, {int limit = 50}) async {
@@ -189,31 +190,61 @@ class _LeaderboardStripState extends State<LeaderboardStrip> {
     } catch (_) {}
   }
 
-  Widget _card(String title, String emoji, List<Map<String, dynamic>> rows, String kind, List<Color> g) => Expanded(
+  Widget _face(Map<String, dynamic> r, double size, Color ring) => Container(
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(ring, Colors.white, .5)!, ring, Color.lerp(ring, Colors.black, .35)!]),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .35), blurRadius: 6, offset: const Offset(0, 2))],
+        ),
+        child: Avatar(profile: {'username': r['username'], 'avatar_url': r['avatar_url'], 'avatar_preset': r['avatar_preset']}, size: size, decor: false),
+      );
+
+  /// #2 and #3 small on the sides, #1 bigger in the middle with a little crown.
+  Widget _podium(List<Map<String, dynamic>> rows) {
+    const gold = Color(0xFFF2C14E), silver = Color(0xFFCFD6E0), bronze = Color(0xFFC98A52);
+    Widget side(int i, Color ring) => i < rows.length ? _face(rows[i], 32, ring) : const SizedBox(width: 36);
+    return SizedBox(
+      height: 62,
+      child: Stack(alignment: Alignment.bottomCenter, clipBehavior: Clip.none, children: [
+        Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Transform.translate(offset: const Offset(8, 0), child: side(1, silver)),
+          Column(mainAxisSize: MainAxisSize.min, children: [
+            Image.asset('assets/games/crown.webp', width: 22, height: 16, fit: BoxFit.contain),
+            Transform.translate(offset: const Offset(0, -3), child: _face(rows[0], 40, gold)),
+          ]),
+          Transform.translate(offset: const Offset(-8, 0), child: side(2, bronze)),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _card(String title, String icon, List<Map<String, dynamic>> rows, String kind, List<Color> g) => Expanded(
         child: GestureDetector(
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LeaderboardScreen(kind: kind))),
-          child: Container(
-            height: 92,
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(gradient: LinearGradient(colors: g, begin: Alignment.topLeft, end: Alignment.bottomRight), borderRadius: BorderRadius.circular(16)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Text(emoji, style: const TextStyle(fontSize: 16)),
-                const SizedBox(width: 4),
-                Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13))),
-                const Icon(Icons.chevron_right, size: 16),
-              ]),
-              const Spacer(),
-              rows.isEmpty
-                  ? const Text('Be the first!', style: TextStyle(fontSize: 12, color: Colors.white70))
-                  : Row(children: [
-                      for (var i = 0; i < rows.length; i++)
-                        Align(
-                          widthFactor: .75,
-                          child: Avatar(profile: {'username': rows[i]['username'], 'avatar_url': rows[i]['avatar_url'], 'avatar_preset': rows[i]['avatar_preset']}, size: 34, ring: i == 0 ? C.gold : Colors.white70),
-                        ),
-                    ]),
-            ]),
+          child: SizedBox(
+            height: 104,
+            child: PremiumCard(
+              radius: 18,
+              rays: true,
+              colors: g,
+              glow: const Alignment(0, -1),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 6, 6),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Image.asset(icon, width: 20, height: 20, fit: BoxFit.contain),
+                    const SizedBox(width: 5),
+                    Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13))),
+                    const Icon(Icons.chevron_right, size: 16, color: Colors.white70),
+                  ]),
+                  const Spacer(),
+                  rows.isEmpty
+                      ? const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Be the first!', style: TextStyle(fontSize: 12, color: Colors.white70)))
+                      : Center(child: _podium(rows)),
+                ]),
+              ),
+            ),
           ),
         ),
       );
@@ -222,9 +253,9 @@ class _LeaderboardStripState extends State<LeaderboardStrip> {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
         child: Row(children: [
-          _card('Top gifters', '👑', _w, 'wealth', const [Color(0xFF8A6A2B), Color(0xFF3A2A12)]),
+          _card('Top gifters', 'assets/games/crown.webp', _w, 'wealth', const [Color(0xFF7A5A22), Color(0xFF2A1C0A)]),
           const SizedBox(width: 10),
-          _card('Top stars', '⭐', _c, 'charm', const [Color(0xFFC9506C), Color(0xFF3D0C1C)]),
+          _card('Top stars', 'assets/home/ruby_star.webp', _c, 'charm', const [Color(0xFFB03A5B), Color(0xFF2E0814)]),
         ]),
       );
 }

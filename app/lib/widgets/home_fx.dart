@@ -343,3 +343,150 @@ class _PressScaleState extends State<PressScale> {
         child: AnimatedScale(scale: _down ? .96 : 1, duration: const Duration(milliseconds: 120), child: widget.child),
       );
 }
+
+// ------------------------------------------------------------------ premium home cards
+
+/// Gradient card with a thin light border, a soft radial glow and optional faint light rays.
+class PremiumCard extends StatelessWidget {
+  const PremiumCard({super.key, required this.colors, required this.child, this.radius = 20, this.glow = const Alignment(.7, -.6), this.rays = false, this.shadow});
+  final List<Color> colors;
+  final Widget child;
+  final double radius;
+  final Alignment glow;
+  final bool rays;
+  final Color? shadow;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(1),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Colors.white.withValues(alpha: .28), Colors.white.withValues(alpha: .05), Colors.white.withValues(alpha: .14)],
+          ),
+          boxShadow: shadow == null ? null : [BoxShadow(color: shadow!.withValues(alpha: .35), blurRadius: 14, offset: const Offset(0, 5))],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(radius - 1),
+          child: DecoratedBox(
+            decoration: BoxDecoration(gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight)),
+            child: Stack(fit: StackFit.expand, children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(center: glow, radius: .9, colors: [Colors.white.withValues(alpha: .2), Colors.white.withValues(alpha: 0)]),
+                ),
+              ),
+              if (rays) IgnorePointer(child: CustomPaint(painter: _RaysPainter())),
+              child,
+            ]),
+          ),
+        ),
+      );
+}
+
+class _RaysPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size s) {
+    final o = Offset(s.width * .85, -s.height * .3);
+    final p = Paint()..color = Colors.white.withValues(alpha: .06);
+    for (var i = 0; i < 7; i++) {
+      final a = math.pi * .45 + i * .16;
+      final path = Path()
+        ..moveTo(o.dx, o.dy)
+        ..lineTo(o.dx + math.cos(a - .04) * s.width * 2, o.dy + math.sin(a - .04) * s.width * 2)
+        ..lineTo(o.dx + math.cos(a + .04) * s.width * 2, o.dy + math.sin(a + .04) * s.width * 2)
+        ..close();
+      canvas.drawPath(path, p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RaysPainter old) => false;
+}
+
+/// Text with numbers like "200K", "100%" or "2x" shown in gold.
+class HighlightText extends StatelessWidget {
+  const HighlightText(this.text, {super.key, required this.style, this.maxLines = 1});
+  final String text;
+  final TextStyle style;
+  final int maxLines;
+  static final _num = RegExp(r'\d[\d,.]*\s?[KkMmBb%x]?(\s?coins)?');
+
+  @override
+  Widget build(BuildContext context) {
+    final spans = <TextSpan>[];
+    var at = 0;
+    for (final m in _num.allMatches(text)) {
+      if (m.start > at) spans.add(TextSpan(text: text.substring(at, m.start)));
+      spans.add(TextSpan(text: m.group(0), style: const TextStyle(color: Color(0xFFFFD45C), fontWeight: FontWeight.w900)));
+      at = m.end;
+    }
+    if (at < text.length) spans.add(TextSpan(text: text.substring(at)));
+    return Text.rich(TextSpan(style: style, children: spans), maxLines: maxLines, overflow: TextOverflow.ellipsis);
+  }
+}
+
+/// Glossy gold pill button.
+class GoldPill extends StatelessWidget {
+  const GoldPill({super.key, required this.label, this.icon, this.small = false});
+  final String label;
+  final IconData? icon;
+  final bool small;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: EdgeInsets.symmetric(horizontal: small ? 12 : 16, vertical: small ? 6 : 8),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(30),
+          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFE28A), Color(0xFFF5B33B), Color(0xFFE08A1E)]),
+          border: Border.all(color: const Color(0xFFFFF1C2).withValues(alpha: .8), width: .8),
+          boxShadow: [BoxShadow(color: const Color(0xFFE08A1E).withValues(alpha: .45), blurRadius: 10, offset: const Offset(0, 4))],
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (icon != null) ...[Icon(icon, size: small ? 14 : 16, color: const Color(0xFF3A1E00)), const SizedBox(width: 5)],
+          Text(label, style: TextStyle(color: const Color(0xFF3A1E00), fontWeight: FontWeight.w900, fontSize: small ? 12 : 13)),
+        ]),
+      );
+}
+
+/// Slowly floats (bob) or spins a picture on the shared home clock.
+class IdleArt extends StatelessWidget {
+  const IdleArt({super.key, required this.child, this.spin = false, this.phase = 0});
+  final Widget child;
+  final bool spin;
+  final double phase;
+  @override
+  Widget build(BuildContext context) {
+    final t = FxClock.of(context);
+    if (t == null) return child;
+    return AnimatedBuilder(
+      animation: t,
+      child: child,
+      builder: (_, c) => spin
+          ? Transform.rotate(angle: t.value * .6, child: c)
+          : Transform.translate(offset: Offset(0, math.sin(t.value * 1.6 + phase) * 4), child: c),
+    );
+  }
+}
+
+/// Picture for a banner or event card, picked from its action or title.
+String? homeArtFor(String action, String title) {
+  final t = title.toLowerCase();
+  if (action == 'invite') return 'assets/home/chest_coins.webp';
+  if (action.startsWith('topup')) return 'assets/games/coins_pile.webp';
+  if (action == 'leaderboard') return 'assets/gifts/crown.webp';
+  if (action == 'wheel') return 'assets/games/wheel.webp';
+  if (action == 'family') return 'assets/home/shield.webp';
+  if (action == 'vip') return 'assets/gifts/vip_crown.webp';
+  if (action == 'tasks') return 'assets/games/sym_star.webp';
+  if (action == 'store') return 'assets/gifts/treasure.webp';
+  if (t.contains('rocket')) return 'assets/games/rocket.webp';
+  if (t.contains('jackpot')) return 'assets/games/sym_seven.webp';
+  return null;
+}
+
+final _emoji = RegExp(r'[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]', unicode: true);
+
+/// Title without emoji (the 3D picture replaces them).
+String noEmoji(String s) => s.replaceAll(_emoji, '').trim();

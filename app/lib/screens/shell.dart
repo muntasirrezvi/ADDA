@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import '../services/api.dart';
 import '../theme.dart';
@@ -20,6 +21,7 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   int _tab = 0;
+  bool _fabWide = true;
   StreamSubscription<Map<String, dynamic>>? _sub;
 
   @override
@@ -82,12 +84,22 @@ class _ShellState extends State<Shell> {
       const MeScreen(),
     ];
     return Scaffold(
-      body: IndexedStack(index: _tab, children: pages),
+      body: NotificationListener<UserScrollNotification>(
+        // the Create button shrinks to a round + while scrolling down, so it does not cover room cards
+        onNotification: (n) {
+          final down = n.direction == ScrollDirection.reverse;
+          final up = n.direction == ScrollDirection.forward;
+          if ((down && _fabWide) || (up && !_fabWide)) setState(() => _fabWide = up);
+          return false;
+        },
+        child: IndexedStack(index: _tab, children: pages),
+      ),
       floatingActionButton: _tab == 0
           ? FloatingActionButton.extended(
               onPressed: _create,
               backgroundColor: C.gold,
               foregroundColor: const Color(0xFF1A1206),
+              isExtended: _fabWide,
               icon: const Icon(Icons.add),
               label: const Text('Create', style: TextStyle(fontWeight: FontWeight.w900)),
             )
