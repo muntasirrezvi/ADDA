@@ -176,6 +176,11 @@ class _RoomScreenState extends State<RoomScreen> {
     r.addListener(_changed);
     r.closedReason.addListener(_closed);
     _joinSub = r.joins.stream.listen(_showEntry);
+    final own = r.ownEntry;
+    if (own != null) {
+      r.ownEntry = null;
+      _showEntry(own);
+    }
     _inviteSub = r.invites.stream.listen(_showInvite);
     _emojiSub = r.emojis.stream.listen(_onEmoji);
     r.adminsChanged.addListener(_emojiAdmins);
@@ -212,9 +217,14 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   // entrances play one after another
+  final _shownEntries = <Object>{};
   void _showEntry(Map<String, dynamic> row) {
     if (!mounted || _entries.length > 8) return;
-    Profiles.load([row['user_id'] as String?]).then((_) {
+    final key = row['id'] ?? row.hashCode;
+    if (!_shownEntries.add(key)) return; // already played (live feed and history can both bring my own join)
+    final uid = row['user_id'] as String?;
+    // fresh profile: the cached one may be from before they bought or switched their entrance
+    (uid == null ? Future<void>.value() : Profiles.fetch(uid, fresh: true).then((_) {}, onError: (_) {})).then((_) {
       if (mounted) setState(() => _entries.add(row));
     });
   }

@@ -192,7 +192,14 @@ class ActiveRoom extends ChangeNotifier {
       ..clear()
       ..addAll(List<Map<String, dynamic>>.from(rows).reversed);
     await Profiles.load(msgs.map((m) => m['user_id'] as String?));
+    // my own "joined the room" is written before the live feed starts, so pick it up here for my entrance
+    final mine = msgs.lastWhere((m) => m['user_id'] == myId && m['kind'] == 'system' && m['body'] == 'joined the room', orElse: () => const {});
+    final at = DateTime.tryParse('${mine['created_at']}');
+    if (at != null && DateTime.now().difference(at).inSeconds.abs() < 90) ownEntry = mine;
   }
+
+  /// my join message, shown as my entrance once the room screen is ready
+  Map<String, dynamic>? ownEntry;
 
   Future<void> reloadGifts() async {
     try {
