@@ -120,7 +120,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
     final top = <Widget>[];
     for (final s in layout) {
-      if (s == 'banners' && banners.isNotEmpty) top.add(SliverToBoxAdapter(child: _Banners(banners: banners, onTap: _banner)));
+      if (s == 'banners' && banners.isNotEmpty) top.add(SliverToBoxAdapter(child: HomeBanners(banners: banners, onTap: _banner)));
       if (s == 'banners') top.add(const SliverToBoxAdapter(child: EventCarousel()));
       if (s == 'banners') top.add(const SliverToBoxAdapter(child: LiveBagsStrip()));
       if (s == 'banners') top.add(SliverToBoxAdapter(child: LeaderboardStrip(key: ValueKey(_refreshes))));
@@ -283,15 +283,15 @@ class RoomCard extends StatelessWidget {
       );
 }
 
-class _Banners extends StatefulWidget {
-  const _Banners({required this.banners, required this.onTap});
+class HomeBanners extends StatefulWidget {
+  const HomeBanners({super.key, required this.banners, required this.onTap});
   final List<Map<String, dynamic>> banners;
   final void Function(Map<String, dynamic>) onTap;
   @override
-  State<_Banners> createState() => _BannersState();
+  State<HomeBanners> createState() => _HomeBannersState();
 }
 
-class _BannersState extends State<_Banners> {
+class _HomeBannersState extends State<HomeBanners> {
   final _pc = PageController(viewportFraction: .92);
   Timer? _t;
   int _i = 0;

@@ -162,7 +162,9 @@ class _Row extends StatelessWidget {
 
 /// Compact "Top gifters this week" card for the home screen.
 class LeaderboardStrip extends StatefulWidget {
-  const LeaderboardStrip({super.key});
+  const LeaderboardStrip({super.key, this.preview});
+  /// fixed rows for the screenshot test (no network): [gifters, stars]
+  final List<List<Map<String, dynamic>>>? preview;
   @override
   State<LeaderboardStrip> createState() => _LeaderboardStripState();
 }
@@ -178,6 +180,11 @@ class _LeaderboardStripState extends State<LeaderboardStrip> {
   }
 
   Future<void> _load() async {
+    if (widget.preview != null) {
+      _w = widget.preview![0];
+      _c = widget.preview![1];
+      return;
+    }
     try {
       final w = await fetchLeaderboard('wealth', 'week', limit: 3);
       final c = await fetchLeaderboard('charm', 'week', limit: 3);

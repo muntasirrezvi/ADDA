@@ -33,7 +33,9 @@ void openEventAction(BuildContext context, String action) {
 
 /// Event center: an auto-sliding carousel of what's happening (set in admin → settings → event_banners).
 class EventCarousel extends StatefulWidget {
-  const EventCarousel({super.key});
+  const EventCarousel({super.key, this.preview});
+  /// fixed cards for the screenshot test (no network)
+  final List<Map>? preview;
   @override
   State<EventCarousel> createState() => _EventCarouselState();
 }
@@ -47,6 +49,10 @@ class _EventCarouselState extends State<EventCarousel> {
   @override
   void initState() {
     super.initState();
+    if (widget.preview != null) {
+      _items = widget.preview!;
+      return;
+    }
     App.i.rpc('event_banners').then((v) {
       if (mounted && v is List) setState(() => _items = List<Map>.from(v));
     }).catchError((_) {});
