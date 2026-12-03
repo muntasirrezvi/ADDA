@@ -114,7 +114,7 @@ class _EventCarouselState extends State<EventCarousel> {
                             height: 66,
                             child: act == 'wheel'
                                 ? Stack(alignment: Alignment.center, children: [
-                                    IdleArt(spin: true, child: Image.asset(art, width: 60, height: 60, filterQuality: FilterQuality.medium)),
+                                    IdleArt(spin: false, child: Image.asset(art, width: 60, height: 60, filterQuality: FilterQuality.medium)),
                                     Positioned(top: 0, child: Image.asset('assets/games/wheel_pointer.webp', width: 16, height: 16)),
                                   ])
                                 : IdleArt(phase: i.toDouble(), child: Image.asset(art, fit: BoxFit.contain, filterQuality: FilterQuality.medium)),
