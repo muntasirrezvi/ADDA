@@ -8,6 +8,7 @@ import '../widgets/gift_fx.dart';
 import 'api.dart';
 import 'background.dart';
 import 'rtc.dart';
+import 'tour.dart' show tourEnabled;
 
 class RoomPasswordNeeded implements Exception {}
 
@@ -178,6 +179,15 @@ class ActiveRoom extends ChangeNotifier {
     seats
       ..clear()
       ..addAll(List<Map<String, dynamic>>.from(rows));
+    if (tourEnabled) {
+      // screenshot builds only: show the room's members sitting on its seats
+      final ms = await db.from('room_members').select('user_id').eq('room_id', id).limit(12);
+      final ids = [for (final m in ms) m['user_id'] as String];
+      var k = 0;
+      for (var i = 0; i < seats.length && k < ids.length; i++) {
+        if (seats[i]['user_id'] == null && seats[i]['locked'] != true) seats[i] = {...seats[i], 'user_id': ids[k++]};
+      }
+    }
     await Profiles.load(seats.map((s) => s['user_id'] as String?));
     final m = await db.from('room_members').select('role').eq('room_id', id).eq('user_id', myId!).maybeSingle();
     final role = App.i.me.value?['role'];
