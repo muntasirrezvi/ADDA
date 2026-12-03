@@ -365,9 +365,15 @@ class _HomeBannersState extends State<HomeBanners> {
                               child: IdleArt(phase: i.toDouble(), child: Image.asset(art, fit: BoxFit.contain, filterQuality: FilterQuality.medium)),
                             ),
                           Padding(
-                            padding: EdgeInsets.fromLTRB(18, 14, art != null ? 132 : 18, 14),
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                              Text(noEmoji('${b['title']}'), maxLines: 2, style: const TextStyle(fontSize: 21, height: 1.1, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -.3)),
+                            padding: EdgeInsets.fromLTRB(18, 10, art != null ? 128 : 18, 10),
+                            // long titles shrink a little instead of overflowing
+                            child: LayoutBuilder(builder: (_, box) => FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: SizedBox(
+                                width: box.maxWidth,
+                                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(noEmoji('${b['title']}'), maxLines: 2, style: const TextStyle(fontSize: 20, height: 1.1, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -.3)),
                               if (b['subtitle'] != null) ...[
                                 const SizedBox(height: 4),
                                 HighlightText('${b['subtitle']}', maxLines: 2, style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.25)),
@@ -385,6 +391,8 @@ class _HomeBannersState extends State<HomeBanners> {
                                 ),
                               ],
                             ]),
+                              ),
+                            )),
                           ),
                         ]),
                       ),

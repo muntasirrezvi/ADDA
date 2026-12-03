@@ -50,6 +50,9 @@ void main() {
     ];
     final theme = ThemeData(brightness: Brightness.dark, scaffoldBackgroundColor: C.bg, fontFamily: 'Jakarta', useMaterial3: true);
 
+    for (final v in [0, 1, 2]) {
+      final order = [...banners.skip(v), ...banners.take(v)];
+      final ev = [...events.skip(v), ...events.take(v)];
     await t.runAsync(() async {
       await t.pumpWidget(MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -58,8 +61,8 @@ void main() {
           body: SafeArea(
             child: Column(children: [
               const SizedBox(height: 8),
-              HomeBanners(banners: banners, onTap: (_) {}),
-              EventCarousel(preview: events),
+              HomeBanners(key: ValueKey(v), banners: order, onTap: (_) {}),
+              EventCarousel(key: ValueKey(v), preview: ev),
               LeaderboardStrip(preview: rank),
               const SizedBox(height: 12),
             ]),
@@ -72,7 +75,8 @@ void main() {
       }
     });
     await t.pump(const Duration(milliseconds: 100));
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('preview/home_top.png'));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('preview/home_top_$v.png'));
     await t.pumpWidget(const SizedBox());
+    }
   });
 }
