@@ -7,7 +7,7 @@ import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/gift_fx.dart' show RocketFlame;
-import 'games_kit.dart' show Floaty, Sfx;
+import 'games_kit.dart' show Sfx;
 
 /// Room Rocket: every gift in the room fuels it. When the tank is full the rocket launches
 /// and the coins inside are shared out — the biggest senders get the most.
@@ -19,9 +19,15 @@ class RoomRocketButton extends StatefulWidget {
   State<RoomRocketButton> createState() => _RoomRocketButtonState();
 }
 
-class _RoomRocketButtonState extends State<RoomRocketButton> {
+/// 3D rocket for a rocket level (a new colour every level, gold from Lv 5)
+String roomRocketArt(int level) => 'assets/home/room_rocket_${level.clamp(1, 5)}.webp';
+
+class _RoomRocketButtonState extends State<RoomRocketButton> with SingleTickerProviderStateMixin {
   Map<String, dynamic>? _d;
   Timer? _t, _debounce;
+  // drives the fuel wave, the float and the flame
+  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(seconds: 3))..repeat();
+  double _shown = 0; // fuel shown, eases towards the real value
 
   @override
   void initState() {
@@ -40,6 +46,7 @@ class _RoomRocketButtonState extends State<RoomRocketButton> {
   void dispose() {
     _t?.cancel();
     _debounce?.cancel();
+    _a.dispose();
     widget.refresh.removeListener(_soon);
     super.dispose();
   }
@@ -60,8 +67,8 @@ class _RoomRocketButtonState extends State<RoomRocketButton> {
   @override
   Widget build(BuildContext context) {
     final lvl = (_d?['level'] as num?)?.toInt() ?? 1;
-    final hot = _pct >= .8;
-    final rocket = Image.asset('assets/gifts/galaxy_rocket.webp', width: 36, height: 36, errorBuilder: (_, __, ___) => const Text('🚀', style: TextStyle(fontSize: 26)));
+    final pct = _pct;
+    final hot = pct >= .8;
     return GestureDetector(
       onTap: () => showModalBottomSheet<void>(
         context: context,
@@ -69,28 +76,94 @@ class _RoomRocketButtonState extends State<RoomRocketButton> {
         backgroundColor: Colors.transparent,
         builder: (_) => RocketSheet(roomId: widget.roomId, first: _d),
       ).then((_) => _load()),
-      child: SizedBox(
-        width: 58,
-        height: 62,
-        child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-          SizedBox(
-            width: 52,
-            height: 52,
-            child: CircularProgressIndicator(value: _pct, strokeWidth: 3, backgroundColor: Colors.black38, color: hot ? const Color(0xFFFF6A2B) : const Color(0xFF6FD3FF)),
-          ),
-          hot ? Floaty(child: rocket) : rocket,
-          Positioned(
-            bottom: -2,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-              decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFF6FD3FF))),
-              child: Text('Lv$lvl ${(_pct * 100).floor()}%', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
-            ),
-          ),
-        ]),
+      child: RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: _a,
+          builder: (_, __) {
+            _shown += (pct - _shown) * .08;
+            final t = _a.value;
+            final bob = sin(t * 2 * pi) * (hot ? 2.5 : 1.5);
+            final shake = hot ? sin(t * 2 * pi * 12) * .8 : 0.0;
+            return SizedBox(
+              width: 56,
+              height: 74,
+              child: Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
+                // glass capsule that fills with fuel
+                Positioned(
+                  top: 0,
+                  child: Container(
+                    width: 48,
+                    height: 58,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      color: Colors.black.withValues(alpha: .45),
+                      border: Border.all(color: hot ? const Color(0xFFFFB02E) : const Color(0xFF8FD8FF), width: 1.4),
+                      boxShadow: hot ? [BoxShadow(color: const Color(0xFFFF6A2B).withValues(alpha: .45 + .25 * sin(t * 2 * pi * 2).abs()), blurRadius: 14)] : null,
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(15),
+                      child: CustomPaint(painter: _Fuel(_shown, t, hot)),
+                    ),
+                  ),
+                ),
+                if (hot) Positioned(top: 44, child: CustomPaint(size: const Size(18, 16), painter: RocketFlame(t * 6, .8))),
+                Positioned(
+                  top: 2 + bob,
+                  left: 14 + shake,
+                  child: Image.asset(roomRocketArt(lvl), height: 50, filterQuality: FilterQuality.medium,
+                      errorBuilder: (_, __, ___) => const Text('🚀', style: TextStyle(fontSize: 26))),
+                ),
+                Positioned(
+                  bottom: 0,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: hot ? const [Color(0xFFFF8A2B), Color(0xFFC0300A)] : const [Color(0xFF3A6BE0), Color(0xFF1A2A8A)]),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.white70, width: .8),
+                    ),
+                    child: Text('Lv$lvl ${(pct * 100).floor()}%', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Colors.white)),
+                  ),
+                ),
+              ]),
+            );
+          },
+        ),
       ),
     );
   }
+}
+
+/// Fuel inside the rocket capsule: a liquid with a moving wave on top.
+class _Fuel extends CustomPainter {
+  _Fuel(this.v, this.t, this.hot);
+  final double v, t;
+  final bool hot;
+  @override
+  void paint(Canvas c, Size s) {
+    if (v <= 0) return;
+    final top = s.height * (1 - v);
+    final path = Path()..moveTo(0, s.height);
+    for (var x = 0.0; x <= s.width; x += 2) {
+      path.lineTo(x, top + sin(x / s.width * 2 * pi + t * 2 * pi) * 2.2);
+    }
+    path
+      ..lineTo(s.width, s.height)
+      ..close();
+    c.drawPath(
+      path,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: hot ? const [Color(0xFFFFD36B), Color(0xFFFF6A2B)] : const [Color(0xFF8FD8FF), Color(0xFF2A6BE0)],
+        ).createShader(Offset.zero & s)
+        ..color = Colors.white.withValues(alpha: .85),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Fuel o) => o.v != v || o.t != t || o.hot != hot;
 }
 
 class RocketSheet extends StatefulWidget {
@@ -138,7 +211,7 @@ class _RocketSheetState extends State<RocketSheet> {
         Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)))),
         const SizedBox(height: 12),
         Row(children: [
-          Image.asset('assets/gifts/galaxy_rocket.webp', width: 64, height: 64, errorBuilder: (_, __, ___) => const Text('🚀', style: TextStyle(fontSize: 44))),
+          Image.asset(roomRocketArt(lvl), height: 64, errorBuilder: (_, __, ___) => const Text('🚀', style: TextStyle(fontSize: 44))),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -319,80 +392,151 @@ class _RocketLaunchShowState extends State<RocketLaunchShow> with SingleTickerPr
 
   @override
   Widget build(BuildContext context) {
+    final lvl = ((_res?['level'] as num?) ?? 1).toInt();
     return IgnorePointer(
-      child: AnimatedBuilder(
-        animation: _c,
-        builder: (context, _) {
-          final t = _c.value;
-          final size = MediaQuery.of(context).size;
-          final fade = (t < .04 ? t / .04 : (t > .94 ? (1 - t) / .06 : 1.0)).clamp(0.0, 1.0);
-          final lift = Curves.easeInCubic.transform(((t - .14) / .34).clamp(0.0, 1.0));
-          final shake = t < .16 ? sin(t * 260) * 4 * (t / .16) : 0.0;
-          final title = Curves.elasticOut.transform(((t - .3) / .2).clamp(0.0, 1.0));
-          final show = Curves.easeOut.transform(((t - .4) / .08).clamp(0.0, 1.0));
-          return Opacity(
-            opacity: fade,
-            child: Stack(fit: StackFit.expand, children: [
-              Container(
-                decoration: const BoxDecoration(
-                  gradient: RadialGradient(colors: [Color(0x99FF6A2B), Color(0xCC0B0820)], radius: 1.0, center: Alignment(0, .4)),
-                ),
-              ),
-              CustomPaint(painter: _Stars(t)),
-              if (lift < 1)
-                Align(
-                  alignment: const Alignment(0, .35),
-                  child: Transform.translate(
-                    offset: Offset(shake, -lift * size.height * 1.1),
-                    child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-                      Positioned(top: 150, child: CustomPaint(size: Size(170, size.height * .45), painter: RocketFlame(t, (t / .14).clamp(0.0, 1.0)))),
-                      Image.asset('assets/gifts/galaxy_rocket.webp', width: 220, height: 220, errorBuilder: (_, __, ___) => const Text('🚀', style: TextStyle(fontSize: 140))),
-                    ]),
+      child: RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (context, _) {
+            final t = _c.value;
+            final size = MediaQuery.of(context).size;
+            final fade = (t < .05 ? t / .05 : (t > .94 ? (1 - t) / .06 : 1.0)).clamp(0.0, 1.0);
+            // ignition (rumble, flame grows) then a smooth lift-off that speeds up
+            final ign = (t / .14).clamp(0.0, 1.0);
+            final lift = Curves.easeInQuad.transform(((t - .14) / .34).clamp(0.0, 1.0));
+            final shake = t < .14 ? sin(t * 300) * 2.5 * ign : (lift < .25 ? sin(t * 300) * 1.2 * (1 - lift * 4) : 0.0);
+            final rocketY = size.height * .52 - lift * size.height * 1.25;
+            final title = Curves.easeOutBack.transform(((t - .46) / .1).clamp(0.0, 1.0));
+            final show = Curves.easeOut.transform(((t - .5) / .08).clamp(0.0, 1.0));
+            return Opacity(
+              opacity: fade,
+              child: Stack(fit: StackFit.expand, children: [
+                Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xEE070418), Color(0xDD1A0B3A), Color(0xCC6A1F1A)]),
                   ),
                 ),
-              Align(
-                alignment: const Alignment(0, -.1),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Transform.scale(
-                    scale: title,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 26),
-                      child: Text(
-                        widget.text,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white, shadows: [Shadow(color: Color(0xFFFF6A2B), blurRadius: 18)]),
-                      ),
+                // stars streaking past, smoke trail, burst and coin rain
+                CustomPaint(painter: _LaunchFx(t, lift, rocketY, size)),
+                if (lift < 1)
+                  Positioned(
+                    left: size.width / 2 - 60 + shake,
+                    top: rocketY,
+                    child: SizedBox(
+                      width: 120,
+                      height: 196,
+                      child: Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
+                        Positioned(top: 172, child: CustomPaint(size: Size(80, 120 + 160 * lift), painter: RocketFlame(t * 3, ign))),
+                        Image.asset(roomRocketArt(lvl), height: 196, filterQuality: FilterQuality.medium,
+                            errorBuilder: (_, __, ___) => const Text('🚀', style: TextStyle(fontSize: 120))),
+                      ]),
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  _results(show),
-                ]),
-              ),
-            ]),
-          );
-        },
+                Align(
+                  alignment: const Alignment(0, -.15),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Transform.scale(
+                      scale: title,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 26),
+                        child: Text(
+                          widget.text,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white, shadows: [Shadow(color: Color(0xFFFF6A2B), blurRadius: 18)]),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    _results(show),
+                  ]),
+                ),
+              ]),
+            );
+          },
+        ),
       ),
     );
   }
 }
 
-class _Stars extends CustomPainter {
-  _Stars(this.t);
-  final double t;
+/// Everything around the rocket, drawn in one pass so it stays smooth.
+class _LaunchFx extends CustomPainter {
+  _LaunchFx(this.t, this.lift, this.rocketY, this.screen);
+  final double t, lift, rocketY;
+  final Size screen;
+
   @override
   void paint(Canvas c, Size s) {
-    final r = Random(3);
-    for (var i = 0; i < 70; i++) {
+    final r = Random(11);
+    final cx = s.width / 2;
+    // stars: still at first, streaking down once the rocket flies
+    for (var i = 0; i < 80; i++) {
       final x = r.nextDouble() * s.width;
-      final y = (r.nextDouble() * s.height + t * s.height * (1 + r.nextDouble() * 2)) % s.height;
-      c.drawLine(Offset(x, y), Offset(x, y - 6 - 30 * t), Paint()
-        ..color = Colors.white.withValues(alpha: .25 + .5 * r.nextDouble())
-        ..strokeWidth = 1.4);
+      final sp = .5 + r.nextDouble() * 1.5;
+      final y = (r.nextDouble() * s.height + lift * s.height * 3 * sp) % s.height;
+      final len = 1 + lift * 40 * sp;
+      c.drawLine(Offset(x, y), Offset(x, y - len), Paint()
+        ..color = Colors.white.withValues(alpha: .25 + .45 * r.nextDouble())
+        ..strokeWidth = 1.3);
+    }
+    // smoke clouds at the launch pad and along the trail
+    final pad = Offset(cx, s.height * .52 + 200);
+    for (var i = 0; i < 26; i++) {
+      final ph = r.nextDouble();
+      final grow = ((t - .04 - ph * .1) / .5).clamp(0.0, 1.0);
+      if (grow <= 0) continue;
+      final dir = (r.nextDouble() - .5) * 2;
+      final p = pad + Offset(dir * 160 * grow, -20 * grow + r.nextDouble() * 20);
+      final rad = 18 + 60 * grow * (.5 + r.nextDouble());
+      c.drawCircle(p, rad, Paint()
+        ..color = const Color(0xFFC9C2D9).withValues(alpha: .35 * (1 - grow * .8))
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18));
+    }
+    if (lift > 0 && lift < 1) {
+      for (var i = 0; i < 18; i++) {
+        final k = i / 18;
+        final y = rocketY + 196 + k * (s.height - rocketY);
+        final w = 14 + k * 50;
+        c.drawCircle(Offset(cx + sin(i * 1.7 + t * 20) * 6 * k, y), w, Paint()
+          ..color = const Color(0xFFE8E0F5).withValues(alpha: .22 * (1 - k))
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14));
+      }
+    }
+    // burst high up when the rocket has left the screen
+    final b = ((t - .44) / .26).clamp(0.0, 1.0);
+    if (b > 0 && b < 1) {
+      final centre = Offset(cx, s.height * .2);
+      c.drawCircle(centre, 40 + 200 * b, Paint()
+        ..color = const Color(0xFFFFE9A8).withValues(alpha: .5 * (1 - b))
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 40));
+      const cols = [Color(0xFFFFD36B), Color(0xFFFF6A8A), Color(0xFF7FD6FF), Color(0xFFB98BFF), Color(0xFFFFFFFF)];
+      for (var i = 0; i < 90; i++) {
+        final a = r.nextDouble() * 2 * pi;
+        final v = 120 + r.nextDouble() * 220;
+        final d = Curves.easeOutCubic.transform(b) * v;
+        final p = centre + Offset(cos(a) * d, sin(a) * d + 60 * b * b);
+        c.drawCircle(p, 2.6 * (1 - b) + .8, Paint()..color = cols[i % cols.length].withValues(alpha: 1 - b));
+      }
+    }
+    // gold coins raining down while the results show
+    final rain = ((t - .5) / .44).clamp(0.0, 1.0);
+    if (rain > 0) {
+      for (var i = 0; i < 46; i++) {
+        final x = r.nextDouble() * s.width;
+        final start = r.nextDouble() * .5;
+        final f = ((rain - start) / .5);
+        if (f <= 0 || f >= 1) continue;
+        final y = -20 + f * (s.height + 40);
+        final spin = cos((t * 30) + i).abs();
+        final rr = 7 + r.nextDouble() * 5;
+        c.drawOval(Rect.fromCenter(center: Offset(x, y), width: rr * 2 * (.3 + .7 * spin), height: rr * 2), Paint()
+          ..shader = const LinearGradient(colors: [Color(0xFFFFF1B0), Color(0xFFE9A020)]).createShader(Rect.fromCircle(center: Offset(x, y), radius: rr)));
+      }
     }
   }
 
   @override
-  bool shouldRepaint(_Stars o) => o.t != t;
+  bool shouldRepaint(_LaunchFx o) => o.t != t;
 }
 
 // =====================================================================  room support
