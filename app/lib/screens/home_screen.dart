@@ -120,7 +120,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
     final top = <Widget>[];
     for (final s in layout) {
-      if (s == 'banners' && banners.isNotEmpty) top.add(SliverToBoxAdapter(child: _Banners(banners: banners, onTap: _banner)));
+      if (s == 'banners' && banners.isNotEmpty) top.add(SliverToBoxAdapter(child: HomeBanners(banners: banners, onTap: _banner)));
       if (s == 'banners') top.add(const SliverToBoxAdapter(child: EventCarousel()));
       if (s == 'banners') top.add(const SliverToBoxAdapter(child: LiveBagsStrip()));
       if (s == 'banners') top.add(SliverToBoxAdapter(child: LeaderboardStrip(key: ValueKey(_refreshes))));
@@ -283,15 +283,15 @@ class RoomCard extends StatelessWidget {
       );
 }
 
-class _Banners extends StatefulWidget {
-  const _Banners({required this.banners, required this.onTap});
+class HomeBanners extends StatefulWidget {
+  const HomeBanners({super.key, required this.banners, required this.onTap});
   final List<Map<String, dynamic>> banners;
   final void Function(Map<String, dynamic>) onTap;
   @override
-  State<_Banners> createState() => _BannersState();
+  State<HomeBanners> createState() => _HomeBannersState();
 }
 
-class _BannersState extends State<_Banners> {
+class _HomeBannersState extends State<HomeBanners> {
   final _pc = PageController(viewportFraction: .92);
   Timer? _t;
   int _i = 0;
@@ -329,43 +329,73 @@ class _BannersState extends State<_Banners> {
           itemBuilder: (_, i) {
             final b = widget.banners[i];
             final img = b['image_url'] as String?;
+            final action = '${b['action'] ?? ''}';
+            final art = homeArtFor(action, '${b['title']}');
+            final from = _hex(b['color_from'], C.ruby);
+            final to = _hex(b['color_to'], C.bg);
             return GestureDetector(
               onTap: () => widget.onTap(b),
-              child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  gradient: LinearGradient(colors: [_hex(b['color_from'], C.ruby), _hex(b['color_to'], C.bg)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                ),
-                child: Stack(fit: StackFit.expand, children: [
-                  if (img != null && img.isNotEmpty)
-                    AnimatedBuilder(
-                      animation: _pc,
-                      builder: (_, child) {
-                        final page = _pc.hasClients && _pc.position.haveDimensions ? (_pc.page ?? _i.toDouble()) : _i.toDouble();
-                        return Transform.translate(offset: Offset((page - i) * 60, 0), child: Transform.scale(scale: 1.12, child: child));
-                      },
-                      child: CachedNetworkImage(imageUrl: img, fit: BoxFit.cover),
-                    ),
-                  if (img == null || img.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.all(18),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Text('${b['title']}', maxLines: 2, style: serif(22, color: Colors.white)),
-                        if (b['subtitle'] != null) Text('${b['subtitle']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70)),
-                        if (b['cta_label'] != null) ...[
-                          const SizedBox(height: 10),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-                            child: Text('${b['cta_label']}', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w700, fontSize: 12)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
+                child: img != null && img.isNotEmpty
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: Stack(fit: StackFit.expand, children: [
+                          AnimatedBuilder(
+                            animation: _pc,
+                            builder: (_, child) {
+                              final page = _pc.hasClients && _pc.position.haveDimensions ? (_pc.page ?? _i.toDouble()) : _i.toDouble();
+                              return Transform.translate(offset: Offset((page - i) * 60, 0), child: Transform.scale(scale: 1.12, child: child));
+                            },
+                            child: CachedNetworkImage(imageUrl: img, fit: BoxFit.cover),
                           ),
-                        ],
-                      ]),
-                    ),
-                  LightSweep(period: 5, offset: i * 1.3),
-                ]),
+                          LightSweep(period: 5, offset: i * 1.3),
+                        ]),
+                      )
+                    : PremiumCard(
+                        colors: [Color.lerp(from, Colors.white, .06)!, Color.lerp(to, Colors.black, .35)!],
+                        shadow: from,
+                        child: Stack(children: [
+                          if (art != null)
+                            Positioned(
+                              right: 4,
+                              top: 6,
+                              bottom: 6,
+                              width: 128,
+                              child: IdleArt(phase: i.toDouble(), child: Image.asset(art, fit: BoxFit.contain, filterQuality: FilterQuality.medium)),
+                            ),
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(18, 10, art != null ? 128 : 18, 10),
+                            // long titles shrink a little instead of overflowing
+                            child: LayoutBuilder(builder: (_, box) => FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: SizedBox(
+                                width: box.maxWidth,
+                                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(noEmoji('${b['title']}'), maxLines: 2, style: const TextStyle(fontSize: 20, height: 1.1, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -.3)),
+                              if (b['subtitle'] != null) ...[
+                                const SizedBox(height: 4),
+                                HighlightText('${b['subtitle']}', maxLines: 2, style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.25)),
+                              ],
+                              if (b['cta_label'] != null) ...[
+                                const SizedBox(height: 10),
+                                GoldPill(
+                                  label: '${b['cta_label']}',
+                                  small: true,
+                                  icon: action == 'invite'
+                                      ? Icons.card_giftcard
+                                      : action.startsWith('topup')
+                                          ? Icons.add_circle
+                                          : Icons.emoji_events,
+                                ),
+                              ],
+                            ]),
+                              ),
+                            )),
+                          ),
+                        ]),
+                      ),
               ),
             );
           },

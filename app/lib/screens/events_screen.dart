@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/home_fx.dart' show PremiumCard, LightSweep, HighlightText, IdleArt, homeArtFor, noEmoji;
 import '../widgets/svga_player.dart' show SvgaView;
 import 'family_screen.dart';
 import 'games_kit.dart' show Sfx;
@@ -32,7 +33,9 @@ void openEventAction(BuildContext context, String action) {
 
 /// Event center: an auto-sliding carousel of what's happening (set in admin → settings → event_banners).
 class EventCarousel extends StatefulWidget {
-  const EventCarousel({super.key});
+  const EventCarousel({super.key, this.preview});
+  /// fixed cards for the screenshot test (no network)
+  final List<Map>? preview;
   @override
   State<EventCarousel> createState() => _EventCarouselState();
 }
@@ -46,6 +49,10 @@ class _EventCarouselState extends State<EventCarousel> {
   @override
   void initState() {
     super.initState();
+    if (widget.preview != null) {
+      _items = widget.preview!;
+      return;
+    }
     App.i.rpc('event_banners').then((v) {
       if (mounted && v is List) setState(() => _items = List<Map>.from(v));
     }).catchError((_) {});
@@ -68,7 +75,7 @@ class _EventCarouselState extends State<EventCarousel> {
     return Column(children: [
       const SizedBox(height: 8),
       SizedBox(
-        height: 86,
+        height: 90,
         child: PageView.builder(
           controller: _pc,
           itemCount: _items.length,
@@ -78,33 +85,52 @@ class _EventCarouselState extends State<EventCarousel> {
             final cols = List.from(e['colors'] as List? ?? const []);
             final a = _hex(cols.isNotEmpty ? '${cols[0]}' : null, const Color(0xFF5A1F8F));
             final b = _hex(cols.length > 1 ? '${cols[1]}' : null, const Color(0xFF243B8F));
+            final act = '${e['action'] ?? ''}';
+            final art = homeArtFor(act, '${e['title'] ?? ''}');
             return GestureDetector(
               onTap: () {
-                final act = '${e['action'] ?? ''}';
                 if (act == 'rooms') {
                   toast(context, 'Join any room and send gifts to take part!');
                 } else {
                   openEventAction(context, act);
                 }
               },
-              child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 5),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: [a, b]),
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [BoxShadow(color: a.withValues(alpha: .35), blurRadius: 10, offset: const Offset(0, 4))],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                child: PremiumCard(
+                  radius: 18,
+                  colors: [Color.lerp(a, Colors.black, .2)!, Color.lerp(b, Colors.black, .3)!],
+                  glow: const Alignment(-.8, -1),
+                  shadow: a,
+                  child: Stack(children: [
+                    if (act == 'wheel') LightSweep(period: 3.5, offset: i.toDouble(), radius: 18),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+                      child: Row(children: [
+                        Expanded(
+                          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(noEmoji('${e['title'] ?? ''}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -.2)),
+                            const SizedBox(height: 3),
+                            HighlightText('${e['sub'] ?? ''}', maxLines: 2, style: const TextStyle(fontSize: 12, color: Colors.white70)),
+                          ]),
+                        ),
+                        if (art != null)
+                          SizedBox(
+                            width: 66,
+                            height: 66,
+                            child: act == 'wheel'
+                                ? Stack(alignment: Alignment.center, children: [
+                                    IdleArt(spin: true, child: Image.asset(art, width: 60, height: 60, filterQuality: FilterQuality.medium)),
+                                    Positioned(top: 0, child: Image.asset('assets/games/wheel_pointer.webp', width: 16, height: 16)),
+                                  ])
+                                : IdleArt(phase: i.toDouble(), child: Image.asset(art, fit: BoxFit.contain, filterQuality: FilterQuality.medium)),
+                          )
+                        else
+                          const Icon(Icons.chevron_right, color: Colors.white),
+                      ]),
+                    ),
+                  ]),
                 ),
-                child: Row(children: [
-                  Expanded(
-                    child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('${e['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Colors.white)),
-                      const SizedBox(height: 3),
-                      Text('${e['sub'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.white)),
-                    ]),
-                  ),
-                  const Icon(Icons.chevron_right, color: Colors.white),
-                ]),
               ),
             );
           },
