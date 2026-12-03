@@ -97,7 +97,7 @@ class _EventCarouselState extends State<EventCarousel> {
                   glow: const Alignment(-.8, -1),
                   shadow: a,
                   child: Stack(children: [
-                    if (act == 'wheel') LightSweep(period: 3.5, offset: i.toDouble()),
+                    if (act == 'wheel') LightSweep(period: 3.5, offset: i.toDouble(), radius: 18),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
                       child: Row(children: [

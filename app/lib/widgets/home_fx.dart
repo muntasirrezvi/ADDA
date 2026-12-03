@@ -251,20 +251,20 @@ class _GlowPainter extends CustomPainter {
 
 /// Diagonal light streak sweeping across a banner every few seconds.
 class LightSweep extends StatelessWidget {
-  const LightSweep({super.key, this.period = 5, this.offset = 0});
-  final double period, offset;
+  const LightSweep({super.key, this.period = 5, this.offset = 0, this.radius = 0});
+  final double period, offset, radius;
   @override
   Widget build(BuildContext context) {
     final t = FxClock.of(context);
     if (t == null) return const SizedBox.shrink();
-    return IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: _SweepPainter(t, period, offset), size: Size.infinite)));
+    return IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: _SweepPainter(t, period, offset, radius), size: Size.infinite)));
   }
 }
 
 class _SweepPainter extends CustomPainter {
-  _SweepPainter(this.t, this.period, this.offset) : super(repaint: t);
+  _SweepPainter(this.t, this.period, this.offset, [this.radius = 0]) : super(repaint: t);
   final ValueNotifier<double> t;
-  final double period, offset;
+  final double period, offset, radius;
   @override
   void paint(Canvas canvas, Size s) {
     final p = ((t.value + offset) % period) / period;
@@ -273,6 +273,7 @@ class _SweepPainter extends CustomPainter {
     final band = s.width * .22;
     final rect = Rect.fromLTWH(x - band, 0, band * 2, s.height);
     canvas.save();
+    if (radius > 0) canvas.clipRRect(RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(radius)));
     canvas.translate(x, s.height / 2);
     canvas.skew(-.35, 0);
     canvas.translate(-x, -s.height / 2);
@@ -357,53 +358,61 @@ class PremiumCard extends StatelessWidget {
   final Color? shadow;
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(1),
+  Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(radius),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Colors.white.withValues(alpha: .28), Colors.white.withValues(alpha: .05), Colors.white.withValues(alpha: .14)],
-          ),
           boxShadow: shadow == null ? null : [BoxShadow(color: shadow!.withValues(alpha: .35), blurRadius: 14, offset: const Offset(0, 5))],
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(radius - 1),
-          child: DecoratedBox(
-            decoration: BoxDecoration(gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight)),
-            child: Stack(fit: StackFit.expand, children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(center: glow, radius: .9, colors: [Colors.white.withValues(alpha: .2), Colors.white.withValues(alpha: 0)]),
-                ),
-              ),
-              if (rays) IgnorePointer(child: CustomPaint(painter: _RaysPainter())),
-              child,
-            ]),
-          ),
-        ),
+        // everything is drawn by one painter (no clip layers: they crashed the emulator's software GPU)
+        child: CustomPaint(painter: _CardPainter(colors, radius, glow, rays), child: child),
       );
 }
 
-class _RaysPainter extends CustomPainter {
+class _CardPainter extends CustomPainter {
+  _CardPainter(this.colors, this.radius, this.glow, this.rays);
+  final List<Color> colors;
+  final double radius;
+  final Alignment glow;
+  final bool rays;
+
   @override
   void paint(Canvas canvas, Size s) {
-    final o = Offset(s.width * .85, -s.height * .3);
-    final p = Paint()..color = Colors.white.withValues(alpha: .06);
-    for (var i = 0; i < 7; i++) {
-      final a = math.pi * .45 + i * .16;
-      final path = Path()
-        ..moveTo(o.dx, o.dy)
-        ..lineTo(o.dx + math.cos(a - .04) * s.width * 2, o.dy + math.sin(a - .04) * s.width * 2)
-        ..lineTo(o.dx + math.cos(a + .04) * s.width * 2, o.dy + math.sin(a + .04) * s.width * 2)
-        ..close();
-      canvas.drawPath(path, p);
+    final r = Offset.zero & s;
+    final rr = RRect.fromRectAndRadius(r, Radius.circular(radius));
+    canvas.drawRRect(rr, Paint()..shader = LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight).createShader(r));
+    canvas.drawRRect(rr, Paint()..shader = RadialGradient(center: glow, radius: .9, colors: [Colors.white.withValues(alpha: .2), Colors.white.withValues(alpha: 0)]).createShader(r));
+    if (rays) {
+      canvas.save();
+      canvas.clipRRect(rr);
+      final o = Offset(s.width * .85, -s.height * .3);
+      final p = Paint()..color = Colors.white.withValues(alpha: .06);
+      for (var i = 0; i < 7; i++) {
+        final a = math.pi * .45 + i * .16;
+        canvas.drawPath(
+            Path()
+              ..moveTo(o.dx, o.dy)
+              ..lineTo(o.dx + math.cos(a - .04) * s.width * 2, o.dy + math.sin(a - .04) * s.width * 2)
+              ..lineTo(o.dx + math.cos(a + .04) * s.width * 2, o.dy + math.sin(a + .04) * s.width * 2)
+              ..close(),
+            p);
+      }
+      canvas.restore();
     }
+    canvas.drawRRect(
+      rr.deflate(.5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Colors.white.withValues(alpha: .3), Colors.white.withValues(alpha: .05), Colors.white.withValues(alpha: .15)],
+        ).createShader(r),
+    );
   }
 
   @override
-  bool shouldRepaint(_RaysPainter old) => false;
+  bool shouldRepaint(_CardPainter o) => o.colors != colors || o.radius != radius || o.glow != glow || o.rays != rays;
 }
 
 /// Text with numbers like "200K", "100%" or "2x" shown in gold.
