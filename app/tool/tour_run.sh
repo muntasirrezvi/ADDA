@@ -3,8 +3,7 @@
 apk=$1; pkg=app.adda.voice
 mkdir -p shots
 adb install -r "$apk" >/dev/null
-adb shell wm size 720x1280
-adb shell wm density 320
+# screen size comes from the emulator skin (changing it with wm crashed the emulator GPU)
 for scale in 1.0 1.3; do
   timeout 20 adb shell settings put system font_scale $scale
   timeout 30 adb shell pm clear $pkg >/dev/null

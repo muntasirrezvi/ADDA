@@ -154,7 +154,7 @@ jobs:
           target: google_apis
           disable-animations: false
           ram-size: 3072M
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -skin 720x1280
           script: bash app/tool/tour_run.sh tour.apk
       - name: Save screenshots to the ci-screens branch
         if: always()
