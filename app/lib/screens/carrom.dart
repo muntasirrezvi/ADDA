@@ -8,7 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import 'games_kit.dart' show Sfx;
+import 'games_kit.dart' show PressButton, Sfx;
 
 /// Carrom: 1 vs 1 inside a room, free to play.
 /// White (the host) shoots from the bottom line, Black from the top line; each player sees their own line at the bottom.
