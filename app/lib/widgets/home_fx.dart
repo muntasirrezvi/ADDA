@@ -483,7 +483,7 @@ class IdleArt extends StatelessWidget {
 String? homeArtFor(String action, String title) {
   final t = title.toLowerCase();
   if (action == 'invite') return 'assets/home/chest_coins.webp';
-  if (action.startsWith('topup')) return 'assets/games/coins_pile.webp';
+  if (action.startsWith('topup')) return 'assets/home/coins.webp';
   if (action == 'leaderboard') return 'assets/gifts/crown.webp';
   if (action == 'wheel') return 'assets/games/wheel.webp';
   if (action == 'family') return 'assets/home/shield.webp';

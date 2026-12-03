@@ -25,8 +25,12 @@ def art(view=(-18, 14), **kw):
 def coin(k, loc, rot, r=0.2):
     c = cyl(r, 0.04, loc, 48, k.gold, rot)
     bev(c, 0.012, 3)
-    # raised rim and centre so it reads as a coin
+    # raised centre with a star so it reads as a coin
     cyl(r * 0.62, 0.05, loc, 40, k.gold_satin, rot)
+    st = star_mesh(k.gold, 0.035)
+    st.scale = (r * 0.4, r * 0.4, 1)
+    st.location = loc
+    st.rotation_euler = rot
     return c
 
 
@@ -70,6 +74,18 @@ def chest_coins():
         x = -0.2 + 1.3 * t + rnd.uniform(-0.15, 0.15)
         z = 1.6 + 1.0 * t + rnd.uniform(-0.2, 0.2)
         coin(k, (x, rnd.uniform(-0.4, 0.2), z), (rnd.uniform(0.3, 1.3), rnd.uniform(-0.6, 0.6), rnd.uniform(0, 3)), 0.16 + 0.06 * rnd.random())
+
+
+@art(view=(-20, 20), pad=0.95)
+def coin_stacks():
+    """Stacks of gold coins with a few tumbling on top (Top up)."""
+    k = M()
+    rnd = random.Random(5)
+    for (x, y, n) in ((-0.45, 0.1, 7), (0.0, -0.15, 10), (0.45, 0.15, 5), (0.32, -0.45, 3)):
+        for j in range(n):
+            coin(k, (x + rnd.uniform(-0.015, 0.015), y + rnd.uniform(-0.015, 0.015), 0.045 * j + 0.02), (0, 0, rnd.uniform(0, 3)), 0.22)
+    for i in range(4):
+        coin(k, (rnd.uniform(-0.5, 0.5), rnd.uniform(-0.3, 0.2), 0.6 + 0.18 * i), (rnd.uniform(0.6, 1.3), rnd.uniform(-0.5, 0.5), rnd.uniform(0, 3)), 0.2)
 
 
 @art(view=(-16, 10), pad=0.95)
