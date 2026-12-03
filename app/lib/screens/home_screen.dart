@@ -362,7 +362,7 @@ class _BannersState extends State<_Banners> {
                               top: 6,
                               bottom: 6,
                               width: 128,
-                              child: IdleArt(phase: i.toDouble(), child: Image.asset(art, fit: BoxFit.contain, filterQuality: FilterQuality.medium)),
+                              child: IdleArt(phase: i.toDouble(), child: Image.asset(art, fit: BoxFit.contain)),
                             ),
                           Padding(
                             padding: EdgeInsets.fromLTRB(18, 14, art != null ? 132 : 18, 14),
