@@ -1157,15 +1157,10 @@ class _RoomScreenState extends State<RoomScreen> {
               if (mounted) setState(() => _entries.removeAt(0));
             }),
           ),
-        Positioned(
-          right: 6,
-          bottom: MediaQuery.of(context).padding.bottom + 160,
-          child: RoomBoxesButton(roomId: _id, refresh: _r!),
-        ),
         if (_r != null)
           Positioned(
             right: 6,
-            bottom: MediaQuery.of(context).padding.bottom + 228,
+            bottom: MediaQuery.of(context).padding.bottom + 160,
             child: RoomRocketButton(roomId: _id, refresh: _r!),
           ),
         if (_r != null) Positioned.fill(child: PartyLayer(key: ValueKey('party${_r!.id}'), room: _r!)),
@@ -1176,7 +1171,7 @@ class _RoomScreenState extends State<RoomScreen> {
               valueListenable: _r!.rocketShow,
               builder: (_, text, __) => text == null
                   ? const SizedBox.shrink()
-                  : RocketLaunchShow(key: ValueKey(text), text: text, onDone: () => _r?.rocketShow.value = null),
+                  : RocketLaunchShow(key: ValueKey(text), text: text, roomId: _id, onDone: () => _r?.rocketShow.value = null),
             ),
           ),
         Positioned.fill(child: ComboLayer(combo: _combo, bottom: MediaQuery.of(context).padding.bottom + 66, top: MediaQuery.of(context).padding.top + 56)),

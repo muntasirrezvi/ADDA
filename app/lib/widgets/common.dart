@@ -65,8 +65,6 @@ class Avatar extends StatelessWidget {
       height: size,
       child: Stack(clipBehavior: Clip.none, children: [
         Positioned.fill(child: base),
-        if ((frame ?? '').startsWith('pframe_') || (crown ?? '').startsWith('pcrown_'))
-          Positioned(left: -size * .22, top: -size * .22, width: size * 1.44, height: size * 1.44, child: const IgnorePointer(child: PremiumAura())),
         if (frame != null)
           Positioned(
             left: -size * .3,

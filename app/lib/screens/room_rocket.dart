@@ -221,27 +221,100 @@ class _RocketSheetState extends State<RocketSheet> {
 
 /// Full-screen blast-off when a rocket launches in the room.
 class RocketLaunchShow extends StatefulWidget {
-  const RocketLaunchShow({super.key, required this.text, required this.onDone});
+  const RocketLaunchShow({super.key, required this.text, required this.onDone, this.roomId});
   final String text;
   final VoidCallback onDone;
+  final int? roomId;
   @override
   State<RocketLaunchShow> createState() => _RocketLaunchShowState();
 }
 
 class _RocketLaunchShowState extends State<RocketLaunchShow> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 4200))
+  // slow launch (~3.5 s lift-off), then the results stay on screen so people can read who got what
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 11000))
     ..forward().whenComplete(widget.onDone);
+  Map<String, dynamic>? _res;
 
   @override
   void initState() {
     super.initState();
     Sfx.play('g_rocket', always: true);
+    if (widget.roomId != null) _loadResults();
+  }
+
+  Future<void> _loadResults() async {
+    // the launch row is written in the same step as the chat message, but give it a moment
+    for (var i = 0; i < 3 && mounted; i++) {
+      try {
+        final v = await App.i.rpc('rocket_last_launch', {'p_room': widget.roomId});
+        if (v is Map && mounted) {
+          setState(() => _res = Map<String, dynamic>.from(v));
+          return;
+        }
+      } catch (_) {}
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+    }
   }
 
   @override
   void dispose() {
     _c.dispose();
     super.dispose();
+  }
+
+  Widget _results(double show) {
+    final w = List<Map<String, dynamic>>.from((_res?['winners'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)));
+    if (w.isEmpty) return const SizedBox.shrink();
+    final top = w.where((e) => (e['rank'] as num? ?? 0) > 0).toList();
+    final rest = w.where((e) => (e['rank'] as num? ?? 0) == 0).toList();
+    final mine = w.where((e) => e['user_id'] == myId).firstOrNull;
+    const medal = ['🥇', '🥈', '🥉'];
+    return Opacity(
+      opacity: show,
+      child: Transform.translate(
+        offset: Offset(0, (1 - show) * 40),
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 22),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: BoxDecoration(
+            color: const Color(0xE6140C24),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: C.gold.withValues(alpha: .6)),
+            boxShadow: [BoxShadow(color: const Color(0xFFFF6A2B).withValues(alpha: .35), blurRadius: 20)],
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('${grouped((_res?['pool'] as num?) ?? 0)} coins shared', style: const TextStyle(color: C.gold, fontWeight: FontWeight.w900, fontSize: 16)),
+            const SizedBox(height: 8),
+            for (final e in top)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(children: [
+                  SizedBox(width: 26, child: Text(medal[((e['rank'] as num).toInt() - 1).clamp(0, 2)], style: const TextStyle(fontSize: 18))),
+                  Avatar(profile: e, size: 30, decor: false),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('${e['username'] ?? 'Someone'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800))),
+                  Text('+${grouped(e['coins'] as num)}', style: const TextStyle(color: C.gold, fontWeight: FontWeight.w900)),
+                  const SizedBox(width: 3),
+                  const Text('🪙', style: TextStyle(fontSize: 13)),
+                ]),
+              ),
+            if (rest.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text('${rest.length} more ${rest.length == 1 ? 'person' : 'people'} got ${grouped(rest.first['coins'] as num)} coins each',
+                    textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
+              ),
+            if (mine != null)
+              Container(
+                margin: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                decoration: BoxDecoration(gradient: C.goldGrad, borderRadius: BorderRadius.circular(20)),
+                child: Text('You got ${grouped(mine['coins'] as num)} coins!', style: const TextStyle(color: Color(0xFF2A1A00), fontWeight: FontWeight.w900)),
+              ),
+          ]),
+        ),
+      ),
+    );
   }
 
   @override
@@ -252,10 +325,11 @@ class _RocketLaunchShowState extends State<RocketLaunchShow> with SingleTickerPr
         builder: (context, _) {
           final t = _c.value;
           final size = MediaQuery.of(context).size;
-          final fade = (t < .08 ? t / .08 : (t > .88 ? (1 - t) / .12 : 1.0)).clamp(0.0, 1.0);
-          final lift = Curves.easeInCubic.transform(((t - .3) / .55).clamp(0.0, 1.0));
-          final shake = t < .32 ? sin(t * 150) * 4 * (t / .32) : 0.0;
-          final title = Curves.elasticOut.transform(((t - .45) / .4).clamp(0.0, 1.0));
+          final fade = (t < .04 ? t / .04 : (t > .94 ? (1 - t) / .06 : 1.0)).clamp(0.0, 1.0);
+          final lift = Curves.easeInCubic.transform(((t - .14) / .34).clamp(0.0, 1.0));
+          final shake = t < .16 ? sin(t * 260) * 4 * (t / .16) : 0.0;
+          final title = Curves.elasticOut.transform(((t - .3) / .2).clamp(0.0, 1.0));
+          final show = Curves.easeOut.transform(((t - .4) / .08).clamp(0.0, 1.0));
           return Opacity(
             opacity: fade,
             child: Stack(fit: StackFit.expand, children: [
@@ -265,29 +339,34 @@ class _RocketLaunchShowState extends State<RocketLaunchShow> with SingleTickerPr
                 ),
               ),
               CustomPaint(painter: _Stars(t)),
-              Align(
-                alignment: const Alignment(0, .35),
-                child: Transform.translate(
-                  offset: Offset(shake, -lift * size.height * 1.1),
-                  child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-                    Positioned(top: 150, child: CustomPaint(size: Size(170, size.height * .45), painter: RocketFlame(t, (t / .25).clamp(0.0, 1.0)))),
-                    Image.asset('assets/gifts/galaxy_rocket.webp', width: 220, height: 220, errorBuilder: (_, __, ___) => const Text('🚀', style: TextStyle(fontSize: 140))),
-                  ]),
-                ),
-              ),
-              Align(
-                alignment: const Alignment(0, -.35),
-                child: Transform.scale(
-                  scale: title,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 26),
-                    child: Text(
-                      widget.text,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white, shadows: [Shadow(color: Color(0xFFFF6A2B), blurRadius: 18)]),
-                    ),
+              if (lift < 1)
+                Align(
+                  alignment: const Alignment(0, .35),
+                  child: Transform.translate(
+                    offset: Offset(shake, -lift * size.height * 1.1),
+                    child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+                      Positioned(top: 150, child: CustomPaint(size: Size(170, size.height * .45), painter: RocketFlame(t, (t / .14).clamp(0.0, 1.0)))),
+                      Image.asset('assets/gifts/galaxy_rocket.webp', width: 220, height: 220, errorBuilder: (_, __, ___) => const Text('🚀', style: TextStyle(fontSize: 140))),
+                    ]),
                   ),
                 ),
+              Align(
+                alignment: const Alignment(0, -.1),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Transform.scale(
+                    scale: title,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 26),
+                      child: Text(
+                        widget.text,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white, shadows: [Shadow(color: Color(0xFFFF6A2B), blurRadius: 18)]),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  _results(show),
+                ]),
               ),
             ]),
           );
