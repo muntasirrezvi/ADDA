@@ -39,6 +39,10 @@ jobs:
             --dart-define=AUTO_LOGIN_EMAIL=${{ steps.acct.outputs.email }} --dart-define=AUTO_LOGIN_PASSWORD=${{ steps.acct.outputs.pass }} \
             --android-project-arg=addaAbi=x86_64
           cp build/app/outputs/flutter-apk/app-profile.apk ../test.apk
+      - name: Free memory for the emulator (stop Gradle and Kotlin daemons)
+        working-directory: .
+        run: |
+          pkill -f GradleDaemon || true; pkill -f KotlinCompileDaemon || true; sleep 3; free -m
       - name: Enable KVM
         working-directory: .
         run: |
@@ -132,6 +136,10 @@ jobs:
             --dart-define=AUTO_LOGIN_EMAIL=${{ steps.acct.outputs.email }} --dart-define=AUTO_LOGIN_PASSWORD=${{ steps.acct.outputs.pass }} \
             --dart-define=TOUR=true --android-project-arg=addaAbi=x86_64
           cp build/app/outputs/flutter-apk/app-profile.apk ../tour.apk
+      - name: Free memory for the emulator (stop Gradle and Kotlin daemons)
+        working-directory: .
+        run: |
+          pkill -f GradleDaemon || true; pkill -f KotlinCompileDaemon || true; sleep 3; free -m
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
