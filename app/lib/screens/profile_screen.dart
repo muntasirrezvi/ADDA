@@ -27,8 +27,8 @@ import 'legal_screen.dart';
 import 'store_screen.dart';
 import 'family_screen.dart';
 import 'events_screen.dart';
-import '../widgets/gift_3d.dart' show ThreeDLabScreen;
-import '../widgets/svga_player.dart' show SvgaLabScreen, SvgaView, svgaLabFiles;
+import 'gift_wall.dart';
+import '../widgets/svga_player.dart' show SvgaView;
 import 'agent_desk.dart';
 import 'mod_panel.dart';
 import 'diamond_tasks.dart';
@@ -220,7 +220,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             const SizedBox(width: 93, height: 33, child: SvgaView(source: 'assets/svga/agent_plate.svga', loops: 0, sound: false, fit: BoxFit.contain)),
                           if (p['role'] == 'moderator') _tag('MODERATOR', const Color(0xFF7FB0FF)),
                           if (p['role'] == 'superintendent') _tag('SUPERINTENDENT', const Color(0xFFB36BFF)),
-                          if (p['role'] == 'admin') _tag('ADMIN', C.gold),
+                          if (p['role'] == 'admin') const AdminIcon(size: 22),
                           Text('ID ${p['public_id']}${p['country'] != null ? ' · ${p['country']}' : ''}', style: const TextStyle(color: C.mute, fontSize: 12)),
                         ]),
                         const SizedBox(height: 4),
@@ -267,6 +267,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ])
                 else
                   const Text('You blocked this person.', style: TextStyle(color: C.ruby)),
+                GiftWallCard(key: ValueKey('gw${widget.userId}'), userId: widget.userId),
                 RelationsCard(key: ValueKey('rel${widget.userId}'), userId: widget.userId),
                 BadgeWallCard(key: ValueKey('badges${widget.userId}'), userId: widget.userId),
                 if (_mine) ...[
@@ -396,8 +397,6 @@ class _MyMenu extends StatelessWidget {
         tile(Icons.group_add, const Color(0xFF3DDC84), 'Invite & earn', 'Get 10% in taka of everything your friends buy', () => go(const ReferralScreen())),
       ]),
       group('Rewards & fun', [
-        tile(Icons.animation, const Color(0xFFFF7AC8), 'SVGA Lab (test)', 'Check SVGA gift animations on this phone', () => go(const SvgaLabScreen(builtIn: svgaLabFiles))),
-        tile(Icons.view_in_ar, const Color(0xFF9B4DFF), '3D Lab (test)', 'Try the new live 3D gifts — turn them with your finger', () => go(const ThreeDLabScreen())),
         tile(Icons.task_alt, const Color(0xFF00C2A8), 'Daily tasks & Lucky Wheel', 'Do easy tasks, earn points, spin the wheel for coins', () => go(const TasksScreen())),
         tile(Icons.card_giftcard, C.gold, 'Daily reward', 'Collect free coins every day — more each day for 7 days', () => showDailyRewards(context)),
         tile(Icons.shield_moon, const Color(0xFF7F8CFF), me['family_tag'] != null ? 'My family · ${me['family_tag']}' : 'Family', 'Team up, chat and climb the weekly family ranking', () => go(const FamilyScreen())),

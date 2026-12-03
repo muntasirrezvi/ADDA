@@ -24,6 +24,7 @@ import 'games.dart';
 import 'store_screen.dart' show StoreScreen;
 import '../widgets/svga_player.dart' show SvgaView;
 import 'gift_combo.dart';
+import 'gift_wall.dart' show GiftWallScreen;
 import 'home_screen.dart' show HomeData;
 import 'party_games.dart';
 import 'pk.dart';
@@ -607,6 +608,13 @@ class _RoomScreenState extends State<RoomScreen> {
                 _openGifts(preselect: uid);
               })),
             ]),
+            const SizedBox(height: 10),
+            Center(
+              child: _tool(Icons.redeem, 'Gifts received', () {
+                Navigator.pop(ctx);
+                Navigator.push(context, MaterialPageRoute(builder: (_) => GiftWallScreen(userId: uid)));
+              }),
+            ),
             if (uid != myId) ...[
               const SizedBox(height: 10),
               Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
@@ -1950,7 +1958,7 @@ class _JackpotBarState extends State<_JackpotBar> {
   }
 }
 
-/// Seat avatar with a live "talking" animation: ripples around the avatar and a bouncing mic badge.
+/// Seat avatar with a live "talking" animation: sound waves spread out around the whole photo.
 class SpeakingSeat extends StatefulWidget {
   const SpeakingSeat({super.key, required this.speaking, required this.size, required this.child, this.host = false, this.muted = false, this.crown = false});
   final bool crown;
@@ -1964,7 +1972,7 @@ class SpeakingSeat extends StatefulWidget {
 }
 
 class _SpeakingSeatState extends State<SpeakingSeat> with SingleTickerProviderStateMixin {
-  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200));
+  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
 
   @override
   void initState() {
@@ -1997,24 +2005,39 @@ class _SpeakingSeatState extends State<SpeakingSeat> with SingleTickerProviderSt
       child: AnimatedBuilder(
         animation: _a,
         builder: (_, __) => Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+          // talking: sound waves spread out from the whole photo (no mic icon)
           if (widget.speaking)
-            for (final k in const [0.0, 0.5])
+            for (final k in const [0.0, 0.33, 0.66])
               Builder(builder: (_) {
                 final t = (_a.value + k) % 1.0;
-                return Container(
-                  width: widget.size + 4 + t * 16,
-                  height: widget.size + 4 + t * 16,
-                  decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: C.gold.withValues(alpha: (1 - t) * .8), width: 2.5)),
+                final d = widget.size + 2 + t * widget.size * .5;
+                return IgnorePointer(
+                  child: Container(
+                    width: d,
+                    height: d,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(colors: [
+                        const Color(0xFFFFD36B).withValues(alpha: 0),
+                        const Color(0xFFFFD36B).withValues(alpha: (1 - t) * .28),
+                        const Color(0xFFFF7AC8).withValues(alpha: (1 - t) * .45),
+                      ], stops: const [.55, .85, 1]),
+                      border: Border.all(color: const Color(0xFFFFE9A8).withValues(alpha: (1 - t) * .7), width: 1.6),
+                    ),
+                  ),
                 );
               }),
-          Container(
-            padding: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: widget.speaking ? C.gold : (widget.host ? C.gold2 : Colors.white24), width: 2),
-              boxShadow: widget.speaking ? [BoxShadow(color: C.gold.withValues(alpha: .55), blurRadius: 14, spreadRadius: 1)] : null,
+          Transform.scale(
+            scale: widget.speaking ? 1 + .035 * math.sin(_a.value * 2 * math.pi * 3).abs() : 1,
+            child: Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: widget.speaking ? C.gold : (widget.host ? C.gold2 : Colors.white24), width: 2),
+                boxShadow: widget.speaking ? [BoxShadow(color: C.gold.withValues(alpha: .55), blurRadius: 14, spreadRadius: 1)] : null,
+              ),
+              child: widget.child,
             ),
-            child: widget.child,
           ),
           if (widget.crown)
             Positioned(
@@ -2025,27 +2048,6 @@ class _SpeakingSeatState extends State<SpeakingSeat> with SingleTickerProviderSt
               ),
             ),
           if (widget.crown) const Positioned(bottom: 0, child: HostTag(small: true)),
-          if (widget.speaking || widget.muted)
-            Positioned(
-              right: 4,
-              bottom: 4,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-                decoration: BoxDecoration(color: widget.muted ? C.ruby : C.emerald, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.black54)),
-                child: widget.muted
-                    ? const Icon(Icons.mic_off, size: 11, color: Colors.white)
-                    : Row(mainAxisSize: MainAxisSize.min, children: [
-                        const Icon(Icons.mic, size: 11, color: Colors.white),
-                        for (var i = 0; i < 3; i++)
-                          Container(
-                            margin: const EdgeInsets.only(left: 1.5),
-                            width: 2,
-                            height: 3 + 7 * (0.5 + 0.5 * math.sin((_a.value * 2 * math.pi * 2) + i * 1.3)).abs(),
-                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(1)),
-                          ),
-                      ]),
-              ),
-            ),
         ]),
       ),
     );
@@ -2053,25 +2055,12 @@ class _SpeakingSeatState extends State<SpeakingSeat> with SingleTickerProviderSt
 }
 
 
-/// Small "ADMIN" tag at the bottom of a room admin's photo.
+/// Room admin: a small shield icon at the bottom of their photo (no text).
 class _AdminTag extends StatelessWidget {
   const _AdminTag({this.small = false});
   final bool small;
   @override
-  Widget build(BuildContext context) => Container(
-        padding: EdgeInsets.symmetric(horizontal: small ? 4 : 5, vertical: .5),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [Color(0xFF5BC8FF), Color(0xFF2453C9)]),
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: Colors.white.withValues(alpha: .85), width: .7),
-          boxShadow: const [BoxShadow(color: Color(0x664CA8FF), blurRadius: 4)],
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.shield, size: small ? 7 : 8, color: Colors.white),
-          const SizedBox(width: 1.5),
-          Text('ADMIN', style: TextStyle(fontSize: small ? 6.5 : 7.5, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: .4, height: 1.2)),
-        ]),
-      );
+  Widget build(BuildContext context) => AdminIcon(size: small ? 13 : 16);
 }
 
 /// An emoji someone sent: it pops up over the whole photo, wiggles and floats, then fades away.

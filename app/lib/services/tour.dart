@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../screens/bigsix.dart';
 import '../screens/crash_live.dart';
 import '../screens/games_tab.dart';
 import '../screens/greedy_live.dart';
@@ -119,7 +118,6 @@ Future<void> runTour(NavigatorState nav) async {
   await page('lucky777', const Lucky777());
   await page('rocket', const CrashLive(), ms: 6000);
   await page('gems', const MinesGame());
-  await page('wheel', const BigSixGame());
   await page('dice', const SicBoGame());
 
   debugPrint('ADDA_TOUR done');

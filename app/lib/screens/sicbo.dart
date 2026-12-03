@@ -93,7 +93,7 @@ class _SicBoGameState extends State<SicBoGame> with LiveRound<SicBoGame> {
       backgroundColor: const Color(0xFF07301C),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        title: const Text('Dice · Sic Bo'),
+        title: const Text('Sic Bo'),
         actions: [
           IconButton(icon: const Icon(Icons.help_outline), onPressed: _help),
           Padding(
@@ -177,7 +177,27 @@ class _SicBoGameState extends State<SicBoGame> with LiveRound<SicBoGame> {
               ),
             ),
           ),
-          if (revealed && myWin > 0) Center(child: SizedBox(height: 44, child: CountUp(myWin, size: 28))),
+          // clear result for this round: what I bet, what came back, and the real profit or loss
+          if (revealed && myBetTotal > 0)
+            Center(
+              child: Container(
+                margin: const EdgeInsets.only(top: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                decoration: BoxDecoration(
+                  color: (myWin > myBetTotal ? const Color(0xFF1E8C4E) : const Color(0xFF8A1E28)).withValues(alpha: .85),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: myWin > myBetTotal ? const Color(0xFF7CF5B5) : const Color(0xFFFF8A80)),
+                ),
+                child: Text(
+                  myWin > myBetTotal
+                      ? 'YOU WIN +${grouped(myWin - myBetTotal)}  (bet ${compact(myBetTotal)} → got ${compact(myWin)})'
+                      : myWin > 0
+                          ? 'LOST ${grouped(myBetTotal - myWin)}  (bet ${compact(myBetTotal)} → got back ${compact(myWin)})'
+                          : 'LOST ${grouped(myBetTotal)}',
+                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Colors.white),
+                ),
+              ),
+            ),
           if (live != null) Center(child: Padding(padding: const EdgeInsets.only(top: 4), child: Text("Today's win ${grouped(todayWin)}  ·  ${live?['players'] ?? 0} playing", style: const TextStyle(color: Colors.white70, fontSize: 12)))),
           const SizedBox(height: 8),
           // table
@@ -230,7 +250,7 @@ class _SicBoGameState extends State<SicBoGame> with LiveRound<SicBoGame> {
             ),
           ],
         ]),
-        if (revealed && myWin > 0) Positioned.fill(child: CoinBurst(key: ValueKey('sw${history.length}$myWin'), count: 34, origin: const Alignment(0, -.6), big: myWin >= _total * 5)),
+        if (revealed && myWin > myBetTotal) Positioned.fill(child: CoinBurst(key: ValueKey('sw${history.length}$myWin'), count: 34, origin: const Alignment(0, -.6), big: myWin >= myBetTotal * 5)),
         ]),
       ),
     );

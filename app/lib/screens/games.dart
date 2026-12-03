@@ -9,12 +9,10 @@ import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'games_kit.dart';
-import 'bigsix.dart';
 import 'crash_live.dart';
 import 'greedy_live.dart';
 import 'mines.dart';
 import 'sicbo.dart';
-import 'fishing.dart';
 import 'fruit777.dart';
 import 'super_ace.dart';
 import 'super_gems.dart';
@@ -89,8 +87,6 @@ Future<void> openGames(BuildContext context, {int? roomId}) async {
             _GameTile('Lucky Bag', 'luckybag', 'Share coins', const Color(0xFFB0122B), () => _party(ctx, context, roomId, 'luckybag')),
             _GameTile('PK Battle', 'vs', 'Gift battle', const Color(0xFF2A3FB8), () => _party(ctx, context, roomId, 'pk')),
             _GameTile('Ludo', 'lk_pin_red', '2–4 players', const Color(0xFF1E7A3A), () => _party(ctx, context, roomId, 'ludo')),
-            _GameTile('Tic-Tac-Toe', 'piece_x', '1 vs 1', const Color(0xFF7A1E45), () => _party(ctx, context, roomId, 'ttt')),
-            _GameTile('Rock Paper Scissors', 'rps_scissors', '1 vs 1', const Color(0xFF4A4A55), () => _party(ctx, context, roomId, 'rps')),
             _GameTile('Spin the Bottle', 'bottle', 'Truth or dare', const Color(0xFF0E5A4A), () => _party(ctx, context, roomId, 'bottle')),
           ]),
         ],
@@ -114,7 +110,7 @@ class LuckyGame {
   /// the server's name for this game (used for today's top winners)
   String get key => const {
         'Fruit 777': 'fruit777', 'Greedy': 'greedy', 'Lucky 777': 'slots777', 'Rocket': 'crash', 'Fruit Party': 'fruit', 'Gems': 'mines',
-        'Lucky Wheel': 'bigsix', 'Dice': 'sicbo', 'Super Ace': 'superace', 'Super Gems': 'supergems', 'Fishing': 'fishing',
+        'Lucky Wheel': 'bigsix', 'Sic Bo': 'sicbo', 'Super Ace': 'superace', 'Super Gems': 'supergems', 'Fishing': 'fishing',
       }[title] ?? title.toLowerCase();
 
   /// the game with the sound switch and today's top 3 winners on top
@@ -128,11 +124,9 @@ final luckyGames = <LuckyGame>[
   LuckyGame('Rocket', 'rocket', 'Live · cash out', 'Live crash game: cash out before the rocket explodes', const Color(0xFF3A2A9A), (m, r) => CrashLive(minBet: m)),
   LuckyGame('Fruit Party', 'fruit_watermelon', 'Live · up to x45', 'Live fruit wheel with everyone, Small and Big bets', const Color(0xFF1E7A3A), (m, r) => GreedyLive(minBet: m, cfg: fruitCfg)),
   LuckyGame('Gems', 'gem_diamond', 'Mines · cash out', 'Find gems, dodge bombs, cash out any time', const Color(0xFF1A4A8A), (m, r) => MinesGame(minBet: m)),
-  LuckyGame('Lucky Wheel', 'wheel', 'Big Six · x51', 'Casino wheel with 54 segments', const Color(0xFF8A5A0A), (m, r) => BigSixGame(minBet: m)),
-  LuckyGame('Dice', 'die_6', 'Live Sic Bo · x61', 'Live three-dice table for everyone: Big, Small, totals and triples', const Color(0xFF0F6A4A), (m, r) => SicBoGame(minBet: m)),
+  LuckyGame('Sic Bo', 'die_6', 'Live · x61', 'Live three-dice table for everyone: Big, Small, totals and triples', const Color(0xFF0F6A4A), (m, r) => SicBoGame(minBet: m)),
   LuckyGame('Super Ace', 'ace_A', 'Cascades · x5', '5×4 card slot, 1024 ways, multipliers up to x5', const Color(0xFF0E6A3A), (m, r) => SuperAce(minBet: m)),
   LuckyGame('Super Gems', 'slot_red', 'Jewel slot · x15', '3×3 jewel slot with a win-multiplier reel', const Color(0xFF8A4A12), (m, r) => SuperGems(minBet: m)),
-  LuckyGame('Fishing', 'fish_golden_shark', 'Shoot fish · x200', 'Tap fish to fire — big fish pay up to x200', const Color(0xFF0A4A8A), (m, r) => FishingGame(minBet: m)),
 ];
 
 Widget _grid(List<Widget> tiles) => GridView.count(

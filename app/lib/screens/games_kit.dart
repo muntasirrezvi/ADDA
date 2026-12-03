@@ -431,32 +431,7 @@ class _GameHudState extends State<GameHud> {
     super.dispose();
   }
 
-  void _showAll() {
-    if (_top.isEmpty) return;
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: const Color(0xFF141019),
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text("Today's big winners 🏆", style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 10),
-            for (var i = 0; i < _top.length; i++)
-              ListTile(
-                leading: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(const ['🥇', '🥈', '🥉'][i.clamp(0, 2)], style: const TextStyle(fontSize: 22)),
-                  const SizedBox(width: 8),
-                  Avatar(profile: _top[i], size: 36),
-                ]),
-                title: Text('${_top[i]['username']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                trailing: CoinText(compact((_top[i]['win'] as num?) ?? 0)),
-              ),
-          ]),
-        ),
-      ),
-    );
-  }
+  void _showAll() => showGameTop30(context, widget.game);
 
   @override
   Widget build(BuildContext context) {
@@ -484,6 +459,11 @@ class _GameHudState extends State<GameHud> {
                     child: Padding(padding: const EdgeInsets.all(4), child: Icon(m ? Icons.volume_off : Icons.volume_up, size: 16, color: m ? Colors.white54 : C.gold)),
                   ),
                 ),
+                InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: _showAll,
+                  child: const Padding(padding: EdgeInsets.all(4), child: Icon(Icons.emoji_events, size: 16, color: C.gold)),
+                ),
                 if (w != null) ...[
                   Container(width: 1, height: 14, color: Colors.white24, margin: const EdgeInsets.only(right: 6)),
                   GestureDetector(
@@ -510,5 +490,116 @@ class _GameHudState extends State<GameHud> {
         ),
       ),
     ]);
+  }
+}
+
+
+/// Top 30 winners of one game, today or this week. Everyone's wins count, in a room or in the Games tab.
+Future<void> showGameTop30(BuildContext context, String game) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF141019),
+      builder: (_) => _Top30(game: game),
+    );
+
+class _Top30 extends StatefulWidget {
+  const _Top30({required this.game});
+  final String game;
+  @override
+  State<_Top30> createState() => _Top30State();
+}
+
+class _Top30State extends State<_Top30> {
+  String _period = 'today';
+  Map<String, dynamic>? _d;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _d = null);
+    try {
+      final r = await App.i.rpc('game_top30', {'p_game': widget.game, 'p_period': _period});
+      if (mounted) setState(() => _d = Map<String, dynamic>.from(r as Map));
+    } catch (_) {
+      if (mounted) setState(() => _d = const {'top': []});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = List<Map<String, dynamic>>.from(((_d?['top'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)));
+    final me = _d?['me'] as Map?;
+    return SafeArea(
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * .72,
+        child: Column(children: [
+          const SizedBox(height: 10),
+          Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2))),
+          const SizedBox(height: 10),
+          const Text('Top 30 winners 🏆', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 10),
+          SegmentedButton<String>(
+            segments: const [ButtonSegment(value: 'today', label: Text('Today')), ButtonSegment(value: 'week', label: Text('This week'))],
+            selected: {_period},
+            showSelectedIcon: false,
+            onSelectionChanged: (v) {
+              _period = v.first;
+              _load();
+            },
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: _d == null
+                ? const Center(child: CircularProgressIndicator())
+                : rows.isEmpty
+                    ? const Center(child: Text('No winners yet — be the first!', style: TextStyle(color: C.mute)))
+                    : ListView.builder(
+                        itemCount: rows.length,
+                        itemBuilder: (_, i) {
+                          final r = rows[i];
+                          final rank = (r['rank'] as num).toInt();
+                          final mine = r['user_id'] == myId;
+                          return Container(
+                            color: mine ? C.gold.withValues(alpha: .12) : null,
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                            child: Row(children: [
+                              SizedBox(
+                                width: 34,
+                                child: rank <= 3
+                                    ? Text(const ['🥇', '🥈', '🥉'][rank - 1], style: const TextStyle(fontSize: 22))
+                                    : Text('$rank', style: const TextStyle(fontWeight: FontWeight.w900, color: C.mute)),
+                              ),
+                              Avatar(profile: r, size: 36, decor: false),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Text('${r['username'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                                  Text('${r['wins']} wins · best ${compact((r['best'] as num?) ?? 0)}', style: const TextStyle(fontSize: 11, color: C.mute)),
+                                ]),
+                              ),
+                              CoinText(compact((r['won'] as num?) ?? 0)),
+                            ]),
+                          );
+                        },
+                      ),
+          ),
+          if (_d != null)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              color: Colors.black26,
+              child: Text(
+                me == null ? 'You have no wins here ${_period == 'today' ? 'today' : 'this week'} yet' : 'You: #${me['rank']} · won ${compact((me['won'] as num?) ?? 0)}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.w800, color: C.gold),
+              ),
+            ),
+        ]),
+      ),
+    );
   }
 }

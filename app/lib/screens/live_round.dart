@@ -95,7 +95,9 @@ mixin LiveRound<T extends StatefulWidget> on State<T> {
     if (!mounted) return;
     final me = live?['me'] as Map?;
     final win = (me?['win'] as num? ?? 0).toInt();
-    Sfx.play(win > 0 ? 'win' : (me == null ? 'pop' : 'lose'));
+    final bet = (me?['bet'] as num? ?? 0).toInt();
+    // a payout smaller than the bet is still a loss
+    Sfx.play(win > bet ? 'win' : (me == null ? 'pop' : 'lose'));
     setState(() => revealed = true);
     final c = live?['coins'] as num?;
     if (c != null) coinsAfterReveal(c.toInt(), delayMs: 900);

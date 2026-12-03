@@ -364,3 +364,25 @@ class _PremiumAuraState extends State<PremiumAura> with SingleTickerProviderStat
         ),
       );
 }
+
+
+/// Admin mark: a glossy shield, shown instead of the word "ADMIN".
+class AdminIcon extends StatelessWidget {
+  const AdminIcon({super.key, this.size = 18});
+  final double size;
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: 'Admin',
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF7FD6FF), Color(0xFF2453C9)]),
+            border: Border.all(color: Colors.white.withValues(alpha: .9), width: size > 16 ? 1.2 : .8),
+            boxShadow: const [BoxShadow(color: Color(0x664CA8FF), blurRadius: 4)],
+          ),
+          child: Icon(Icons.shield, size: size * .62, color: Colors.white),
+        ),
+      );
+}
