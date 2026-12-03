@@ -603,3 +603,79 @@ class _Top30State extends State<_Top30> {
     );
   }
 }
+
+/// A game's icon like on a real games lobby: a small glossy rounded square with the 3D art,
+/// the name under it, and a LIVE tag for live games.
+class GameIcon extends StatelessWidget {
+  const GameIcon({super.key, required this.title, required this.image, required this.color, required this.onTap, this.sub, this.size = 66});
+  final String title, image;
+  final String? sub;
+  final Color color;
+  final VoidCallback onTap;
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final live = (sub ?? '').toLowerCase().startsWith('live');
+    return GestureDetector(
+      onTap: () {
+        Sfx.play('pop');
+        onTap();
+      },
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        SizedBox(
+          width: size,
+          height: size,
+          child: Stack(clipBehavior: Clip.none, children: [
+            Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(size * .26),
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [const Color(0xFFFFE9A8), const Color(0xFFC98A1E)]),
+                boxShadow: [
+                  BoxShadow(color: color.withValues(alpha: .5), blurRadius: 10, offset: const Offset(0, 4)),
+                  const BoxShadow(color: Colors.black54, blurRadius: 4, offset: Offset(0, 2)),
+                ],
+              ),
+              padding: const EdgeInsets.all(2),
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(size * .24),
+                  gradient: RadialGradient(center: const Alignment(0, -.35), radius: 1.0, colors: [Color.lerp(color, Colors.white, .3)!, color, Color.lerp(color, Colors.black, .6)!]),
+                ),
+                child: Stack(fit: StackFit.expand, children: [
+                  Padding(padding: EdgeInsets.all(size * .1), child: art(image, fit: BoxFit.contain)),
+                  // glass highlight
+                  Align(
+                    alignment: Alignment.topCenter,
+                    child: Container(
+                      height: size * .42,
+                      margin: EdgeInsets.symmetric(horizontal: size * .06, vertical: size * .03),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.vertical(top: Radius.circular(size * .22), bottom: Radius.circular(size * .5)),
+                        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white.withValues(alpha: .32), Colors.white.withValues(alpha: 0)]),
+                      ),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+            if (live)
+              Positioned(
+                top: -4,
+                right: -4,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  decoration: BoxDecoration(color: const Color(0xFFE53935), borderRadius: BorderRadius.circular(6), border: Border.all(color: Colors.white, width: 1)),
+                  child: const Text('LIVE', style: TextStyle(fontSize: 7.5, fontWeight: FontWeight.w900, color: Colors.white)),
+                ),
+              ),
+          ]),
+        ),
+        const SizedBox(height: 5),
+        SizedBox(
+          width: size + 14,
+          child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5, color: Colors.white)),
+        ),
+      ]),
+    );
+  }
+}

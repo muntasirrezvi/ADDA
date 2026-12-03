@@ -11,7 +11,8 @@ import 'casino_kit.dart';
 import 'games_kit.dart' show art, Sfx;
 import 'live_round.dart';
 
-/// Live fruit wheel: Watermelon x2 · 777 x8 · Mango x2. Rounds run by themselves every 35 seconds.
+/// Live fruit board: 9 boxes (Watermelon x2 · Mango x2 around the edge, 77 x8 in the middle).
+/// A light runs round the boxes and stops on the winner. Rounds run by themselves every 35 seconds.
 class Fruit777 extends StatefulWidget {
   const Fruit777({super.key, required this.minBet});
   final int minBet;
@@ -19,9 +20,10 @@ class Fruit777 extends StatefulWidget {
   State<Fruit777> createState() => _Fruit777State();
 }
 
-const _segs = ['seven', 'watermelon', 'mango', 'watermelon', 'mango', 'watermelon', 'mango', 'watermelon',
-  'mango', 'watermelon', 'mango', 'watermelon', 'mango', 'watermelon', 'mango', 'watermelon'];
-const _art = {'watermelon': 'fruit_watermelon', 'mango': 'food_mango', 'seven': 'sym_seven'};
+// 3 x 3 board, row by row; the light runs round the 8 outer boxes, 77 sits in the middle
+const _board = ['watermelon', 'mango', 'watermelon', 'mango', 'seven', 'mango', 'watermelon', 'mango', 'watermelon'];
+const _ring = [0, 1, 2, 5, 8, 7, 6, 3];
+const _art = {'watermelon': 'fruit_watermelon', 'mango': 'food_mango', 'seven': 'sym_77'};
 const _mult = {'watermelon': 2, 'seven': 8, 'mango': 2};
 
 class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, LiveRound<Fruit777> {
@@ -32,7 +34,10 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
 
   late final _spin = AnimationController(vsync: this, duration: const Duration(milliseconds: 5200), animationBehavior: AnimationBehavior.preserve);
   late final _lights = AnimationController(vsync: this, duration: const Duration(milliseconds: 900), animationBehavior: AnimationBehavior.preserve)..repeat();
-  double _from = 0, _to = 0; // turns
+  int _start = 0; // ring position the light starts from
+  int _steps = 0; // ring steps this round
+  bool _toCentre = false;
+  int _lit = -1; // board box that is lit (-1 none)
   String? _winner;
 
   @override
@@ -51,17 +56,19 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
 
   @override
   Future<void> onResult(String result) async {
-    final idx = [for (var i = 0; i < _segs.length; i++) if (_segs[i] == result) i];
-    final target = idx[math.Random().nextInt(idx.length)];
-    _from = _to % 1;
-    // wheel turns so the winning segment stops under the pointer at the top
-    _to = 5 + (1 - target / _segs.length);
     _winner = null;
-    var lastSeg = -1;
+    _toCentre = result == 'seven';
+    // the light does 3 laps, then stops on a box with the winning fruit (77 is reached by jumping to the middle)
+    final targets = [for (var i = 0; i < _ring.length; i++) if (_board[_ring[i]] == result) i];
+    final end = _toCentre ? math.Random().nextInt(_ring.length) : targets[math.Random().nextInt(targets.length)];
+    _start = _lit < 0 ? 0 : math.max(0, _ring.indexOf(_lit));
+    _steps = 24 + ((end - _start) % _ring.length + _ring.length) % _ring.length;
+    var last = -1;
     void tick() {
-      final seg = ((_angle * _segs.length).floor()) % _segs.length;
-      if (seg != lastSeg) {
-        lastSeg = seg;
+      final step = (Curves.easeOutCubic.transform(_spin.value) * _steps).floor();
+      if (step != last) {
+        last = step;
+        setState(() => _lit = _ring[(_start + step) % _ring.length]);
         Sfx.play('tick', volume: .25);
       }
     }
@@ -70,11 +77,15 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
     await _spin.forward(from: 0);
     _spin.removeListener(tick);
     if (!mounted) return;
+    if (_toCentre) {
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      if (!mounted) return;
+      Sfx.play('tick', volume: .5);
+      _lit = 4;
+    }
     setState(() => _winner = result);
     finishReveal();
   }
-
-  double get _angle => _from + (_to - _from) * Curves.easeOutQuart.transform(_spin.value);
 
   @override
   Widget build(BuildContext context) {
@@ -105,7 +116,7 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
                     height: w * .92,
                     child: Stack(alignment: Alignment.center, children: [
                       if (_winner != null && revealed) const Positioned.fill(child: Rays(color: Color(0xFFFFE08A), opacity: .4, count: 16)),
-                      _wheel(w * .86),
+                      _boardView(w * .9),
                     ]),
                   ),
                   Center(
@@ -138,77 +149,97 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
     );
   }
 
-  Widget _wheel(double size) {
+  Widget _boardView(double size) {
     final bet = phase == 'bet';
+    final box = size * .29;
     return Center(
       child: SizedBox(
         width: size,
         height: size,
         child: Stack(alignment: Alignment.center, children: [
-          // stand
-          Positioned(bottom: 0, child: Container(width: size * .5, height: size * .12, decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [Color(0xFF6A3FD0), Color(0xFF3A1D8A)]),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(40)),
-          ))),
-          // rim with bulbs
+          // cabinet with running bulbs
           AnimatedBuilder(
             animation: _lights,
-            builder: (_, __) => CustomPaint(size: Size.square(size * .96), painter: _Rim(_lights.value)),
+            builder: (_, __) => CustomPaint(size: Size.square(size), painter: _Cabinet(_lights.value)),
           ),
-          // spinning face
-          AnimatedBuilder(
-            animation: _spin,
-            builder: (_, __) => Transform.rotate(
-              angle: _angle * 2 * math.pi,
-              child: SizedBox.square(
-                dimension: size * .84,
-                child: Stack(children: [
-                  CustomPaint(size: Size.square(size * .84), painter: _Face()),
-                  for (var i = 0; i < _segs.length; i++)
-                    Align(
-                      alignment: Alignment(math.sin(i * 2 * math.pi / _segs.length) * .72, -math.cos(i * 2 * math.pi / _segs.length) * .72),
-                      child: Transform.rotate(angle: i * 2 * math.pi / _segs.length, child: art(_art[_segs[i]]!, size: size * (_segs[i] == 'seven' ? .14 : .12))),
-                    ),
-                ]),
+          // 9 boxes
+          SizedBox.square(
+            dimension: box * 3 + 16,
+            child: GridView.count(
+              crossAxisCount: 3,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              physics: const NeverScrollableScrollPhysics(),
+              children: [for (var i = 0; i < 9; i++) _box(i, box)],
+            ),
+          ),
+          // timer on top of the cabinet
+          Positioned(
+            top: 0,
+            child: Pulse(
+              on: bet && secondsLeft <= 5,
+              radius: 30,
+              color: const Color(0xFFFF9A3A),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFFFF9A3A), Color(0xFFC0420A)]),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFFFD36B), width: 2),
+                ),
+                child: Text(bet ? 'BET  ${secondsLeft}s' : (_winner == null ? 'GOOD LUCK' : 'WINNER'),
+                    style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 1.5)),
               ),
             ),
           ),
-          // pointer
-          Positioned(
-            top: size * .02,
-            child: AnimatedBuilder(
-              animation: _spin,
-              builder: (_, child) {
-                final frac = (_angle * _segs.length) % 1;
-                final tilt = _spin.isAnimating ? -(1 - frac) * .45 * (1 - _spin.value) : 0.0;
-                return Transform.rotate(angle: tilt, alignment: Alignment.topCenter, child: child);
-              },
-              child: CustomPaint(size: Size(size * .1, size * .1), painter: _Pointer()),
-            ),
-          ),
-          // hub with countdown
-          Pulse(
-            on: bet && secondsLeft <= 5,
-            radius: size * .3,
-            color: const Color(0xFFFF9A3A),
-            child: Container(
-            width: size * .3,
-            height: size * .3,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const RadialGradient(colors: [Color(0xFFFF9A3A), Color(0xFFC0420A)]),
-              border: Border.all(color: const Color(0xFFFFD36B), width: 5),
-              boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 12)],
-            ),
-            alignment: Alignment.center,
-            child: bet
-                ? Text('$secondsLeft', style: TextStyle(fontSize: size * .12, fontWeight: FontWeight.w900, color: Colors.white, shadows: const [Shadow(color: Colors.black54, blurRadius: 6)]))
-                : _winner != null
-                    ? art(_art[_winner]!, size: size * .17)
-                    : Icon(Icons.autorenew, color: Colors.white, size: size * .1),
-          ),
-          ),
         ]),
+      ),
+    );
+  }
+
+  Widget _box(int i, double size) {
+    final id = _board[i];
+    final lit = _lit == i;
+    final won = lit && _winner != null && revealed;
+    final centre = i == 4;
+    return AnimatedScale(
+      duration: const Duration(milliseconds: 120),
+      scale: lit ? 1.06 : 1,
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: lit ? const [Color(0xFFFFF3B0), Color(0xFFFFB627)] : const [Color(0xFFFFE08A), Color(0xFFB8781A)],
+          ),
+          boxShadow: [
+            if (lit) BoxShadow(color: const Color(0xFFFFE07A).withValues(alpha: won ? .95 : .7), blurRadius: won ? 26 : 16, spreadRadius: won ? 3 : 1),
+            const BoxShadow(color: Colors.black54, blurRadius: 6, offset: Offset(0, 3)),
+          ],
+        ),
+        padding: const EdgeInsets.all(3.5),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(13),
+            gradient: RadialGradient(
+              center: const Alignment(0, -.3),
+              radius: .95,
+              colors: centre
+                  ? (lit ? const [Color(0xFFFF6A8A), Color(0xFF9A0A3A)] : const [Color(0xFFD0306A), Color(0xFF5A0628)])
+                  : (lit ? const [Color(0xFF8A6AFF), Color(0xFF3A1D9A)] : const [Color(0xFF5A3AC0), Color(0xFF1E0E5A)]),
+            ),
+          ),
+          child: Stack(alignment: Alignment.center, children: [
+            // glass shine
+            Positioned(top: 3, left: 6, right: 6, height: size * .3, child: Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white.withValues(alpha: .28), Colors.white.withValues(alpha: 0)])))),
+            Padding(padding: EdgeInsets.all(size * (centre ? .1 : .14)), child: art(_art[id]!, size: size * (centre ? .78 : .66))),
+            Positioned(
+              bottom: 3,
+              child: Text('x${_mult[id]}', style: TextStyle(fontSize: size * .14, fontWeight: FontWeight.w900, color: const Color(0xFFFFE08A), shadows: const [Shadow(color: Colors.black, blurRadius: 3, offset: Offset(0, 1))])),
+            ),
+          ]),
+        ),
       ),
     );
   }
@@ -261,7 +292,7 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
                     border: Border.all(color: _winner == id && revealed ? Colors.white : const Color(0xFF9BC8FF), width: 2),
                   ),
                   child: Column(children: [
-                    SizedBox(height: 64, child: art(_art[id]!, size: id == 'seven' ? 70 : 62)),
+                    SizedBox(height: 64, child: art(_art[id]!, size: id == 'seven' ? 74 : 62)),
                     Text('x${_mult[id]}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFFFFE08A), shadows: [Shadow(color: Colors.black87, blurRadius: 3, offset: Offset(0, 2))])),
                     Container(
                       width: double.infinity,
@@ -302,65 +333,45 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Fruit 777'),
-          content: const Text('Pick a chip and tap Watermelon (x2), 777 (x8) or Mango (x2) while the timer runs. When it ends the wheel spins for everyone. '
+          content: const Text('Pick a chip and tap Watermelon (x2), 77 (x8) or Mango (x2) while the timer runs. When it ends a light runs round the 9 boxes for everyone and stops on the winner. '
               'Win pays your bet times the multiplier. Virtual coins only — no real money.'),
           actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
         ),
       );
 }
 
-class _Face extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size s) {
-    final c = s.center(Offset.zero);
-    final r = s.width / 2;
-    for (var i = 0; i < _segs.length; i++) {
-      final a0 = -math.pi / 2 - math.pi / _segs.length + i * 2 * math.pi / _segs.length;
-      final col = _segs[i] == 'seven' ? const Color(0xFFC03AD0) : (i.isEven ? const Color(0xFFFFE2A8) : const Color(0xFFFFF1D2));
-      canvas.drawArc(Rect.fromCircle(center: c, radius: r), a0, 2 * math.pi / _segs.length, true, Paint()..color = col);
-      canvas.drawLine(c, c + Offset(math.cos(a0), math.sin(a0)) * r, Paint()..color = const Color(0x55C9902A)..strokeWidth = 1.5);
-    }
-    canvas.drawCircle(c, r, Paint()..shader = RadialGradient(colors: [Colors.transparent, Colors.black.withValues(alpha: .18)], stops: const [.75, 1]).createShader(Rect.fromCircle(center: c, radius: r)));
-  }
-
-  @override
-  bool shouldRepaint(_Face o) => false;
-}
-
-class _Rim extends CustomPainter {
-  _Rim(this.t);
+/// Cabinet behind the boxes: gold frame with bulbs that chase round the edge.
+class _Cabinet extends CustomPainter {
+  _Cabinet(this.t);
   final double t;
   @override
   void paint(Canvas canvas, Size s) {
-    final c = s.center(Offset.zero);
-    final r = s.width / 2;
-    canvas.drawCircle(c, r, Paint()..shader = const RadialGradient(colors: [Color(0xFF3A7BE0), Color(0xFF1A3A9A)]).createShader(Rect.fromCircle(center: c, radius: r)));
-    canvas.drawCircle(c, r * .94, Paint()..shader = const SweepGradient(colors: [Color(0xFFFFE08A), Color(0xFFC98A1E), Color(0xFFFFE08A), Color(0xFFC98A1E), Color(0xFFFFE08A)]).createShader(Rect.fromCircle(center: c, radius: r)));
-    for (var i = 0; i < 24; i++) {
-      final a = i * 2 * math.pi / 24;
-      final on = ((i + (t * 24).floor()) % 3) == 0;
-      final p = c + Offset(math.cos(a), math.sin(a)) * r * .97;
-      if (on) canvas.drawCircle(p, r * .05, Paint()..color = const Color(0xFFFFF6C8).withValues(alpha: .5)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
-      canvas.drawCircle(p, r * .022, Paint()..color = on ? Colors.white : const Color(0xFFE9C46A));
+    final r = RRect.fromRectAndRadius(Offset.zero & s, const Radius.circular(28));
+    canvas.drawRRect(r, Paint()..shader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFE08A), Color(0xFFC98A1E), Color(0xFFFFE08A)]).createShader(Offset.zero & s));
+    canvas.drawRRect(r.deflate(9), Paint()..shader = const RadialGradient(colors: [Color(0xFF3A1D8A), Color(0xFF12063A)]).createShader(Offset.zero & s));
+    const n = 32;
+    final per = (s.width - 28) * 4 / n;
+    for (var i = 0; i < n; i++) {
+      // walk round the frame
+      var d = i * per;
+      final w = s.width - 28;
+      Offset p;
+      if (d < w) {
+        p = Offset(14 + d, 5);
+      } else if ((d -= w) < w) {
+        p = Offset(s.width - 5, 14 + d);
+      } else if ((d -= w) < w) {
+        p = Offset(s.width - 14 - d, s.height - 5);
+      } else {
+        d -= w;
+        p = Offset(5, s.height - 14 - d);
+      }
+      final on = ((i + (t * n).floor()) % 4) == 0;
+      if (on) canvas.drawCircle(p, 7, Paint()..color = const Color(0xFFFFF6C8).withValues(alpha: .55)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+      canvas.drawCircle(p, 3, Paint()..color = on ? Colors.white : const Color(0xFFB8781A));
     }
   }
 
   @override
-  bool shouldRepaint(_Rim o) => o.t != t;
-}
-
-class _Pointer extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size s) {
-    final p = Path()
-      ..moveTo(0, 0)
-      ..lineTo(s.width, 0)
-      ..lineTo(s.width / 2, s.height)
-      ..close();
-    canvas.drawPath(p, Paint()..shader = const LinearGradient(colors: [Color(0xFFFFE08A), Color(0xFFC98A1E)]).createShader(Offset.zero & s));
-    canvas.drawPath(p, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = Colors.white);
-  }
-
-  @override
-  bool shouldRepaint(_Pointer o) => false;
+  bool shouldRepaint(_Cabinet o) => o.t != t;
 }

@@ -118,9 +118,9 @@ class LuckyGame {
 }
 
 final luckyGames = <LuckyGame>[
-  LuckyGame('Fruit 777', 'sym_seven', 'Live · x8', 'Live fruit wheel: Watermelon x2, 777 x8, Mango x2', const Color(0xFF5A2BB0), (m, r) => Fruit777(minBet: m)),
+  LuckyGame('Fruit 777', 'sym_77', 'Live · x8', 'Live 9-box board: Watermelon x2, 77 x8, Mango x2', const Color(0xFF5A2BB0), (m, r) => Fruit777(minBet: m)),
   LuckyGame('Greedy', 'food_chicken', 'Live · up to x45', 'Live rounds with everyone: bet on foods, the light stops on a winner', const Color(0xFF5A2A8A), (m, r) => GreedyLive(minBet: m)),
-  LuckyGame('Lucky 777', 'sym_seven', '5 lines · x500', 'Slot machine: 3 reels, 5 lines, auto spin', const Color(0xFF9A1860), (m, r) => Lucky777(minBet: m)),
+  LuckyGame('Lucky 777', 'sym_77', '5 lines · x500', 'Slot machine: 3 reels, 5 lines, auto spin', const Color(0xFF9A1860), (m, r) => Lucky777(minBet: m)),
   LuckyGame('Rocket', 'rocket', 'Live · cash out', 'Live crash game: cash out before the rocket explodes', const Color(0xFF3A2A9A), (m, r) => CrashLive(minBet: m)),
   LuckyGame('Fruit Party', 'fruit_watermelon', 'Live · up to x45', 'Live fruit wheel with everyone, Small and Big bets', const Color(0xFF1E7A3A), (m, r) => GreedyLive(minBet: m, cfg: fruitCfg)),
   LuckyGame('Gems', 'gem_diamond', 'Mines · cash out', 'Find gems, dodge bombs, cash out any time', const Color(0xFF1A4A8A), (m, r) => MinesGame(minBet: m)),
@@ -130,11 +130,11 @@ final luckyGames = <LuckyGame>[
 ];
 
 Widget _grid(List<Widget> tiles) => GridView.count(
-      crossAxisCount: 3,
+      crossAxisCount: 4,
       shrinkWrap: true,
-      mainAxisSpacing: 10,
-      crossAxisSpacing: 10,
-      childAspectRatio: .82,
+      mainAxisSpacing: 14,
+      crossAxisSpacing: 6,
+      childAspectRatio: .78,
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.only(top: 8),
       children: tiles,
@@ -167,26 +167,7 @@ class _GameTile extends StatelessWidget {
   final Color color;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: () {
-          Sfx.play('pop');
-          onTap();
-        },
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(center: const Alignment(0, -.4), radius: 1.1, colors: [Color.lerp(color, Colors.white, .15)!, color, Color.lerp(color, Colors.black, .7)!]),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: Colors.white.withValues(alpha: .12)),
-            boxShadow: [BoxShadow(color: color.withValues(alpha: .35), blurRadius: 12, offset: const Offset(0, 6))],
-          ),
-          padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
-          child: Column(children: [
-            Expanded(child: Floaty(amp: 3, phase: title.length / 10, child: art(image))),
-            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: Colors.white)),
-            Text(sub, maxLines: 1, style: const TextStyle(fontSize: 10, color: Colors.white70)),
-          ]),
-        ),
-      );
+  Widget build(BuildContext context) => Center(child: GameIcon(title: title, image: image, sub: sub, color: color, onTap: onTap, size: 62));
 }
 
 // =====================================================================================

@@ -19,12 +19,12 @@ class Lucky777 extends StatefulWidget {
 }
 
 const _symArt = {
-  'seven': 'sym_seven',
+  'seven': 'sym_77',
   'bar': 'sym_bar',
   'bell': 'sym_bell',
   'melon': 'fruit_watermelon',
   'grape': 'sym_grape',
-  'lemon': 'sym_lemon',
+  'lemon': 'food_mango', // shown as a mango
   'cherry': 'sym_cherry',
 };
 const _syms = ['seven', 'bar', 'bell', 'melon', 'grape', 'lemon', 'cherry'];

@@ -45,13 +45,13 @@ class GamesTab extends StatelessWidget {
         const Text('Play solo — no room needed. Results are drawn on our server, fair for everyone.', style: TextStyle(color: C.mute, fontSize: 12)),
         const SizedBox(height: 12),
         GridView.count(
-          crossAxisCount: 2,
+          crossAxisCount: 4,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: .9,
-          children: [for (final g in luckyGames) _Card(game: g, onTap: () => _play(context, g))],
+          mainAxisSpacing: 16,
+          crossAxisSpacing: 6,
+          childAspectRatio: .76,
+          children: [for (final g in luckyGames) Center(child: GameIcon(title: g.title, image: g.image, sub: g.short, color: g.color, size: 64, onTap: () => _play(context, g)))],
         ),
         const Section('Party games'),
         Container(
@@ -74,39 +74,6 @@ class GamesTab extends StatelessWidget {
           ]),
         ),
       ]),
-    );
-  }
-}
-
-class _Card extends StatelessWidget {
-  const _Card({required this.game, required this.onTap});
-  final LuckyGame game;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    final c = game.color;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: RadialGradient(center: const Alignment(0, -.5), radius: 1.1, colors: [Color.lerp(c, Colors.white, .18)!, c, Color.lerp(c, Colors.black, .72)!]),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: Colors.white.withValues(alpha: .14)),
-          boxShadow: [BoxShadow(color: c.withValues(alpha: .35), blurRadius: 16, offset: const Offset(0, 8))],
-        ),
-        padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: Center(child: Floaty(amp: 4, phase: game.title.length / 9, child: art(game.image)))),
-          Text(game.title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
-          Text(game.about, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.white70, height: 1.2)),
-          const SizedBox(height: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(10)),
-            child: Text(game.short, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: C.gold)),
-          ),
-        ]),
-      ),
     );
   }
 }

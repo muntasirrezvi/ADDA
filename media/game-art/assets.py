@@ -179,6 +179,16 @@ def seven():
 
 
 @asset
+def seven77():
+    reset(320)
+    red = mat('red', (0.85, 0.02, 0.03), rough=0.15, coat=1.0)
+    for x in (-0.62, 0.62):
+        text('7', size=2.0, extrude=0.22, bevel=0.05, m=red, loc=(x, 0, 0), rot=(math.radians(90), 0, 0))
+        text('7', size=2.0, extrude=0.16, bevel=0.11, m=gold(), loc=(x, 0.06, 0), rot=(math.radians(90), 0, 0))
+    render('sym_77', yaw=math.radians(-10), elev=math.radians(12), pad=1.15)
+
+
+@asset
 def bar():
     reset(256)
     plate = cube((2.4, 0.3, 1.0), m=mat('blk', (0.02, 0.02, 0.03), rough=0.2, coat=1), bevel=0.12, seg=6)
