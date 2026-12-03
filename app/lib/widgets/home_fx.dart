@@ -357,7 +357,8 @@ class PremiumCard extends StatelessWidget {
   final Color? shadow;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(radius), gradient: LinearGradient(colors: colors)), child: child);
+  Widget old(BuildContext context) => Container(
         padding: const EdgeInsets.all(1),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(radius),
