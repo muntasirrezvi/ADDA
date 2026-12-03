@@ -61,8 +61,8 @@ void main() {
           body: SafeArea(
             child: Column(children: [
               const SizedBox(height: 8),
-              HomeBanners(key: ValueKey(v), banners: order, onTap: (_) {}),
-              EventCarousel(key: ValueKey(v), preview: ev),
+              HomeBanners(key: ValueKey('b$v'), banners: order, onTap: (_) {}),
+              EventCarousel(key: ValueKey('e$v'), preview: ev),
               LeaderboardStrip(preview: rank),
               const SizedBox(height: 12),
             ]),
