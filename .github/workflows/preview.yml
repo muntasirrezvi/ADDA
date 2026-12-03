@@ -1,0 +1,31 @@
+name: preview
+# Renders the home screen sections to PNG with a widget test (no emulator) and keeps them on the ci-preview branch.
+on:
+  workflow_dispatch:
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions: { contents: write }
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: bash tool/setup.sh
+      - run: flutter pub get
+      - name: Fonts
+        run: |
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/tokotype/PlusJakartaSans /tmp/pjs
+          (cd /tmp/pjs && git sparse-checkout set fonts/ttf)
+          mkdir -p test/fonts && cp /tmp/pjs/fonts/ttf/PlusJakartaSans-{Regular,Medium,SemiBold,Bold,ExtraBold}.ttf test/fonts/
+      - name: Render
+        run: flutter test --update-goldens test/home_preview_test.dart || true
+      - name: Save to the ci-preview branch
+        run: |
+          ls -la test/preview || exit 0
+          mkdir -p /tmp/pv && cp test/preview/*.png /tmp/pv/ && cd /tmp/pv
+          git init -q && git checkout -q -b ci-preview
+          git config user.name "adda-bot"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "Preview from ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-preview
