@@ -63,10 +63,10 @@ class GamesTab extends StatelessWidget {
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              for (final a in const ['lk_pin_red', 'luckybag', 'bottle', 'vs']) Padding(padding: const EdgeInsets.only(right: 4), child: art(a, size: 40)),
+              for (final a in const ['lk_pin_red', 'carrom', 'luckybag', 'bottle', 'vs']) Padding(padding: const EdgeInsets.only(right: 4), child: art(a, size: 40)),
             ]),
             const SizedBox(height: 10),
-            const Text('Ludo, Lucky Bag, PK Battle and Spin the Bottle', style: TextStyle(fontWeight: FontWeight.w800)),
+            const Text('Ludo, Carrom, Lucky Bag, PK Battle and Spin the Bottle', style: TextStyle(fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
             const Text('These are played live with other people, so they start inside a voice room. Join or create a room, then tap the games button.', style: TextStyle(color: C.mute, fontSize: 12)),
             const SizedBox(height: 10),

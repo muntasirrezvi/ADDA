@@ -189,6 +189,32 @@ def seven77():
 
 
 @asset
+def carrom():
+    reset(320)
+    frame = mat('cframe', (0.22, 0.09, 0.03), rough=0.3, coat=0.8)
+    maple = mat('maple', (0.92, 0.72, 0.42), rough=0.35, coat=0.6)
+    hole = mat('hole', (0.01, 0.01, 0.01), rough=0.9)
+    ivory = mat('ivory', (0.95, 0.9, 0.78), rough=0.2, coat=0.8)
+    ebony = mat('ebony', (0.03, 0.025, 0.02), rough=0.2, coat=0.8)
+    queen = mat('queen', (0.8, 0.03, 0.05), rough=0.15, coat=1.0)
+    striker = mat('striker', (0.75, 0.88, 1.0), rough=0.05, coat=1.0)
+    cube((2.3, 2.3, 0.16), (0, 0, -0.1), m=frame, bevel=0.06)
+    cube((2.0, 2.0, 0.1), (0, 0, -0.02), m=maple, bevel=0.01)
+    for x in (-0.9, 0.9):
+        for y in (-0.9, 0.9):
+            cyl(0.1, 0.06, (x, y, 0.02), m=hole)
+    cyl(0.07, 0.04, (0, 0, 0.05), m=queen)
+    for k in range(6):
+        a = k * math.pi / 3
+        cyl(0.07, 0.04, (0.145 * math.cos(a), 0.145 * math.sin(a), 0.05), m=ivory if k % 2 == 0 else ebony)
+    for k in range(12):
+        a = k * math.pi / 6 + math.pi / 12
+        cyl(0.07, 0.04, (0.29 * math.cos(a), 0.29 * math.sin(a), 0.05), m=ebony if k % 2 == 0 else ivory)
+    cyl(0.1, 0.045, (0.25, -0.72, 0.05), m=striker)
+    render('carrom', yaw=math.radians(-20), elev=math.radians(48), pad=1.05)
+
+
+@asset
 def bar():
     reset(256)
     plate = cube((2.4, 0.3, 1.0), m=mat('blk', (0.02, 0.02, 0.03), rough=0.2, coat=1), bevel=0.12, seg=6)

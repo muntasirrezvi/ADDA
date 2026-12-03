@@ -8,6 +8,7 @@ import '../services/active_room.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'carrom.dart' show CarromChips;
 import 'games_kit.dart';
 import 'pk.dart';
 
@@ -254,6 +255,7 @@ class _PartyLayerState extends State<PartyLayer> {
         right: 8,
         top: top,
         child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          CarromChips(roomId: _roomId),
           for (final g in rest)
             Padding(
               padding: const EdgeInsets.only(top: 8),

@@ -17,6 +17,7 @@ import 'fruit777.dart';
 import 'super_ace.dart';
 import 'super_gems.dart';
 import 'lucky777.dart';
+import 'carrom.dart' show startCarrom;
 import 'party_games.dart';
 
 /// Checks games are on and the person has confirmed they are 18+. Returns the minimum bet, or null.
@@ -87,6 +88,10 @@ Future<void> openGames(BuildContext context, {int? roomId}) async {
             _GameTile('Lucky Bag', 'luckybag', 'Share coins', const Color(0xFFB0122B), () => _party(ctx, context, roomId, 'luckybag')),
             _GameTile('PK Battle', 'vs', 'Gift battle', const Color(0xFF2A3FB8), () => _party(ctx, context, roomId, 'pk')),
             _GameTile('Ludo', 'lk_pin_red', '2–4 players', const Color(0xFF1E7A3A), () => _party(ctx, context, roomId, 'ludo')),
+            _GameTile('Carrom', 'carrom', '1 vs 1', const Color(0xFF8A4A1A), () {
+              Navigator.pop(ctx);
+              startCarrom(context, roomId);
+            }),
             _GameTile('Spin the Bottle', 'bottle', 'Truth or dare', const Color(0xFF0E5A4A), () => _party(ctx, context, roomId, 'bottle')),
           ]),
         ],
