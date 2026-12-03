@@ -361,8 +361,7 @@ class PremiumCard extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(radius),
-          boxShadow: shadow == null ? null : [BoxShadow(color: shadow!.withValues(alpha: .35), blurRadius: 14, offset: const Offset(0, 5))],
-        ),
+          ),
         // everything is drawn by one painter (no clip layers: they crashed the emulator's software GPU)
         child: CustomPaint(painter: _CardPainter(colors, radius, glow, rays), child: child),
       );
