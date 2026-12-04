@@ -1,0 +1,76 @@
+name: render-entrances
+# Renders the realistic room entrances (media/game-art/real_entrance.py) with Blender on several machines at once
+# and keeps the packed frames on the ci-entrance-art branch (copied into app/assets/entrance by hand).
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Only these arts, comma separated (empty = all)"
+        required: false
+        default: ""
+      samples:
+        description: "Cycles samples"
+        required: false
+        default: "32"
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { art: silver, kind: car, paint: silver, thumb: ent_silver }
+          - { art: ruby, kind: car, paint: ruby, thumb: ent_ruby }
+          - { art: black, kind: car, paint: black, thumb: ent_black }
+          - { art: gold, kind: car, paint: gold, thumb: ent_gold }
+          - { art: cheetah, kind: cheetah, paint: "", thumb: ent_spark }
+          - { art: panther, kind: panther, paint: "", thumb: ent_fox }
+          - { art: heli, kind: heli, paint: "", thumb: ent_heli }
+          - { art: yacht, kind: yacht, paint: "", thumb: ent_yacht }
+          - { art: jet, kind: jet, paint: "", thumb: ent_jet }
+          - { art: rocket, kind: rocket, paint: "", thumb: ent_rocket }
+    steps:
+      - name: Skip?
+        id: skip
+        run: |
+          only="${{ github.event.inputs.only }}"
+          if [ -n "$only" ] && [[ ",$only," != *",${{ matrix.art }},"* ]]; then echo "skip=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v5
+        if: steps.skip.outputs.skip != '1'
+      - uses: actions/setup-python@v5
+        if: steps.skip.outputs.skip != '1'
+        with: { python-version: "3.13" }
+      - name: Blender
+        if: steps.skip.outputs.skip != '1'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libxrender1 libxi6 libxkbcommon0 libsm6 libgl1 libegl1 >/dev/null
+          pip install -q bpy==5.3.0 pillow
+      - name: Models
+        if: steps.skip.outputs.skip != '1'
+        run: bash media/game-art/real_models.sh
+      - name: Render
+        if: steps.skip.outputs.skip != '1'
+        working-directory: media/game-art
+        run: KIND=${{ matrix.kind }} PAINT=${{ matrix.paint }} OUT=/tmp/r/${{ matrix.art }} W=540 H=960 SAMPLES=${{ github.event.inputs.samples || '32' }} FRAMES=1-60 python3 real_entrance.py 2>&1 | grep -vE "^(Fra|Info|Saved|Time)" | tail -20
+      - name: Pack
+        if: steps.skip.outputs.skip != '1'
+        run: python3 media/game-art/pack_entrance.py /tmp/r/${{ matrix.art }} /tmp/pack ${{ matrix.art }} ${{ matrix.thumb }}
+      - uses: actions/upload-artifact@v4
+        if: steps.skip.outputs.skip != '1'
+        with: { name: "ent-${{ matrix.art }}", path: /tmp/pack, retention-days: 7 }
+  save:
+    needs: render
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/all, pattern: "ent-*", merge-multiple: true }
+      - name: Save to the ci-entrance-art branch
+        run: |
+          cd /tmp/all && ls
+          git init -q && git checkout -q -b ci-entrance-art
+          git config user.name "adda-bot"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "Entrance art from ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-entrance-art
