@@ -739,3 +739,45 @@ select (select coins from wallets where user_id = '00000000-0000-0000-0000-00000
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select count(*) as carrom_flags from admin_carrom_flags();
 reset role;
+
+-- host salary: mic time from the heartbeat, levels from gifts + valid days, collect once after the week
+reset role;
+update rooms set status = 'open', locked = false where id = 200;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select join_room(200, null) is not null as cara_in;
+select take_seat(200, 5) is not null as cara_seated;
+reset role;
+insert into room_presence(room_id, user_id) values (200, '00000000-0000-0000-0000-00000000000c')
+  on conflict (room_id, user_id) do update set left_at = null, last_ping = now();
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select room_ping(200) >= 0 as ping1;
+reset role;
+update host_mic_daily set last_at = now() - interval '30 seconds' where user_id = '00000000-0000-0000-0000-00000000000c';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select room_ping(200) >= 0 as ping2;
+reset role;
+select seconds between 29 and 31 as counted_30s from host_mic_daily where user_id = '00000000-0000-0000-0000-00000000000c' and day = _game_day();
+-- last week: 3 valid days and 20M coins of gifts from bob -> level 2 (needs 15M and 3 days)
+insert into host_mic_daily(user_id, day, seconds)
+select '00000000-0000-0000-0000-00000000000c', (_salary_week(now() - interval '7 days') at time zone 'Asia/Dhaka')::date + k, 3700 from generate_series(0, 2) k;
+insert into gift_events(room_id, sender_id, receiver_id, gift_id, qty, total, created_at)
+values (200, '00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000c', 'ring', 1, 20000000, _salary_week(now() - interval '7 days') + interval '1 day');
+select coins as hc0 from wallets where user_id = '00000000-0000-0000-0000-00000000000c' \gset
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select (my_host_salary())->'history'->0->>'status' as last_week, (my_host_salary())->'history'->0->>'level' as level;
+\set ON_ERROR_STOP 0
+select host_salary_claim(now());  -- this week is not over
+\set ON_ERROR_STOP 1
+select host_salary_claim(now() - interval '7 days') as claimed;
+\set ON_ERROR_STOP 0
+select host_salary_claim(now() - interval '7 days');  -- only once
+\set ON_ERROR_STOP 1
+reset role;
+select (select coins from wallets where user_id = '00000000-0000-0000-0000-00000000000c') - :hc0 as salary_paid;
+-- gifts from an account on the same phone don't count
+insert into user_devices(device_id, user_id) values ('DEV-cara', '00000000-0000-0000-0000-00000000000b') on conflict do nothing;
+select (_host_calc('00000000-0000-0000-0000-00000000000c', now() - interval '7 days'))->>'gifts' as gifts_same_phone;
+delete from user_devices where device_id = 'DEV-cara' and user_id = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select jsonb_array_length((admin_host_salaries())->'rows') > 0 as admin_rows;
+reset role;

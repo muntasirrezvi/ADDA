@@ -23,6 +23,7 @@ import 'rewards.dart';
 import 'wallet_screen.dart';
 import 'wallet_tools.dart';
 import 'history_screen.dart';
+import 'host_salary.dart';
 import 'legal_screen.dart';
 import 'store_screen.dart';
 import 'family_screen.dart';
@@ -400,6 +401,7 @@ class _MyMenu extends StatelessWidget {
         tile(Icons.group_add, const Color(0xFF3DDC84), 'Invite & earn', 'Get 10% in taka of everything your friends buy', () => go(const ReferralScreen())),
       ]),
       group('Rewards & fun', [
+        tile(Icons.mic_external_on, const Color(0xFFB07CFF), 'Host salary', 'Weekly coins for gifts received and time on the mic', () => go(const HostSalaryScreen())),
         tile(Icons.task_alt, const Color(0xFF00C2A8), 'Daily tasks & Lucky Wheel', 'Do easy tasks, earn points, spin the wheel for coins', () => go(const TasksScreen())),
         tile(Icons.card_giftcard, C.gold, 'Daily reward', 'Collect free coins every day — more each day for 7 days', () => showDailyRewards(context)),
         tile(Icons.shield_moon, const Color(0xFF7F8CFF), me['family_tag'] != null ? 'My family · ${me['family_tag']}' : 'Family', 'Team up, chat and climb the weekly family ranking', () => go(const FamilyScreen())),
