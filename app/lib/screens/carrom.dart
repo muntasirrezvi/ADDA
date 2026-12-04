@@ -8,9 +8,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'games.dart' show gamesGate;
 import 'games_kit.dart' show PressButton, Sfx;
 
-/// Carrom: 1 vs 1 inside a room, free to play.
+/// Carrom: 1 vs 1 inside a room, free or for coins (both stakes are held until the end; the winner takes the pot minus a fee).
+/// Shots are worked out on the server (edge function carrom-shot); phones replay the same shot.
 /// White (the host) shoots from the bottom line, Black from the top line; each player sees their own line at the bottom.
 /// Pocket your own colour to shoot again. Striker in a pocket is a foul: one of your coins goes back to the middle.
 /// First to pocket all 9 of their colour wins.
@@ -45,16 +47,22 @@ class CarromShot {
 
 double strikerY(int player) => player == 0 ? kBaseline : 1 - kBaseline;
 
+/// Striker speed for an aim angle and a pull (0..1).
+(double, double) shotVelocity(double ang, double pow) {
+  final speed = .35 + pow.clamp(0.0, 1.0) * 2.9;
+  return (math.cos(ang) * speed, math.sin(ang) * speed);
+}
+
 /// Runs one shot. Plain Dart doubles with a fixed step, so every phone gets exactly the same result.
-CarromShot simulateCarrom(List<Map<String, dynamic>> coins, int player, double sx, double ang, double pow) {
+/// The server runs a line-for-line copy (supabase/functions/carrom-shot/physics.ts): keep both in step.
+CarromShot simulateCarrom(List<Map<String, dynamic>> coins, int player, double sx, double vx, double vy) {
   final bodies = <_Body>[
     for (final c in coins) _Body((c['i'] as num).toInt(), '${c['c']}', (c['x'] as num).toDouble(), (c['y'] as num).toDouble(), kCoinR, 1),
   ];
   final s = _Body(-1, 's', sx, strikerY(player), kStrikerR, 1.6);
   bodies.add(s);
-  final speed = .35 + pow.clamp(0.0, 1.0) * 2.9;
-  s.vx = math.cos(ang) * speed;
-  s.vy = math.sin(ang) * speed;
+  s.vx = vx;
+  s.vy = vy;
   const dt = 1 / 240;
   final frames = <List<Offset?>>[];
   final potted = <int>[];
@@ -159,12 +167,70 @@ CarromShot simulateCarrom(List<Map<String, dynamic>> coins, int player, double s
 
 Future<void> startCarrom(BuildContext context, int roomId) async {
   try {
-    final g = Map<String, dynamic>.from(await App.i.rpc('carrom_create', {'p_room': roomId}) as Map);
+    final info = Map<String, dynamic>.from(await App.i.rpc('carrom_info') as Map);
+    if (!context.mounted) return;
+    final bet = await _pickStake(context, info);
+    if (bet == null || !context.mounted) return;
+    if (bet > 0 && await gamesGate(context) == null) return;
+    if (!context.mounted) return;
+    final g = Map<String, dynamic>.from(await App.i.rpc('carrom_open', {'p_room': roomId, 'p_bet': bet}) as Map);
     if (!context.mounted) return;
     await Navigator.push(context, MaterialPageRoute(builder: (_) => CarromScreen(gameId: (g['id'] as num).toInt(), initial: g)));
   } catch (e) {
     if (context.mounted) toast(context, errText(e), bad: true);
   }
+}
+
+String _coinsText(num n) => n >= 10000 ? compact(n) : '$n';
+
+/// Pot for the winner: both stakes minus the fee.
+int carromPot(num bet, num fee) => (bet * 2 * (1 - fee)).floor();
+
+Future<int?> _pickStake(BuildContext context, Map<String, dynamic> info) {
+  final bets = List<num>.from((info['bets'] as List?) ?? const [0]);
+  final fee = (info['fee'] as num?) ?? .05;
+  final left = (info['daily_left'] as num?) ?? 0;
+  return showModalBottomSheet<int>(
+    context: context,
+    backgroundColor: const Color(0xFF1C0F07),
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Carrom · pick the stake', style: serif(20), textAlign: TextAlign.center),
+          const SizedBox(height: 4),
+          Text(
+            bets.length > 1 ? 'Both players put in the same coins. Winner takes the pot (${(fee * 100).round()}% fee).\nYou can still stake ${_coinsText(left)} coins today.' : 'Carrom for coins is off right now.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: C.mute, fontSize: 12),
+          ),
+          const SizedBox(height: 12),
+          Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
+            for (final b in bets)
+              GestureDetector(
+                onTap: b > left ? null : () => Navigator.pop(ctx, b.toInt()),
+                child: Opacity(
+                  opacity: b > left ? .35 : 1,
+                  child: Container(
+                    width: 96,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      gradient: b == 0 ? null : C.goldGrad,
+                      color: b == 0 ? const Color(0xFF2A9D7F) : null,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Column(children: [
+                      Text(b == 0 ? 'FREE' : '🪙 ${_coinsText(b)}', style: TextStyle(fontWeight: FontWeight.w900, color: b == 0 ? Colors.white : const Color(0xFF1A1206))),
+                      Text(b == 0 ? 'just for fun' : 'win ${_coinsText(carromPot(b, fee))}', style: TextStyle(fontSize: 10, color: b == 0 ? Colors.white70 : const Color(0xAA1A1206))),
+                    ]),
+                  ),
+                ),
+              ),
+          ]),
+        ]),
+      ),
+    ),
+  );
 }
 
 /// Small "Carrom · Join" chips on the side of the room for open tables.
@@ -245,7 +311,7 @@ class _CarromChipsState extends State<CarromChips> {
               ),
               child: Column(children: [
                 const SizedBox(width: 40, height: 40, child: CustomPaint(painter: _MiniBoard())),
-                const Text('Carrom', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
+                Text(((g['bet'] as num?) ?? 0) > 0 ? '🪙 ${_coinsText(g['bet'] as num)}' : 'Carrom', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
                 Container(
                   margin: const EdgeInsets.only(top: 3),
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -305,6 +371,12 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
   int _frame = 0;
   int _shownSeq = -1; // last shot already animated
   VoidCallback? _afterAnim;
+  // turn clock: when the current turn runs out, on this phone's clock
+  DateTime? _deadline;
+  int _deadlineSeq = -1;
+  int _timeoutTried = -1;
+  DateTime _timeoutAt = DateTime.fromMillisecondsSinceEpoch(0);
+  int _notedSeq = -1;
 
   @override
   void initState() {
@@ -323,7 +395,9 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
         )
         .subscribe();
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      setState(() {});
+      _autoTimeout();
     });
   }
 
@@ -351,14 +425,27 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
     } catch (_) {}
   }
 
-  Future<void> _apply(Map<String, dynamic> row) async {
+  Future<void> _apply(Map<String, dynamic> row, {DateTime? received}) async {
     if (row.isEmpty) return;
+    final got = received ?? DateTime.now();
     await Profiles.load([row['host_id'] as String?, row['winner'] as String?, ...List<String>.from(row['players'] as List? ?? const [])]);
     if (!mounted) return;
     final last = ((row['state'] as Map?)?['last']) as Map?;
     final seq = (last?['seq'] as num?)?.toInt() ?? -1;
     void show() {
       if (!mounted) return;
+      _setDeadline(row, got);
+      final note = last?['note'] as String?;
+      if (note != null && seq > _notedSeq && row['status'] == 'playing') {
+        _notedSeq = seq;
+        toast(context, switch (note) {
+          'foul' => 'Foul! Striker in the pocket',
+          'queen covered' => 'Queen covered 👑',
+          'cover the queen' => 'Queen in! Pocket one of your coins next to cover it',
+          'queen back' => 'Queen not covered — it goes back to the middle',
+          _ => 'Cover the queen before your last coin',
+        });
+      }
       setState(() => _g = row);
       if (row['status'] == 'done' && !_celebrated) {
         _celebrated = true;
@@ -370,7 +457,10 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
     if (last != null && seq > _shownSeq && last['by'] != _me) {
       _shownSeq = seq;
       final from = List<Map<String, dynamic>>.from((last['from'] as List).map((e) => Map<String, dynamic>.from(e as Map)));
-      final shot = simulateCarrom(from, (last['by'] as num).toInt(), (last['sx'] as num).toDouble(), (last['ang'] as num).toDouble(), (last['pow'] as num).toDouble());
+      final (vx, vy) = last['vx'] != null
+          ? ((last['vx'] as num).toDouble(), (last['vy'] as num).toDouble())
+          : shotVelocity((last['ang'] as num).toDouble(), (last['pow'] as num).toDouble());
+      final shot = simulateCarrom(from, (last['by'] as num).toInt(), (last['sx'] as num).toDouble(), vx, vy);
       _play(shot, from, show);
       return;
     }
@@ -383,6 +473,43 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
       };
     } else {
       show();
+    }
+  }
+
+  int get _turnSeconds => 20;
+
+  /// The server keeps `until` (when the turn runs out). Measured from the row's own time, so phone clocks don't matter.
+  void _setDeadline(Map<String, dynamic> row, DateTime received) {
+    final st = (row['state'] as Map?) ?? const {};
+    final seq = (st['seq'] as num?)?.toInt() ?? 0;
+    if (seq == _deadlineSeq && _deadline != null) return;
+    _deadlineSeq = seq;
+    final until = (st['until'] as num?)?.toDouble();
+    final at = DateTime.tryParse('${row['updated_at']}');
+    if (until == null || at == null) {
+      _deadline = received.add(Duration(seconds: _turnSeconds));
+      return;
+    }
+    // counted from when the row reached this phone (the shot's replay time is already inside `until`)
+    _deadline = received.add(Duration(milliseconds: math.max(0, (until * 1000 - at.millisecondsSinceEpoch).round())));
+  }
+
+  int get _secondsLeft => _deadline == null ? _turnSeconds : math.max(0, (_deadline!.difference(DateTime.now()).inMilliseconds / 1000).ceil());
+
+  /// The other player has run out of time: tell the server (it checks the clock itself).
+  Future<void> _autoTimeout() async {
+    final g = _g;
+    if (g == null || g['status'] != 'playing' || _me < 0 || _turn == _me || _anim != null || _busy || _deadline == null) return;
+    if (DateTime.now().isBefore(_deadline!.add(const Duration(milliseconds: 1500)))) return;
+    final seq = (_st['seq'] as num?)?.toInt() ?? 0;
+    if (_timeoutTried == seq && DateTime.now().isBefore(_timeoutAt.add(const Duration(seconds: 3)))) return;
+    _timeoutTried = seq;
+    _timeoutAt = DateTime.now();
+    try {
+      final r = Map<String, dynamic>.from(await App.i.rpc('carrom_move', {'p_id': widget.gameId, 'p_move': {'action': 'timeout'}}) as Map);
+      await _apply(r);
+    } catch (_) {
+      // not yet on the server's clock, or someone else already did it: try again in a moment
     }
   }
 
@@ -435,18 +562,18 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
     if (!_myTurn || _busy) return;
     final seq = (_st['seq'] as num?)?.toInt() ?? 0;
     final before = _coins;
-    final shot = simulateCarrom(before, _me, _sx, ang, pow);
+    final (vx, vy) = shotVelocity(ang, pow);
+    final shot = simulateCarrom(before, _me, _sx, vx, vy);
     _shownSeq = seq;
     final done = Completer<void>();
+    final sentAt = DateTime.now();
     _play(shot, before, done.complete);
     setState(() => _busy = true);
     Map<String, dynamic>? res;
     String? err;
     try {
-      res = Map<String, dynamic>.from(await App.i.rpc('carrom_move', {
-        'p_id': widget.gameId,
-        'p_move': {'action': 'shot', 'seq': seq, 'sx': _sx, 'ang': ang, 'pow': pow, 'coins': shot.coins, 'potted': shot.potted, 'foul': shot.foul},
-      }) as Map);
+      // the server works the shot out itself; this phone only plays it while waiting
+      res = Map<String, dynamic>.from(await App.i.fn('carrom-shot', {'id': widget.gameId, 'seq': seq, 'sx': _sx, 'vx': vx, 'vy': vy}) as Map);
     } catch (e) {
       err = errText(e);
     }
@@ -457,7 +584,7 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
       toast(context, err, bad: true);
       await _refresh();
     } else if (res != null) {
-      await _apply(res);
+      await _apply(res, received: sentAt);
     }
   }
 
@@ -506,7 +633,14 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
         const SizedBox(height: 18),
         Text(host ? 'Waiting for a player 1/2' : '${Profiles.get(g['host_id'] as String?)?['username'] ?? 'Someone'} wants to play Carrom', style: serif(19), textAlign: TextAlign.center),
         const SizedBox(height: 6),
-        const Text('1 vs 1 · free to play', style: TextStyle(color: C.mute)),
+        Text(
+          ((g['bet'] as num?) ?? 0) > 0
+              ? '1 vs 1 · 🪙 ${_coinsText(g['bet'] as num)} each · winner gets ${_coinsText(carromPot(g['bet'] as num, .05))}'
+              : '1 vs 1 · free to play',
+          style: const TextStyle(color: C.mute),
+        ),
+        if (host && ((g['bet'] as num?) ?? 0) > 0)
+          const Padding(padding: EdgeInsets.only(top: 4), child: Text('Your stake comes back if nobody joins', style: TextStyle(color: C.mute, fontSize: 12))),
         const SizedBox(height: 22),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 50),
@@ -515,7 +649,19 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
                   await _rpc('carrom_leave', {'p_id': widget.gameId});
                   if (mounted) Navigator.pop(context);
                 })
-              : PressButton(label: 'JOIN', busy: _busy, onTap: () => _rpc('carrom_join', {'p_id': widget.gameId})),
+              : PressButton(
+                  label: ((g['bet'] as num?) ?? 0) > 0 ? 'JOIN · 🪙 ${_coinsText(g['bet'] as num)}' : 'JOIN',
+                  busy: _busy,
+                  onTap: () async {
+                    final bet = (g['bet'] as num?) ?? 0;
+                    if (bet > 0) {
+                      if (await gamesGate(context) == null || !mounted) return;
+                      final sure = await confirm(context, 'Play for coins?', '${_coinsText(bet)} coins are held until the game ends. Win and you get ${_coinsText(carromPot(bet, .05))}.', yes: 'Play');
+                      if (!sure) return;
+                    }
+                    await _rpc('carrom_join', {'p_id': widget.gameId});
+                  },
+                ),
         ),
       ]),
     );
@@ -526,9 +672,9 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
     final score = List<num>.from((st['score'] as List?) ?? const [0, 0]);
     final players = _players;
     final done = g['status'] == 'done';
-    final updated = DateTime.tryParse('${g['updated_at']}')?.toLocal();
-    final idle = updated == null ? 0 : DateTime.now().difference(updated).inSeconds;
-    final canSkip = !done && _me >= 0 && _turn != _me && idle > 40 && _anim == null;
+    final left = _secondsLeft;
+    final misses = List<num>.from((st['misses'] as List?) ?? const [0, 0]);
+    final turnMisses = misses.length > _turn ? misses[_turn].toInt() : 0;
     // top of the screen = the opponent (or Black for people watching)
     final top = _flip ? 0 : 1, bottom = _flip ? 1 : 0;
     return Stack(children: [
@@ -566,10 +712,8 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
                 : _anim != null
                     ? ''
                     : _myTurn
-                        ? 'Your turn: move the striker, then pull back and let go to shoot'
-                        : _me < 0
-                            ? "${_name(players.length > _turn ? players[_turn] : null)}'s turn"
-                            : "${_name(players.length > _turn ? players[_turn] : null)} is aiming… (${math.max(0, 40 - idle)}s)",
+                        ? 'Your turn · ${left}s — move the striker, pull back and let go${turnMisses > 0 ? '\nMissed $turnMisses/3 — miss 3 turns and you lose' : ''}'
+                        : "${_name(players.length > _turn ? players[_turn] : null)} is aiming… ${left}s${turnMisses > 0 ? ' · missed $turnMisses/3' : ''}",
             textAlign: TextAlign.center,
             style: TextStyle(color: _myTurn ? C.gold : Colors.white70, fontWeight: FontWeight.w700),
           ),
@@ -582,7 +726,7 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
                 onPressed: _busy
                     ? null
                     : () async {
-                        final sure = await confirm(context, 'Leave the game?', 'Leaving a running game counts as a loss.', yes: 'Leave', danger: true);
+                        final sure = await confirm(context, 'Leave the game?', ((g['bet'] as num?) ?? 0) > 0 ? 'Leaving a running game counts as a loss — the other player gets the pot.' : 'Leaving a running game counts as a loss.', yes: 'Leave', danger: true);
                         if (!sure) return;
                         await _rpc('carrom_leave', {'p_id': widget.gameId});
                         if (mounted) Navigator.pop(context);
@@ -591,11 +735,10 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
                 label: const Text('Leave', style: TextStyle(color: C.mute)),
               ),
             const Spacer(),
-            if (canSkip)
-              TextButton.icon(
-                onPressed: _busy ? null : () => _rpc('carrom_move', {'p_id': widget.gameId, 'p_move': {'action': 'timeout'}}),
-                icon: const Icon(Icons.timer_off, size: 18, color: C.gold),
-                label: const Text('Skip their turn', style: TextStyle(color: C.gold)),
+            if (((g['bet'] as num?) ?? 0) > 0)
+              Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: Text('Pot 🪙 ${_coinsText(carromPot(g['bet'] as num, .05))}', style: const TextStyle(color: C.gold, fontWeight: FontWeight.w800)),
               ),
           ]),
         ),
@@ -692,9 +835,12 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
           content: const Text('White shoots first. Move the striker along your line with the slider, then put your finger on the striker, pull back and let go — the further you pull, the harder the shot.\n\n'
               '• Pocket one of your own coins (or the red queen) and you shoot again.\n'
               '• Pocket the other colour and it counts for them.\n'
+              '• Queen: pocket one of your own coins in the same shot or the next one to cover it, or it goes back to the middle.\n'
+              '• Your last coin only counts after the queen is covered.\n'
               '• Striker in a pocket is a foul: your turn ends and one of your coins goes back to the middle.\n'
               '• First to pocket all 9 of their colour wins.\n\n'
-              'If the other player does not shoot for 40 seconds you can skip their turn.'),
+              'Each turn has 20 seconds. Miss 3 turns in a row and you lose.\n'
+              'Playing for coins: both stakes are held until the end; the winner gets both minus a 5% fee. Leaving counts as a loss.'),
           actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK', style: TextStyle(color: C.gold)))],
         ),
       );
@@ -708,6 +854,13 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
         Avatar(profile: Profiles.get(g['winner'] as String?), size: 80, decor: false),
         const SizedBox(height: 10),
         Text(won ? 'You win! 🏆' : '${_name(g['winner'] as String?)} wins 🏆', style: serif(26)),
+        if (((g['state'] as Map?)?['pot'] as num?) != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(won ? '+${_coinsText((g['state'] as Map)['pot'] as num)} coins' : 'Pot ${_coinsText((g['state'] as Map)['pot'] as num)} coins', style: const TextStyle(color: C.gold, fontWeight: FontWeight.w900, fontSize: 18)),
+          ),
+        if ((g['state'] as Map?)?['why'] == 'time' || (g['state'] as Map?)?['why'] == 'gone')
+          const Padding(padding: EdgeInsets.only(top: 4), child: Text('The other player ran out of time', style: TextStyle(color: C.mute))),
         const SizedBox(height: 18),
         PressButton(label: 'BACK TO ROOM', onTap: () => Navigator.pop(context)),
       ]),

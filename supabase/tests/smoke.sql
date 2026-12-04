@@ -674,3 +674,68 @@ select count(*) filter (where ok) as admins_added from (
   select (set_room_admin(200, id, true) is null) as ok from (select id from profiles where id <> (select owner_id from rooms where id = 200) order by id limit 5) x) y;
 select jsonb_array_length((room_roles(200))->'admins') as admin_count, (room_roles(200))->>'max' as max;
 reset role;
+
+-- carrom with coins: stake held, server shots, queen cover, timeouts, refund
+reset role;
+update profiles set games_ok_at = now() where id in ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000c');
+update wallets set coins = coins + 100000 where user_id in ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000c');
+insert into room_members(room_id, user_id) values (200, '00000000-0000-0000-0000-00000000000b'), (200, '00000000-0000-0000-0000-00000000000c') on conflict do nothing;
+update carrom_games set status = 'cancelled' where status in ('waiting', 'playing');
+select coins as b0 from wallets where user_id = '00000000-0000-0000-0000-00000000000b' \gset
+select coins as c0 from wallets where user_id = '00000000-0000-0000-0000-00000000000c' \gset
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select (carrom_info())->'bets' as carrom_bets;
+\set ON_ERROR_STOP 0
+select carrom_open(200, 777);  -- not an allowed stake
+\set ON_ERROR_STOP 1
+select id as cg from carrom_open(200, 5000) \gset
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select status, bet from carrom_join(:cg);
+\set ON_ERROR_STOP 0
+select carrom_move(:cg, '{"action":"shot"}');  -- old apps can't shoot any more
+select carrom_move(:cg, '{"action":"timeout"}');  -- too early
+\set ON_ERROR_STOP 1
+reset role;
+select (select coins from wallets where user_id = '00000000-0000-0000-0000-00000000000b') = :b0 - 5000 as bob_staked,
+       (select coins from wallets where user_id = '00000000-0000-0000-0000-00000000000c') = :c0 - 5000 as cara_staked;
+-- bob (white) pockets the queen alone: it waits to be covered, bob shoots again
+select state->'coins' as from0 from carrom_games where id = :cg \gset
+select (_carrom_shot(:cg, '00000000-0000-0000-0000-00000000000b',
+   jsonb_build_object('seq', 0, 'sx', .5, 'vx', 0, 'vy', -1, 'ms', 800, 'potted', '[0]'::jsonb, 'foul', false,
+                      'coins', (select jsonb_agg(c) from jsonb_array_elements(:'from0'::jsonb) c where (c->>'i')::int <> 0))
+ )).state->>'qpend' as queen_pending;
+-- next shot pockets a white coin: queen covered
+select state->'coins' as from1 from carrom_games where id = :cg \gset
+select (select (c->>'i')::int from jsonb_array_elements(:'from1'::jsonb) c where c->>'c' = 'w' limit 1) as wcoin \gset
+select g.state->>'queen' as queen_owner, g.state->'score' as score, g.state->>'turn' as turn
+  from _carrom_shot(:cg, '00000000-0000-0000-0000-00000000000b',
+   jsonb_build_object('seq', 1, 'sx', .5, 'vx', 0, 'vy', -1, 'ms', 800, 'potted', jsonb_build_array(:wcoin), 'foul', false,
+                      'coins', (select jsonb_agg(c) from jsonb_array_elements(:'from1'::jsonb) c where (c->>'i')::int <> :wcoin))) g;
+\set ON_ERROR_STOP 0
+select _carrom_shot(:cg, '00000000-0000-0000-0000-00000000000c', '{"seq": 1}');  -- stale board
+\set ON_ERROR_STOP 1
+-- bob keeps not shooting: cara presses timeout 3 times, bob loses, cara gets the pot
+update carrom_games set state = state || jsonb_build_object('until', extract(epoch from now()) - 1) where id = :cg;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select (carrom_move(:cg, '{"action":"timeout"}')).state->'misses' as misses1;
+reset role;
+-- the turn went to cara; back to bob for the test
+update carrom_games set state = state || jsonb_build_object('turn', 0, 'until', extract(epoch from now()) - 1) where id = :cg;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select (carrom_move(:cg, '{"action":"timeout"}')).state->'misses' as misses2;
+reset role;
+update carrom_games set state = state || jsonb_build_object('turn', 0, 'until', extract(epoch from now()) - 1) where id = :cg;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select status, winner = '00000000-0000-0000-0000-00000000000c' as cara_won, settled, state->>'pot' as pot from carrom_move(:cg, '{"action":"timeout"}');
+reset role;
+select (select coins from wallets where user_id = '00000000-0000-0000-0000-00000000000c') - :c0 as cara_net,
+       (select coins from wallets where user_id = '00000000-0000-0000-0000-00000000000b') - :b0 as bob_net;
+-- a table nobody joins: stake comes back
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select id as cg2 from carrom_open(200, 1000) \gset
+select status, settled from carrom_leave(:cg2);
+reset role;
+select (select coins from wallets where user_id = '00000000-0000-0000-0000-00000000000b') - :b0 as bob_net_after_refund;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select count(*) as carrom_flags from admin_carrom_flags();
+reset role;

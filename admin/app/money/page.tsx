@@ -11,6 +11,7 @@ type Check = {
   taka: { topups_bdt: number; referral_owed: number; referral_paid: number; salary_paid: number; waiting_owner: number };
   shared_phones: { device: string; model: string | null; accounts: number; users: { username: string; public_id: number }[] }[];
 };
+type Flag = { winner: string; winner_name: string; loser: string; loser_name: string; games: number; won: number; coins: number };
 const n = (v: number | null | undefined) => fmt(v);
 const tk = (v: number | null | undefined) => "৳" + Number(v ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
 
@@ -18,6 +19,7 @@ export default function Money() {
   const [days, setDays] = useState(7);
   const q = useAsync(() => rpc<Check>("admin_money_check", { p_days: days }), [days]);
   const c = q.data;
+  const flags = useAsync(() => rpc<Flag[]>("admin_carrom_flags", { p_days: Math.max(days, 7) }), [days]);
   return (
     <Page title="Money check" sub="A daily look at where coins, diamonds and taka went — so a leak is seen early."
       actions={<select value={days} onChange={(e) => setDays(Number(e.target.value))}><option value={1}>Today</option><option value={7}>7 days</option><option value={30}>30 days</option></select>}>
@@ -46,6 +48,16 @@ export default function Money() {
             <tbody>{c.agents.map((a) => (
               <tr key={a.agent_id}><td><b>{a.username}</b> <span className="muted sm">{a.public_id}</span></td><td>{a.sales}</td><td>{n(a.coins)}</td>
                 <td>{tk(a.taka)}</td><td>{tk(a.expected)}</td><td>{n(a.stock)}</td><td>{a.low_price ? <Badge tone="red">selling cheap</Badge> : null}</td></tr>
+            ))}</tbody>
+          </table></div>
+        )}
+        <h3>Carrom for coins: same pair, one side keeps winning</h3>
+        <p className="muted sm">Two players with 5+ coin games against each other where one wins 80% or more — can be coins passed between accounts.</p>
+        {flags.loading ? <Loading err={flags.err} /> : !flags.data?.length ? <Empty>None — good</Empty> : (
+          <div className="card tw mb"><table>
+            <thead><tr><th>Keeps winning</th><th>Keeps losing</th><th>Games</th><th>Won</th><th>Stakes</th></tr></thead>
+            <tbody>{flags.data.map((f) => (
+              <tr key={f.winner + f.loser}><td><b>{f.winner_name}</b></td><td>{f.loser_name}</td><td>{f.games}</td><td><Badge tone="red">{f.won}</Badge></td><td>{n(f.coins)}</td></tr>
             ))}</tbody>
           </table></div>
         )}
