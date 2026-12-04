@@ -9,29 +9,60 @@ import 'gift_fx.dart' show MetalText;
 import 'real_fx.dart';
 import 'svga_player.dart';
 
-/// Entrances sold in the store. The stronger the entrance, the more premium it is.
-///  1 Star Shine    — big banner, metal Lv text and sparks
-///  2 Silver Racer  — silver supercar drives in
-///  3 Ruby Storm    — ruby supercar, winged Lv emblem, light burst
-///  4 Black Gold    — black-gold supercar, room dims, twinkles
-///  5 Golden Legend — gold supercar, golden rays, energy ring and real gold confetti rain (premium)
-///  3 Spirit Fox     — a glowing fox runs in and looks around, blue light burst
-///  6 Royal Emperor — gold supercar, crown, real fireworks, gold confetti and fanfare (premium, VIP 3+)
-/// Silver gets a blue energy ring, Ruby a red spark burst, Black Gold sparks and rising fire embers.
-const entranceTiers = {'ent_spark': 1, 'ent_silver': 2, 'ent_ruby': 3, 'ent_fox': 3, 'ent_flame_car': 4, 'ent_black': 4, 'ent_gold': 5, 'ent_royal': 6};
+/// Entrances sold in the store. All are rendered from real 3D models (media/game-art/real_entrance.py).
+/// The stronger the entrance, the more premium it is.
+///  2 Cheetah Rush   — a real cheetah sprints across the room
+///  2 Silver Racer   — silver Audi R8 drives in, blue energy ring
+///  3 Ruby Storm     — ruby R8, winged Lv emblem, red light burst
+///  3 Black Panther  — a black panther sprints across, blue light burst
+///  4 Black Gold     — black R8, room dims, sparks and rising fire embers
+///  4 Sky Hawk       — a helicopter flies in and hovers
+///  4 Fighter Jet    — an F/A-18 sweeps past and climbs away
+///  5 Luxury Yacht   — a yacht sails in on its own patch of sea (premium)
+///  5 Golden Legend  — gold R8, golden rays and real gold confetti rain (premium)
+///  5 Falcon Rocket  — a Falcon 9 lifts off through the room, fireworks (premium)
+///  6 Royal Emperor  — gold R8, crown, real fireworks, gold confetti and fanfare (premium, VIP 3+)
+const entranceTiers = {
+  'ent_spark': 2, 'ent_silver': 2, 'ent_ruby': 3, 'ent_fox': 3, 'ent_flame_car': 4, 'ent_black': 4, 'ent_heli': 4, 'ent_jet': 4,
+  'ent_yacht': 5, 'ent_gold': 5, 'ent_rocket': 5, 'ent_royal': 6,
+};
 /// entrances that are SVGA files (svgastore.com free pack)
 const _svgaEntrances = {'ent_flame_car': 'assets/svga/flame_car.svga'};
 /// rendered 3D art for each entrance (assets/entrance/<folder>/f_01..60.webp)
-const _art = {'ent_silver': 'silver', 'ent_ruby': 'ruby', 'ent_fox': 'fox', 'ent_black': 'black', 'ent_gold': 'gold', 'ent_royal': 'gold'};
-/// animals have no headlights
-const _animals = {'ent_fox'};
+const _art = {
+  'ent_spark': 'cheetah', 'ent_silver': 'silver', 'ent_ruby': 'ruby', 'ent_fox': 'panther', 'ent_black': 'black', 'ent_gold': 'gold',
+  'ent_royal': 'gold', 'ent_heli': 'heli', 'ent_jet': 'jet', 'ent_yacht': 'yacht', 'ent_rocket': 'rocket',
+};
+/// only the cars have headlights
+const _noLights = {'ent_spark', 'ent_fox', 'ent_heli', 'ent_jet', 'ent_yacht', 'ent_rocket'};
+/// these keep moving on the spot after they arrive: frames 41..60 repeat
+const _hover = {'heli', 'yacht'};
+/// these show no big level text
+const _noLevel = {'ent_spark'};
+/// sound for each entrance (cars: the engine)
+const _sound = {'ent_spark': 'g_roar', 'ent_fox': 'g_roar', 'ent_heli': 'g_heli', 'ent_jet': 'g_jet', 'ent_yacht': 'g_boat', 'ent_rocket': 'g_rocket'};
+/// the line under the name
+const _arrived = {
+  'ent_spark': 'raced in with a cheetah',
+  'ent_fox': 'arrived with the black panther',
+  'ent_heli': 'flew in by helicopter',
+  'ent_jet': 'flew in by fighter jet',
+  'ent_yacht': 'sailed in on a luxury yacht',
+  'ent_rocket': 'launched in by rocket',
+  'ent_royal': 'the emperor has arrived',
+};
 /// real filmed effects when the entrance arrives: (burst at the car, effects over the whole room)
 const _entRealFx = <String, (String?, List<String>)>{
+  'ent_spark': ('ring', []),
   'ent_silver': ('ring', []),
   'ent_ruby': ('redburst', []),
   'ent_fox': ('blueburst', []),
   'ent_black': ('redburst', ['embers']),
+  'ent_heli': ('ring', []),
+  'ent_jet': ('redburst', []),
+  'ent_yacht': ('blueburst', ['goldrain']),
   'ent_gold': ('ring', ['goldrain']),
+  'ent_rocket': ('ring', ['fireworks']),
   'ent_royal': ('blueburst', ['goldrain', 'fireworks']),
 };
 
@@ -64,7 +95,7 @@ class _EntryShowState extends State<EntryShow> {
     final id = widget.entrance ?? activeEntrance(p);
     final tier = entranceTiers[id] ?? 0;
     if (_svgaEntrances[id] != null) return _SvgaEntrance(profile: p, source: _svgaEntrances[id]!, onDone: widget.onDone);
-    if (tier >= 2 && _art[id] != null) return _CarEntrance(profile: p, tier: tier, art: _art[id]!, animal: _animals.contains(id), fx: _entRealFx[id], onDone: widget.onDone);
+    if (tier >= 2 && _art[id] != null) return _CarEntrance(profile: p, id: id!, tier: tier, art: _art[id]!, animal: _noLights.contains(id), fx: _entRealFx[id], onDone: widget.onDone);
     return _LightEntrance(profile: p, star: tier == 1, onDone: widget.onDone);
   }
 }
@@ -251,10 +282,11 @@ class _SparkPainter extends CustomPainter {
 
 // ---------------------------------------------------------------------------------------------- car entrances
 // headlight positions (fraction of the 9:16 frame) for each of the 60 rendered frames: [lx, ly, rx, ry]
-const _heads = <List<double>>[[-0.111, 0.450, -0.019, 0.449], [-0.095, 0.451, 0.002, 0.450], [-0.077, 0.453, 0.025, 0.452], [-0.059, 0.454, 0.048, 0.453], [-0.039, 0.455, 0.073, 0.454], [-0.018, 0.457, 0.099, 0.455], [0.003, 0.458, 0.126, 0.457], [0.026, 0.460, 0.154, 0.458], [0.049, 0.462, 0.184, 0.460], [0.073, 0.464, 0.214, 0.462], [0.098, 0.466, 0.245, 0.463], [0.124, 0.468, 0.277, 0.465], [0.151, 0.470, 0.309, 0.467], [0.177, 0.472, 0.342, 0.469], [0.205, 0.474, 0.375, 0.471], [0.232, 0.476, 0.408, 0.473], [0.260, 0.479, 0.441, 0.475], [0.287, 0.481, 0.474, 0.477], [0.314, 0.483, 0.506, 0.479], [0.340, 0.486, 0.536, 0.480], [0.365, 0.488, 0.566, 0.482], [0.390, 0.491, 0.594, 0.484], [0.413, 0.493, 0.620, 0.486], [0.434, 0.494, 0.644, 0.487], [0.453, 0.496, 0.666, 0.488], [0.470, 0.498, 0.685, 0.489], [0.486, 0.499, 0.702, 0.490], [0.499, 0.500, 0.717, 0.491], [0.510, 0.501, 0.729, 0.491], [0.518, 0.502, 0.738, 0.492], [0.525, 0.503, 0.746, 0.492], [0.530, 0.503, 0.752, 0.492], [0.533, 0.503, 0.755, 0.492], [0.534, 0.503, 0.757, 0.492], [0.534, 0.503, 0.758, 0.492], [0.533, 0.503, 0.758, 0.492], [0.532, 0.503, 0.758, 0.492], [0.530, 0.502, 0.757, 0.491], [0.528, 0.502, 0.756, 0.491], [0.526, 0.501, 0.755, 0.490], [0.527, 0.509, 0.756, 0.497], [0.528, 0.515, 0.757, 0.502], [0.529, 0.517, 0.758, 0.504], [0.529, 0.515, 0.758, 0.502], [0.528, 0.512, 0.757, 0.499], [0.528, 0.510, 0.757, 0.498], [0.528, 0.510, 0.757, 0.498], [0.528, 0.512, 0.757, 0.499], [0.528, 0.513, 0.757, 0.500], [0.528, 0.513, 0.757, 0.500], [0.528, 0.513, 0.757, 0.500], [0.528, 0.512, 0.757, 0.499], [0.528, 0.512, 0.757, 0.499], [0.528, 0.512, 0.757, 0.499], [0.528, 0.512, 0.757, 0.500], [0.528, 0.512, 0.757, 0.500], [0.528, 0.512, 0.757, 0.500], [0.528, 0.512, 0.757, 0.500], [0.528, 0.512, 0.757, 0.500], [0.528, 0.512, 0.757, 0.499]];
+const _heads = <List<double>>[[-0.109, 0.439, -0.014, 0.438], [-0.09, 0.441, 0.01, 0.439], [-0.071, 0.443, 0.035, 0.441], [-0.05, 0.445, 0.061, 0.443], [-0.028, 0.447, 0.088, 0.445], [-0.005, 0.449, 0.117, 0.447], [0.02, 0.451, 0.147, 0.449], [0.045, 0.454, 0.178, 0.451], [0.072, 0.456, 0.211, 0.454], [0.099, 0.459, 0.244, 0.456], [0.127, 0.462, 0.279, 0.459], [0.156, 0.465, 0.314, 0.462], [0.186, 0.468, 0.35, 0.464], [0.216, 0.472, 0.387, 0.467], [0.247, 0.475, 0.423, 0.47], [0.278, 0.478, 0.46, 0.473], [0.309, 0.482, 0.497, 0.476], [0.34, 0.486, 0.533, 0.479], [0.371, 0.489, 0.569, 0.482], [0.4, 0.493, 0.603, 0.485], [0.429, 0.497, 0.636, 0.488], [0.457, 0.5, 0.667, 0.491], [0.483, 0.504, 0.697, 0.494], [0.507, 0.507, 0.723, 0.496], [0.529, 0.509, 0.748, 0.498], [0.548, 0.512, 0.77, 0.5], [0.566, 0.514, 0.789, 0.501], [0.581, 0.517, 0.805, 0.503], [0.593, 0.519, 0.819, 0.504], [0.603, 0.52, 0.83, 0.505], [0.611, 0.522, 0.838, 0.506], [0.616, 0.523, 0.844, 0.507], [0.62, 0.523, 0.849, 0.507], [0.621, 0.524, 0.851, 0.507], [0.621, 0.524, 0.852, 0.507], [0.621, 0.524, 0.852, 0.507], [0.619, 0.524, 0.852, 0.507], [0.617, 0.524, 0.85, 0.507], [0.614, 0.524, 0.849, 0.507], [0.613, 0.523, 0.848, 0.506], [0.614, 0.53, 0.85, 0.512], [0.616, 0.536, 0.852, 0.518], [0.617, 0.538, 0.853, 0.519], [0.617, 0.536, 0.853, 0.517], [0.616, 0.533, 0.852, 0.514], [0.616, 0.531, 0.851, 0.513], [0.615, 0.531, 0.851, 0.513], [0.616, 0.533, 0.851, 0.515], [0.616, 0.534, 0.852, 0.516], [0.616, 0.534, 0.852, 0.516], [0.616, 0.534, 0.852, 0.515], [0.616, 0.533, 0.852, 0.515], [0.616, 0.533, 0.852, 0.515], [0.616, 0.533, 0.852, 0.515], [0.616, 0.533, 0.852, 0.515], [0.616, 0.533, 0.852, 0.515], [0.616, 0.533, 0.852, 0.515], [0.616, 0.533, 0.852, 0.515], [0.616, 0.533, 0.852, 0.515], [0.616, 0.533, 0.852, 0.515]];
 
 class _CarEntrance extends StatefulWidget {
-  const _CarEntrance({required this.profile, required this.tier, required this.art, required this.animal, required this.onDone, this.fx});
+  const _CarEntrance({required this.profile, required this.id, required this.tier, required this.art, required this.animal, required this.onDone, this.fx});
+  final String id;
   final String art;
   final (String?, List<String>)? fx;
   final bool animal;
@@ -287,7 +319,7 @@ class _CarEntranceState extends State<_CarEntrance> with SingleTickerProviderSta
     // decode the frames first so the car moves smoothly
     Future.wait([for (final f in _frames) precacheImage(f, context).catchError((_) {})]).timeout(const Duration(seconds: 3), onTimeout: () => []).whenComplete(() {
       if (!mounted) return;
-      Sfx.play(widget.animal ? 'entrance_star' : 'entrance_car', volume: .8, always: true);
+      Sfx.play(_sound[widget.id] ?? 'entrance_car', volume: .8, always: true);
       if (widget.tier >= 6) Future.delayed(const Duration(milliseconds: 1900), () => Sfx.play('entrance_royal', volume: .8, always: true));
       _a.forward().whenComplete(widget.onDone);
     });
@@ -318,7 +350,9 @@ class _CarEntranceState extends State<_CarEntrance> with SingleTickerProviderSta
           animation: _a,
           builder: (_, __) {
             final s = _a.value * _secs;
-            final frame = ((s - _carStart) * _fps).floor().clamp(0, 59);
+            final raw = ((s - _carStart) * _fps).floor();
+            // helicopter and yacht keep moving on the spot: frames 41..60 repeat
+            final frame = raw < 0 ? 0 : raw <= 59 ? raw : _hover.contains(widget.art) ? 40 + (raw - 40) % 20 : 59;
             final stopAt = _carStart + _stopFrame / _fps;
             final since = s - stopAt;
             final out = 1 - ((s - (_secs - .7)) / .7).clamp(0.0, 1.0);
@@ -359,7 +393,7 @@ class _CarEntranceState extends State<_CarEntrance> with SingleTickerProviderSta
                     if (widget.fx!.$1 != null) RealBurst(widget.fx!.$1!, center: Offset(w / 2, top + fh * .49), size: w * 1.1),
                   ],
                   if (tier >= 3 && since > 0) Positioned(left: 0, right: 0, top: top + fh * .62, child: _emblem(lv, vip, since)),
-                  if (tier == 2 && since > 0)
+                  if (tier == 2 && since > 0 && !_noLevel.contains(widget.id))
                     Positioned(
                       left: 0,
                       right: 0,
@@ -455,7 +489,7 @@ class _CarEntranceState extends State<_CarEntrance> with SingleTickerProviderSta
           Flexible(
             child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${p?['username'] ?? 'Someone'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17, shadows: [Shadow(color: Colors.black54, blurRadius: 4)])),
-              Text(tier >= 6 ? 'the emperor has arrived' : widget.animal ? 'arrived with the spirit fox' : 'drove in · joined the room', style: const TextStyle(color: Color(0xFFFFE1A0), fontSize: 11.5, fontWeight: FontWeight.w700)),
+              Text(_arrived[widget.id] ?? 'drove in · joined the room', style: const TextStyle(color: Color(0xFFFFE1A0), fontSize: 11.5, fontWeight: FontWeight.w700)),
             ]),
           ),
           const SizedBox(width: 8),

@@ -9,6 +9,7 @@ import 'create_room.dart';
 import 'games_tab.dart';
 import 'home_screen.dart';
 import 'inbox_screen.dart';
+import 'post_create.dart';
 import 'profile_screen.dart';
 import 'reel_create.dart';
 import 'reels_screen.dart';
@@ -67,6 +68,16 @@ class _ShellState extends State<Shell> {
             _CreateTile(icon: Icons.videocam, title: 'Make a reel', sub: 'Record with music or upload a video from your phone', onTap: () {
               Navigator.pop(ctx);
               Navigator.push(context, MaterialPageRoute(builder: (_) => const ReelCreateScreen()));
+            }),
+            const SizedBox(height: 10),
+            _CreateTile(icon: Icons.photo, title: 'Share a photo', sub: 'Post a picture with a caption', onTap: () {
+              Navigator.pop(ctx);
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const PostCreateScreen(photo: true)));
+            }),
+            const SizedBox(height: 10),
+            _CreateTile(icon: Icons.text_fields, title: 'Write a post', sub: 'Share a thought on a colourful card', onTap: () {
+              Navigator.pop(ctx);
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const PostCreateScreen(photo: false)));
             }),
           ]),
         ),

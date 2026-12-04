@@ -1,9 +1,10 @@
 // Two ways to make an AI avatar, both free:
-//  - photo:   POST { image: "<base64>", style }  → turns the user's photo into a stylised avatar with FLUX.2 [klein]
-//             on Cloudflare Workers AI (free daily allowance). Needs secrets CF_ACCOUNT_ID, CF_API_TOKEN.
+//  - photo:   POST { image: "<base64>", style }  → turns the user's photo into a stylised avatar with FLUX.2 [klein].
+//             Runs on Pollinations (secret POLLINATIONS_TOKEN, a free key from enter.pollinations.ai) or on
+//             Cloudflare Workers AI (secrets CF_ACCOUNT_ID, CF_API_TOKEN; free daily allowance). Either one is enough.
 //  - design:  POST { mode: "design", traits: {...}, style } → draws an avatar from the look the user picks
-//             (gender, skin, hair, outfit …) with Pollinations FLUX. Works with no key at all; set POLLINATIONS_TOKEN
-//             (free at enter.pollinations.ai) to lift the rate limit.
+//             (gender, skin, hair, outfit …). With POLLINATIONS_TOKEN it uses FLUX.2 [klein]; with no key at all it
+//             falls back to Pollinations' free model (lower quality, small logo).
 //  - check:   POST { check: true } → { photo: bool, design: true }
 // The result is stored in the avatars bucket and its public URL returned.
 import { adminClient, env, HttpError, json, requireUser, serve } from "../_shared/util.ts";
@@ -55,10 +56,12 @@ function designPrompt(t: Record<string, unknown>, style: string): string {
   }. Head and shoulders, centered, looking at the viewer, high detail, no text, no watermark.`;
 }
 
-async function pollinations(prompt: string): Promise<Uint8Array> {
+async function pollinations(prompt: string, imageUrl?: string): Promise<Uint8Array> {
   const token = env("POLLINATIONS_TOKEN", false);
   const seed = Math.floor(Math.random() * 1_000_000);
-  const q = `width=768&height=768&model=flux&nologo=true&private=true&safe=true&seed=${seed}`;
+  // with a key: FLUX.2 [klein] (also edits a photo); without: the free classic model
+  const q = `width=768&height=768&model=${token ? "klein" : "flux"}&nologo=true&private=true&safe=true&seed=${seed}` +
+    (imageUrl ? `&image=${encodeURIComponent(imageUrl)}` : "");
   const url = token
     ? `https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}?${q}`
     : `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?${q}`;
@@ -77,7 +80,8 @@ serve(async (req) => {
   const body0 = await req.json().catch(() => ({}));
   const { image, style = "3d", mode = "photo", traits = {} } = body0;
   const cfReady = !!(env("CF_ACCOUNT_ID", false) && env("CF_API_TOKEN", false));
-  if (body0.check) return json({ photo: cfReady, design: true });
+  const polReady = !!env("POLLINATIONS_TOKEN", false);
+  if (body0.check) return json({ photo: cfReady || polReady, design: true });
   const design = mode === "design";
   if (!design) {
     if (typeof image !== "string" || image.length < 100) throw new HttpError(400, "Choose a photo first");
@@ -102,6 +106,16 @@ serve(async (req) => {
   let bytes: Uint8Array;
   if (design) {
     bytes = await pollinations(designPrompt(traits ?? {}, style));
+  } else if (!cfReady && polReady) {
+    // Pollinations reads the photo from a link: put it in the user's own folder for a moment
+    const src = `${user.id}/src-${Date.now()}.jpg`;
+    const up0 = await db.storage.from("avatars").upload(src, b64ToBytes(image), { contentType: "image/jpeg", upsert: false });
+    if (up0.error) throw new Error(up0.error.message);
+    try {
+      bytes = await pollinations(prompt, db.storage.from("avatars").getPublicUrl(src).data.publicUrl);
+    } finally {
+      await db.storage.from("avatars").remove([src]);
+    }
   } else {
     const account = env("CF_ACCOUNT_ID", false);
     const token = env("CF_API_TOKEN", false);

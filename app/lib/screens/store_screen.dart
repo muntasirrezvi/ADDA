@@ -512,12 +512,16 @@ class _PremiumHeader extends StatelessWidget {
 
 
 const _entranceAbout = {
-  'ent_spark': 'A golden banner with a big shining level and sparks when you enter a room.',
-  'ent_silver': 'You drive into the room in a silver supercar. Everyone sees it.',
-  'ent_ruby': 'A ruby supercar, a winged level badge and a burst of light.',
-  'ent_fox': 'A big glowing spirit fox runs into the room with you and looks around.',
-  'ent_black': 'Black and gold supercar. The room goes dark, stars twinkle and sparks fly.',
+  'ent_spark': 'A real cheetah sprints across the room as you arrive.',
+  'ent_silver': 'You drive into the room in a silver Audi R8. Everyone sees it.',
+  'ent_ruby': 'A ruby Audi R8, a winged level badge and a burst of light.',
+  'ent_fox': 'A black panther races across the room with you.',
+  'ent_black': 'Black supercar. The room goes dark, sparks fly and embers rise.',
+  'ent_heli': 'A helicopter flies in and hovers over the room, rotors spinning.',
+  'ent_jet': 'An F/A-18 fighter jet sweeps past and climbs away.',
+  'ent_yacht': 'Premium: a luxury yacht sails into the room on its own patch of sea.',
   'ent_gold': 'Premium: a solid gold supercar, golden rays, coins raining and the screen shakes.',
+  'ent_rocket': 'Premium, VIP 2+: a Falcon 9 rocket lifts off through the room with fireworks.',
   'ent_royal': 'Premium, VIP 3+: the gold supercar with a falling crown, fireworks and a royal fanfare.',
 };
 

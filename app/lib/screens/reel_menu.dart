@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'post_create.dart';
 import 'profile_screen.dart';
 import 'reels_screen.dart';
 
@@ -306,9 +307,14 @@ class ReelTile extends StatelessWidget {
           decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(8)),
           clipBehavior: Clip.antiAlias,
           child: Stack(fit: StackFit.expand, children: [
-            if (reel['cover_url'] != null) CachedNetworkImage(imageUrl: reel['cover_url'] as String, fit: BoxFit.cover) else const Icon(Icons.play_arrow, color: C.mute, size: 36),
+            if (reel['media_type'] == 'text')
+              TextPostView(text: '${reel['caption'] ?? ''}', bg: reel['bg'] as String?, small: true)
+            else if (reel['cover_url'] != null)
+              CachedNetworkImage(imageUrl: reel['cover_url'] as String, fit: BoxFit.cover)
+            else
+              const Icon(Icons.play_arrow, color: C.mute, size: 36),
             if (reel['pinned'] == true) const Positioned(right: 6, top: 6, child: Icon(Icons.push_pin, size: 16, shadows: [Shadow(blurRadius: 6)])),
-            Positioned(left: 6, bottom: 4, child: Row(children: [const Icon(Icons.play_arrow, size: 14), Text(compact(reel['views'] as num? ?? 0), style: const TextStyle(fontSize: 11))])),
+            Positioned(left: 6, bottom: 4, child: Row(children: [Icon(reel['media_type'] == 'image' ? Icons.photo : reel['media_type'] == 'text' ? Icons.notes : Icons.play_arrow, size: 14), Text(compact(reel['views'] as num? ?? 0), style: const TextStyle(fontSize: 11))])),
           ]),
         ),
       );

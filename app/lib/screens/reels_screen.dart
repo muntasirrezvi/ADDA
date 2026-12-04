@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +9,7 @@ import 'package:video_player/video_player.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'post_create.dart';
 import 'profile_screen.dart';
 import 'reel_create.dart';
 import 'reel_menu.dart';
@@ -129,7 +132,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
               const Spacer(),
               IconButton(
                 icon: const Icon(Icons.add_box_outlined, color: Colors.white),
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReelCreateScreen())),
+                onPressed: () => showCreatePost(context, () => const ReelCreateScreen()),
               ),
             ]),
           ),
@@ -167,7 +170,17 @@ class _ReelPlayerState extends State<ReelPlayer> {
     if (widget.playing) _init();
   }
 
+  /// photo and text posts have no video
+  bool get _still => widget.reel['media_type'] == 'image' || widget.reel['media_type'] == 'text';
+
   Future<void> _init() async {
+    if (_still) {
+      if (!_counted) {
+        _counted = true;
+        App.i.rpc('view_reel', {'p_reel': widget.reel['id']}).catchError((_) => null);
+      }
+      return;
+    }
     if (_v != null) return;
     final v = VideoPlayerController.networkUrl(Uri.parse(widget.reel['video_url'] as String));
     _v = v;
@@ -209,7 +222,7 @@ class _ReelPlayerState extends State<ReelPlayer> {
   @override
   void didUpdateWidget(covariant ReelPlayer old) {
     super.didUpdateWidget(old);
-    if (widget.playing && _v == null) _init();
+    if (widget.playing && (_v == null || _still)) _init();
     if (old.playing != widget.playing) {
       if (widget.playing) {
         _v?.seekTo(Duration.zero);
@@ -287,11 +300,19 @@ class _ReelPlayerState extends State<ReelPlayer> {
       onDoubleTap: widget.liked ? null : _like,
       child: Stack(fit: StackFit.expand, children: [
         Container(color: Colors.black),
-        if (_ready && v != null)
+        if (r['media_type'] == 'text')
+          TextPostView(text: '${r['caption'] ?? ''}', bg: r['bg'] as String?)
+        else if (r['media_type'] == 'image')
+          Stack(fit: StackFit.expand, children: [
+            // the photo blurred behind it fills the screen; the photo itself is shown whole
+            ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 24, sigmaY: 24), child: CachedNetworkImage(imageUrl: '${r['video_url']}', fit: BoxFit.cover)),
+            CachedNetworkImage(imageUrl: '${r['video_url']}', fit: BoxFit.contain, placeholder: (_, __) => const Center(child: CircularProgressIndicator(color: C.gold))),
+          ])
+        else if (_ready && v != null)
           FittedBox(fit: BoxFit.cover, child: SizedBox(width: v.value.size.width, height: v.value.size.height, child: VideoPlayer(v)))
         else
           const Center(child: CircularProgressIndicator(color: C.gold)),
-        if (_paused) const Center(child: Icon(Icons.play_arrow, size: 80, color: Colors.white70)),
+        if (_paused && !_still) const Center(child: Icon(Icons.play_arrow, size: 80, color: Colors.white70)),
         const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black38, Colors.transparent, Colors.transparent, Colors.black87], stops: [0, .2, .6, 1]))),
         Positioned(
           right: 8,
@@ -340,7 +361,7 @@ class _ReelPlayerState extends State<ReelPlayer> {
           bottom: 24,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('@${user['username'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-            if ('${r['caption'] ?? ''}'.isNotEmpty) ...[
+            if ('${r['caption'] ?? ''}'.isNotEmpty && r['media_type'] != 'text') ...[
               const SizedBox(height: 4),
               Text('${r['caption']}', maxLines: 3, overflow: TextOverflow.ellipsis),
             ],

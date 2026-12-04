@@ -704,6 +704,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   '• 3D gifts (White Horse, Sky Whale, T-Rex, Dolphin) — models by Quaternius, quaternius.com (CC0)\n'
                   '• Crystal Rose, Love Balloons, Flame Supercar entrance, Gold Flame VIP frame, agent plate, gift banner, Great and gift box animations — SVGA Store free pack, svgastore.com\n'
                   '• "Car Concept" — © 2024 Darmstadt Graphics Group GmbH (CC-BY 4.0), from a CC0 model by Unity Fan\n\n'
+                  'Room entrances are rendered from these Sketchfab models (CC-BY 4.0):\n'
+                  '• "2021 Audi R8 V10 Performance Quattro" by supercarmodels\n'
+                  '• "Cheetah running" by AVINAS\n'
+                  '• "MD-500 Defender Helicopter" by Duane\'s Mind\n'
+                  '• "Yacht" by Sergei\n'
+                  '• "F/A18 C Hornet - fighter jet" by waelXcm\n'
+                  '• "Falcon 9 SpaceX rocket" by artemycz\n\n'
                   'Studio lighting HDRIs from Poly Haven (CC0). Thank you!',
                 ),
               ),

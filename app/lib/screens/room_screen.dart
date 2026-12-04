@@ -875,12 +875,15 @@ class _RoomScreenState extends State<RoomScreen> {
                           if (!bought) return;
                         }
                         if (!mounted) return;
-                        final ok = await attempt(context, () => db.from('rooms').update({'theme': id}).eq('id', _id), ok: 'Theme changed');
+                        final ok = await attempt(context, () async {
+                          final res = Map<String, dynamic>.from(await App.i.rpc('room_set_theme', {'p_room': _id, 'p_theme': id}) as Map);
+                          _r?.room?['theme'] = res['theme'];
+                          _r?.themeImage = res['image_url'] as String?;
+                        }, ok: 'Theme changed for everyone');
                         if (ok) {
-                          await _r?.refreshRoom();
-                          await _r?.loadExtras();
                           if (mounted) setState(() {});
                           set(() {});
+                          unawaited(_r?.refreshRoom());
                         }
                       },
                       child: Container(
@@ -1017,7 +1020,7 @@ class _RoomScreenState extends State<RoomScreen> {
         Clipboard.setData(ClipboardData(text: '$_id'));
         toast(context, 'Room ID copied');
       }),
-      if (_isOwner) ('Change room theme', Icons.wallpaper, _themeSheet),
+      if (_isOwner || _isAdmin || const {'admin', 'superintendent', 'moderator'}.contains(App.i.me.value?['role'])) ('Change room theme', Icons.wallpaper, _themeSheet),
       (_following ? 'Unfollow room' : 'Follow room', _following ? Icons.favorite : Icons.favorite_border, () => attempt(context, () async {
             if (_following) {
               await db.from('room_follows').delete().eq('room_id', _id).eq('user_id', myId!);

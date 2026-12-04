@@ -244,9 +244,17 @@ class ActiveRoom extends ChangeNotifier {
     }).toList();
   }
 
+  /// The picture of the room's theme (admins can upload one); null = the built-in art.
+  Future<void> loadThemeImage() async {
+    try {
+      final t = await db.from('room_themes').select('image_url').eq('id', '${room?['theme'] ?? ''}').maybeSingle();
+      themeImage = t?['image_url'] as String?;
+      _notify();
+    } catch (_) {}
+  }
+
   Future<void> loadExtras() async {
-    final t = await db.from('room_themes').select('image_url').eq('id', '${room?['theme'] ?? ''}').maybeSingle();
-    themeImage = t?['image_url'] as String?;
+    await loadThemeImage();
     final f = await db.from('room_follows').select('room_id').eq('room_id', id).eq('user_id', myId!).maybeSingle();
     following = f != null;
     unawaited(loadSeatCoins());
@@ -389,6 +397,7 @@ class ActiveRoom extends ChangeNotifier {
       if (body.contains('mic to apply mode') || body.startsWith('opened the mic')) unawaited(refreshRoom());
       if (body.contains('two groups')) unawaited(refreshRoom());
       if (body.contains('Super Mic')) unawaited(refreshRoom());
+      if (body.startsWith('changed the room theme')) unawaited(refreshRoom().then((_) => loadThemeImage()));
       if (body.contains('room admin')) adminsChanged.value++;
       if (body.startsWith('🚀 launched the Lv')) rocketShow.value = '${Profiles.get(row['user_id'] as String?)?['username'] ?? 'Someone'} $body';
       if (body.contains('closed the room') && !isOwner) {

@@ -48,7 +48,12 @@ flutter:
     - assets/entrance/ruby/
     - assets/entrance/black/
     - assets/entrance/gold/
-    - assets/entrance/fox/
+    - assets/entrance/cheetah/
+    - assets/entrance/panther/
+    - assets/entrance/heli/
+    - assets/entrance/yacht/
+    - assets/entrance/jet/
+    - assets/entrance/rocket/
     - assets/gifts/seq_treasure/
     - assets/store/
     - assets/themes/

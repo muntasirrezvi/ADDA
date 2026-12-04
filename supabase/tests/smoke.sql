@@ -781,3 +781,15 @@ delete from user_devices where device_id = 'DEV-cara' and user_id = '00000000-00
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select jsonb_array_length((admin_host_salaries())->'rows') > 0 as admin_rows;
 reset role;
+
+-- room theme from inside the room; text and photo posts
+reset role;
+select owner_id as r200owner from rooms where id = 200 \gset
+select pg_temp.as_user(:'r200owner');
+select (room_set_theme(200, (select id from room_themes where active and price = 0 and id <> (select theme from rooms where id = 200) limit 1)))->>'theme' is not null as theme_changed;
+select count(*) > 0 as theme_msg from room_messages where room_id = 200 and body like 'changed the room theme%';
+insert into reels(user_id, media_type, video_url, caption, bg) values (:'r200owner', 'text', '', 'Hello Adda!', 'royal') returning media_type;
+\set ON_ERROR_STOP 0
+insert into reels(user_id, media_type, video_url, caption) values (:'r200owner', 'image', 'https://evil.example/x.jpg', 'x');  -- not our storage
+\set ON_ERROR_STOP 1
+reset role;
