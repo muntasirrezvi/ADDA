@@ -1,0 +1,29 @@
+name: probe-avatar
+# Checks which free image services can turn a photo into an avatar without a key (results on the ci-probe branch).
+on: { workflow_dispatch: {} }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - name: Try
+        run: |
+          mkdir -p /tmp/p && cd /tmp/p
+          IMG="https://raw.githubusercontent.com/NVlabs/stylegan2/master/docs/stylegan2-teaser-1024x256.png"
+          P=$(python3 -c "import urllib.parse;print(urllib.parse.quote('Turn the person in the photo into a fancy 3D animated movie character portrait, same face, head and shoulders'))")
+          E=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1], safe=''))" "$IMG")
+          try() { n=$1; u=$2; code=$(curl -s -m 120 -o $n.bin -w "%{http_code} %{content_type} %{size_download}" "$u"); echo "$n: $code" | tee -a result.txt; head -c 300 $n.bin | strings | head -3 >> result.txt; }
+          try kontext_anon "https://image.pollinations.ai/prompt/$P?model=kontext&image=$E&nologo=true&width=768&height=768"
+          try flux_img_anon "https://image.pollinations.ai/prompt/$P?model=flux&image=$E&nologo=true&width=768&height=768"
+          try gen_kontext "https://gen.pollinations.ai/image/$P?model=kontext&image=$E&nologo=true"
+          try gen_seedream "https://gen.pollinations.ai/image/$P?model=seedream&image=$E&nologo=true"
+          try gen_nanobanana "https://gen.pollinations.ai/image/$P?model=nanobanana&image=$E&nologo=true"
+          try models "https://image.pollinations.ai/models"
+          try gen_models "https://gen.pollinations.ai/image/models"
+          for f in *.bin; do t=$(file -b --mime-type $f); case $t in image/*) mv $f ${f%.bin}.${t#image/};; esac; done
+          cat result.txt
+      - name: Save
+        run: |
+          cd /tmp/p && git init -q && git checkout -q -b ci-probe
+          git config user.name "adda-bot"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm probe && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-probe
