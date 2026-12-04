@@ -27,10 +27,19 @@ for i, f in enumerate(frames, 1):
             area = (bb[2] - bb[0]) * (bb[3] - bb[1])
             if area > best_area:
                 best, best_area = (im, bb), area
+# things that keep moving look sharpest where they cross the middle (frame 40)
+FIXED = {'cheetah': 40, 'panther': 40, 'jet': 37, 'rocket': 34}
+if art in FIXED:
+    im = Image.open(frames[FIXED[art] - 1]).convert('RGBA')
+    best = (im, im.getchannel('A').point(lambda a: 255 if a > 60 else 0).getbbox())
 if thumb_id and best:
     im, bb = best
     x0, y0, x1, y1 = bb
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    # tall things (the rocket): show the top part big instead of the whole thin rocket
+    if (y1 - y0) > (x1 - x0) * 3:
+        y1 = y0 + (x1 - x0) * 3
+        cy = (y0 + y1) / 2
     w = max(x1 - x0, (y1 - y0) * 2.4) * 1.12
     h = w / 2.4
     crop = im.crop((int(cx - w / 2), int(cy - h / 2), int(cx + w / 2), int(cy + h / 2)))

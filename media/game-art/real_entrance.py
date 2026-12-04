@@ -151,19 +151,25 @@ if KIND == 'panther':
                 continue
             nt = m.node_tree
             link_in = p.inputs['Base Color'].links
-            mul = nt.nodes.new('ShaderNodeMixRGB')
+            mul = nt.nodes.new('ShaderNodeMix')
+            mul.data_type = 'RGBA'
             mul.blend_type = 'MULTIPLY'
-            mul.inputs['Fac'].default_value = 1.0
-            mul.inputs['Color2'].default_value = (0.06, 0.05, 0.06, 1)
+            mul.inputs['Factor'].default_value = 1.0
+            a_in = next(i for i in mul.inputs if i.name == 'A' and i.type == 'RGBA')
+            b_in = next(i for i in mul.inputs if i.name == 'B' and i.type == 'RGBA')
+            out = next(o for o in mul.outputs if o.name == 'Result' and o.type == 'RGBA')
+            b_in.default_value = (0.035, 0.032, 0.036, 1)
             if link_in:
-                nt.links.new(link_in[0].from_socket, mul.inputs['Color1'])
+                nt.links.new(link_in[0].from_socket, a_in)
             else:
-                mul.inputs['Color1'].default_value = p.inputs['Base Color'].default_value
-            nt.links.new(mul.outputs['Color'], p.inputs['Base Color'])
-            p.inputs['Roughness'].default_value = 0.45
-            p.inputs['Sheen Weight'].default_value = 0.6
-            p.inputs['Sheen Tint'].default_value = (0.7, 0.75, 1.0, 1)
-            p.inputs['Coat Weight'].default_value = 0.15
+                a_in.default_value = p.inputs['Base Color'].default_value
+            nt.links.new(out, p.inputs['Base Color'])
+            # glossy black fur: dark body, soft cool highlights
+            p.inputs['Roughness'].default_value = 0.42
+            p.inputs['Sheen Weight'].default_value = 0.0
+            p.inputs['Coat Weight'].default_value = 0.0
+            if 'Specular IOR Level' in p.inputs:
+                p.inputs['Specular IOR Level'].default_value = 0.22
 
 # ------------------------------------------------------------------ moving parts
 spinners = []   # (pivot, axis, radius) — car wheels
@@ -347,7 +353,8 @@ else:
 # lights: warm key, cool + purple rims for the "VIP" look
 for loc, col, e in (((6, 5, 2.5), (0.75, 0.45, 1.0), 2200), ((-5, 4, 4), (1.0, 0.75, 0.45), 2600), ((-2, -7, 7), (1, 1, 1), 900), ((4, -3, 1.5), (0.7, 0.85, 1.0), 500)):
     l = link(bpy.data.objects.new('rim', bpy.data.lights.new('rim', 'AREA')))
-    l.data.energy, l.data.color, l.data.size = e, col, 5
+    # the black panther needs softer light or its black fur reads as brown
+    l.data.energy, l.data.color, l.data.size = e * float(os.environ.get('LIGHTS', {'panther': '0.3'}.get(KIND, '1'))), col, 5
     l.location = loc
     l.rotation_euler = (-Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
     if KIND == 'yacht':
@@ -403,8 +410,8 @@ def place(f):
         return x, y, 0, yaw, pitch, 0, bounce, (16.0 - y)
     if KIND in ('cheetah', 'panther'):
         # sprint across the room at a slant (side-on to the camera), centre at frame 40, then out
-        side = 1 if KIND == 'cheetah' else -1
-        d = Vector((0.78 * side, -0.62, 0)).normalized()
+        # the cheetah runs left to right towards the camera, the panther right to left (both side-on)
+        d = Vector((0.78, -0.62, 0)).normalized() if KIND == 'cheetah' else Vector((-0.83, 0.42, 0)).normalized()
         u = (f - STOP) / (STOP - 1)        # -1 at the start, 0 in the middle
         dist = 11.0 * u if u < 0 else 11.0 * u * 1.15
         p = d * dist
