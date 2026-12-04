@@ -49,7 +49,7 @@ Future<void> startPartyGame(BuildContext context, {required int roomId, required
       return;
     case 'pk':
       if (room == null || !room.isAdmin) return toast(context, 'Only the room owner or a room admin can start a PK battle');
-      final seated = room.seats.where((s) => s['user_id'] != null && s['seat'] != 99).map((s) => s['user_id'] as String).toList();
+      final seated = room.seats.where((s) => s['user_id'] != null).map((s) => s['user_id'] as String).toList();
       if (seated.length < 2) return toast(context, 'Two people need to be on the mic');
       await Profiles.load(seated);
       if (!context.mounted) return;

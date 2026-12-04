@@ -222,10 +222,11 @@ class _RoomScreenState extends State<RoomScreen> {
   // entrances play one after another
   final _shownEntries = <Object>{};
   void _showEntry(Map<String, dynamic> row) {
-    if (!mounted || _entries.length > 8 || !RoomEffects.on.value) return;
+    final uid = row['user_id'] as String?;
+    // Effects off hides other people's entrances; your own entrance always plays
+    if (!mounted || _entries.length > 8 || (!RoomEffects.on.value && uid != myId)) return;
     final key = row['id'] ?? row.hashCode;
     if (!_shownEntries.add(key)) return; // already played (live feed and history can both bring my own join)
-    final uid = row['user_id'] as String?;
     // fresh profile: the cached one may be from before they bought or switched their entrance
     (uid == null ? Future<void>.value() : Profiles.fetch(uid, fresh: true).then((_) {}, onError: (_) {})).then((_) {
       if (mounted) setState(() => _entries.add(row));
@@ -261,7 +262,7 @@ class _RoomScreenState extends State<RoomScreen> {
           }),
         RoomTool('Effect', Icons.auto_awesome, const Color(0xFF7A4AD0), () async {
           await RoomEffects.set(!RoomEffects.on.value);
-          if (mounted) toast(context, RoomEffects.on.value ? 'Gift and entrance effects are on' : 'Effects off — gifts and entrances play without animations on this phone');
+          if (mounted) toast(context, RoomEffects.on.value ? 'Gift and entrance effects are on' : 'Effects off — gifts and other people\'s entrances play without animations on this phone');
         }, off: !RoomEffects.on.value),
         RoomTool('My Items', Icons.checkroom, const Color(0xFFB07CFF), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StoreScreen()))),
       ];

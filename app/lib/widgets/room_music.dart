@@ -40,6 +40,7 @@ class RoomMusic {
     try {
       await rtc.engine!.startAudioMixing(filePath: list[index].path!, loopback: false, cycle: 1);
       await rtc.engine!.adjustAudioMixingVolume((volume.value * 100).round());
+      await rtc.setMixing(true);
       current.value = index;
       paused.value = false;
       return null;
@@ -77,6 +78,7 @@ class RoomMusic {
   Future<void> stop() async {
     try {
       await _rtc?.engine?.stopAudioMixing();
+      await _rtc?.setMixing(false);
     } catch (_) {}
     current.value = null;
     paused.value = false;

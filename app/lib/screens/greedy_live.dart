@@ -94,6 +94,8 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
   int _offset = 0; // server clock minus phone clock (ms)
   Timer? _tick;
   Timer? _poll;
+  int _fails = 0;
+  DateTime _retryAt = DateTime.fromMillisecondsSinceEpoch(0);
   int? _spunRound; // round whose wheel animation already ran
   int _light = -1; // index of the lit food while the wheel runs
   bool _showPopup = false;
@@ -128,9 +130,12 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
 
   Future<void> _load({bool quiet = false}) async {
     if (_loading) return;
+    // after a failure wait before trying again (a bad answer must not turn into a request every tick)
+    if (quiet && DateTime.now().isBefore(_retryAt)) return;
     _loading = true;
     try {
       final s = Map<String, dynamic>.from(await App.i.rpc('wheel_state', {'p_game': widget.cfg.game}) as Map);
+      _fails = 0;
       if (!mounted) return;
       _offset = (s['now_ms'] as num).toInt() - DateTime.now().millisecondsSinceEpoch;
       final c = s['coins'] as num?;
@@ -146,7 +151,13 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
       });
       if (s['phase'] == 'show' && s['result'] != null && _spunRound != _round) _spin();
     } catch (e) {
-      if (!quiet && mounted) toast(context, errText(e), bad: true);
+      _fails++;
+      _retryAt = DateTime.now().add(Duration(seconds: _fails >= 5 ? 30 : 1 << _fails));
+      if (_fails == 5 && mounted) {
+        toast(context, 'This game is not available right now', bad: true);
+      } else if (!quiet && mounted) {
+        toast(context, errText(e), bad: true);
+      }
     } finally {
       _loading = false;
     }

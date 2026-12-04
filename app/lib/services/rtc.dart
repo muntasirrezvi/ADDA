@@ -120,9 +120,27 @@ class RtcSession {
     }
   }
 
+  /// True while a song from the phone is mixed in (Tools → Music).
+  bool mixing = false;
+
   Future<void> setMic(bool on) async {
     micOn.value = on;
-    await engine?.muteLocalAudioStream(!on);
+    final e = engine;
+    if (e == null) return;
+    if (mixing) {
+      // keep the stream open so the room still hears the song; only the voice is silenced
+      await e.adjustRecordingSignalVolume(on ? 100 : 0);
+      await e.muteLocalAudioStream(false);
+    } else {
+      await e.adjustRecordingSignalVolume(100);
+      await e.muteLocalAudioStream(!on);
+    }
+  }
+
+  /// Music started or stopped: apply the mic state again.
+  Future<void> setMixing(bool on) async {
+    mixing = on;
+    await setMic(micOn.value);
   }
 
   Future<void> setSpeakerphone(bool on) async => engine?.setEnableSpeakerphone(on);

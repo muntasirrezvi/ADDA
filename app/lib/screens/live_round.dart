@@ -17,6 +17,8 @@ mixin LiveRound<T extends StatefulWidget> on State<T> {
   int chip = 1000;
   int _offset = 0;
   Timer? _tick, _poll;
+  int _fails = 0;
+  DateTime _retryAt = DateTime.fromMillisecondsSinceEpoch(0);
   bool _busy = false;
   int revealedRound = -1;
   bool revealed = false;
@@ -54,9 +56,12 @@ mixin LiveRound<T extends StatefulWidget> on State<T> {
 
   Future<void> _load({bool quiet = false}) async {
     if (_busy) return;
+    // after a failure wait before trying again (a bad answer must not turn into a request every tick)
+    if (quiet && DateTime.now().isBefore(_retryAt)) return;
     _busy = true;
     try {
       final s = Map<String, dynamic>.from(await App.i.rpc('wheel_state', {'p_game': liveGame}) as Map);
+      _fails = 0;
       if (!mounted) return;
       _offset = (s['now_ms'] as num).toInt() - DateTime.now().millisecondsSinceEpoch;
       final c = s['coins'] as num?;
@@ -71,7 +76,13 @@ mixin LiveRound<T extends StatefulWidget> on State<T> {
         unawaited(onResult('${s['result']}'));
       }
     } catch (e) {
-      if (!quiet && mounted) toast(context, errText(e), bad: true);
+      _fails++;
+      _retryAt = DateTime.now().add(Duration(seconds: _fails >= 5 ? 30 : 1 << _fails));
+      if (_fails == 5 && mounted) {
+        toast(context, 'This game is not available right now', bad: true);
+      } else if (!quiet && mounted) {
+        toast(context, errText(e), bad: true);
+      }
     } finally {
       _busy = false;
     }
