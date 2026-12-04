@@ -258,7 +258,7 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: Stack(clipBehavior: Clip.none, children: [
-                      art(_art['$h'] ?? 'sym_seven', size: 34),
+                      art(_art['$h'] ?? 'sym_77', size: 34),
                       if (i == 0) Positioned(bottom: -4, left: 0, right: 0, child: Container(color: const Color(0xFFE9B949), child: const Text('New', textAlign: TextAlign.center, style: TextStyle(fontSize: 8, color: Colors.black, fontWeight: FontWeight.w900)))),
                     ]),
                   ),

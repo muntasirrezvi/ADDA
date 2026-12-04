@@ -457,7 +457,7 @@ class _WheelBetGameState extends State<WheelBetGame> with TickerProviderStateMix
 // Lucky 777: three curved reels with motion blur
 // =====================================================================================
 
-const _strip = ['sym_seven', 'sym_cherry', 'sym_bell', 'sym_lemon', 'sym_bar', 'sym_grape', 'sym_star', 'sym_cherry', 'sym_lemon', 'sym_bell', 'sym_grape', 'sym_star'];
+const _strip = ['sym_77', 'sym_cherry', 'sym_bell', 'sym_lemon', 'sym_bar', 'sym_grape', 'sym_star', 'sym_cherry', 'sym_lemon', 'sym_bell', 'sym_grape', 'sym_star'];
 
 class SlotsGame extends StatefulWidget {
   const SlotsGame({super.key, required this.minBet, this.roomId});
@@ -489,7 +489,7 @@ class _SlotsGameState extends State<SlotsGame> with TickerProviderStateMixin {
     final r = math.Random();
     switch (outcome) {
       case '777':
-        return ['sym_seven', 'sym_seven', 'sym_seven'];
+        return ['sym_77', 'sym_77', 'sym_77'];
       case 'bar':
         return ['sym_bar', 'sym_bar', 'sym_bar'];
       case 'bell':
@@ -618,7 +618,7 @@ class _SlotsGameState extends State<SlotsGame> with TickerProviderStateMixin {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           child: Wrap(alignment: WrapAlignment.center, spacing: 12, runSpacing: 4, children: [
-            for (final p in const [('sym_seven', 3, 'x50'), ('sym_bar', 3, 'x20'), ('sym_bell', 3, 'x10'), ('sym_cherry', 3, 'x5'), ('sym_cherry', 2, 'x2')])
+            for (final p in const [('sym_77', 3, 'x50'), ('sym_bar', 3, 'x20'), ('sym_bell', 3, 'x10'), ('sym_cherry', 3, 'x5'), ('sym_cherry', 2, 'x2')])
               Row(mainAxisSize: MainAxisSize.min, children: [
                 for (var k = 0; k < p.$2; k++) art(p.$1, size: 18),
                 const SizedBox(width: 3),

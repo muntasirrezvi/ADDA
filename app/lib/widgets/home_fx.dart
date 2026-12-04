@@ -491,7 +491,7 @@ String? homeArtFor(String action, String title) {
   if (action == 'tasks') return 'assets/games/sym_star.webp';
   if (action == 'store') return 'assets/gifts/treasure.webp';
   if (t.contains('rocket')) return 'assets/games/rocket.webp';
-  if (t.contains('jackpot')) return 'assets/games/sym_seven.webp';
+  if (t.contains('jackpot')) return 'assets/games/sym_77.webp';
   return null;
 }
 
