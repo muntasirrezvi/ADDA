@@ -178,7 +178,9 @@ select game, count(*), round(sum(payout)::numeric / sum(bet), 3) as rtp from gam
 -- spin the bottle
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 select kind, status, state ? 'target' as has_target from party_create(:rid, 'bottle');
--- lucky bag: d sends 100000 for 3 people; b, c, d grab
+-- lucky bag: d sends 100000 for 3 people; b, c, d grab (no countdown in the test)
+reset role;
+update app_settings set value = '0' where key = 'luckybag_wait_seconds';
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
 select id as bag from party_create(:rid, 'luckybag', '{"total":100000,"count":3}') \gset
 select luckybag_grab(:bag);
