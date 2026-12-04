@@ -188,9 +188,14 @@ class ActiveRoom extends ChangeNotifier {
 
   Future<void> _loadMessages() async {
     final rows = await db.from('room_messages').select().eq('room_id', id).order('id', ascending: false).limit(50);
+    // messages from before the host cleared the chat are not shown
+    final cleared = DateTime.tryParse('${room?['chat_cleared_at'] ?? ''}');
     msgs
       ..clear()
-      ..addAll(List<Map<String, dynamic>>.from(rows).reversed);
+      ..addAll(List<Map<String, dynamic>>.from(rows).reversed.where((m) {
+        final at = DateTime.tryParse('${m['created_at']}');
+        return cleared == null || at == null || !at.isBefore(cleared);
+      }));
     await Profiles.load(msgs.map((m) => m['user_id'] as String?));
     // my own "joined the room" is written before the live feed starts, so pick it up here for my entrance
     final mine = msgs.lastWhere((m) => m['user_id'] == myId && m['kind'] == 'system' && m['body'] == 'joined the room', orElse: () => const {});
@@ -353,6 +358,7 @@ class ActiveRoom extends ChangeNotifier {
     if (_left) return;
     _mergeGiftCombo(row);
     _mergeBoxes(row);
+    if (row['kind'] == 'system' && row['body'] == 'cleared the room messages') msgs.clear();
     msgs.add(row);
     if (msgs.length > 200) msgs.removeRange(0, msgs.length - 200);
     if (row['kind'] == 'system') {

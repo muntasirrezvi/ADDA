@@ -304,8 +304,23 @@ class RocketLaunchShow extends StatefulWidget {
 
 class _RocketLaunchShowState extends State<RocketLaunchShow> with SingleTickerProviderStateMixin {
   // slow launch (~3.5 s lift-off), then the results stay on screen so people can read who got what
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 11000))
-    ..forward().whenComplete(widget.onDone);
+  // opens slowly: a long ignition and a gentle lift-off, then the reward panel
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 14000))
+    ..forward().whenComplete(_finish);
+  NavigatorState? _nav;
+
+  void _finish() {
+    final nav = _nav;
+    final res = _res;
+    widget.onDone();
+    if (nav != null && nav.mounted && res != null) showRocketReward(nav.context, res);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _nav = Navigator.maybeOf(context);
+  }
   Map<String, dynamic>? _res;
 
   @override
@@ -400,14 +415,14 @@ class _RocketLaunchShowState extends State<RocketLaunchShow> with SingleTickerPr
           builder: (context, _) {
             final t = _c.value;
             final size = MediaQuery.of(context).size;
-            final fade = (t < .05 ? t / .05 : (t > .94 ? (1 - t) / .06 : 1.0)).clamp(0.0, 1.0);
-            // ignition (rumble, flame grows) then a smooth lift-off that speeds up
-            final ign = (t / .14).clamp(0.0, 1.0);
-            final lift = Curves.easeInQuad.transform(((t - .14) / .34).clamp(0.0, 1.0));
-            final shake = t < .14 ? sin(t * 300) * 2.5 * ign : (lift < .25 ? sin(t * 300) * 1.2 * (1 - lift * 4) : 0.0);
+            final fade = (t < .05 ? t / .05 : (t > .95 ? (1 - t) / .05 : 1.0)).clamp(0.0, 1.0);
+            // slow ignition (rumble, flame grows), then a gentle lift-off that speeds up
+            final ign = (t / .2).clamp(0.0, 1.0);
+            final lift = Curves.easeInCubic.transform(((t - .2) / .38).clamp(0.0, 1.0));
+            final shake = t < .2 ? sin(t * 360) * 2.2 * ign : (lift < .2 ? sin(t * 360) * 1.2 * (1 - lift * 5) : 0.0);
             final rocketY = size.height * .52 - lift * size.height * 1.25;
-            final title = Curves.easeOutBack.transform(((t - .46) / .1).clamp(0.0, 1.0));
-            final show = Curves.easeOut.transform(((t - .5) / .08).clamp(0.0, 1.0));
+            final title = Curves.easeOutBack.transform(((t - .56) / .1).clamp(0.0, 1.0));
+            final show = Curves.easeOut.transform(((t - .6) / .08).clamp(0.0, 1.0));
             return Opacity(
               opacity: fade,
               child: Stack(fit: StackFit.expand, children: [
@@ -503,7 +518,7 @@ class _LaunchFx extends CustomPainter {
       }
     }
     // burst high up when the rocket has left the screen
-    final b = ((t - .44) / .26).clamp(0.0, 1.0);
+    final b = ((t - .54) / .24).clamp(0.0, 1.0);
     if (b > 0 && b < 1) {
       final centre = Offset(cx, s.height * .2);
       c.drawCircle(centre, 40 + 200 * b, Paint()
@@ -519,7 +534,7 @@ class _LaunchFx extends CustomPainter {
       }
     }
     // gold coins raining down while the results show
-    final rain = ((t - .5) / .44).clamp(0.0, 1.0);
+    final rain = ((t - .6) / .36).clamp(0.0, 1.0);
     if (rain > 0) {
       for (var i = 0; i < 46; i++) {
         final x = r.nextDouble() * s.width;
@@ -714,4 +729,100 @@ class _RoomSupportSheetState extends State<RoomSupportSheet> {
       ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: p, minHeight: 10, backgroundColor: Colors.white10, color: const Color(0xFFFFC940))),
     ]);
   }
+}
+
+
+/// Reward panel after a rocket launch, like Yari: everyone who got coins, top 3 marked,
+/// and "Better luck next time" if you got nothing.
+Future<void> showRocketReward(BuildContext context, Map<String, dynamic> res) {
+  final w = List<Map<String, dynamic>>.from(((res['winners'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)));
+  final mine = w.where((e) => e['user_id'] == myId).firstOrNull;
+  return showDialog<void>(
+    context: context,
+    barrierColor: Colors.black54,
+    builder: (ctx) => Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 60),
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF0F4A52), Color(0xFF0A2A36)]),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFF5FE0D0), width: 1.6),
+          boxShadow: [BoxShadow(color: const Color(0xFF5FE0D0).withValues(alpha: .35), blurRadius: 20)],
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Stack(alignment: Alignment.center, children: [
+            Container(
+              margin: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 34, vertical: 6),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFF1C8A7A), Color(0xFF0F5A62)]),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFF8FF5E5)),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Image.asset(roomRocketArt(((res['level'] as num?) ?? 1).toInt()), height: 22),
+                const SizedBox(width: 6),
+                const Text('Reward', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+              ]),
+            ),
+            Positioned(right: 4, top: 4, child: IconButton(icon: const Icon(Icons.close, size: 20), onPressed: () => Navigator.pop(ctx))),
+          ]),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+            decoration: BoxDecoration(color: const Color(0xFF1C6A8A), borderRadius: BorderRadius.circular(14)),
+            child: Text(mine != null ? 'Congratulations! You got ${grouped(mine['coins'] as num)} coins' : 'Better luck next time!',
+                style: TextStyle(fontWeight: FontWeight.w800, color: mine != null ? C.gold : Colors.white)),
+          ),
+          const SizedBox(height: 4),
+          Text('• ${w.length} ${w.length == 1 ? 'person' : 'people'} received reward •', style: const TextStyle(color: Color(0xFF9FE5DA), fontSize: 12)),
+          const SizedBox(height: 8),
+          Flexible(
+            child: ListView.builder(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+              itemCount: w.length,
+              itemBuilder: (_, i) {
+                final e = w[i];
+                final rank = (e['rank'] as num? ?? 0).toInt();
+                final me = e['user_id'] == myId;
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: me ? C.gold.withValues(alpha: .16) : Colors.black.withValues(alpha: .2),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: me ? C.gold : const Color(0xFF2A6A70)),
+                  ),
+                  child: Row(children: [
+                    Avatar(profile: e, size: 36, decor: false),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('${e['username'] ?? 'Someone'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                        if (rank > 0)
+                          Container(
+                            margin: const EdgeInsets.only(top: 2),
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: const [Color(0xFFE0A21F), Color(0xFF9FB0C8), Color(0xFFC98A52)][(rank - 1).clamp(0, 2)],
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text('TOP$rank', style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: Color(0xFF1A1206))),
+                          ),
+                      ]),
+                    ),
+                    Image.asset('assets/games/coins_pile.webp', width: 26, height: 26),
+                    const SizedBox(width: 4),
+                    Text('x${grouped(e['coins'] as num)}', style: const TextStyle(fontWeight: FontWeight.w900, color: C.gold)),
+                  ]),
+                );
+              },
+            ),
+          ),
+        ]),
+      ),
+    ),
+  );
 }

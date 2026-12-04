@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'gift_3d.dart';
 import 'svga_player.dart';
 
@@ -150,6 +151,25 @@ class GiftStage extends StatefulWidget {
   State<GiftStage> createState() => _GiftStageState();
 }
 
+/// Room effects switch (Tools → Effect): when off, gift and entrance animations are skipped on this phone.
+class RoomEffects {
+  static final on = ValueNotifier<bool>(true);
+  static Future<void> load() async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      on.value = sp.getBool('room_effects') ?? true;
+    } catch (_) {}
+  }
+
+  static Future<void> set(bool v) async {
+    on.value = v;
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setBool('room_effects', v);
+    } catch (_) {}
+  }
+}
+
 class GiftStageController {
   _GiftStageState? _s;
   final _queue = <GiftShow>[];
@@ -158,6 +178,7 @@ class GiftStageController {
   Offset? Function(String uid)? seatPos;
 
   void play(GiftShow g) {
+    if (!RoomEffects.on.value) return; // effects switched off on this phone
     if (_queue.length > 20) return; // drop floods
     _queue.add(g);
     _s?._next();

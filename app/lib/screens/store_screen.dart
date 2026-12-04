@@ -26,9 +26,9 @@ class _StoreScreenState extends State<StoreScreen> {
 
   int get _initialTab {
     final f = widget.focus ?? '';
-    if (f.startsWith('ent_')) return 0;
-    if (f.contains('frame')) return 1;
-    if (f.contains('crown')) return 2;
+    if (f.contains('frame')) return 0;
+    if (f.startsWith('ent_')) return 2;
+    if (f.contains('crown')) return 3;
     return widget.tab;
   }
 
@@ -84,16 +84,16 @@ class _StoreScreenState extends State<StoreScreen> {
             unselectedLabelColor: C.mute,
             isScrollable: true,
             tabAlignment: TabAlignment.start,
-            tabs: [Tab(text: 'Entrances'), Tab(text: 'Frames'), Tab(text: 'Crowns'), Tab(text: 'Room themes')],
+            tabs: [Tab(text: 'Frame'), Tab(text: 'Theme'), Tab(text: 'Vehicle'), Tab(text: 'Crown')],
           ),
         ),
         body: _d == null
             ? const Center(child: CircularProgressIndicator(color: C.gold))
             : TabBarView(children: [
-                _grid(_items('entrance'), 'entrance'),
                 _grid(_items('frame'), 'frame'),
-                _grid(_items('crown'), 'crown'),
                 _themes(),
+                _grid(_items('entrance'), 'entrance'),
+                _grid(_items('crown'), 'crown'),
               ]),
       ),
     );
@@ -148,7 +148,7 @@ class _StoreScreenState extends State<StoreScreen> {
         final t = themes[i];
         final owned = t['owned'] == true;
         return GestureDetector(
-          onTap: owned ? () => toast(context, 'You own it — pick it in your room settings') : () => _buyTheme(t),
+          onTap: () => _previewTheme(t, owned),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(16),
             child: Stack(fit: StackFit.expand, children: [
@@ -176,6 +176,42 @@ class _StoreScreenState extends State<StoreScreen> {
         );
       },
     );
+  }
+
+  /// Full-screen look at a room theme (like Yari) with the Buy button under it.
+  Future<void> _previewTheme(Map<String, dynamic> t, bool owned) async {
+    final buy = await Navigator.push<bool>(
+      context,
+      PageRouteBuilder(
+        opaque: false,
+        pageBuilder: (ctx, _, __) => Scaffold(
+          backgroundColor: Colors.black,
+          body: Stack(fit: StackFit.expand, children: [
+            RoomBackground(themeId: '${t['id']}', image: t['image_url'] as String?),
+            Positioned(top: MediaQuery.of(ctx).padding.top + 6, left: 6, child: IconButton(icon: const Icon(Icons.close, color: Colors.white), onPressed: () => Navigator.pop(ctx))),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                padding: EdgeInsets.fromLTRB(20, 30, 20, MediaQuery.of(ctx).padding.bottom + 16),
+                decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black87])),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text('${t['name']} Theme', style: serif(24)),
+                  const SizedBox(height: 4),
+                  const Text('Forever · use it in all your rooms', style: TextStyle(color: Colors.white70)),
+                  const SizedBox(height: 14),
+                  owned
+                      ? const Text('You own it — choose it from Change room theme in your room', textAlign: TextAlign.center, style: TextStyle(color: C.emerald, fontWeight: FontWeight.w800))
+                      : GoldButton(label: 'Buy for ${compact(t['price'] as num)}', icon: Icons.shopping_bag, onTap: () => Navigator.pop(ctx, true)),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+    if (buy == true && mounted) await _buyTheme(t);
   }
 
   Future<void> _buyTheme(Map<String, dynamic> t) async {
@@ -288,8 +324,8 @@ class _ItemCard extends StatelessWidget {
                 Text('Owned · $left', style: const TextStyle(color: C.emerald, fontSize: 11.5, fontWeight: FontWeight.w700))
               else
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  CoinText(compact(item['price_7'] as num), size: 13, diamond: item['currency'] == 'diamonds'),
-                  const Text(' / 7 days', style: TextStyle(color: C.mute, fontSize: 11)),
+                  CoinText(compact(((item['price_7'] as num) * .5).ceil()), size: 13, diamond: item['currency'] == 'diamonds'),
+                  const Text(' / 3 days', style: TextStyle(color: C.mute, fontSize: 11)),
                 ]),
             ]),
           ),
@@ -310,8 +346,21 @@ class _ItemSheet extends StatefulWidget {
 }
 
 class _ItemSheetState extends State<_ItemSheet> {
-  int _days = 7;
+  int _days = 3;
   bool _busy = false;
+
+  /// price for 3, 7 or 15 days (same rule as the server: 3 days = half a week, 15 days = two weeks)
+  int _price(Map<String, dynamic> it, int d) {
+    final w = (it['price_7'] as num).toDouble();
+    return switch (d) { 3 => (w * .5).ceil(), 15 => (w * 2).ceil(), _ => w.round() };
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // vehicles: play the entrance right away, like Yari
+    if (widget.kind == 'entrance') WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) previewEntrance(context, '${widget.item['id']}'); });
+  }
 
   Future<void> _run(Future<void> Function() fn, String ok) async {
     setState(() => _busy = true);
@@ -328,7 +377,7 @@ class _ItemSheetState extends State<_ItemSheet> {
     final owned = left.isNotEmpty;
     final need = (it['min_vip'] as num? ?? 0).toInt();
     final locked = need > widget.vip;
-    final price = (it[_days == 7 ? 'price_7' : 'price_30'] as num).toInt();
+    final price = _price(it, _days);
     final premium = it['currency'] == 'diamonds';
     return SafeArea(
       child: Padding(
@@ -368,7 +417,7 @@ class _ItemSheetState extends State<_ItemSheet> {
           if (owned) Padding(padding: const EdgeInsets.only(top: 8), child: Text('You own it · $left', textAlign: TextAlign.center, style: const TextStyle(color: C.emerald, fontWeight: FontWeight.w800))),
           const SizedBox(height: 14),
           Row(children: [
-            for (final d in const [7, 30])
+            for (final d in const [3, 7, 15])
               Expanded(
                 child: GestureDetector(
                   onTap: () => setState(() => _days = d),
@@ -384,8 +433,7 @@ class _ItemSheetState extends State<_ItemSheet> {
                     child: Column(children: [
                       Text('$d days', style: const TextStyle(fontWeight: FontWeight.w800)),
                       const SizedBox(height: 2),
-                      CoinText(compact(it[d == 7 ? 'price_7' : 'price_30'] as num), size: 15, diamond: premium),
-                      if (d == 30) const Text('best value', style: TextStyle(color: C.emerald, fontSize: 10.5, fontWeight: FontWeight.w700)),
+                      CoinText(compact(_price(it, d)), size: 15, diamond: premium),
                     ]),
                   ),
                 ),

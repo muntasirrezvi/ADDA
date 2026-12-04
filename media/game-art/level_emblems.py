@@ -173,7 +173,26 @@ def run(n):
     shoot('level_tier_%d' % n, 0, 6, pad=0.92)
 
 
-if __name__ == '__main__':
+if __name__ == '__main__' and not os.environ.get('MEDALS'):
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
     for n in ([int(a) for a in args] or range(10)):
         run(n)
+
+
+def medal_base(stars):
+    """Empty medal (the app puts the medal's picture in the middle): bronze, silver or gold by stars."""
+    k = M()
+    copper = pbr('copper', (0.95, 0.55, 0.38), rough=0.22, metal=1.0)
+    ring = {1: copper, 2: k.silver, 3: k.gold}[stars]
+    face = {1: (0.2, 0.06, 0.02), 2: (0.03, 0.06, 0.2), 3: (0.25, 0.02, 0.12)}[stars]
+    medal(k, ring, face, k.diamond if stars == 3 else None)
+    wings(ring, 0.5 + 0.35 * stars, 4 + stars)
+    if stars >= 2:
+        small_crown(k, 1.18, 0.45 if stars == 2 else 0.6)
+
+
+if __name__ == '__main__' and os.environ.get('MEDALS'):
+    for s_ in (1, 2, 3):
+        studio(int(os.environ.get('SIZE', '320')))
+        medal_base(s_)
+        shoot('medal_base_%d' % s_, 0, 6, pad=0.92)

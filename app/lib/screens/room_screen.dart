@@ -24,6 +24,7 @@ import 'games.dart';
 import 'store_screen.dart' show StoreScreen;
 import '../widgets/svga_player.dart' show SvgaView;
 import 'gift_combo.dart';
+import '../widgets/room_music.dart';
 import 'gift_wall.dart' show GiftWallScreen;
 import 'home_screen.dart' show HomeData;
 import 'party_games.dart';
@@ -150,6 +151,7 @@ class _RoomScreenState extends State<RoomScreen> {
   void initState() {
     super.initState();
     ActiveRoom.screenOpen.value = true;
+    RoomEffects.load();
     _open();
   }
 
@@ -220,7 +222,7 @@ class _RoomScreenState extends State<RoomScreen> {
   // entrances play one after another
   final _shownEntries = <Object>{};
   void _showEntry(Map<String, dynamic> row) {
-    if (!mounted || _entries.length > 8) return;
+    if (!mounted || _entries.length > 8 || !RoomEffects.on.value) return;
     final key = row['id'] ?? row.hashCode;
     if (!_shownEntries.add(key)) return; // already played (live feed and history can both bring my own join)
     final uid = row['user_id'] as String?;
@@ -248,7 +250,24 @@ class _RoomScreenState extends State<RoomScreen> {
   /// Minimise: keep talking and listening while you use the rest of the app.
   void _minimise() => Navigator.of(context).maybePop();
 
+  /// Tools under the games, like Yari: Music, Clean Chat (host and room admins), Effect, My Items.
+  List<RoomTool> _tools() => [
+        RoomTool('Music', Icons.library_music, const Color(0xFFE0485A), () => showRoomMusic(context, _rtc)),
+        if (_canEdit)
+          RoomTool('Clean Chat', Icons.cleaning_services, const Color(0xFF2A9D7F), () async {
+            final yes = await confirm(context, 'Clear room messages?', 'Everyone in the room will see an empty chat.', yes: 'Clear');
+            if (!yes || !mounted) return;
+            await attempt(context, () => App.i.rpc('room_clear_chat', {'p_room': _id}), ok: 'Room messages cleared');
+          }),
+        RoomTool('Effect', Icons.auto_awesome, const Color(0xFF7A4AD0), () async {
+          await RoomEffects.set(!RoomEffects.on.value);
+          if (mounted) toast(context, RoomEffects.on.value ? 'Gift and entrance effects are on' : 'Effects off — gifts and entrances play without animations on this phone');
+        }, off: !RoomEffects.on.value),
+        RoomTool('My Items', Icons.checkroom, const Color(0xFFB07CFF), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StoreScreen()))),
+      ];
+
   Future<void> _leave() async {
+    await RoomMusic.i.reset();
     await _r?.leave();
     if (mounted) Navigator.of(context).maybePop();
   }
@@ -1087,7 +1106,9 @@ class _RoomScreenState extends State<RoomScreen> {
     if (r == null) return const Scaffold(body: Center(child: CircularProgressIndicator(color: C.gold)));
     final seatsCount = (r['seats'] as num).toInt();
     final host = _seats.where((s) => s['seat'] == 0).firstOrNull;
-    final others = _seats.where((s) => (s['seat'] as num) > 0 && (s['seat'] as num) <= seatsCount).toList()
+    // seat 1 is the Super Mic, next to the host (like Yari)
+    final superMic = _seats.where((s) => s['seat'] == 1).firstOrNull;
+    final others = _seats.where((s) => (s['seat'] as num) > 1 && (s['seat'] as num) <= seatsCount).toList()
       ..sort((a, b) => (a['seat'] as num).compareTo(b['seat'] as num));
 
     return Scaffold(
@@ -1119,7 +1140,11 @@ class _RoomScreenState extends State<RoomScreen> {
                 ]),
               ),
             const SizedBox(height: 10),
-            if (host != null) _seatView(host, big: true),
+            if (host != null)
+              Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                _seatView(host, big: true),
+                if (superMic != null) ...[const SizedBox(width: 28), _seatView(superMic, big: true)],
+              ]),
             const SizedBox(height: 6),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -1315,7 +1340,7 @@ class _RoomScreenState extends State<RoomScreen> {
         SizedBox(
           width: size + 22,
           child: Text(
-            uid == null ? (seat == 0 ? 'Host' : 'No.$seat') : '${p?['username'] ?? ''}',
+            uid == null ? (seat == 0 ? 'Host' : seat == 1 ? 'Super Mic' : 'No.${seat - 1}') : '${p?['username'] ?? ''}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
@@ -1575,7 +1600,7 @@ class _RoomScreenState extends State<RoomScreen> {
           ),
         ],
         const Spacer(),
-        _barBtn(Icons.sports_esports, () => openGames(context, roomId: _id), color: const Color(0xFF6A3DE8)),
+        _barBtn(Icons.sports_esports, () => openGames(context, roomId: _id, tools: _tools()), color: const Color(0xFF6A3DE8)),
         const SizedBox(width: 10),
         GestureDetector(
           onTap: () => _openGifts(),
@@ -1595,34 +1620,65 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
-  /// one-tap emoji reactions sent as chat messages
+  /// VIP-only emojis (locked for everyone else), like Yari
+  static const _vipEmojis = ['🦁', '🐉', '🦄', '💎', '👸', '🤴', '🏆', '🚀', '🍾', '💰', '🎆', '🌟'];
+
+  /// one-tap emoji reactions sent as chat messages; a second tab has VIP emojis
   void _quickEmoji() {
-    const emojis = _emojiList;
+    final vip = isPremium(App.i.me.value ?? const {});
+    void use(BuildContext ctx, String e) {
+      Navigator.pop(ctx);
+      if (_mySeat != null) {
+        _r?.sendEmoji(myId!, e); // shows over my own photo on the mic
+      } else {
+        _input.text = e;
+        _send();
+      }
+    }
+
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: const Color(0xFF141019),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: GridView.count(
-            crossAxisCount: 6,
-            shrinkWrap: true,
-            children: [
-              for (final e in emojis)
-                InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    if (_mySeat != null) {
-                      _r?.sendEmoji(myId!, e); // shows over my own photo on the mic
-                    } else {
-                      _input.text = e;
-                      _send();
-                    }
-                  },
-                  child: Center(child: Text(e, style: const TextStyle(fontSize: 30))),
-                ),
-            ],
+      builder: (ctx) => DefaultTabController(
+        length: 2,
+        child: SafeArea(
+          child: SizedBox(
+            height: 330,
+            child: Column(children: [
+              const TabBar(indicatorColor: C.gold, labelColor: C.gold, unselectedLabelColor: C.mute, tabs: [Tab(text: '😊 Emoji'), Tab(text: '👑 VIP')]),
+              Expanded(
+                child: TabBarView(children: [
+                  GridView.count(
+                    padding: const EdgeInsets.all(14),
+                    crossAxisCount: 6,
+                    children: [
+                      for (final e in _emojiList)
+                        InkWell(borderRadius: BorderRadius.circular(12), onTap: () => use(ctx, e), child: Center(child: Text(e, style: const TextStyle(fontSize: 30)))),
+                    ],
+                  ),
+                  GridView.count(
+                    padding: const EdgeInsets.all(14),
+                    crossAxisCount: 6,
+                    children: [
+                      for (final e in _vipEmojis)
+                        InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: vip
+                              ? () => use(ctx, e)
+                              : () {
+                                  Navigator.pop(ctx);
+                                  toast(context, 'VIP emojis are for VIP members — buy coins to become VIP');
+                                },
+                          child: Stack(alignment: Alignment.center, children: [
+                            Opacity(opacity: vip ? 1 : .35, child: Text(e, style: const TextStyle(fontSize: 30))),
+                            if (!vip) const Positioned(right: 4, top: 4, child: Icon(Icons.lock, size: 14, color: C.gold)),
+                          ]),
+                        ),
+                    ],
+                  ),
+                ]),
+              ),
+            ]),
           ),
         ),
       ),

@@ -329,39 +329,66 @@ class _BagChipState extends State<_BagChip> with SingleTickerProviderStateMixin 
   @override
   Widget build(BuildContext context) {
     final st = Map<String, dynamic>.from(widget.game['state'] as Map);
+    final opens = DateTime.tryParse('${st['opens_at'] ?? ''}')?.toLocal();
     return GestureDetector(
-      onTap: () => showDialog<void>(context: context, builder: (_) => _GrabDialog(game: widget.game)),
+      onTap: () {
+        final left = opens == null ? 0 : opens.difference(DateTime.now()).inSeconds;
+        if (left > 0) {
+          toast(context, 'The Lucky Bag opens in ${left}s — stay in the room!');
+          return;
+        }
+        showDialog<void>(context: context, builder: (_) => _GrabDialog(game: widget.game));
+      },
       child: AnimatedBuilder(
         animation: _c,
-        builder: (_, child) {
+        builder: (_, __) {
           final t = _c.value;
-          final wiggle = t < .3 ? math.sin(t / .3 * math.pi * 4) * .12 : 0.0;
-          return Transform.rotate(angle: wiggle, child: Transform.translate(offset: Offset(0, t < .3 ? -math.sin(t / .3 * math.pi) * 6 : 0), child: child));
-        },
-        child: Column(children: [
-          Stack(clipBehavior: Clip.none, children: [
-            Container(
-              width: 70,
-              height: 70,
-              decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: const Color(0xFFFF3A4A).withValues(alpha: .45), blurRadius: 18)]),
-              child: art('luckybag'),
-            ),
-            Positioned(
-              right: -4,
-              top: -2,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                decoration: BoxDecoration(color: const Color(0xFFE0485A), borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.white, width: 1)),
-                child: Text('${st['left_count']}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900)),
+          final left = opens == null ? 0 : opens.difference(DateTime.now()).inSeconds + 1;
+          final waiting = left > 0;
+          // waiting: a gentle sway; open: it jumps and shakes to say "grab me"
+          final wiggle = waiting ? math.sin(t * 2 * math.pi) * .05 : (t < .3 ? math.sin(t / .3 * math.pi * 4) * .12 : 0.0);
+          final hop = waiting ? 0.0 : (t < .3 ? -math.sin(t / .3 * math.pi) * 6 : 0.0);
+          return Column(children: [
+            Transform.rotate(
+              angle: wiggle,
+              child: Transform.translate(
+                offset: Offset(0, hop),
+                child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+                  Container(
+                    width: 70,
+                    height: 70,
+                    decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: const Color(0xFFFF3A4A).withValues(alpha: waiting ? .3 : .6), blurRadius: 18)]),
+                    child: art('luckybag'),
+                  ),
+                  if (waiting)
+                    // countdown on the box, like Yari
+                    Positioned(
+                      bottom: 4,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(color: Colors.black.withValues(alpha: .7), borderRadius: BorderRadius.circular(8), border: Border.all(color: C.gold, width: 1)),
+                        child: Text('${left}s', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: C.gold)),
+                      ),
+                    ),
+                  Positioned(
+                    right: -4,
+                    top: -2,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                      decoration: BoxDecoration(color: const Color(0xFFE0485A), borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.white, width: 1)),
+                      child: Text('${st['left_count']}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900)),
+                    ),
+                  ),
+                ]),
               ),
             ),
-          ]),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(gradient: C.goldGrad, borderRadius: BorderRadius.circular(10)),
-            child: const Text('GRAB', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF1A1206))),
-          ),
-        ]),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(gradient: waiting ? null : C.goldGrad, color: waiting ? Colors.black54 : null, borderRadius: BorderRadius.circular(10)),
+              child: Text(waiting ? 'SOON' : 'GRAB', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: waiting ? Colors.white70 : const Color(0xFF1A1206))),
+            ),
+          ]);
+        },
       ),
     );
   }

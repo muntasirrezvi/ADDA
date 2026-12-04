@@ -61,8 +61,19 @@ Future<int?> gamesGate(BuildContext context) async {
   return (st['min_bet'] as num? ?? 1000).toInt();
 }
 
-/// Games sheet inside a room: party games everyone in the room plays together, plus the lucky games.
-Future<void> openGames(BuildContext context, {int? roomId}) async {
+/// A room tool shown under the games (Music, Clean Chat, Effect, My Items).
+class RoomTool {
+  const RoomTool(this.title, this.icon, this.color, this.onTap, {this.off = false});
+  final String title;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+  /// shown greyed with "OFF" (e.g. effects switched off)
+  final bool off;
+}
+
+/// Games sheet inside a room, like Yari: Lucky Games, Party Game, then Tools.
+Future<void> openGames(BuildContext context, {int? roomId, List<RoomTool> tools = const []}) async {
   final minBet = await gamesGate(context);
   if (minBet == null || !context.mounted) return;
   await showModalBottomSheet<void>(
@@ -81,9 +92,14 @@ Future<void> openGames(BuildContext context, {int? roomId}) async {
           const Spacer(),
           ValueListenableBuilder<int>(valueListenable: App.i.coins, builder: (_, c, __) => CoinText(compact(c))),
         ]),
+        const SizedBox(height: 14),
+        const _Section('Lucky Games', 'Results are drawn on our server — fair for everyone'),
+        _grid([
+          for (final g in luckyGames) _GameTile(g.title, g.image, g.short, g.color, () => _go(ctx, context, g.open(minBet, roomId))),
+        ]),
         if (roomId != null) ...[
           const SizedBox(height: 14),
-          const _Section('Party games', 'Play live with everyone in this room'),
+          const _Section('Party Game', 'Play live with everyone in this room'),
           _grid([
             _GameTile('Lucky Bag', 'luckybag', 'Share coins', const Color(0xFFB0122B), () => _party(ctx, context, roomId, 'luckybag')),
             _GameTile('PK Battle', 'vs', 'Gift battle', const Color(0xFF2A3FB8), () => _party(ctx, context, roomId, 'pk')),
@@ -95,11 +111,35 @@ Future<void> openGames(BuildContext context, {int? roomId}) async {
             _GameTile('Spin the Bottle', 'bottle', 'Truth or dare', const Color(0xFF0E5A4A), () => _party(ctx, context, roomId, 'bottle')),
           ]),
         ],
-        const SizedBox(height: 14),
-        const _Section('Lucky games', 'Results are drawn on our server — fair for everyone'),
-        _grid([
-          for (final g in luckyGames) _GameTile(g.title, g.image, g.short, g.color, () => _go(ctx, context, g.open(minBet, roomId))),
-        ]),
+        if (tools.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          const _Section('Tools', 'Room helpers'),
+          _grid([
+            for (final t in tools)
+              Center(
+                child: GestureDetector(
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    t.onTap();
+                  },
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(center: const Alignment(-.3, -.4), colors: t.off ? const [Color(0xFF6A6A70), Color(0xFF2A2A30)] : [Color.lerp(t.color, Colors.white, .35)!, t.color]),
+                        boxShadow: [BoxShadow(color: t.color.withValues(alpha: t.off ? 0 : .45), blurRadius: 10, offset: const Offset(0, 3))],
+                      ),
+                      child: Icon(t.icon, color: Colors.white, size: 28),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(t.off ? '${t.title} · OFF' : t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                  ]),
+                ),
+              ),
+          ]),
+        ],
       ]),
     ),
   );

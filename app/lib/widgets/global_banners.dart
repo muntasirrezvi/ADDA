@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../screens/room_screen.dart';
 import '../services/active_room.dart';
 import '../services/api.dart';
+import 'common.dart';
 import 'svga_player.dart';
 
 /// App-wide flying banners: big gifts, lucky bags and room rockets from any room slide across the
@@ -124,6 +125,75 @@ class _GlobalBannersState extends State<GlobalBanners> with SingleTickerProvider
     );
   }
 
+  /// Lucky Bag banner like Yari: flame-red bar, the sender's photo, the bag with its countdown, and Go.
+  Widget _bagBanner(BuildContext context, Map<String, dynamic> b, bool inRoom) {
+    final ends = DateTime.tryParse('${b['ends_at'] ?? ''}')?.toLocal();
+    final sender = Profiles.get(b['user_id'] as String?);
+    if (sender == null && b['user_id'] != null) Profiles.load([b['user_id'] as String?]).then((_) => mounted ? setState(() {}) : null);
+    return Center(
+      child: Material(
+        color: Colors.transparent,
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 10),
+          padding: const EdgeInsets.fromLTRB(4, 4, 6, 4),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [Color(0xFFFFB020), Color(0xFFFF5A1F), Color(0xFFE0182F)]),
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(color: const Color(0xFFFFE08A), width: 1.4),
+            boxShadow: [BoxShadow(color: const Color(0xFFFF5A1F).withValues(alpha: .6), blurRadius: 16)],
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Avatar(profile: sender, size: 34, decor: false),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${b['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: Colors.white, shadows: [Shadow(color: Color(0xFF7A0A0A), blurRadius: 3)])),
+                if ('${b['body'] ?? ''}'.isNotEmpty)
+                  Text('${b['body']}'.replaceAll(RegExp(r' · opens in \d+s'), ''), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10.5, color: Colors.white)),
+              ]),
+            ),
+            const SizedBox(width: 4),
+            // the bag with seconds until it opens
+            SizedBox(
+              width: 44,
+              height: 40,
+              child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+                Image.asset('assets/games/luckybag.webp', width: 40, height: 40, errorBuilder: (_, __, ___) => const Text('🧧', style: TextStyle(fontSize: 26))),
+                if (ends != null)
+                  Positioned(
+                    right: -2,
+                    top: -4,
+                    child: StreamBuilder<int>(
+                      stream: Stream.periodic(const Duration(milliseconds: 500), (_) => ends.difference(DateTime.now()).inSeconds + 1),
+                      builder: (_, snap) {
+                        final left = snap.data ?? ends.difference(DateTime.now()).inSeconds + 1;
+                        return Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                          decoration: BoxDecoration(color: const Color(0xFF7A0A0A), borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.white, width: 1)),
+                          child: Text(left > 0 ? '$left' : 'OPEN', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.white)),
+                        );
+                      },
+                    ),
+                  ),
+              ]),
+            ),
+            if (b['room_id'] != null && !inRoom) ...[
+              const SizedBox(width: 6),
+              GestureDetector(
+                onTap: _go,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFFF3B0), Color(0xFFFFC83A)]), borderRadius: BorderRadius.circular(20)),
+                  child: const Text('Go', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF7A0A0A))),
+                ),
+              ),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final b = _now;
@@ -143,7 +213,11 @@ class _GlobalBannersState extends State<GlobalBanners> with SingleTickerProvider
           final x = t < .15 ? 1 - Curves.easeOutCubic.transform(t / .15) : (t > .85 ? -Curves.easeInCubic.transform((t - .85) / .15) : 0.0);
           return FractionalTranslation(translation: Offset(x * 1.1, 0), child: child);
         },
-        child: '${b['kind']}' == 'gift' ? _svgaBanner(context, b, inRoom) : Center(
+        child: '${b['kind']}' == 'gift'
+            ? _svgaBanner(context, b, inRoom)
+            : '${b['kind']}' == 'luckybag'
+                ? _bagBanner(context, b, inRoom)
+                : Center(
           child: Material(
             color: Colors.transparent,
             child: Container(

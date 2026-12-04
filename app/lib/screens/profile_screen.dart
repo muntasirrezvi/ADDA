@@ -27,6 +27,7 @@ import 'legal_screen.dart';
 import 'store_screen.dart';
 import 'family_screen.dart';
 import 'events_screen.dart';
+import '../widgets/medals.dart';
 import 'gift_wall.dart';
 import '../widgets/svga_player.dart' show SvgaView;
 import 'agent_desk.dart';
@@ -223,6 +224,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           if (p['role'] == 'admin') const AdminIcon(size: 22),
                           Text('ID ${p['public_id']}${p['country'] != null ? ' · ${p['country']}' : ''}', style: const TextStyle(color: C.mute, fontSize: 12)),
                         ]),
+                        WornMedals(key: ValueKey('wm${widget.userId}'), userId: widget.userId, size: 30),
                         const SizedBox(height: 4),
                         PresenceText(widget.userId),
                       ]),
@@ -391,6 +393,7 @@ class _MyMenu extends StatelessWidget {
       group('VIP premium', [
         tile(Icons.workspace_premium, C.gold, isPremium(me) ? 'VIP ${vipLevelOf(me)} premium' : 'Get VIP premium',
             isPremium(me) ? 'Active — see visitors, VIP gifts and badge' : 'Buy coins to unlock — 3 to 30 days per purchase', () => go(const PremiumScreen())),
+        tile(Icons.military_tech, const Color(0xFFB07CFF), 'Medal', 'Win medals and wear up to 5 on your profile', () => go(MedalsScreen(userId: myId!))),
         tile(Icons.diamond, const Color(0xFFFFB347), 'Store', 'Photo frames, crowns and premium room themes', () => go(const StoreScreen())),
         tile(Icons.diamond_outlined, const Color(0xFF8FD3FF), 'Earn diamonds', 'Premium currency — share reels, perfect weeks and more', () => go(const DiamondTasksScreen())),
         tile(Icons.visibility, const Color(0xFF7FB0FF), 'Profile visitors', 'See who checked out your profile (VIP)', () => go(const VisitorsScreen())),
