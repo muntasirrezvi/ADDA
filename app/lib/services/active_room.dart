@@ -160,7 +160,7 @@ class ActiveRoom extends ChangeNotifier {
   Future<void> refreshRoom() async {
     final r = await db
         .from('rooms')
-        .select('id, owner_id, name, topic, language, announcement, cover_url, cover_template, theme, seats, locked, status, listeners, score_today, mic_mode, group_mode, group_a, group_b')
+        .select('id, owner_id, name, topic, language, announcement, cover_url, cover_template, theme, seats, locked, status, listeners, score_today, mic_mode, group_mode, group_a, group_b, chat_cleared_at, super_mic_id, super_mic_muted')
         .eq('id', id)
         .maybeSingle();
     if (_left) return;
@@ -170,7 +170,28 @@ class ActiveRoom extends ChangeNotifier {
       return;
     }
     room = r;
+    await _syncSuperMic();
     _notify();
+  }
+
+  /// The Super Mic lives on the room row; the app shows it as seat 99 next to the host.
+  Future<void> _syncSuperMic() async {
+    final uid = room?['super_mic_id'] as String?;
+    final row = {'room_id': id, 'seat': 99, 'user_id': uid, 'muted': room?['super_mic_muted'] == true, 'locked': false};
+    final i = seats.indexWhere((s) => s['seat'] == 99);
+    final wasMine = i >= 0 && seats[i]['user_id'] == myId && myId != null;
+    final wasMuted = i >= 0 && seats[i]['muted'] == true;
+    await Profiles.load([uid]);
+    if (i >= 0) {
+      seats[i] = row;
+    } else {
+      seats.add(row);
+    }
+    final mineNow = uid != null && uid == myId;
+    if (wasMine != mineNow || (mineNow && wasMuted != (row['muted'] == true))) {
+      await rtc?.refresh();
+      if (mineNow && row['muted'] != true) await rtc?.setMic(true);
+    }
   }
 
   Future<void> loadSeats() async {
@@ -179,6 +200,7 @@ class ActiveRoom extends ChangeNotifier {
       ..clear()
       ..addAll(List<Map<String, dynamic>>.from(rows));
     await Profiles.load(seats.map((s) => s['user_id'] as String?));
+    await _syncSuperMic();
     final m = await db.from('room_members').select('role').eq('room_id', id).eq('user_id', myId!).maybeSingle();
     final role = App.i.me.value?['role'];
     isAdmin = isOwner || m?['role'] == 'admin' || role == 'admin' || role == 'moderator';
@@ -366,6 +388,7 @@ class ActiveRoom extends ChangeNotifier {
       if (body == 'joined the room') joins.add(row); // you also see your own entrance
       if (body.contains('mic to apply mode') || body.startsWith('opened the mic')) unawaited(refreshRoom());
       if (body.contains('two groups')) unawaited(refreshRoom());
+      if (body.contains('Super Mic')) unawaited(refreshRoom());
       if (body.contains('room admin')) adminsChanged.value++;
       if (body.startsWith('🚀 launched the Lv')) rocketShow.value = '${Profiles.get(row['user_id'] as String?)?['username'] ?? 'Someone'} $body';
       if (body.contains('closed the room') && !isOwner) {

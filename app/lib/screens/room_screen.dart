@@ -451,7 +451,7 @@ class _RoomScreenState extends State<RoomScreen> {
           listenable: _r!,
           builder: (_, __) {
             final q = _r?.micQueue ?? const [];
-            final free = _seats.where((s) => (s['seat'] as num) > 0 && s['user_id'] == null && s['locked'] != true).length;
+            final free = _seats.where((s) => (s['seat'] as num) > 0 && s['seat'] != 99 && s['user_id'] == null && s['locked'] != true).length;
             return Column(children: [
               const SizedBox(height: 10),
               Container(width: 40, height: 4, decoration: BoxDecoration(color: C.line, borderRadius: BorderRadius.circular(2))),
@@ -1106,9 +1106,9 @@ class _RoomScreenState extends State<RoomScreen> {
     if (r == null) return const Scaffold(body: Center(child: CircularProgressIndicator(color: C.gold)));
     final seatsCount = (r['seats'] as num).toInt();
     final host = _seats.where((s) => s['seat'] == 0).firstOrNull;
-    // seat 1 is the Super Mic, next to the host (like Yari)
-    final superMic = _seats.where((s) => s['seat'] == 1).firstOrNull;
-    final others = _seats.where((s) => (s['seat'] as num) > 1 && (s['seat'] as num) <= seatsCount).toList()
+    // the Super Mic is an extra seat next to the host (like Yari); the app calls it seat 99
+    final superMic = _seats.where((s) => s['seat'] == 99).firstOrNull;
+    final others = _seats.where((s) => (s['seat'] as num) > 0 && (s['seat'] as num) <= seatsCount).toList()
       ..sort((a, b) => (a['seat'] as num).compareTo(b['seat'] as num));
 
     return Scaffold(
@@ -1340,7 +1340,7 @@ class _RoomScreenState extends State<RoomScreen> {
         SizedBox(
           width: size + 22,
           child: Text(
-            uid == null ? (seat == 0 ? 'Host' : seat == 1 ? 'Super Mic' : 'No.${seat - 1}') : '${p?['username'] ?? ''}',
+            uid == null ? (seat == 0 ? 'Host' : seat == 99 ? 'Super Mic' : 'No.$seat') : '${p?['username'] ?? ''}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
@@ -1575,7 +1575,7 @@ class _RoomScreenState extends State<RoomScreen> {
       mic = _barBtn(_applied ? Icons.hourglass_top : Icons.front_hand, _applySheet, color: _applied ? const Color(0xFF8F6A1E) : null);
     } else {
       mic = _barBtn(Icons.event_seat, () {
-        final free = _seats.where((s) => (s['seat'] as num) > 0 && s['user_id'] == null && s['locked'] != true).firstOrNull;
+        final free = _seats.where((s) => (s['seat'] as num) > 0 && s['seat'] != 99 && s['user_id'] == null && s['locked'] != true).firstOrNull;
         if (free == null) {
           toast(context, 'All seats are taken');
         } else {

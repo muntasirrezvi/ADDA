@@ -22,12 +22,14 @@ serve(async (req) => {
 
   if (kind === "room") {
     const roomId = Number(id);
-    const { data: room } = await db.from("rooms").select("id, status, owner_id").eq("id", roomId).single();
+    const { data: room } = await db.from("rooms").select("id, status, owner_id, super_mic_id, super_mic_muted").eq("id", roomId).single();
     if (!room || room.status !== "open") throw new HttpError(404, "Room is not available");
     const { data: member } = await db.from("room_members").select("role").eq("room_id", roomId).eq("user_id", user.id).maybeSingle();
     if (!member || member.role === "banned") throw new HttpError(403, "Join the room first");
     const { data: seat } = await db.from("room_seats").select("seat, muted").eq("room_id", roomId).eq("user_id", user.id).maybeSingle();
     if (seat && !seat.muted) role = RtcRole.PUBLISHER;
+    // the Super Mic (an extra seat next to the host) is kept on the room row
+    if (room.super_mic_id === user.id && !room.super_mic_muted) role = RtcRole.PUBLISHER;
     channel = `room_${roomId}`;
   } else if (kind === "call") {
     const { data: call } = await db.from("calls").select("channel, status, caller_id, callee_id").eq("id", String(id)).single();
