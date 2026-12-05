@@ -32,6 +32,10 @@ export default function Agents() {
     if (error) throw error;
     return data as Acc[];
   });
+  const paid = useAsync(async () => {
+    const { data } = await supabase.from("agent_stock_purchases").select("id, agent_id, coins, bdt, method, trx_id, created_at").order("id", { ascending: false }).limit(50);
+    return (data ?? []) as { id: number; agent_id: string; coins: number; bdt: number; method: string | null; trx_id: string; created_at: string }[];
+  });
   const sales = useAsync(async () => {
     const { data } = await supabase.from("agent_sales").select("id, coins, method, amount_local, created_at, agent:profiles!agent_sales_agent_id_fkey(username), buyer:profiles!agent_sales_buyer_id_fkey(username, public_id)").order("id", { ascending: false }).limit(100);
     return (data ?? []) as unknown as { id: number; coins: number; method: string; amount_local: number; created_at: string; agent: { username: string }; buyer: { username: string; public_id: number } }[];
@@ -93,6 +97,14 @@ export default function Agents() {
           );
         })}</div>
       )}
+      {me?.is_owner && agents.data && agents.data.length > 0 && <PaidStock agents={agents.data} onDone={() => { agents.reload(); paid.reload(); }} />}
+      {paid.data && paid.data.length > 0 && (<>
+        <h3 className="mb">Paid stock (taka received from agents)</h3>
+        <div className="card tw mb"><table>
+          <thead><tr><th>When</th><th>Agent</th><th>Coins</th><th>Taka</th><th>Trx</th></tr></thead>
+          <tbody>{paid.data.map((x) => <tr key={x.id}><td className="sm">{when(x.created_at)}</td><td>{agents.data?.find((a) => a.agent_id === x.agent_id)?.username ?? "—"}</td><td>{fmt(x.coins)}</td><td>৳{exact(x.bdt)}</td><td className="sm">{x.method} {x.trx_id}</td></tr>)}</tbody>
+        </table></div>
+      </>)}
       <h3 className="mb">Recent agent sales</h3>
       {sales.loading ? <Loading /> : !sales.data?.length ? <Empty /> : (
         <div className="card tw"><table>
@@ -117,5 +129,35 @@ export default function Agents() {
         </Modal>
       )}
     </Page>
+  );
+}
+
+/** Only taka the owner really received makes coins "paid". Paid coins are the only ones that can turn into host withdrawals. */
+function PaidStock({ agents, onDone }: { agents: Agent[]; onDone: () => void }) {
+  const run = useRun();
+  const [agent, setAgent] = useState(agents[0]?.agent_id ?? "");
+  const [coins, setCoins] = useState("");
+  const [bdt, setBdt] = useState("");
+  const [method, setMethod] = useState("bkash");
+  const [trx, setTrx] = useState("");
+  return (
+    <div className="card form mb">
+      <b>Record paid stock</b>
+      <small className="muted">Use this only after the agent&apos;s taka is in your account. It adds coin stock that counts as paid, and the taka counts toward next week&apos;s payout pool. Free stock (Update store above) never becomes withdrawable.</small>
+      <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+        <select value={agent} onChange={(e) => setAgent(e.target.value)}>{agents.map((a) => <option key={a.agent_id} value={a.agent_id}>{a.display_name || a.username}</option>)}</select>
+        <input type="number" placeholder="Coins" value={coins} onChange={(e) => setCoins(e.target.value)} style={{ flex: 1, minWidth: 120 }} />
+        <input type="number" placeholder="Taka received" value={bdt} onChange={(e) => setBdt(e.target.value)} style={{ flex: 1, minWidth: 120 }} />
+        <select value={method} onChange={(e) => setMethod(e.target.value)}>{["bkash", "nagad", "rocket", "bank", "cash"].map((m) => <option key={m}>{m}</option>)}</select>
+        <input placeholder="Transaction ID" value={trx} onChange={(e) => setTrx(e.target.value)} style={{ flex: 1, minWidth: 140 }} />
+        <button className="sm gold" onClick={() => run(async () => {
+          const c = amount(coins, "Coins"); const t = Number(bdt);
+          if (!c || !t) throw new Error("Enter coins and taka");
+          if (!confirm(`Record ৳${t.toLocaleString()} received for ${c.toLocaleString()} coins?`)) return;
+          await rpc("admin_stock_sale", { p_agent: agent, p_coins: c, p_bdt: t, p_method: method, p_trx: trx });
+          setCoins(""); setBdt(""); setTrx(""); onDone();
+        }, "Paid stock recorded")}>Record</button>
+      </div>
+    </div>
   );
 }
