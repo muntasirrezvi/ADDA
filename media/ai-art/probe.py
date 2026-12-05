@@ -14,13 +14,16 @@ for name, prompt in P.items():
     q = urllib.parse.urlencode({"width": 1024, "height": 1024, "model": model, "nologo": "true", "seed": 7, "private": "true"})
     url = f"https://image.pollinations.ai/prompt/{urllib.parse.quote(prompt)}?{q}"
     t = time.time()
-    try:
-      r = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "adda-art"}), timeout=240)
-      data = r.read()
-      open(f"{OUT}/{name}_{model}.jpg", "wb").write(data)
-      res[f"{name}_{model}"] = {"ok": True, "bytes": len(data), "secs": round(time.time() - t, 1), "type": r.headers.get("content-type")}
-    except Exception as e:
-      res[f"{name}_{model}"] = {"ok": False, "err": str(e)[:300], "secs": round(time.time() - t, 1)}
+    for attempt in range(8):
+      try:
+        r = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=240)
+        data = r.read()
+        open(f"{OUT}/{name}_{model}.jpg", "wb").write(data)
+        res[f"{name}_{model}"] = {"ok": True, "bytes": len(data), "secs": round(time.time() - t, 1), "type": r.headers.get("content-type")}
+        break
+      except Exception as e:
+        res[f"{name}_{model}"] = {"ok": False, "err": str(e)[:200], "secs": round(time.time() - t, 1)}
+        time.sleep(50)
     print(name, model, res[f"{name}_{model}"], flush=True)
-    time.sleep(6)
+    time.sleep(50)
 json.dump(res, open(f"{OUT}/result.json", "w"), indent=1)
