@@ -119,7 +119,9 @@ class _AvatarStudioState extends State<AvatarStudio> with SingleTickerProviderSt
   @override
   Widget build(BuildContext context) {
     final q = _quota;
-    final left = q == null ? null : ((q['limit'] as num) - (q['used'] as num)).clamp(0, 99).toInt();
+    // photo avatars have their own (smaller) daily limit; older servers send only limit/used
+    final photo = _mode == 'photo' && q?['photo_limit'] != null;
+    final left = q == null ? null : ((q[photo ? 'photo_limit' : 'limit'] as num) - (q[photo ? 'photo_used' : 'used'] as num)).clamp(0, 99).toInt();
     return Scaffold(
       appBar: AppBar(title: const Text('AI avatar studio')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -229,7 +231,11 @@ class _AvatarStudioState extends State<AvatarStudio> with SingleTickerProviderSt
             onTap: left == 0 || (_mode == 'photo' && (_photo == null || !_photoReady)) ? null : _make,
           ),
           if (_busy) const Padding(padding: EdgeInsets.only(top: 6), child: Text('This can take up to a minute…', textAlign: TextAlign.center, style: TextStyle(color: C.mute, fontSize: 12))),
-          if (left != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('$left left today', textAlign: TextAlign.center, style: const TextStyle(color: C.mute, fontSize: 12))),
+          if (left != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(
+                photo && left == 0 && q?['vip'] != true ? 'No photo avatars left today · VIPs get 3 a day' : '$left left today',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: C.mute, fontSize: 12),
+              )),
         ],
         if (_result != null) ...[
           const SizedBox(height: 10),

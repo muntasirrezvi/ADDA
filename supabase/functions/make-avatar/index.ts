@@ -3,9 +3,10 @@
 //             Runs on Pollinations (secret POLLINATIONS_TOKEN, a free key from enter.pollinations.ai) or on
 //             Cloudflare Workers AI (secrets CF_ACCOUNT_ID, CF_API_TOKEN; free daily allowance). Either one is enough.
 //  - design:  POST { mode: "design", traits: {...}, style } → draws an avatar from the look the user picks
-//             (gender, skin, hair, outfit …). With POLLINATIONS_TOKEN it uses FLUX.2 [klein]; with no key at all it
-//             falls back to Pollinations' free model (lower quality, small logo).
+//             (gender, skin, hair, outfit …) on Pollinations' free model (no credits; small logo).
 //  - check:   POST { check: true } → { photo: bool, design: true }
+// Credits: "Design me" always uses the free model (no credits). "From my photo" uses paid credits, so it has its own
+// daily limit (ai_photo_daily_limit, default 1; ai_photo_daily_limit_vip for active VIPs, default 3; Bangladesh days).
 // The result is stored in the avatars bucket and its public URL returned.
 import { adminClient, env, HttpError, json, requireUser, serve } from "../_shared/util.ts";
 
@@ -56,8 +57,8 @@ function designPrompt(t: Record<string, unknown>, style: string): string {
   }. Head and shoulders, centered, looking at the viewer, high detail, no text, no watermark.`;
 }
 
-async function pollinations(prompt: string, imageUrl?: string): Promise<Uint8Array> {
-  const token = env("POLLINATIONS_TOKEN", false);
+async function pollinations(prompt: string, imageUrl?: string, free = false): Promise<Uint8Array> {
+  const token = free ? undefined : env("POLLINATIONS_TOKEN", false);
   const seed = Math.floor(Math.random() * 1_000_000);
   // with a key: FLUX.2 [klein] (also edits a photo); without: the free classic model
   const q = `width=768&height=768&model=${token ? "klein" : "flux"}&nologo=true&private=true&safe=true&seed=${seed}` +
@@ -91,21 +92,31 @@ serve(async (req) => {
   if (!prompt) throw new HttpError(400, "Unknown style");
 
   const db = adminClient();
-  const { data: me } = await db.from("profiles").select("banned_until, deleted_at").eq("id", user.id).single();
+  const { data: me } = await db.from("profiles").select("banned_until, deleted_at, vip_until, vip_level").eq("id", user.id).single();
   if (!me || me.deleted_at || (me.banned_until && new Date(me.banned_until) > new Date())) throw new HttpError(403, "Account restricted");
 
-  const { data: settings } = await db.from("app_settings").select("key, value").in("key", ["ai_avatar_enabled", "ai_avatar_daily_limit"]);
+  const { data: settings } = await db.from("app_settings").select("key, value")
+    .in("key", ["ai_avatar_enabled", "ai_avatar_daily_limit", "ai_photo_daily_limit", "ai_photo_daily_limit_vip"]);
   const s = Object.fromEntries((settings ?? []).map((r) => [r.key, r.value]));
   if (s.ai_avatar_enabled === false) throw new HttpError(403, "AI avatars are switched off right now");
-  const limit = Number(s.ai_avatar_daily_limit ?? 3);
-  const since = new Date();
-  since.setUTCHours(0, 0, 0, 0);
-  const { count } = await db.from("ai_avatars").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", since.toISOString());
-  if ((count ?? 0) >= limit) throw new HttpError(429, `You can make ${limit} avatars a day. Try again tomorrow.`);
+  const vip = !!(me.vip_until && new Date(me.vip_until) > new Date() && Number(me.vip_level ?? 0) > 0);
+  const limit = design ? Number(s.ai_avatar_daily_limit ?? 3) : vip ? Number(s.ai_photo_daily_limit_vip ?? 3) : Number(s.ai_photo_daily_limit ?? 1);
+  // start of today in Bangladesh (UTC+6)
+  const dhaka = new Date(Date.now() + 6 * 3600_000);
+  dhaka.setUTCHours(0, 0, 0, 0);
+  const since = new Date(dhaka.getTime() - 6 * 3600_000);
+  let cq = db.from("ai_avatars").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", since.toISOString());
+  cq = design ? cq.like("style", "design-%") : cq.not("style", "like", "design-%");
+  const { count } = await cq;
+  if ((count ?? 0) >= limit) {
+    throw new HttpError(429, design
+      ? `You can design ${limit} avatars a day. Try again tomorrow.`
+      : `You can make ${limit} photo avatar${limit === 1 ? "" : "s"} a day${vip ? "" : " (VIPs get more)"}. Try again tomorrow, or use Design me.`);
+  }
 
   let bytes: Uint8Array;
   if (design) {
-    bytes = await pollinations(designPrompt(traits ?? {}, style));
+    bytes = await pollinations(designPrompt(traits ?? {}, style), undefined, true); // free model: no credits
   } else if (!cfReady && polReady) {
     // Pollinations reads the photo from a link: put it in the user's own folder for a moment
     const src = `${user.id}/src-${Date.now()}.jpg`;
