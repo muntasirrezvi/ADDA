@@ -4,9 +4,10 @@
 //             Cloudflare Workers AI (secrets CF_ACCOUNT_ID, CF_API_TOKEN; free daily allowance). Either one is enough;
 //             with both, Cloudflare is tried first and Pollinations takes over if it fails.
 //  - design:  POST { mode: "design", traits: {...}, style } → draws an avatar from the look the user picks
-//             (gender, skin, hair, outfit …) on Pollinations' free model (no credits; small logo).
+//             (gender, skin, hair, outfit …): Cloudflare FLUX.1 [schnell] (free daily allowance) when set up,
+//             else Pollinations' free model (no credits; small logo; 1 image every 45 s per server).
 //  - check:   POST { check: true } → { photo: bool, design: true }
-// Credits: "Design me" always uses the free model (no credits). "From my photo" uses paid credits, so it has its own
+// Credits: "Design me" only uses free allowances. "From my photo" uses paid credits, so it has its own
 // daily limit (ai_photo_daily_limit, default 1; ai_photo_daily_limit_vip for active VIPs, default 3; Bangladesh days).
 // The result is stored in the avatars bucket and its public URL returned.
 import { adminClient, env, HttpError, json, requireUser, serve } from "../_shared/util.ts";
@@ -100,6 +101,24 @@ async function cloudflare(prompt: string, image: string): Promise<Uint8Array> {
   return b64ToBytes(out);
 }
 
+// FLUX.1 [schnell] text-to-image on Cloudflare Workers AI (free daily allowance), for "Design me"
+async function cloudflareDraw(prompt: string): Promise<Uint8Array> {
+  const account = env("CF_ACCOUNT_ID", false);
+  const token = env("CF_API_TOKEN", false);
+  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt, steps: 6, seed: Math.floor(Math.random() * 1_000_000) }),
+  });
+  const body = await res.json().catch(() => null) as { result?: { image?: string }; errors?: unknown } | null;
+  const out = body?.result?.image;
+  if (!res.ok || !out) {
+    console.error("cloudflare draw", res.status, JSON.stringify(body?.errors ?? body));
+    throw new HttpError(503, "cloudflare unavailable");
+  }
+  return b64ToBytes(out);
+}
+
 // Pollinations reads the photo from a link: put it in the user's own folder for a moment
 // deno-lint-ignore no-explicit-any
 async function pollinationsPhoto(db: any, uid: string, prompt: string, image: string): Promise<Uint8Array> {
@@ -153,7 +172,17 @@ serve(async (req) => {
 
   let bytes: Uint8Array;
   if (design) {
-    bytes = await pollinations(designPrompt(traits ?? {}, style), undefined, true); // free model: no credits
+    // free first: Cloudflare's daily allowance (no logo), then Pollinations' free model (1 image / 45 s per server, small logo)
+    const dp = designPrompt(traits ?? {}, style);
+    let got: Uint8Array | null = null;
+    if (cfReady) {
+      try {
+        got = await cloudflareDraw(dp);
+      } catch (e) {
+        console.error("cloudflare design failed, trying pollinations", e instanceof Error ? e.message : e);
+      }
+    }
+    bytes = got ?? await pollinations(dp, undefined, true);
   } else {
     if (!cfReady && !polReady) throw new HttpError(503, "Photo avatars are not switched on yet — use Design instead");
     // Cloudflare first (free daily allowance), Pollinations if Cloudflare fails or isn't set up
