@@ -1,0 +1,57 @@
+[
+ {
+  "name": "frame_angel",
+  "file": "frame_angel-9.jpg",
+  "kind": "f"
+ },
+ {
+  "name": "frame_diamond",
+  "file": "frame_diamond-10.jpg",
+  "kind": "f"
+ },
+ {
+  "name": "frame_fire",
+  "file": "frame_fire-11.jpg",
+  "kind": "f"
+ },
+ {
+  "name": "frame_galaxy",
+  "file": "frame_galaxy-12.jpg",
+  "kind": "f"
+ },
+ {
+  "name": "frame_ice",
+  "file": "frame_ice-13.jpg",
+  "kind": "f"
+ },
+ {
+  "name": "frame_laurel",
+  "file": "frame_laurel-14.jpg",
+  "kind": "f"
+ },
+ {
+  "name": "frame_rose",
+  "file": "frame_rose-15.jpg",
+  "kind": "f"
+ },
+ {
+  "name": "frame_royal",
+  "file": "frame_royal-16.jpg",
+  "kind": "f"
+ },
+ {
+  "name": "pframe_celestial",
+  "file": "pframe_celestial-17.jpg",
+  "kind": "f"
+ },
+ {
+  "name": "frame_amethyst",
+  "file": "test_frame_flux-2-klein-1.jpg",
+  "kind": "f"
+ },
+ {
+  "name": "vip_sceptre",
+  "file": "test_gift_flux-2-klein-5.jpg",
+  "kind": "g"
+ }
+]
