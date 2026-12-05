@@ -9,7 +9,7 @@ import '../widgets/common.dart';
 import 'casino_kit.dart';
 import 'games_kit.dart';
 
-/// Food Party / Fruit Party / Car Wheel: one live round for everyone. 25 s to place chips, then the light runs
+/// Greedy / Fruit Party / Car Wheel: one live round for everyone. 25 s to place chips, then the light runs
 /// around the wheel and stops on the winner. Played with coins only.
 class GreedyLive extends StatefulWidget {
   const GreedyLive({super.key, this.minBet = 1000, this.cfg = greedyCfg});
@@ -35,7 +35,7 @@ class WheelCfg {
 
 const greedyCfg = WheelCfg(
   game: 'greedy',
-  title: 'Food Party',
+  title: 'Greedy',
   items: _foods,
   left: _groupFruit,
   right: _groupPizza,
