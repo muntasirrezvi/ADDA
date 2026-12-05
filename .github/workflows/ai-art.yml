@@ -1,0 +1,23 @@
+name: ai-art
+# Draws store / gift art with free AI (media/ai-art) and keeps the results on the ci-ai-art branch for review.
+on:
+  workflow_dispatch:
+    inputs:
+      script: { description: "script in media/ai-art", default: "probe.py" }
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q pillow numpy "rembg[cpu]" onnxruntime
+      - run: python3 media/ai-art/${{ inputs.script }} /tmp/out
+      - name: Save
+        if: always()
+        run: |
+          cd /tmp/out && git init -q && git checkout -q -b ci-ai-art
+          git config user.name "adda-bot"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm art && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-ai-art
