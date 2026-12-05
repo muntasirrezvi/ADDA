@@ -793,3 +793,82 @@ insert into reels(user_id, media_type, video_url, caption, bg) values (:'r200own
 insert into reels(user_id, media_type, video_url, caption) values (:'r200owner', 'image', 'https://evil.example/x.jpg', 'x');  -- not our storage
 \set ON_ERROR_STOP 1
 reset role;
+
+-- ===== Store: 14 days, send as a present, mic skin / bubble / floating, Unique ID
+reset role;
+update wallets set coins = coins + 500000000, diamonds = diamonds + 100000000 where user_id in ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000c');
+update profiles set mic_until = null, bubble_until = null, float_until = null, frame_until = null where id = '00000000-0000-0000-0000-00000000000c';
+select coins as sb0 from wallets where user_id = '00000000-0000-0000-0000-00000000000b' \gset
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select (store_purchase('frame_rose', 14, null))->>'expires_at' is not null as bought_14;
+select (store_purchase('mic_rose', 7, '00000000-0000-0000-0000-00000000000c'))->>'to' is not null as sent_mic;
+select (store_purchase('bubble_love', 30, '00000000-0000-0000-0000-00000000000c'))->>'to' is not null as sent_bubble;
+\set ON_ERROR_STOP 0
+select store_purchase('mic_rose', 7, '00000000-0000-0000-0000-00000000000b');  -- not to yourself
+select store_purchase('mic_rose', 5, null);  -- bad days
+\set ON_ERROR_STOP 1
+reset role;
+select (select coins from wallets where user_id = '00000000-0000-0000-0000-00000000000b') = :sb0 - ceil(500000 * 1.9) - 1000000 - 1900000 as store_charged_right;
+select mic_id = 'mic_rose' and mic_until > now() as cara_wears_mic, bubble_id = 'bubble_love' as cara_wears_bubble from profiles where id = '00000000-0000-0000-0000-00000000000c';
+select count(*) as present_notes from notifications where user_id = '00000000-0000-0000-0000-00000000000c' and data->>'type' = 'store_gift';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select (store_list())->>'mic' as cara_mic_in_list;
+select (store_equip('mic', null))->>'ok' as took_off_mic;
+select (store_purchase('float_hearts', 7, null))->>'expires_at' is not null as bought_float;
+reset role;
+select float_id from profiles where id = '00000000-0000-0000-0000-00000000000c';
+-- Unique ID
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select jsonb_array_length((fancy_list())->'ids') > 30 as fancy_catalogue;
+select (fancy_buy(6666))->>'fancy_id' as rented;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+\set ON_ERROR_STOP 0
+select fancy_buy(6666);  -- taken
+\set ON_ERROR_STOP 1
+select (find_user(6666))->>'id' = '00000000-0000-0000-0000-00000000000c' as found_by_unique_id;
+reset role;
+
+-- ===== Treasure Box: gifts fill it; level 1 opens and pays the top gifter + lucky people present
+reset role;
+insert into rooms(owner_id, name) values ('00000000-0000-0000-0000-00000000000a', 'Treasure test') returning id as troom \gset
+update app_settings set value = '[{"lv":1,"need":20000,"item":null},{"lv":2,"need":50000,"item":null},{"lv":3,"need":100000,"item":"frame_angel"}]' where key = 'treasure_levels';
+insert into room_presence(room_id, user_id) values (:troom, '00000000-0000-0000-0000-00000000000c') on conflict (room_id, user_id) do update set left_at = null, last_ping = now();
+select coins as tb0 from wallets where user_id = '00000000-0000-0000-0000-00000000000b' \gset
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select (send_gift(:troom, array['00000000-0000-0000-0000-00000000000c']::uuid[], 'rose', 10))->>'total' as rose_x10;
+select (room_treasure_state(:troom))->>'opened' as opened_after_100k, (room_treasure_state(:troom))->>'progress' as progress;
+select jsonb_array_length((room_treasure_state(:troom))->'opens') as opens;
+reset role;
+select count(*) >= 3 as treasure_msgs from room_messages where room_id = :troom and body like 'opened Treasure Box%';
+select frame_id = 'frame_angel' or exists (select 1 from user_items where user_id = '00000000-0000-0000-0000-00000000000b' and item_id = 'frame_angel') as top_got_frame from profiles where id = '00000000-0000-0000-0000-00000000000b';
+select (select coalesce(sum(coins), 0) from transactions where kind = 'treasure' and meta->>'room' = :'troom') = floor(100000 * 0.03) as treasure_paid_3pct;
+update app_settings set value = '[{"lv":1,"need":300000,"item":null},{"lv":2,"need":1000000,"item":null},{"lv":3,"need":3000000,"item":"frame_angel"},{"lv":4,"need":8000000,"item":"ent_silver"},{"lv":5,"need":20000000,"item":"ent_heli"}]' where key = 'treasure_levels';
+
+-- ===== 777 combo, naming privilege
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select (send_gift(200, array['00000000-0000-0000-0000-00000000000c']::uuid[], 'lucky_coin', 777))->>'total' as combo_777;
+select (gift_titles())->'lucky_coin'->>'user_id' = '00000000-0000-0000-0000-00000000000b' as bob_named;
+reset role;
+select count(*) as combo_msg from room_messages where room_id = 200 and body like '777 COMBO!%';
+
+-- ===== Car Wheel
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select (wheel_state('carwheel'))->>'phase' in ('bet', 'show') as carwheel_live;
+do $$ begin perform wheel_bet('carwheel', 'gold', 1000); exception when others then raise notice 'carwheel bet: %', sqlerrm; end $$;
+do $$ begin perform wheel_bet('carwheel', 'g_small', 1000); exception when others then raise notice 'carwheel group bet: %', sqlerrm; end $$;
+\set ON_ERROR_STOP 0
+select wheel_bet('carwheel', 'apple', 1000);  -- not a car
+\set ON_ERROR_STOP 1
+reset role;
+select count(*) as carwheel_items, round(sum(1 / mult)::numeric, 4) as k from _wheel_items('carwheel');
+
+-- ===== Rocket podium / records, Moments topics
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select crash_podium() ? 'top' as podium_ok, jsonb_typeof(crash_my_records()) as records_type;
+select jsonb_array_length(post_topics_list()) >= 8 as topics_ok;
+reset role;
+select owner_id as tuser from rooms where id = 200 \gset
+select pg_temp.as_user(:'tuser');
+insert into reels(user_id, media_type, video_url, caption, bg, topic) values (:'tuser', 'text', '', 'Happy!', 'gold', 'happy_times') returning topic;
+reset role;
