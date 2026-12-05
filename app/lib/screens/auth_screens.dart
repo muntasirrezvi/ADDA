@@ -6,6 +6,7 @@ import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'legal_screen.dart';
+import 'terms_consent.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -199,6 +200,7 @@ class _SignupScreenState extends State<SignupScreen> {
   var _country = countries.first;
   bool _busy = false;
   bool _agree = false;
+  bool _adult = false;
 
   Future<void> _signup() async {
     final name = _name.text.trim();
@@ -209,10 +211,11 @@ class _SignupScreenState extends State<SignupScreen> {
     if (phone.length < 6) return toast(context, 'Enter your phone number', bad: true);
     if (!phone.startsWith('+')) phone = _country.$3 + phone.replaceFirst(RegExp(r'^0+'), '');
     if (_pw.text.length < 8) return toast(context, 'Password must be at least 8 characters', bad: true);
-    if (!_agree) return toast(context, 'Please accept the terms to continue', bad: true);
+    if (!_agree) return toast(context, 'Please accept the Terms of Service to continue', bad: true);
+    if (!_adult) return toast(context, 'You must be 18 or older to join Adda', bad: true);
     setState(() => _busy = true);
     try {
-      final r = await db.auth.signUp(email: email, password: _pw.text, data: {'username': name, 'phone': phone, 'country': _country.$2, if (_ref.text.trim().isNotEmpty) 'ref': _ref.text.trim()});
+      final r = await db.auth.signUp(email: email, password: _pw.text, data: {'username': name, 'phone': phone, 'country': _country.$2, 'terms_v': '$termsVersion', 'adult': 'true', if (_ref.text.trim().isNotEmpty) 'ref': _ref.text.trim()});
       if (!mounted) return;
       if (r.session == null) {
         await showDialog<void>(
@@ -267,17 +270,14 @@ class _SignupScreenState extends State<SignupScreen> {
           decoration: const InputDecoration(labelText: 'Referral code (optional)', hintText: 'ID of the friend who invited you', prefixIcon: Icon(Icons.card_giftcard)),
         ),
         const SizedBox(height: 8),
-        CheckboxListTile(
-          value: _agree,
-          onChanged: (v) => setState(() => _agree = v ?? false),
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          activeColor: C.gold,
-          title: const Text('I am 18 or older and accept the Terms and Privacy Policy', style: TextStyle(fontSize: 13)),
-        ),
-        const LegalLinks(),
+        const SizedBox(height: 4),
+        Text('Rules of Adda', style: serif(18)),
+        const SizedBox(height: 8),
+        const TermsRules(),
+        const SizedBox(height: 4),
+        ConsentBoxes(agree: _agree, adult: _adult, onAgree: (v) => setState(() => _agree = v), onAdult: (v) => setState(() => _adult = v)),
         const SizedBox(height: 12),
-        GoldButton(label: 'Create account', busy: _busy, onTap: _signup),
+        GoldButton(label: 'Create account', busy: _busy, onTap: _agree && _adult ? _signup : null),
         const SizedBox(height: 12),
         const Text('You will sign in with your email or phone number and this password.', textAlign: TextAlign.center, style: TextStyle(color: C.mute, fontSize: 12)),
       ]),

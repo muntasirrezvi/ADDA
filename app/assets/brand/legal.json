@@ -1,5 +1,5 @@
 {
-  "updated": "28 November 2026",
+  "updated": "5 December 2026",
   "privacy": {
     "title": "Privacy Policy",
     "intro": "This policy explains what information Adda collects, why we collect it, and the choices you have. By using Adda you agree to this policy.",
@@ -68,11 +68,11 @@
   },
   "terms": {
     "title": "Terms of Service",
-    "intro": "These terms are the rules for using Adda. By creating an account you accept them.",
+    "intro": "These terms are the rules for using Adda. To create an account you must tick that you agree to them and that you are 18 or older.",
     "sections": [
       [
         "Eligibility",
-        "You must be at least 18 years old and able to agree to these terms. One person may not run accounts to cheat or evade a ban."
+        "You must be at least 18 years old and able to agree to these terms. Adda is not for children. One person may not run several accounts to cheat, collect rewards or evade a ban."
       ],
       [
         "Your account",
@@ -84,11 +84,19 @@
       ],
       [
         "Virtual coins, diamonds and gifts",
-        "Coins are bought or earned for use inside Adda. Diamonds are earned from gifts you receive. Both are virtual items with no cash value; they cannot be withdrawn, refunded or exchanged for money, except where the law requires. Purchases are final once coins are delivered. We may adjust balances that came from errors, fraud or abuse."
+        "Coins are bought or earned for use inside Adda. You can spend them on gifts to anyone, games, and store items such as themes, frames and entrances. Diamonds come from gifts you receive. Coins and diamonds are virtual items with no cash value: they cannot be withdrawn, refunded or exchanged for money, except through the Host Program below or where the law requires. Purchases are final once coins are delivered. We may adjust balances that came from errors, fraud, refunds or abuse."
+      ],
+      [
+        "Host Program",
+        "Approved hosts may withdraw part of the value of gifts that other users paid for with purchased coins. Gifts paid with free coins (rewards, events, game wins) do not count. Withdrawable earnings are released 14 days after the gift and are paid weekly to the payout number registered when the host was approved, within the minimum and weekly limits shown in the app. To become a host you must verify your identity. We may hold, cancel or reverse earnings linked to refunds, self-gifting, linked accounts or other abuse, and suspend the host."
+      ],
+      [
+        "Buying and selling coins",
+        "Coins may only be bought inside Adda or from official Adda coin agents. Buying, selling or trading coins, diamonds or accounts for money or anything of value outside the app is not allowed and leads to a permanent ban."
       ],
       [
         "Games",
-        "Games in Adda use virtual coins only and are for entertainment. There are no real-money prizes. Using bots, exploits or multiple accounts to play is not allowed."
+        "Games in Adda use virtual coins only and are for entertainment. Anything you win stays inside the app as coins with no cash value; game wins can never be withdrawn or turned into money. Using bots, exploits or multiple accounts to play is not allowed."
       ],
       [
         "Your content",

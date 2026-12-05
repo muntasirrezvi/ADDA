@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'screens/auth_screens.dart';
 import 'screens/shell.dart';
+import 'screens/terms_consent.dart';
 import 'services/active_room.dart';
 import 'services/api.dart';
 import 'services/background.dart';
@@ -180,6 +181,11 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
           ]),
         ),
       );
+    }
+    // everyone must accept the current terms and confirm 18+ before using the app
+    final needTerms = App.i.number('terms_version', termsVersion).toInt();
+    if (me != null && ((me['terms_version'] as num?)?.toInt() ?? 0) < needTerms) {
+      return TermsGateScreen(onDone: () => setState(() {}));
     }
     if (tourEnabled && !_toured) {
       _toured = true;
