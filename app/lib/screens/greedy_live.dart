@@ -9,7 +9,7 @@ import '../widgets/common.dart';
 import 'casino_kit.dart';
 import 'games_kit.dart';
 
-/// Greedy / Fruit Party: one live round for everyone. 25 s to place chips, then the light runs
+/// Food Party / Fruit Party / Car Wheel: one live round for everyone. 25 s to place chips, then the light runs
 /// around the wheel and stops on the winner. Played with coins only.
 class GreedyLive extends StatefulWidget {
   const GreedyLive({super.key, this.minBet = 1000, this.cfg = greedyCfg});
@@ -35,13 +35,13 @@ class WheelCfg {
 
 const greedyCfg = WheelCfg(
   game: 'greedy',
-  title: 'Greedy',
+  title: 'Food Party',
   items: _foods,
   left: _groupFruit,
   right: _groupPizza,
   leftLabel: 'Fruit',
   rightLabel: 'Pizza',
-  bg: [Color(0xFF6A3FA0), Color(0xFF3A1D5C), Color(0xFF1C0C2C)],
+  bg: [Color(0xFFE8A52A), Color(0xFF9A5A10), Color(0xFF3A1E06)],
   help: 'Fruit pays x1.25 if any of the four x5 foods wins. Pizza pays x4.3 if fish, burger, pizza or chicken wins.',
 );
 
@@ -64,6 +64,27 @@ const fruitCfg = WheelCfg(
   rightLabel: 'Big',
   bg: [Color(0xFF2FA05A), Color(0xFF13603A), Color(0xFF07301C)],
   help: 'Small pays x1.25 if cherry, lemon, orange or apple wins. Big pays x4.3 if grape, banana, strawberry or watermelon wins.',
+);
+
+const carCfg = WheelCfg(
+  game: 'carwheel',
+  title: 'Car Wheel',
+  items: [
+    _Food('silver', 'car_silver', 5),
+    _Food('red', 'car_red', 5),
+    _Food('blue', 'car_blue', 5),
+    _Food('white', 'car_white', 5),
+    _Food('green', 'car_green', 10),
+    _Food('orange', 'car_orange', 15),
+    _Food('black', 'car_black', 25),
+    _Food('gold', 'car_gold', 45),
+  ],
+  left: _Food('g_small', 'car_silver', 1.25),
+  right: _Food('g_big', 'car_gold', 4.3),
+  leftLabel: 'Small',
+  rightLabel: 'Big',
+  bg: [Color(0xFF2A6FD8), Color(0xFF123A80), Color(0xFF07163A)],
+  help: 'Small pays x1.25 if the silver, red, blue or white car wins. Big pays x4.3 if the green, orange, black or gold car wins.',
 );
 
 class _Food {

@@ -25,6 +25,8 @@ import 'store_screen.dart' show StoreScreen;
 import '../widgets/svga_player.dart' show SvgaView;
 import 'gift_combo.dart';
 import '../widgets/room_music.dart';
+import '../widgets/styles.dart';
+import '../widgets/treasure_box.dart';
 import 'gift_wall.dart' show GiftWallScreen;
 import 'home_screen.dart' show HomeData;
 import 'party_games.dart';
@@ -74,7 +76,10 @@ class RoomBackground extends StatelessWidget {
         : g;
     final base = (image == null || image!.isEmpty) ? pic : CachedNetworkImage(imageUrl: image!, fit: BoxFit.cover, placeholder: (_, __) => pic, errorWidget: (_, __, ___) => pic);
     if (!animatedThemes.contains(themeId)) return base;
-    return Stack(fit: StackFit.expand, children: [base, ThemeFx(themeId: themeId)]);
+    return ValueListenableBuilder<bool>(
+      valueListenable: RoomEffects.theme,
+      builder: (_, on, __) => on ? Stack(fit: StackFit.expand, children: [base, ThemeFx(themeId: themeId)]) : base,
+    );
   }
 }
 
@@ -224,7 +229,7 @@ class _RoomScreenState extends State<RoomScreen> {
   void _showEntry(Map<String, dynamic> row) {
     final uid = row['user_id'] as String?;
     // Effects off hides other people's entrances; your own entrance always plays
-    if (!mounted || _entries.length > 8 || (!RoomEffects.on.value && uid != myId)) return;
+    if (!mounted || _entries.length > 8 || (!RoomEffects.mounts.value && uid != myId)) return;
     final key = row['id'] ?? row.hashCode;
     if (!_shownEntries.add(key)) return; // already played (live feed and history can both bring my own join)
     // fresh profile: the cached one may be from before they bought or switched their entrance
@@ -260,12 +265,40 @@ class _RoomScreenState extends State<RoomScreen> {
             if (!yes || !mounted) return;
             await attempt(context, () => App.i.rpc('room_clear_chat', {'p_room': _id}), ok: 'Room messages cleared');
           }),
-        RoomTool('Effect', Icons.auto_awesome, const Color(0xFF7A4AD0), () async {
-          await RoomEffects.set(!RoomEffects.on.value);
-          if (mounted) toast(context, RoomEffects.on.value ? 'Gift and entrance effects are on' : 'Effects off — gifts and other people\'s entrances play without animations on this phone');
-        }, off: !RoomEffects.on.value),
+        RoomTool('Effect', Icons.auto_awesome, const Color(0xFF7A4AD0), _effectsSheet, off: !RoomEffects.allOn),
         RoomTool('My Items', Icons.checkroom, const Color(0xFFB07CFF), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StoreScreen()))),
       ];
+
+  /// Gift / vehicle / theme effects, each on or off on this phone.
+  void _effectsSheet() {
+    Widget row(String title, String sub, IconData icon, ValueNotifier<bool> v) => ValueListenableBuilder<bool>(
+          valueListenable: v,
+          builder: (_, on, __) => SwitchListTile(
+            value: on,
+            activeColor: C.gold,
+            secondary: Icon(icon, color: C.gold),
+            title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(sub, style: const TextStyle(color: C.mute, fontSize: 12)),
+            onChanged: (x) async {
+              await RoomEffects.set(v, x);
+              if (mounted) setState(() {});
+            },
+          ),
+        );
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 2), child: Text('Room effects', style: serif(20))),
+          const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 6), child: Text('Only on this phone. Turn things off if the room feels slow.', style: TextStyle(color: C.mute, fontSize: 12))),
+          row('Gift effects', 'Gift animations and sounds', Icons.card_giftcard, RoomEffects.gifts),
+          row('Mount effects', 'Other people\'s vehicle entrances (yours always plays)', Icons.directions_car, RoomEffects.mounts),
+          row('Theme effects', 'Moving room backgrounds', Icons.wallpaper, RoomEffects.theme),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    );
+  }
 
   Future<void> _leave() async {
     await RoomMusic.i.reset();
@@ -591,7 +624,7 @@ class _RoomScreenState extends State<RoomScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Avatar(profile: p, size: 72, ring: C.gold),
+            styledAvatar(p, 72, Avatar(profile: p, size: 72, ring: C.gold)),
             const SizedBox(height: 8),
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Flexible(child: Text('${p?['username'] ?? ''}', overflow: TextOverflow.ellipsis, style: serif(20))),
@@ -609,7 +642,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   ...honorBadges(p, max: 5),
                 ]),
               ),
-            Text('ID ${p?['public_id'] ?? ''}', style: const TextStyle(color: C.mute, fontSize: 12)),
+            IdLabel(p),
             const SizedBox(height: 4),
             PresenceText(uid),
             const SizedBox(height: 14),
@@ -1210,6 +1243,12 @@ class _RoomScreenState extends State<RoomScreen> {
             bottom: MediaQuery.of(context).padding.bottom + 160,
             child: RoomRocketButton(roomId: _id, refresh: _r!),
           ),
+        if (_r != null)
+          Positioned(
+            right: 8,
+            bottom: MediaQuery.of(context).padding.bottom + 262,
+            child: TreasureBoxButton(roomId: _id, refresh: _r!),
+          ),
         if (_r != null) Positioned.fill(child: PartyLayer(key: ValueKey('party${_r!.id}'), room: _r!)),
         if (_r != null) Positioned.fill(child: GiftStage(controller: _r!.stage)),
         if (_r != null)
@@ -1306,7 +1345,7 @@ class _RoomScreenState extends State<RoomScreen> {
                       child: Icon(s['locked'] == true ? Icons.lock : Icons.event_seat, color: Colors.white54, size: size * .4),
                     )
                   : Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-                      Avatar(profile: p, size: size),
+                      styledAvatar(p, size, Avatar(profile: p, size: size), onMic: true),
                       if (_seatEmoji[uid] != null)
                         EmojiOnPhoto(key: ValueKey(_seatEmoji[uid]!.$2), emoji: _seatEmoji[uid]!.$1, size: size),
                       if (_isRoomAdmin(uid) && uid != _room?['owner_id'])
@@ -1383,16 +1422,17 @@ class _RoomScreenState extends State<RoomScreen> {
             child: GestureDetector(
               onTap: m['user_id'] == myId ? null : () => _userSheet(m['user_id'] as String, null),
               child: Container(
-                margin: const EdgeInsets.symmetric(vertical: 3),
+                margin: EdgeInsets.only(top: activeDecor(p, 'bubble') != null ? 7 : 3, bottom: 3, right: 8),
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(color: Colors.black.withValues(alpha: .38), borderRadius: BorderRadius.circular(14)),
+                decoration: bubbleDecoration(activeDecor(p, 'bubble')) ?? BoxDecoration(color: Colors.black.withValues(alpha: .38), borderRadius: BorderRadius.circular(14)),
                 child: Text.rich(TextSpan(children: [
                   WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(right: 5), child: LevelBadge(levelOf(p)))),
                   if (isPremium(p)) WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(right: 5), child: VipBadge(p))),
                   for (final hb in honorBadges(p, max: 1)) WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(right: 5), child: hb)),
                   if (m['user_id'] == _room?['owner_id']) const WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: EdgeInsets.only(right: 5), child: HostTag(small: true))),
                   TextSpan(text: '${p?['username'] ?? '…'}: ', style: const TextStyle(color: C.gold, fontWeight: FontWeight.w700, fontSize: 13)),
-                  TextSpan(text: '${m['body'] ?? ''}', style: const TextStyle(fontSize: 13)),
+                  TextSpan(text: '${m['body'] ?? ''}', style: TextStyle(fontSize: 13, color: bubbles[activeDecor(p, 'bubble')]?.text)),
+                  if (bubbles[activeDecor(p, 'bubble')] != null) TextSpan(text: ' ${bubbles[activeDecor(p, 'bubble')]!.icon}', style: const TextStyle(fontSize: 12)),
                 ])),
               ),
             ),
@@ -1454,7 +1494,8 @@ class _RoomScreenState extends State<RoomScreen> {
               duration: const Duration(milliseconds: 420),
               curve: Curves.elasticOut,
               builder: (_, v, child) => Transform.scale(scale: v, child: child),
-              child: Text(m['combo'] != null ? 'x$qty Combo' : 'x$qty', style: const TextStyle(fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, fontSize: 15, color: Color(0xFFFFE27A))),
+              child: Text(qty == '777' ? 'x777 COMBO' : m['combo'] != null ? 'x$qty Combo' : 'x$qty',
+                  style: TextStyle(fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, fontSize: qty == '777' ? 17 : 15, color: qty == '777' ? const Color(0xFFFF6BD5) : const Color(0xFFFFE27A))),
             ),
           ]),
         ),
@@ -1736,9 +1777,44 @@ class _GiftSheetState extends State<GiftSheet> {
     // a gift is chosen from the start, so Send always works
     _gift = _of(_tier).firstOrNull ?? widget.gifts.firstOrNull;
     if (_gift != null) _tier = '${_gift!['category'] ?? 'gift'}';
+    _loadTitles();
+  }
+
+  /// Gift naming: who sent the most of each gift this week (they "name" it).
+  Map<String, dynamic> _titles = {};
+  Future<void> _loadTitles() async {
+    try {
+      final r = await App.i.rpc('gift_titles');
+      if (mounted && r is Map) setState(() => _titles = Map<String, dynamic>.from(r));
+    } catch (_) {}
   }
 
   bool get _all => widget.people.every(_to.contains);
+
+  Widget _namingBar(Map<String, dynamic> g) {
+    final t = _titles[g['id']];
+    final who = t is Map ? Map<String, dynamic>.from(t) : null;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0x33FFC83D), Color(0x00FFC83D)])),
+      child: Row(children: [
+        const Text('👑', style: TextStyle(fontSize: 13)),
+        const SizedBox(width: 6),
+        if (who != null) ...[Avatar(profile: who, size: 20), const SizedBox(width: 6)],
+        Expanded(
+          child: Text(
+            who != null
+                ? '${who['username'] ?? 'Someone'} named ${g['name']} this week · ${compact(who['total'] as num? ?? 0)} coins'
+                : 'Send the most ${g['name']} this week to put your name on it',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 11.5, color: Color(0xFFFFE27A), fontWeight: FontWeight.w600),
+          ),
+        ),
+      ]),
+    );
+  }
 
   Future<void> _send() async {
     final g = _gift;
@@ -1862,6 +1938,7 @@ class _GiftSheetState extends State<GiftSheet> {
                   color: (vipLocked ? C.ruby : C.gold).withValues(alpha: .1),
                   child: Text(_hint[_tier]!, style: TextStyle(fontSize: 11.5, color: vipLocked ? const Color(0xFFFF8A9A) : C.gold)),
                 ),
+              if (_gift != null) _namingBar(_gift!),
               // gifts
               Expanded(
                 child: list.isEmpty
@@ -1895,6 +1972,16 @@ class _GiftSheetState extends State<GiftSheet> {
                                       if ((g['min_vip'] as num? ?? 0) > 0)
                                         Positioned(top: 0, right: 0, child: VipBadge({'vip_until': '2999-01-01', 'vip_level': g['min_vip']})),
                                       if (g['category'] == 'lucky') const Positioned(top: 0, right: 2, child: Text('🍀', style: TextStyle(fontSize: 12))),
+                                      if (_titles[g['id']] is Map)
+                                        Positioned(
+                                          top: 0,
+                                          left: 0,
+                                          child: Container(
+                                            padding: const EdgeInsets.all(1.5),
+                                            decoration: const BoxDecoration(shape: BoxShape.circle, color: C.gold),
+                                            child: Avatar(profile: Map<String, dynamic>.from(_titles[g['id']] as Map), size: 18),
+                                          ),
+                                        ),
                                     ]),
                                   ),
                                   Text('${g['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.white)),
@@ -1932,7 +2019,7 @@ class _GiftSheetState extends State<GiftSheet> {
                         initialValue: _qty,
                         onSelected: (q) => setState(() => _qty = q),
                         color: const Color(0xFF231B2B),
-                        itemBuilder: (_) => [for (final q in const [99, 10, 1]) PopupMenuItem(value: q, child: Text('×$q', style: const TextStyle(fontWeight: FontWeight.w800)))],
+                        itemBuilder: (_) => [for (final q in const [777, 99, 10, 1]) PopupMenuItem(value: q, child: Text('×$q', style: const TextStyle(fontWeight: FontWeight.w800)))],
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           child: Row(mainAxisSize: MainAxisSize.min, children: [

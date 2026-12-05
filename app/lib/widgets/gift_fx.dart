@@ -151,21 +151,31 @@ class GiftStage extends StatefulWidget {
   State<GiftStage> createState() => _GiftStageState();
 }
 
-/// Room effects switch (Tools → Effect): when off, gift and entrance animations are skipped on this phone.
+/// Room effects switches (Tools → Effect), like Viya: gift animations, vehicle/entrance animations and
+/// moving room themes can each be turned off on this phone (helps slower phones).
 class RoomEffects {
-  static final on = ValueNotifier<bool>(true);
+  static final gifts = ValueNotifier<bool>(true);
+  static final mounts = ValueNotifier<bool>(true);
+  static final theme = ValueNotifier<bool>(true);
+
+  /// true while every effect is on
+  static bool get allOn => gifts.value && mounts.value && theme.value;
+
   static Future<void> load() async {
     try {
       final sp = await SharedPreferences.getInstance();
-      on.value = sp.getBool('room_effects') ?? true;
+      final old = sp.getBool('room_effects') ?? true; // the single switch of older versions
+      gifts.value = sp.getBool('fx_gifts') ?? old;
+      mounts.value = sp.getBool('fx_mounts') ?? old;
+      theme.value = sp.getBool('fx_theme') ?? old;
     } catch (_) {}
   }
 
-  static Future<void> set(bool v) async {
-    on.value = v;
+  static Future<void> set(ValueNotifier<bool> which, bool v) async {
+    which.value = v;
     try {
       final sp = await SharedPreferences.getInstance();
-      await sp.setBool('room_effects', v);
+      await sp.setBool(identical(which, gifts) ? 'fx_gifts' : identical(which, mounts) ? 'fx_mounts' : 'fx_theme', v);
     } catch (_) {}
   }
 }
@@ -178,7 +188,7 @@ class GiftStageController {
   Offset? Function(String uid)? seatPos;
 
   void play(GiftShow g) {
-    if (!RoomEffects.on.value) return; // effects switched off on this phone
+    if (!RoomEffects.gifts.value) return; // gift effects switched off on this phone
     if (_queue.length > 20) return; // drop floods
     _queue.add(g);
     _s?._next();
@@ -224,6 +234,7 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
     final pos = g.toId == null ? null : widget.controller.seatPos?.call(g.toId!);
     if (box != null && box.attached && box.hasSize && pos != null) _target = box.globalToLocal(pos);
     _a.duration = Duration(milliseconds: svgaSourceOf(g.gift) != null ? (_svgaLength[id] ?? 6000) : models3d.containsKey(id) ? 6500 : big ? (_animatedGifts.contains(id) || _seqGifts.containsKey(id) ? 4400 : 3600) : 1900);
+    if (g.qty >= 777 && _a.duration!.inMilliseconds < 4200) _a.duration = const Duration(milliseconds: 4200); // room for the 777 show
     Sfx.play(giftSound(id, price), volume: big ? 1 : .8, always: true);
     setState(() => _now = g);
     _a.forward(from: 0);
@@ -244,7 +255,11 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
       child: LayoutBuilder(builder: (context, box) {
         return AnimatedBuilder(
           animation: _a,
-          builder: (context, _) => _big ? _bigShow(g, box.biggest) : _flyShow(g, box.biggest),
+          builder: (context, _) {
+            final show = _big ? _bigShow(g, box.biggest) : _flyShow(g, box.biggest);
+            if (g.qty < 777) return show;
+            return Stack(fit: StackFit.expand, children: [show, Combo777(t: _a.value, from: g.from)]);
+          },
         );
       }),
     );
@@ -675,4 +690,75 @@ class RocketFlame extends CustomPainter {
 
   @override
   bool shouldRepaint(RocketFlame o) => o.t != t;
+}
+
+
+/// The x777 combo show: golden rays, raining 7s and a big pulsing "777 COMBO".
+class Combo777 extends StatelessWidget {
+  const Combo777({super.key, required this.t, required this.from});
+  final double t;
+  final String from;
+  @override
+  Widget build(BuildContext context) {
+    final inT = Curves.elasticOut.transform((t / .3).clamp(0.0, 1.0));
+    final outT = ((t - .85) / .15).clamp(0.0, 1.0);
+    final pulse = 1 + .06 * sin(t * pi * 10);
+    return Opacity(
+      opacity: (1 - outT).clamp(0.0, 1.0),
+      child: Stack(fit: StackFit.expand, children: [
+        CustomPaint(painter: _Rays777(t)),
+        Align(
+          alignment: const Alignment(0, -.25),
+          child: Transform.scale(
+            scale: (inT * pulse).clamp(0.0, 1.6),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              ShaderMask(
+                shaderCallback: (r) => const LinearGradient(colors: [Color(0xFFFFF3B0), Color(0xFFFFC83D), Color(0xFFFF6BD5)], begin: Alignment.topCenter, end: Alignment.bottomCenter).createShader(r),
+                child: const Text('777', style: TextStyle(fontSize: 92, height: 1, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, color: Colors.white, shadows: [Shadow(color: Color(0xFFFF2E93), blurRadius: 24)])),
+              ),
+              const Text('COMBO!', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, color: Color(0xFFFFE27A), letterSpacing: 3, shadows: [Shadow(color: Colors.black87, blurRadius: 8)])),
+              const SizedBox(height: 4),
+              Text(from, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14, shadows: [Shadow(color: Colors.black, blurRadius: 6)])),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class _Rays777 extends CustomPainter {
+  _Rays777(this.t);
+  final double t;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height * .38);
+    final r = size.longestSide;
+    final fade = (t / .15).clamp(0.0, 1.0);
+    final p = Paint()..color = const Color(0xFFFFD36B).withValues(alpha: .16 * fade);
+    for (var i = 0; i < 16; i++) {
+      final a = i * pi / 8 + t * 1.6;
+      final path = Path()
+        ..moveTo(c.dx, c.dy)
+        ..lineTo(c.dx + r * cos(a - .09), c.dy + r * sin(a - .09))
+        ..lineTo(c.dx + r * cos(a + .09), c.dy + r * sin(a + .09))
+        ..close();
+      canvas.drawPath(path, p);
+    }
+    // raining 7s (fixed seeds so they fall smoothly)
+    final rnd = Random(777);
+    for (var i = 0; i < 28; i++) {
+      final x = rnd.nextDouble() * size.width;
+      final speed = .6 + rnd.nextDouble() * .8;
+      final y = ((rnd.nextDouble() + t * speed) % 1.0) * (size.height + 60) - 40;
+      final tp = TextPainter(
+        text: TextSpan(text: '7', style: TextStyle(fontSize: 18 + rnd.nextDouble() * 18, fontWeight: FontWeight.w900, color: [const Color(0xFFFFD36B), const Color(0xFFFF6BD5), const Color(0xFF7CF5FF)][i % 3].withValues(alpha: .85 * fade))),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(x, y));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Rays777 old) => old.t != t;
 }

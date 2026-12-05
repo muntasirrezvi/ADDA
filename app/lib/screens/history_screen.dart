@@ -35,6 +35,7 @@ const _kinds = <String, _Kind>{
   'game_chest': _Kind('Game chest', Icons.inventory_2, Color(0xFFFFB347)),
   'game_refund': _Kind('Game refund', Icons.undo, Color(0xFF7FB0FF)),
   'host_salary': _Kind('Host salary', Icons.mic_external_on, Color(0xFFB07CFF)),
+  'treasure': _Kind('Treasure Box', Icons.redeem, Color(0xFFFFC83D)),
   'room_box': _Kind('Room treasure box', Icons.inventory_2, Color(0xFFFFB347)),
   'lucky_gift_win': _Kind('Lucky gift win', Icons.casino, Color(0xFF6BE675)),
   'transfer_in': _Kind('Received', Icons.call_received, Color(0xFF3DDC84)),
@@ -53,7 +54,8 @@ const _kinds = <String, _Kind>{
 };
 
 const _gameNames = {
-  'greedy': 'Greedy',
+  'greedy': 'Food Party',
+  'carwheel': 'Car Wheel',
   'fruit': 'Fruit Party',
   'slots777': 'Lucky 777',
   'crash': 'Rocket',

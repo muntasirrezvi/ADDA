@@ -1,6 +1,10 @@
+import 'dart:io';
+import 'dart:math';
+
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/rtc.dart';
 import '../theme.dart';
@@ -16,7 +20,56 @@ class RoomMusic {
   final current = ValueNotifier<int?>(null);
   final paused = ValueNotifier<bool>(false);
   final volume = ValueNotifier<double>(.6);
+  /// paths of songs marked with a heart
+  final favs = ValueNotifier<Set<String>>({});
+  final shuffle = ValueNotifier<bool>(false);
+  final _rnd = Random();
+  bool _loaded = false;
   RtcSession? _rtc;
+
+  /// the song list and hearts are kept on this phone between rooms
+  Future<void> load() async {
+    if (_loaded) return;
+    _loaded = true;
+    try {
+      final sp = await SharedPreferences.getInstance();
+      final paths = sp.getStringList('music_songs') ?? const [];
+      final list = <PlatformFile>[];
+      for (final p in paths) {
+        final f = File(p);
+        if (await f.exists()) list.add(PlatformFile(name: p.split(Platform.pathSeparator).last, size: await f.length(), path: p));
+      }
+      if (songs.value.isEmpty) songs.value = list;
+      favs.value = (sp.getStringList('music_favs') ?? const []).toSet();
+      shuffle.value = sp.getBool('music_shuffle') ?? false;
+    } catch (_) {}
+  }
+
+  Future<void> save() async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setStringList('music_songs', [for (final f in songs.value) if (f.path != null) f.path!]);
+      await sp.setStringList('music_favs', favs.value.toList());
+      await sp.setBool('music_shuffle', shuffle.value);
+    } catch (_) {}
+  }
+
+  void toggleFav(String path) {
+    final s = {...favs.value};
+    if (!s.remove(path)) s.add(path);
+    favs.value = s;
+    save();
+  }
+
+  /// songs "Play all" goes through (all, or only hearts); null = the whole list
+  List<int>? playlist;
+
+  Future<String?> playAll(RtcSession? rtc, List<int> indexes) async {
+    if (indexes.isEmpty) return 'No songs to play';
+    playlist = indexes;
+    final first = shuffle.value ? indexes[_rnd.nextInt(indexes.length)] : indexes.first;
+    return play(rtc, first);
+  }
   RtcEngineEventHandler? _handler;
 
   void _attach(RtcSession rtc) {
@@ -60,14 +113,32 @@ class RoomMusic {
     paused.value = !paused.value;
   }
 
+  List<int> get _order {
+    final n = songs.value.length;
+    final pl = playlist?.where((i) => i < n).toList();
+    return (pl == null || pl.isEmpty) ? List.generate(n, (i) => i) : pl;
+  }
+
   Future<void> next() async {
-    if (songs.value.isEmpty) return;
-    await play(_rtc, ((current.value ?? -1) + 1) % songs.value.length);
+    final o = _order;
+    if (o.isEmpty) return;
+    if (shuffle.value && o.length > 1) {
+      int pick;
+      do {
+        pick = o[_rnd.nextInt(o.length)];
+      } while (pick == current.value);
+      await play(_rtc, pick);
+      return;
+    }
+    final at = o.indexOf(current.value ?? -1);
+    await play(_rtc, o[(at + 1) % o.length]);
   }
 
   Future<void> prev() async {
-    if (songs.value.isEmpty) return;
-    await play(_rtc, ((current.value ?? 1) - 1 + songs.value.length) % songs.value.length);
+    final o = _order;
+    if (o.isEmpty) return;
+    final at = o.indexOf(current.value ?? -1);
+    await play(_rtc, o[at <= 0 ? o.length - 1 : at - 1]);
   }
 
   Future<void> setVolume(double v) async {
@@ -109,6 +180,37 @@ class _MusicSheet extends StatefulWidget {
 
 class _MusicSheetState extends State<_MusicSheet> {
   final m = RoomMusic.i;
+  final _q = TextEditingController();
+  bool _favsOnly = false;
+
+  @override
+  void initState() {
+    super.initState();
+    m.load().then((_) {
+      if (mounted) setState(() {});
+    });
+    _q.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  /// indexes of the songs shown (search + hearts filter)
+  List<int> _shown(List<PlatformFile> songs, Set<String> favs) {
+    final q = _q.text.trim().toLowerCase();
+    return [
+      for (var i = 0; i < songs.length; i++)
+        if ((q.isEmpty || songs[i].name.toLowerCase().contains(q)) && (!_favsOnly || favs.contains(songs[i].path))) i,
+    ];
+  }
+
+  Future<void> _playAll(List<int> shown) async {
+    final err = await m.playAll(widget.rtc, shown);
+    if (err != null && mounted) toast(context, err, bad: true);
+  }
 
   Future<void> _add() async {
     try {
@@ -116,6 +218,7 @@ class _MusicSheetState extends State<_MusicSheet> {
       if (r == null) return;
       final have = m.songs.value.map((f) => f.path).toSet();
       m.songs.value = [...m.songs.value, ...r.files.where((f) => f.path != null && !have.contains(f.path))];
+      m.save();
     } catch (e) {
       if (mounted) toast(context, 'Could not open your music', bad: true);
     }
@@ -130,7 +233,7 @@ class _MusicSheetState extends State<_MusicSheet> {
   Widget build(BuildContext context) {
     return SafeArea(
       child: SizedBox(
-        height: MediaQuery.of(context).size.height * .62,
+        height: MediaQuery.of(context).size.height * .72,
         child: Column(children: [
           const SizedBox(height: 10),
           Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2))),
@@ -152,7 +255,9 @@ class _MusicSheetState extends State<_MusicSheet> {
           Expanded(
             child: ValueListenableBuilder<List<PlatformFile>>(
               valueListenable: m.songs,
-              builder: (_, songs, __) => songs.isEmpty
+              builder: (_, songs, __) => ValueListenableBuilder<Set<String>>(
+                valueListenable: m.favs,
+                builder: (_, favs, __) => songs.isEmpty
                   ? Center(
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         const Icon(Icons.music_note, size: 48, color: C.mute),
@@ -162,24 +267,108 @@ class _MusicSheetState extends State<_MusicSheet> {
                         GoldButton(label: 'Add songs from phone', icon: Icons.folder_open, onTap: _add),
                       ]),
                     )
-                  : ValueListenableBuilder<int?>(
-                      valueListenable: m.current,
-                      builder: (_, cur, __) => ListView.builder(
-                        itemCount: songs.length,
-                        itemBuilder: (_, i) => ListTile(
-                          leading: Icon(cur == i ? Icons.graphic_eq : Icons.music_note, color: cur == i ? C.gold : C.mute),
-                          title: Text(songs[i].name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: cur == i ? C.gold : Colors.white, fontWeight: cur == i ? FontWeight.w800 : FontWeight.w500)),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.close, size: 18, color: C.mute),
-                            onPressed: () {
-                              if (cur == i) m.stop();
-                              m.songs.value = [...songs]..removeAt(i);
-                            },
+                  : Column(children: [
+                      // search · hearts · shuffle · play all
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                        child: TextField(
+                          controller: _q,
+                          decoration: InputDecoration(
+                            isDense: true,
+                            hintText: 'Search your songs',
+                            prefixIcon: const Icon(Icons.search, size: 20),
+                            suffixIcon: _q.text.isEmpty ? null : IconButton(icon: const Icon(Icons.clear, size: 18), onPressed: _q.clear),
+                            filled: true,
+                            fillColor: Colors.white.withValues(alpha: .06),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
                           ),
-                          onTap: () => _play(i),
                         ),
                       ),
-                    ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Row(children: [
+                          ChoiceChip(
+                            label: const Text('All'),
+                            selected: !_favsOnly,
+                            selectedColor: C.gold,
+                            labelStyle: TextStyle(color: !_favsOnly ? Colors.black : Colors.white, fontWeight: FontWeight.w700),
+                            onSelected: (_) => setState(() => _favsOnly = false),
+                          ),
+                          const SizedBox(width: 6),
+                          ChoiceChip(
+                            label: Text('♥ Favourites ${favs.where((p) => songs.any((s) => s.path == p)).length}'),
+                            selected: _favsOnly,
+                            selectedColor: C.gold,
+                            labelStyle: TextStyle(color: _favsOnly ? Colors.black : Colors.white, fontWeight: FontWeight.w700),
+                            onSelected: (_) => setState(() => _favsOnly = true),
+                          ),
+                          const Spacer(),
+                          ValueListenableBuilder<bool>(
+                            valueListenable: m.shuffle,
+                            builder: (_, sh, __) => IconButton(
+                              tooltip: sh ? 'Shuffle on' : 'Shuffle off',
+                              icon: Icon(Icons.shuffle, color: sh ? C.gold : C.mute),
+                              onPressed: () {
+                                m.shuffle.value = !sh;
+                                m.save();
+                              },
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: () => _playAll(_shown(songs, favs)),
+                            icon: const Icon(Icons.play_arrow, color: C.gold),
+                            label: const Text('Play all', style: TextStyle(color: C.gold, fontWeight: FontWeight.w800)),
+                          ),
+                        ]),
+                      ),
+                      Expanded(
+                        child: ValueListenableBuilder<int?>(
+                          valueListenable: m.current,
+                          builder: (_, cur, __) {
+                            final shown = _shown(songs, favs);
+                            if (shown.isEmpty) {
+                              return Center(child: Text(_favsOnly ? 'Tap ♡ on a song to add it here' : 'No song matches', style: const TextStyle(color: C.mute)));
+                            }
+                            return ListView.builder(
+                              itemCount: shown.length,
+                              itemBuilder: (_, k) {
+                                final i = shown[k];
+                                final path = songs[i].path ?? '';
+                                final fav = favs.contains(path);
+                                return ListTile(
+                                  leading: Icon(cur == i ? Icons.graphic_eq : Icons.music_note, color: cur == i ? C.gold : C.mute),
+                                  title: Text(songs[i].name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: cur == i ? C.gold : Colors.white, fontWeight: cur == i ? FontWeight.w800 : FontWeight.w500)),
+                                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                                    IconButton(
+                                      icon: Icon(fav ? Icons.favorite : Icons.favorite_border, size: 20, color: fav ? const Color(0xFFFF5C8A) : C.mute),
+                                      onPressed: path.isEmpty ? null : () => m.toggleFav(path),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.close, size: 18, color: C.mute),
+                                      onPressed: () {
+                                        if (cur == i) {
+                                          m.stop();
+                                        } else if (cur != null && cur > i) {
+                                          m.current.value = cur - 1; // keep pointing at the same song
+                                        }
+                                        m.playlist = null;
+                                        m.songs.value = [...songs]..removeAt(i);
+                                        m.save();
+                                      },
+                                    ),
+                                  ]),
+                                  onTap: () {
+                                    m.playlist = null;
+                                    _play(i);
+                                  },
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                    ]),
+              ),
             ),
           ),
           // player bar

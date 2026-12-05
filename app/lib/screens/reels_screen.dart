@@ -9,6 +9,7 @@ import 'package:video_player/video_player.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/topics.dart';
 import 'post_create.dart';
 import 'profile_screen.dart';
 import 'reel_create.dart';
@@ -34,6 +35,8 @@ class _ReelsScreenState extends State<ReelsScreen> {
   int _fetched = 0;
   bool _loading = false;
   bool _done = false;
+  /// topic filter (null = everything)
+  String? _topic;
 
   @override
   void initState() {
@@ -46,6 +49,48 @@ class _ReelsScreenState extends State<ReelsScreen> {
     } else {
       _more();
     }
+    Topics.load().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  void _pickTopic(String? t) {
+    if (_topic == t) return;
+    setState(() {
+      _topic = t;
+      _index = 0;
+    });
+    if (_pc.hasClients) _pc.jumpToPage(0);
+    _refresh();
+  }
+
+  Widget _topicBar() {
+    final list = Topics.list;
+    if (list.isEmpty || widget.initial != null) return const SizedBox.shrink();
+    Widget chip(String? id, String label) {
+      final on = _topic == id;
+      return GestureDetector(
+        onTap: () => _pickTopic(id),
+        child: Container(
+          margin: const EdgeInsets.only(right: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+          decoration: BoxDecoration(
+            color: on ? C.gold : Colors.black45,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: on ? C.gold : Colors.white24),
+          ),
+          child: Text(label, style: TextStyle(color: on ? Colors.black : Colors.white, fontWeight: FontWeight.w700, fontSize: 12.5)),
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: 32,
+      child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+        chip(null, 'For you'),
+        for (final t in list) chip('${t['id']}', '#${t['name']}${t['hot'] == true ? ' 🔥' : ''}'),
+      ]),
+    );
   }
 
   Future<void> _more() async {
@@ -53,7 +98,18 @@ class _ReelsScreenState extends State<ReelsScreen> {
     _loading = true;
     try {
       _hidden ??= Set<String>.from((await db.from('reel_hidden').select('reel_id').eq('user_id', myId!)).map((r) => r['reel_id'] as String));
-      final rows = await db.from('reels').select(reelSelect).eq('status', 'active').order('created_at', ascending: false).range(_fetched, _fetched + 14);
+      final topic = _topic;
+      var q = db.from('reels').select(reelSelect).eq('status', 'active');
+      if (topic != null) q = q.eq('topic', topic);
+      final rows = await q.order('created_at', ascending: false).range(_fetched, _fetched + 14);
+      if (topic != _topic) {
+        // the filter changed while loading: start again for the new one
+        _loading = false;
+        _reels.clear();
+        _fetched = 0;
+        _done = false;
+        return _more();
+      }
       _fetched += rows.length;
       final list = List<Map<String, dynamic>>.from(rows).where((r) => !_hidden!.contains(r['id'])).toList();
       if (rows.length < 15) _done = true;
@@ -94,7 +150,13 @@ class _ReelsScreenState extends State<ReelsScreen> {
         if (_reels.isEmpty)
           _loading
               ? const Center(child: CircularProgressIndicator(color: C.gold))
-              : RefreshIndicator(onRefresh: _refresh, child: ListView(children: const [SizedBox(height: 200), EmptyState('No reels yet. Be the first!', icon: Icons.videocam)]))
+              : RefreshIndicator(
+                  onRefresh: _refresh,
+                  child: ListView(children: [
+                    const SizedBox(height: 200),
+                    EmptyState(_topic == null ? 'No reels yet. Be the first!' : 'No posts in #${Topics.nameOf(_topic) ?? _topic} yet', icon: Icons.videocam),
+                  ]),
+                )
         else
           RefreshIndicator(
             color: C.gold,
@@ -124,18 +186,21 @@ class _ReelsScreenState extends State<ReelsScreen> {
             ),
           ),
         SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Row(children: [
-              if (widget.initial != null) const BackButton(color: Colors.white),
-              Text('Reels', style: serif(24, color: Colors.white)),
-              const Spacer(),
-              IconButton(
-                icon: const Icon(Icons.add_box_outlined, color: Colors.white),
-                onPressed: () => showCreatePost(context, () => const ReelCreateScreen()),
-              ),
-            ]),
-          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(children: [
+                if (widget.initial != null) const BackButton(color: Colors.white),
+                Text('Reels', style: serif(24, color: Colors.white)),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.add_box_outlined, color: Colors.white),
+                  onPressed: () => showCreatePost(context, () => const ReelCreateScreen()),
+                ),
+              ]),
+            ),
+            _topicBar(),
+          ]),
         ),
       ]),
     );
@@ -361,6 +426,13 @@ class _ReelPlayerState extends State<ReelPlayer> {
           bottom: 24,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('@${user['username'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            if (Topics.nameOf(r['topic'] as String?) != null)
+              Container(
+                margin: const EdgeInsets.only(top: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(color: C.gold.withValues(alpha: .85), borderRadius: BorderRadius.circular(10)),
+                child: Text('#${Topics.nameOf(r['topic'] as String?)}', style: const TextStyle(color: Colors.black, fontSize: 11.5, fontWeight: FontWeight.w800)),
+              ),
             if ('${r['caption'] ?? ''}'.isNotEmpty && r['media_type'] != 'text') ...[
               const SizedBox(height: 4),
               Text('${r['caption']}', maxLines: 3, overflow: TextOverflow.ellipsis),

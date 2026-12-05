@@ -72,7 +72,7 @@ begin
   -- the gift also shows in the room chat, like a message
   if p_room is not null then
     insert into room_messages(room_id, user_id, kind, body)
-    values (p_room, me, 'system', left(case when p_qty = 777 then '777 COMBO! ' else '' end || 'sent 🎁 ' || g.name || ' x' || p_qty || ' to '
+    values (p_room, me, 'system', left('sent 🎁 ' || g.name || ' x' || p_qty || ' to '
       || case when n = 1 then coalesce((select username from profiles where id = p_receivers[1]), 'someone') else n || ' people' end, 200));
   end if;
   -- lucky gifts: the sender may win a multiple of what they spent
@@ -227,3 +227,54 @@ returns jsonb language sql stable security definer set search_path = public as $
 $$;
 revoke all on function public.post_topics_list() from public, anon;
 grant execute on function public.post_topics_list() to authenticated;
+
+-- Car Wheel: take bets back and open daily chests like the other live wheels
+create or replace function public.game_chest_claim(p_game text, p_level int)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); lv bigint[] := _chest_levels(); done bigint; reward bigint; w wallets;
+begin
+  perform _game_check(me);
+  if p_game not in ('greedy', 'fruit', 'slots777', 'crash', 'sicbo', 'bigsix', 'mines', 'carwheel') or p_level < 1 or p_level > array_length(lv, 1) then
+    raise exception 'unknown chest';
+  end if;
+  select coalesce(bet, 0) into done from game_daily where user_id = me and game = p_game and day = _game_day();
+  if coalesce(done, 0) < lv[p_level] then raise exception 'bet % more today to open this chest', lv[p_level] - coalesce(done, 0); end if;
+  reward := floor(lv[p_level] * setting_num('chest_reward_pct', 0.01));
+  insert into game_chests(user_id, game, day, level, reward) values (me, p_game, _game_day(), p_level, reward)
+  on conflict do nothing;
+  if not found then raise exception 'this chest is already open'; end if;
+  w := _wallet_add(me, reward, 0, 'game_chest', p_game, jsonb_build_object('level', p_level));
+  return jsonb_build_object('reward', reward, 'coins', w.coins, 'chests', _chest_state(me, p_game));
+end $$;
+
+create or replace function public.wheel_withdraw(p_game text, p_item text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); n bigint := floor(extract(epoch from now()) / 35); rid bigint; r greedy_rounds;
+        amt bigint; total bigint; lv bigint[] := _chest_levels(); back bigint := 0; room bigint; w wallets; c record;
+begin
+  perform _game_check(me);
+  if p_game not in ('greedy', 'fruit', 'fruit777', 'sicbo', 'carwheel') then raise exception 'unknown game'; end if;
+  rid := _wheel_base(p_game) + n;
+  select * into r from greedy_rounds where id = rid for share;
+  if not found or r.settled or clock_timestamp() >= r.bet_until then raise exception 'betting is closed — bets can only be taken back before the timer ends'; end if;
+  select coalesce(sum(amount), 0) into amt from greedy_bets where round_id = rid and user_id = me and (p_item is null or item = p_item);
+  if amt <= 0 then raise exception 'you have no bets to take back'; end if;
+  update greedy_bets set amount = 0 where round_id = rid and user_id = me and (p_item is null or item = p_item);
+  update game_daily set bet = greatest(0, bet - amt) where user_id = me and game = p_game and day = _game_day() returning bet into total;
+  -- chests that are no longer reached are taken back
+  for c in select * from game_chests where user_id = me and game = p_game and day = _game_day() and reward > 0 loop
+    if c.level <= array_length(lv, 1) and coalesce(total, 0) < lv[c.level] then
+      back := back + c.reward;
+      update game_chests set reward = 0 where user_id = c.user_id and game = c.game and day = c.day and level = c.level;
+    end if;
+  end loop;
+  w := _wallet_add(me, amt - back, 0, 'game_refund', p_game, jsonb_build_object('round', rid, 'item', p_item, 'chest_back', back));
+  room := _my_room(me);
+  if room is not null then
+    update room_contrib set games = greatest(0, games - amt) where room_id = room and user_id = me and day = _game_day();
+    insert into room_game_log(room_id, user_id, amount) values (room, me, -amt);
+  end if;
+  return jsonb_build_object('coins', w.coins, 'refunded', amt - back,
+    'my_bets', coalesce((select jsonb_object_agg(item, amount) from greedy_bets where round_id = rid and user_id = me and amount > 0), '{}'::jsonb),
+    'chests', _chest_state(me, p_game));
+end $$;

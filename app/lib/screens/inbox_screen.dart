@@ -608,6 +608,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       Navigator.push(context, MaterialPageRoute(builder: (_) => ProfileScreen(userId: myId!)));
     } else if (d['type'] == 'topup') {
       Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()));
+    } else if (d['type'] == 'store_gift') {
+      // a present from the store: open it so they can put it on
+      Navigator.push(context, MaterialPageRoute(builder: (_) => StoreScreen(focus: d['item'] as String?)));
     }
   }
 

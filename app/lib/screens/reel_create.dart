@@ -12,6 +12,7 @@ import 'package:video_player/video_player.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/topics.dart';
 
 /// TikTok-style reel recorder.
 /// With a track chosen, the video is recorded without the microphone and the track plays along;
@@ -328,6 +329,7 @@ class _ReelPostState extends State<_ReelPost> {
   final _a = AudioPlayer();
   final _caption = TextEditingController();
   bool _donations = true;
+  String? _topic;
   bool _busy = false;
 
   @override
@@ -370,6 +372,7 @@ class _ReelPostState extends State<_ReelPost> {
         'caption': _caption.text.trim(),
         'track_id': widget.track?['id'],
         'allow_donations': _donations,
+        if (_topic != null) 'topic': _topic,
       });
     }, ok: 'Reel posted');
     if (!mounted) return;
@@ -401,6 +404,7 @@ class _ReelPostState extends State<_ReelPost> {
           ),
         const SizedBox(height: 16),
         TextField(controller: _caption, maxLength: 150, maxLines: 2, decoration: const InputDecoration(labelText: 'Caption')),
+        TopicPicker(value: _topic, onChanged: (t) => setState(() => _topic = t)),
         SwitchListTile(
           value: _donations,
           onChanged: (v) => setState(() => _donations = v),

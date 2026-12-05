@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/topics.dart';
 
 /// Backgrounds for text posts (key is stored in reels.bg).
 const postBackgrounds = <String, List<Color>>{
@@ -95,6 +96,7 @@ class _PostCreateScreenState extends State<PostCreateScreen> {
   final _text = TextEditingController();
   XFile? _image;
   String _bg = 'royal';
+  String? _topic;
   bool _busy = false;
 
   @override
@@ -138,6 +140,7 @@ class _PostCreateScreenState extends State<PostCreateScreen> {
         'cover_url': widget.photo ? url : null,
         'caption': text,
         'bg': widget.photo ? null : _bg,
+        if (_topic != null) 'topic': _topic,
       });
     }, ok: 'Posted');
     if (!mounted) return;
@@ -176,6 +179,7 @@ class _PostCreateScreenState extends State<PostCreateScreen> {
           ),
           const SizedBox(height: 14),
           TextField(controller: _text, maxLength: 300, maxLines: 4, minLines: 2, decoration: const InputDecoration(hintText: 'Write a caption…')),
+          TopicPicker(value: _topic, onChanged: (t) => setState(() => _topic = t)),
         ] else ...[
           ClipRRect(
             borderRadius: BorderRadius.circular(16),
@@ -220,6 +224,8 @@ class _PostCreateScreenState extends State<PostCreateScreen> {
                 ),
             ]),
           ),
+          const SizedBox(height: 14),
+          TopicPicker(value: _topic, onChanged: (t) => setState(() => _topic = t)),
         ],
       ]),
     );

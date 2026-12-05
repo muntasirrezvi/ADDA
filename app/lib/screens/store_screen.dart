@@ -4,13 +4,15 @@ import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/entry_fx.dart';
+import '../widgets/styles.dart';
 import 'casino_fx.dart' show Rays, Sparkles;
 import 'diamond_tasks.dart';
 import 'home_screen.dart' show HomeData;
 import 'room_screen.dart' show RoomBackground;
 import 'wallet_screen.dart';
 
-/// Store: avatar frames, crowns and premium room themes, bought with coins.
+/// Store: frames, themes, vehicles, crowns, mic skins, chat bubbles, floating effects and unique IDs.
+/// Anything can be bought for yourself or sent to someone as a present.
 class StoreScreen extends StatefulWidget {
   const StoreScreen({super.key, this.tab = 0, this.focus});
   final int tab;
@@ -29,6 +31,9 @@ class _StoreScreenState extends State<StoreScreen> {
     if (f.contains('frame')) return 0;
     if (f.startsWith('ent_')) return 2;
     if (f.contains('crown')) return 3;
+    if (f.startsWith('mic_')) return 4;
+    if (f.startsWith('bubble_')) return 5;
+    if (f.startsWith('float_')) return 6;
     return widget.tab;
   }
 
@@ -65,7 +70,7 @@ class _StoreScreenState extends State<StoreScreen> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 4,
+      length: 8,
       initialIndex: _initialTab,
       child: Scaffold(
         appBar: AppBar(
@@ -84,7 +89,7 @@ class _StoreScreenState extends State<StoreScreen> {
             unselectedLabelColor: C.mute,
             isScrollable: true,
             tabAlignment: TabAlignment.start,
-            tabs: [Tab(text: 'Frame'), Tab(text: 'Theme'), Tab(text: 'Vehicle'), Tab(text: 'Crown')],
+            tabs: [Tab(text: 'Frame'), Tab(text: 'Theme'), Tab(text: 'Vehicle'), Tab(text: 'Crown'), Tab(text: 'Mic skin'), Tab(text: 'Bubble'), Tab(text: 'Floating'), Tab(text: 'Unique ID')],
           ),
         ),
         body: _d == null
@@ -94,6 +99,10 @@ class _StoreScreenState extends State<StoreScreen> {
                 _themes(),
                 _grid(_items('entrance'), 'entrance'),
                 _grid(_items('crown'), 'crown'),
+                _grid(_items('mic'), 'mic'),
+                _grid(_items('bubble'), 'bubble'),
+                _grid(_items('float'), 'float'),
+                const _FancyTab(),
               ]),
       ),
     );
@@ -283,13 +292,7 @@ class _ItemCard extends StatelessWidget {
           Expanded(
             child: Stack(alignment: Alignment.center, children: [
               const Positioned.fill(child: Sparkles(count: 10)),
-              if (item['kind'] == 'entrance')
-                Padding(padding: const EdgeInsets.fromLTRB(6, 26, 6, 0), child: _EntranceThumb('${item['id']}'))
-              else
-                Padding(
-                  padding: const EdgeInsets.only(top: 14),
-                  child: Avatar(profile: _wearing('${item['kind']}', '${item['id']}'), size: 64),
-                ),
+              Padding(padding: EdgeInsets.only(top: item['kind'] == 'entrance' ? 26 : 14, left: 6, right: 6), child: _preview(item, small: true)),
               if (premium) const Positioned.fill(child: Rays(color: Color(0xFF8FD3FF), opacity: .18, count: 12)),
               if (vip > 0)
                 Positioned(top: 8, left: 8, child: VipBadge({'vip_until': '2999-01-01', 'vip_level': vip})),
@@ -324,8 +327,8 @@ class _ItemCard extends StatelessWidget {
                 Text('Owned · $left', style: const TextStyle(color: C.emerald, fontSize: 11.5, fontWeight: FontWeight.w700))
               else
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  CoinText(compact(((item['price_7'] as num) * .5).ceil()), size: 13, diamond: item['currency'] == 'diamonds'),
-                  const Text(' / 3 days', style: TextStyle(color: C.mute, fontSize: 11)),
+                  CoinText(compact(item['price_7'] as num), size: 13, diamond: item['currency'] == 'diamonds'),
+                  const Text(' / 7 days', style: TextStyle(color: C.mute, fontSize: 11)),
                 ]),
             ]),
           ),
@@ -346,13 +349,51 @@ class _ItemSheet extends StatefulWidget {
 }
 
 class _ItemSheetState extends State<_ItemSheet> {
-  int _days = 3;
+  int _days = 7;
   bool _busy = false;
 
-  /// price for 3, 7 or 15 days (same rule as the server: 3 days = half a week, 15 days = two weeks)
+  /// price for 7, 14 or 30 days (same rule as the server's _store_price)
   int _price(Map<String, dynamic> it, int d) {
     final w = (it['price_7'] as num).toDouble();
-    return switch (d) { 3 => (w * .5).ceil(), 15 => (w * 2).ceil(), _ => w.round() };
+    return switch (d) { 3 => (w * .5).ceil(), 14 => (w * 1.9).ceil(), 15 => (w * 2).ceil(), 30 => (it['price_30'] as num).toInt(), _ => w.round() };
+  }
+
+  bool _canPay(int price, bool premium) {
+    if (premium && widget.diamonds < price) {
+      toast(context, 'You need ${compact(price - widget.diamonds)} more diamonds', bad: true);
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const DiamondTasksScreen()));
+      return false;
+    }
+    if (!premium && App.i.coins.value < price) {
+      toast(context, 'Not enough coins', bad: true);
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()));
+      return false;
+    }
+    return true;
+  }
+
+  void _paid(dynamic r) {
+    final m = Map<String, dynamic>.from(r as Map);
+    App.i.coins.value = (m['coins'] as num).toInt();
+    App.i.diamonds.value = (m['diamonds'] as num? ?? App.i.diamonds.value).toInt();
+  }
+
+  /// Send this item to someone: type their ID, check who it is, confirm, pay.
+  Future<void> _send() async {
+    final it = widget.item;
+    final premium = it['currency'] == 'diamonds';
+    final price = _price(it, _days);
+    final who = await showDialog<Map<String, dynamic>>(context: context, builder: (_) => const _FindUserDialog());
+    if (who == null || !mounted) return;
+    if (who['id'] == myId) {
+      toast(context, 'That is you — use Buy instead', bad: true);
+      return;
+    }
+    final yes = await confirm(context, 'Send ${it['name']}?',
+        'Send ${it['name']} for $_days days to ${who['username']} for ${grouped(price)} ${premium ? 'diamonds' : 'coins'}? They put it on from the Store if they already wear something like it.',
+        yes: 'Send');
+    if (!yes || !mounted || !_canPay(price, premium)) return;
+    await _run(() async => _paid(await App.i.rpc('store_purchase', {'p_item': it['id'], 'p_days': _days, 'p_to': who['id']})), 'Sent to ${who['username']} 🎁');
   }
 
   @override
@@ -388,10 +429,7 @@ class _ItemSheetState extends State<_ItemSheet> {
             child: Stack(alignment: Alignment.center, children: [
               const Positioned.fill(child: Rays(opacity: .25, count: 14)),
               const Positioned.fill(child: Sparkles(count: 20)),
-              if (widget.kind == 'entrance')
-                Padding(padding: const EdgeInsets.only(top: 24), child: _EntranceThumb('${it['id']}', big: true))
-              else
-                Padding(padding: const EdgeInsets.only(top: 30), child: Avatar(profile: _wearing(widget.kind, '${it['id']}'), size: 118)),
+              Padding(padding: EdgeInsets.only(top: widget.kind == 'entrance' ? 24 : 30), child: _preview(it)),
             ]),
           ),
           if (widget.kind == 'entrance')
@@ -408,16 +446,14 @@ class _ItemSheetState extends State<_ItemSheet> {
           Text(
             widget.kind == 'entrance'
                 ? _entranceAbout['${it['id']}'] ?? 'Everyone in the room sees it when you come in.'
-                : widget.kind == 'frame'
-                    ? 'A frame around your photo everywhere: rooms, chat, profile and lists.'
-                    : 'A crown on your photo everywhere people see you.',
+                : _about[widget.kind] ?? 'A crown on your photo everywhere people see you.',
             textAlign: TextAlign.center,
             style: const TextStyle(color: C.mute, fontSize: 12),
           ),
           if (owned) Padding(padding: const EdgeInsets.only(top: 8), child: Text('You own it · $left', textAlign: TextAlign.center, style: const TextStyle(color: C.emerald, fontWeight: FontWeight.w800))),
           const SizedBox(height: 14),
           Row(children: [
-            for (final d in const [3, 7, 15])
+            for (final d in const [7, 14, 30])
               Expanded(
                 child: GestureDetector(
                   onTap: () => setState(() => _days = d),
@@ -448,23 +484,18 @@ class _ItemSheetState extends State<_ItemSheet> {
               icon: Icons.shopping_bag,
               busy: _busy,
               onTap: () {
-                if (premium && widget.diamonds < price) {
-                  toast(context, 'You need ${compact(price - widget.diamonds)} more diamonds', bad: true);
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => const DiamondTasksScreen()));
-                  return;
-                }
-                if (!premium && App.i.coins.value < price) {
-                  toast(context, 'Not enough coins', bad: true);
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()));
-                  return;
-                }
-                _run(() async {
-                  final r = Map<String, dynamic>.from(await App.i.rpc('store_buy', {'p_item': it['id'], 'p_days': _days}) as Map);
-                  App.i.coins.value = (r['coins'] as num).toInt();
-                  App.i.diamonds.value = (r['diamonds'] as num? ?? App.i.diamonds.value).toInt();
-                }, widget.kind == 'entrance' ? 'Bought — everyone will see it when you enter a room' : 'Bought — you are wearing it now');
+                if (!_canPay(price, premium)) return;
+                _run(() async => _paid(await App.i.rpc('store_purchase', {'p_item': it['id'], 'p_days': _days})),
+                    widget.kind == 'entrance' ? 'Bought — everyone will see it when you enter a room' : 'Bought — you are wearing it now');
               },
             ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFF8AC8), side: const BorderSide(color: Color(0xFFFF8AC8)), padding: const EdgeInsets.symmetric(vertical: 12)),
+            onPressed: _busy ? null : _send,
+            icon: const Icon(Icons.card_giftcard),
+            label: Text('Send to a friend · ${compact(price)}${premium ? ' 💎' : ''}'),
+          ),
           if (owned) ...[
             const SizedBox(height: 8),
             OutlinedButton(
@@ -559,3 +590,273 @@ Future<void> previewEntrance(BuildContext context, String id) => Navigator.push(
         ),
       ),
     );
+
+
+const _about = {
+  'frame': 'A frame around your photo everywhere: rooms, chat, profile and lists.',
+  'crown': 'A crown on your photo everywhere people see you.',
+  'mic': 'A glowing ring around your seat while you are on the mic. Everyone in the room sees it.',
+  'bubble': 'Your messages in room chat show in this bubble style.',
+  'float': 'Little effects float around your photo on the mic, on your profile and on your card.',
+};
+
+/// What an item looks like on me (photo with frame/crown/mic/float, a chat bubble, or the vehicle).
+Widget _preview(Map<String, dynamic> it, {bool small = false}) {
+  final kind = '${it['kind']}';
+  final id = '${it['id']}';
+  final size = small ? 64.0 : 118.0;
+  switch (kind) {
+    case 'entrance':
+      return _EntranceThumb(id, big: !small);
+    case 'mic':
+      return MicSkin(id: id, size: size, child: Avatar(profile: App.i.me.value, size: size));
+    case 'float':
+      return FloatFx(id: id, size: size, child: Avatar(profile: App.i.me.value, size: size));
+    case 'bubble':
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: StyledBubble(
+          id: id,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: bubbleDecoration(id),
+            child: Text('${App.i.me.value?['username'] ?? 'You'}: Hello everyone!',
+                maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: small ? 11.5 : 15, color: bubbles[id]?.text ?? Colors.white, fontWeight: FontWeight.w600)),
+          ),
+        ),
+      );
+    default:
+      return Avatar(profile: _wearing(kind, id), size: size);
+  }
+}
+
+/// Type someone's ID and see who it is before sending them a present.
+class _FindUserDialog extends StatefulWidget {
+  const _FindUserDialog();
+  @override
+  State<_FindUserDialog> createState() => _FindUserDialogState();
+}
+
+class _FindUserDialogState extends State<_FindUserDialog> {
+  final _c = TextEditingController();
+  Map<String, dynamic>? _who;
+  bool _busy = false;
+  String? _err;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Future<void> _find() async {
+    final id = int.tryParse(_c.text.trim());
+    if (id == null) {
+      setState(() => _err = 'Type the person\'s ID number');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _err = null;
+      _who = null;
+    });
+    try {
+      final r = await App.i.rpc('find_user', {'p_public': id});
+      if (!mounted) return;
+      setState(() {
+        _who = r is Map ? Map<String, dynamic>.from(r) : null;
+        if (_who == null) _err = 'No one has this ID';
+      });
+    } catch (e) {
+      if (mounted) setState(() => _err = errText(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = _who;
+    return AlertDialog(
+      backgroundColor: const Color(0xFF1C1424),
+      title: const Text('Send to'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(
+          controller: _c,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            hintText: 'Their ID',
+            suffixIcon: IconButton(icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.search), onPressed: _busy ? null : _find),
+          ),
+          onSubmitted: (_) => _find(),
+        ),
+        if (_err != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_err!, style: const TextStyle(color: Color(0xFFFF8A80)))),
+        if (w != null)
+          ListTile(
+            contentPadding: const EdgeInsets.only(top: 8),
+            leading: Avatar(profile: w, size: 44),
+            title: Text('${w['username'] ?? '…'}', maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: IdLabel(w),
+          ),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(onPressed: w == null ? null : () => Navigator.pop(context, w), child: const Text('Next')),
+      ],
+    );
+  }
+}
+
+/// Unique IDs: short, pretty numbers (111, 7777, 8888888…) rented for 30 days. Shown instead of your normal ID.
+class _FancyTab extends StatefulWidget {
+  const _FancyTab();
+  @override
+  State<_FancyTab> createState() => _FancyTabState();
+}
+
+class _FancyTabState extends State<_FancyTab> {
+  Map<String, dynamic>? _d;
+  String _tier = 'all';
+
+  static const _tiers = [('all', 'All'), ('legend', 'Legend'), ('triple', '3 digits'), ('quad', '4 digits'), ('seven', '7 digits'), ('special', 'Special')];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = Map<String, dynamic>.from(await App.i.rpc('fancy_list') as Map);
+      if (mounted) setState(() => _d = r);
+    } catch (e) {
+      if (mounted) toast(context, errText(e), bad: true);
+    }
+  }
+
+  Future<void> _buy(Map<String, dynamic> f) async {
+    final premium = f['currency'] == 'diamonds';
+    final price = (f['price_30'] as num).toInt();
+    final mine = f['mine'] == true;
+    final have = premium ? App.i.diamonds.value : App.i.coins.value;
+    final yes = await confirm(
+      context,
+      mine ? 'Keep ID ${f['id']}?' : 'Get ID ${f['id']}?',
+      '${mine ? 'Add 30 more days' : 'Use ${f['id']} as your ID for 30 days'} for ${grouped(price)} ${premium ? 'diamonds' : 'coins'}.'
+          '${!mine && _d?['mine'] != null ? ' Your current unique ID ${_d!['mine']} will be let go.' : ''} Your normal ID ${_d?['public_id'] ?? ''} still works.',
+      yes: mine ? 'Add 30 days' : 'Get it',
+    );
+    if (!yes || !mounted) return;
+    if (have < price) {
+      toast(context, premium ? 'Not enough diamonds' : 'Not enough coins', bad: true);
+      Navigator.push(context, MaterialPageRoute(builder: (_) => premium ? const DiamondTasksScreen() : const WalletScreen()));
+      return;
+    }
+    final ok = await attempt(context, () async {
+      final r = Map<String, dynamic>.from(await App.i.rpc('fancy_buy', {'p_id': f['id']}) as Map);
+      App.i.coins.value = (r['coins'] as num).toInt();
+      App.i.diamonds.value = (r['diamonds'] as num? ?? App.i.diamonds.value).toInt();
+      await App.i.reloadMe();
+    }, ok: 'Your ID is now ${f['id']} ✨');
+    if (ok) await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = _d;
+    if (d == null) return const Center(child: CircularProgressIndicator(color: C.gold));
+    final all = (d['ids'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final list = _tier == 'all' ? all : all.where((f) => f['tier'] == _tier).toList();
+    return RefreshIndicator(
+      color: C.gold,
+      onRefresh: _load,
+      child: CustomScrollView(slivers: [
+        SliverToBoxAdapter(
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(12, 14, 12, 6),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              gradient: const LinearGradient(colors: [Color(0xFF5A3A08), Color(0xFF3A1A6A)]),
+              border: Border.all(color: C.gold),
+            ),
+            child: Row(children: [
+              const Icon(Icons.badge, color: C.gold, size: 32),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Unique ID', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                  Text(
+                    d['mine'] != null ? 'You are using ${d['mine']} · normal ID ${d['public_id']}' : 'Short, special numbers for 30 days · your ID now: ${d['public_id']}',
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
+                ]),
+              ),
+              if (d['mine'] != null) FancyIdBadge((d['mine'] as num).toInt(), size: 13),
+            ]),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: SizedBox(
+            height: 42,
+            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10), children: [
+              for (final t in _tiers)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+                  child: ChoiceChip(
+                    label: Text(t.$2),
+                    selected: _tier == t.$1,
+                    selectedColor: C.gold,
+                    labelStyle: TextStyle(color: _tier == t.$1 ? Colors.black : Colors.white, fontWeight: FontWeight.w700),
+                    onSelected: (_) => setState(() => _tier = t.$1),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+        if (list.isEmpty) const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(30), child: EmptyState('No IDs here right now', icon: Icons.badge))),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 30),
+          sliver: SliverGrid(
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 180, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 1.25),
+            delegate: SliverChildBuilderDelegate((_, i) {
+              final f = list[i];
+              final taken = f['taken'] == true;
+              final mine = f['mine'] == true;
+              final premium = f['currency'] == 'diamonds';
+              return GestureDetector(
+                onTap: taken ? () => toast(context, 'Someone is using this ID right now') : () => _buy(f),
+                child: Opacity(
+                  opacity: taken ? .45 : 1,
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      gradient: LinearGradient(colors: f['tier'] == 'legend' ? const [Color(0xFF7A1A1A), Color(0xFF2A0808)] : const [Color(0xFF2A1E3A), Color(0xFF141019)]),
+                      border: Border.all(color: mine ? C.emerald : C.gold.withValues(alpha: .6), width: mine ? 2 : 1),
+                    ),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      FancyIdBadge((f['id'] as num).toInt(), size: 15),
+                      const SizedBox(height: 8),
+                      if (mine)
+                        Text('Yours · ${_left(f['expires_at'] as String?)}', style: const TextStyle(color: C.emerald, fontWeight: FontWeight.w800, fontSize: 12))
+                      else if (taken)
+                        const Text('Taken', style: TextStyle(color: C.mute, fontWeight: FontWeight.w700))
+                      else
+                        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          CoinText(compact(f['price_30'] as num), size: 13, diamond: premium),
+                          const Text(' / 30 days', style: TextStyle(color: C.mute, fontSize: 11)),
+                        ]),
+                    ]),
+                  ),
+                ),
+              );
+            }, childCount: list.length),
+          ),
+        ),
+      ]),
+    );
+  }
+}

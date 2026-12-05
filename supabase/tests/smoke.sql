@@ -850,13 +850,14 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select (send_gift(200, array['00000000-0000-0000-0000-00000000000c']::uuid[], 'lucky_coin', 777))->>'total' as combo_777;
 select (gift_titles())->'lucky_coin'->>'user_id' = '00000000-0000-0000-0000-00000000000b' as bob_named;
 reset role;
-select count(*) as combo_msg from room_messages where room_id = 200 and body like '777 COMBO!%';
+select count(*) as combo_msg from room_messages where room_id = 200 and body like 'sent 🎁 Lucky Coin x777 to %';
 
 -- ===== Car Wheel
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select (wheel_state('carwheel'))->>'phase' in ('bet', 'show') as carwheel_live;
 do $$ begin perform wheel_bet('carwheel', 'gold', 1000); exception when others then raise notice 'carwheel bet: %', sqlerrm; end $$;
 do $$ begin perform wheel_bet('carwheel', 'g_small', 1000); exception when others then raise notice 'carwheel group bet: %', sqlerrm; end $$;
+do $$ begin perform wheel_withdraw('carwheel', null); raise notice 'carwheel withdraw ok'; exception when others then raise notice 'carwheel withdraw: %', sqlerrm; end $$;
 \set ON_ERROR_STOP 0
 select wheel_bet('carwheel', 'apple', 1000);  -- not a car
 \set ON_ERROR_STOP 1

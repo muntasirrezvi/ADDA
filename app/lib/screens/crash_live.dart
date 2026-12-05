@@ -27,6 +27,7 @@ class _CrashLiveState extends State<CrashLive> {
   bool _busy = false;
   bool _loading = false;
   int? _boomRound;
+  Map<String, dynamic>? _podium;
   Timer? _frame;
   Timer? _poll;
 
@@ -43,6 +44,7 @@ class _CrashLiveState extends State<CrashLive> {
     App.i.holdCoins(true);
     _amount = math.max(widget.minBet, 10000);
     _load();
+    _loadPodium();
     _frame = Timer.periodic(const Duration(milliseconds: 50), (_) => _onFrame());
     _poll = Timer.periodic(const Duration(milliseconds: 900), (_) => _load(quiet: true));
   }
@@ -69,6 +71,7 @@ class _CrashLiveState extends State<CrashLive> {
         final me = s['me'] as Map?;
         if (me != null && me['cashed'] == null) Sfx.play('boom');
         if (me != null && me['cashed'] != null && (me['auto'] != null)) Sfx.play('coin');
+        _loadPodium();
       }
       setState(() => _s = s);
     } catch (e) {
@@ -128,6 +131,119 @@ class _CrashLiveState extends State<CrashLive> {
     if (mounted) setState(() => _busy = false);
   }
 
+  Future<void> _loadPodium() async {
+    try {
+      final r = Map<String, dynamic>.from(await App.i.rpc('crash_podium') as Map);
+      if (mounted) setState(() => _podium = r);
+    } catch (_) {}
+  }
+
+  /// my last 30 rockets
+  Future<void> _records() async {
+    List<Map<String, dynamic>>? rows;
+    try {
+      rows = (await App.i.rpc('crash_my_records') as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    } catch (e) {
+      if (mounted) toast(context, errText(e), bad: true);
+      return;
+    }
+    if (!mounted) return;
+    final list = rows;
+    final won = list.fold<num>(0, (a, r) => a + ((r['win'] as num?) ?? 0));
+    final spent = list.fold<num>(0, (a, r) => a + ((r['amount'] as num?) ?? 0));
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF141019),
+      builder: (ctx) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(ctx).size.height * .7,
+          child: Column(children: [
+            Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4), child: Text('My records', style: serif(20))),
+            Text('Last ${list.length} rounds · bet ${compact(spent)} · won ${compact(won)}', style: const TextStyle(color: C.mute, fontSize: 12)),
+            const Divider(color: Colors.white10),
+            Expanded(
+              child: list.isEmpty
+                  ? const EmptyState('No rockets yet — place a bet!', icon: Icons.rocket_launch)
+                  : ListView.separated(
+                      itemCount: list.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1, color: Colors.white10),
+                      itemBuilder: (_, i) {
+                        final r = list[i];
+                        final cashed = r['cashed'] as num?;
+                        final win = (r['win'] as num?) ?? 0;
+                        final crash = r['crash'] as num?;
+                        return ListTile(
+                          dense: true,
+                          leading: Icon(win > 0 ? Icons.check_circle : Icons.cancel, color: win > 0 ? C.emerald : const Color(0xFFFF5252)),
+                          title: Text('Round ${r['round']} · bet ${compact(r['amount'] as num? ?? 0)}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: Text(
+                            '${cashed != null ? 'Cashed at ${cashed.toStringAsFixed(2)}x' : 'Did not cash out'}${crash != null ? ' · flew away at ${crash.toStringAsFixed(2)}x' : ''}',
+                            style: const TextStyle(color: C.mute, fontSize: 12),
+                          ),
+                          trailing: Text(win > 0 ? '+${compact(win)}' : '-${compact(r['amount'] as num? ?? 0)}',
+                              style: TextStyle(color: win > 0 ? C.emerald : const Color(0xFFFF8A80), fontWeight: FontWeight.w900)),
+                        );
+                      },
+                    ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// Top 3 winners of the last round, on a little podium.
+  Widget _podiumCard() {
+    final top = (_podium?['top'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    if (top.isEmpty) return const SizedBox.shrink();
+    Widget place(int i, double h) {
+      if (i >= top.length) return const Expanded(child: SizedBox());
+      final p = top[i];
+      const medals = ['🥇', '🥈', '🥉'];
+      const colors = [Color(0xFFFFC83D), Color(0xFFCFD8DC), Color(0xFFD7894A)];
+      return Expanded(
+        child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+          Text(medals[i], style: const TextStyle(fontSize: 18)),
+          Avatar(profile: p, size: i == 0 ? 50 : 40),
+          const SizedBox(height: 3),
+          Text('${p['username'] ?? '…'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+          Text('${((p['cashed'] as num?) ?? 0).toStringAsFixed(2)}x', style: const TextStyle(color: C.mute, fontSize: 11)),
+          const SizedBox(height: 3),
+          Container(
+            height: h,
+            margin: const EdgeInsets.symmetric(horizontal: 6),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+              gradient: LinearGradient(colors: [colors[i], colors[i].withValues(alpha: .35)], begin: Alignment.topCenter, end: Alignment.bottomCenter),
+            ),
+            child: Text('+${compact(p['win'] as num? ?? 0)}', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 12)),
+          ),
+        ]),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
+      decoration: BoxDecoration(color: Colors.white.withValues(alpha: .05), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white10)),
+      child: Column(children: [
+        Row(children: [
+          const SizedBox(width: 6),
+          Text('Last round top 3', style: serif(15)),
+          const Spacer(),
+          if (_podium?['crash'] != null) Text('flew at ${((_podium!['crash'] as num)).toStringAsFixed(2)}x', style: const TextStyle(color: C.mute, fontSize: 12)),
+          const SizedBox(width: 6),
+        ]),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 150,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [place(1, 34), place(0, 50), place(2, 24)]),
+        ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = _s;
@@ -137,6 +253,8 @@ class _CrashLiveState extends State<CrashLive> {
         backgroundColor: Colors.transparent,
         title: const Text('Rocket'),
         actions: [
+          IconButton(tooltip: 'Leaderboard', icon: const Icon(Icons.emoji_events, color: C.gold), onPressed: () => showGameTop30(context, 'crash')),
+          IconButton(tooltip: 'My records', icon: const Icon(Icons.receipt_long), onPressed: _records),
           IconButton(icon: const Icon(Icons.help_outline), onPressed: _help),
           Padding(
             padding: const EdgeInsets.only(right: 12),
@@ -158,6 +276,8 @@ class _CrashLiveState extends State<CrashLive> {
                 if (r != null && mounted) setState(() => _s = {...?_s, 'chests': r});
               }),
               const SizedBox(height: 10),
+              _podiumCard(),
+              if ((_podium?['top'] as List? ?? const []).isNotEmpty) const SizedBox(height: 10),
               _players(),
             ]),
     );
@@ -208,6 +328,31 @@ class _CrashLiveState extends State<CrashLive> {
           final ang = math.atan2(tip.dy - before.dy, tip.dx - before.dx);
           return Stack(children: [
             Positioned.fill(child: CustomPaint(painter: _SkyPainter(t: t, pt: pt, crashed: phase == 'crashed', show: phase != 'bet'))),
+            // the moon comes closer as the multiplier climbs (reach 10x = "to the moon")
+            Builder(builder: (_) {
+              final near = phase == 'bet' ? 0.0 : (math.log(math.max(1.0, m)) / math.log(10)).clamp(0.0, 1.0);
+              final ms = 34 + 76 * near;
+              return Positioned(
+                right: 14 + 20 * (1 - near),
+                top: 28 + 10 * (1 - near),
+                width: ms,
+                height: ms,
+                child: CustomPaint(painter: _MoonPainter(glow: near)),
+              );
+            }),
+            if (phase != 'bet' && m >= 10)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 34,
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), gradient: const LinearGradient(colors: [Color(0xFFFFE27A), Color(0xFFFFB02E)])),
+                    child: const Text('🌕 TO THE MOON!', style: TextStyle(color: Color(0xFF2A1400), fontWeight: FontWeight.w900, letterSpacing: 1)),
+                  ),
+                ),
+              ),
             if (phase == 'bet')
               Positioned(
                 left: w * .06 - 6,
@@ -449,4 +594,29 @@ class _FlamePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FlamePainter o) => true;
+}
+
+
+class _MoonPainter extends CustomPainter {
+  _MoonPainter({required this.glow});
+  final double glow;
+  @override
+  void paint(Canvas canvas, Size s) {
+    final c = s.center(Offset.zero);
+    final r = s.shortestSide / 2;
+    canvas.drawCircle(c, r * (1.2 + .5 * glow), Paint()..color = const Color(0xFFFFF3C4).withValues(alpha: .08 + .22 * glow)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12));
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()..shader = const RadialGradient(center: Alignment(-.3, -.3), colors: [Color(0xFFFFF8E1), Color(0xFFE6D9A8), Color(0xFFB8A878)]).createShader(Rect.fromCircle(center: c, radius: r)),
+    );
+    final crater = Paint()..color = const Color(0x33806A3A);
+    canvas.drawCircle(c + Offset(-r * .3, -r * .15), r * .2, crater);
+    canvas.drawCircle(c + Offset(r * .3, r * .25), r * .14, crater);
+    canvas.drawCircle(c + Offset(r * .05, r * .5), r * .09, crater);
+    canvas.drawCircle(c + Offset(r * .4, -r * .35), r * .08, crater);
+  }
+
+  @override
+  bool shouldRepaint(_MoonPainter o) => o.glow != glow;
 }

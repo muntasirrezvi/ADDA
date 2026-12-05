@@ -29,6 +29,7 @@ import 'store_screen.dart';
 import 'family_screen.dart';
 import 'events_screen.dart';
 import '../widgets/medals.dart';
+import '../widgets/styles.dart';
 import 'gift_wall.dart';
 import '../widgets/svga_player.dart' show SvgaView;
 import 'agent_desk.dart';
@@ -120,10 +121,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(
             leading: const Icon(Icons.copy, color: C.gold),
-            title: Text('Copy ID ${_p?['public_id'] ?? ''}'),
+            title: Text('Copy ID ${shownId(_p) ?? ''}'),
             onTap: () {
               Navigator.pop(ctx);
-              Clipboard.setData(ClipboardData(text: '${_p?['public_id']}'));
+              Clipboard.setData(ClipboardData(text: '${shownId(_p) ?? ''}'));
               toast(context, 'ID copied');
             },
           ),
@@ -202,7 +203,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   right: 16,
                   bottom: 8,
                   child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    Avatar(profile: p, size: 84, ring: C.gold),
+                    styledAvatar(p, 84, Avatar(profile: p, size: 84, ring: C.gold)),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -223,7 +224,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           if (p['role'] == 'moderator') _tag('MODERATOR', const Color(0xFF7FB0FF)),
                           if (p['role'] == 'superintendent') _tag('SUPERINTENDENT', const Color(0xFFB36BFF)),
                           if (p['role'] == 'admin') const AdminIcon(size: 22),
-                          Text('ID ${p['public_id']}${p['country'] != null ? ' · ${p['country']}' : ''}', style: const TextStyle(color: C.mute, fontSize: 12)),
+                          IdLabel(p),
+                          if (p['country'] != null) Text('· ${p['country']}', style: const TextStyle(color: C.mute, fontSize: 12)),
                         ]),
                         WornMedals(key: ValueKey('wm${widget.userId}'), userId: widget.userId, size: 30),
                         const SizedBox(height: 4),
