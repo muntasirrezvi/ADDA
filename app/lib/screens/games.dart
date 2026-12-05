@@ -164,7 +164,7 @@ class LuckyGame {
 
 final luckyGames = <LuckyGame>[
   LuckyGame('Fruit 777', 'sym_77', 'Live · x8', 'Live 9-box board: Watermelon x2, 77 x8, Mango x2', const Color(0xFF5A2BB0), (m, r) => Fruit777(minBet: m)),
-  LuckyGame('Greedy', 'food_chicken', 'Live · up to x45', 'Live rounds with everyone: bet on foods, the light stops on a winner', const Color(0xFFB8741A), (m, r) => GreedyLive(minBet: m)),
+  LuckyGame('Greedy', 'food_chicken', 'Live · up to x45', 'Live rounds with everyone: bet on foods, the light stops on a winner', const Color(0xFF5A2A8A), (m, r) => GreedyLive(minBet: m)),
   LuckyGame('Car Wheel', 'car_gold', 'Live · up to x45', 'Live car wheel with everyone: bet on a car colour, Small and Big bets', const Color(0xFF1E4FA8), (m, r) => GreedyLive(minBet: m, cfg: carCfg)),
   LuckyGame('Lucky 777', 'sym_77', '5 lines · x500', 'Slot machine: 3 reels, 5 lines, auto spin', const Color(0xFF9A1860), (m, r) => Lucky777(minBet: m)),
   LuckyGame('Rocket', 'rocket', 'Live · cash out', 'Live crash game: cash out before the rocket explodes', const Color(0xFF3A2A9A), (m, r) => CrashLive(minBet: m)),

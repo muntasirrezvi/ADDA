@@ -41,7 +41,7 @@ const greedyCfg = WheelCfg(
   right: _groupPizza,
   leftLabel: 'Fruit',
   rightLabel: 'Pizza',
-  bg: [Color(0xFFE8A52A), Color(0xFF9A5A10), Color(0xFF3A1E06)],
+  bg: [Color(0xFF6A3FA0), Color(0xFF3A1D5C), Color(0xFF1C0C2C)],
   help: 'Fruit pays x1.25 if any of the four x5 foods wins. Pizza pays x4.3 if fish, burger, pizza or chicken wins.',
 );
 
