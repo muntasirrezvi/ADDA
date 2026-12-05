@@ -2,8 +2,8 @@
 
 - background: the art is drawn on pure black, so alpha comes from brightness (keeps glows soft) combined with a
   rembg cut-out (keeps dark solid parts), colour is un-premultiplied so edges don't look dirty.
-- frames: the empty hole is found and cleared, then the image is scaled so the hole is exactly 62.5% of the width
-  (the app draws frames at 1.6x the avatar).
+- frames: the empty hole is found and cleared, then the image is scaled so the hole is exactly 50% of the width
+  (the app draws these frames at 2x the avatar).
 - crowns / gifts: cropped to the object and centred.
 Writes assets/store/<id>.webp and assets/gifts/<id>.webp (512 px) plus a review sheet.
 """
@@ -26,8 +26,8 @@ def cutout(img: Image.Image) -> Image.Image:
   lum_a = np.clip((mx - 0.035) / 0.30, 0, 1) ** 0.85          # glow / bright parts
   m = np.asarray(remove(img.convert("RGB"), session=sess, only_mask=True)).astype(np.float32) / 255
   m = np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2))).astype(np.float32) / 255
-  a = np.maximum(lum_a, m)  # solid parts from the mask
-  a = np.clip(a, 0, 1)
+  # solid parts from the mask, but never opaque black (the mask likes to fill holes and gaps with background)
+  a = np.clip(np.maximum(lum_a, m * np.clip((mx - 0.02) / 0.06, 0, 1)), 0, 1)
   # un-premultiply against black where the alpha came from brightness
   fg = np.where(a[..., None] > 0.02, np.clip(rgb / np.maximum(a[..., None], 1e-3), 0, 1), 0)
   fg = np.where(m[..., None] > 0.5, rgb, fg)                   # inside solid objects keep the original colour
@@ -36,26 +36,20 @@ def cutout(img: Image.Image) -> Image.Image:
 
 
 def hole(a: np.ndarray):
-  """centre + radius of the empty hole of a frame (alpha array)"""
+  """centre + radius of the empty hole of a frame (alpha array): the biggest see-through area that doesn't touch the edge"""
+  from scipy import ndimage
   h, w = a.shape
-  ys, xs = np.nonzero(a > 0.3)
-  cx, cy = (xs.min() + xs.max()) / 2, (ys.min() + ys.max()) / 2
-  # refine centre: the hole is the largest empty disc near the middle
-  best = (0, cx, cy)
-  for dx in range(-30, 31, 6):
-    for dy in range(-30, 31, 6):
-      x0, y0 = cx + dx, cy + dy
-      rs = []
-      for t in np.linspace(0, 2 * np.pi, 72, endpoint=False):
-        r = 4
-        while r < min(w, h) / 2:
-          x, y = int(x0 + r * np.cos(t)), int(y0 + r * np.sin(t))
-          if x < 0 or y < 0 or x >= w or y >= h or a[y, x] > 0.35: break
-          r += 2
-        rs.append(r)
-      rmin = np.percentile(rs, 10)
-      if rmin > best[0]: best = (rmin, x0, y0)
-  return best[1], best[2], best[0]
+  lab, n = ndimage.label(a < 0.3)
+  edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]])))
+  sizes = ndimage.sum(np.ones_like(a), lab, range(1, n + 1))
+  best = max((i for i in range(1, n + 1) if i not in edge), key=lambda i: sizes[i - 1])
+  ys, xs = np.nonzero(lab == best)
+  cx, cy = xs.mean(), ys.mean()
+  # radius: distance from the centre to the hole's edge, a little inside so the ring isn't cut
+  inside = ndimage.binary_fill_holes(lab == best)
+  dist = ndimage.distance_transform_edt(inside)
+  r = float(dist[int(cy), int(cx)])
+  return cx, cy, max(r, float(np.sqrt(inside.sum() / np.pi)) * 0.92)
 
 
 def frame(img: Image.Image) -> Image.Image:
@@ -68,7 +62,7 @@ def frame(img: Image.Image) -> Image.Image:
   fade = np.clip((d - (r - 3)) / 6, 0, 1)                      # clear the hole, soft inner edge
   arr[..., 3] = (arr[..., 3] * fade).astype(np.uint8)
   im = Image.fromarray(arr, "RGBA")
-  scale = (SIZE * 0.3125) / r                                   # hole radius -> 31.25% of the output width
+  scale = (SIZE * 0.25) / r                                     # hole radius -> 25% of the output width (app draws frames at 2x the avatar)
   big = im.resize((int(im.width * scale), int(im.height * scale)), Image.LANCZOS)
   out = Image.new("RGBA", (SIZE, SIZE))
   out.alpha_composite(big, (int(SIZE / 2 - cx * scale), int(SIZE / 2 - cy * scale)))

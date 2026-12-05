@@ -6,9 +6,11 @@ import 'package:flutter/material.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import 'badges.dart';
+import 'frame_fx.dart';
 import 'svga_player.dart';
 
 export 'badges.dart';
+export 'frame_fx.dart' show aiFrames, frameScale;
 
 /// avatar frames that are SVGA animations (svgastore.com free pack)
 const svgaFrames = {'pframe_gold_flame': 'assets/svga/gold_flame_ring.svga'};
@@ -67,15 +69,16 @@ class Avatar extends StatelessWidget {
         Positioned.fill(child: base),
         if (frame != null)
           Positioned(
-            left: -size * .3,
-            top: -size * .3,
-            width: size * 1.6,
-            height: size * 1.6,
+            left: -size * (frameScale(frame) - 1) / 2,
+            top: -size * (frameScale(frame) - 1) / 2,
+            width: size * frameScale(frame),
+            height: size * frameScale(frame),
             child: IgnorePointer(
               child: svgaFrames[frame] != null && size >= 40
                   // animated SVGA frame (only on bigger avatars, small ones show the still picture)
                   ? SvgaView(source: svgaFrames[frame]!, loops: 0, sound: false, fit: BoxFit.contain)
-                  : Image.asset('assets/store/$frame.webp', fit: BoxFit.contain, filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                  // painted frames shine on bigger avatars (seats, profile, cards)
+                  : ShinyFrame(asset: 'assets/store/$frame.webp', animate: size >= 48 && aiFrames.contains(frame)),
             ),
           ),
         if (crown != null)

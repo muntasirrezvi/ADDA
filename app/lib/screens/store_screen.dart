@@ -626,7 +626,9 @@ Widget _preview(Map<String, dynamic> it, {bool small = false}) {
         ),
       );
     default:
-      return Avatar(profile: _wearing(kind, id), size: size);
+      // painted frames are drawn at 2x the photo, so the photo gets a bit smaller to keep the same footprint
+      final k = kind == 'frame' ? 1.6 / frameScale(id) : 1.0;
+      return Avatar(profile: _wearing(kind, id), size: size * k);
   }
 }
 

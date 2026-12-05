@@ -108,7 +108,7 @@ async function cloudflareDraw(prompt: string): Promise<Uint8Array> {
   const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt, steps: 6, seed: Math.floor(Math.random() * 1_000_000) }),
+    body: JSON.stringify({ prompt: `${prompt} (variation ${Math.floor(Math.random() * 1_000_000)})`, steps: 6 }), // schnell takes no seed
   });
   const body = await res.json().catch(() => null) as { result?: { image?: string }; errors?: unknown } | null;
   const out = body?.result?.image;
