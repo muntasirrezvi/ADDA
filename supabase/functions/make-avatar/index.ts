@@ -1,7 +1,8 @@
 // Two ways to make an AI avatar, both free:
 //  - photo:   POST { image: "<base64>", style }  → turns the user's photo into a stylised avatar with FLUX.2 [klein].
 //             Runs on Pollinations (secret POLLINATIONS_TOKEN, a free key from enter.pollinations.ai) or on
-//             Cloudflare Workers AI (secrets CF_ACCOUNT_ID, CF_API_TOKEN; free daily allowance). Either one is enough.
+//             Cloudflare Workers AI (secrets CF_ACCOUNT_ID, CF_API_TOKEN; free daily allowance). Either one is enough;
+//             with both, Cloudflare is tried first and Pollinations takes over if it fails.
 //  - design:  POST { mode: "design", traits: {...}, style } → draws an avatar from the look the user picks
 //             (gender, skin, hair, outfit …) on Pollinations' free model (no credits; small logo).
 //  - check:   POST { check: true } → { photo: bool, design: true }
@@ -76,6 +77,42 @@ async function pollinations(prompt: string, imageUrl?: string, free = false): Pr
   throw new HttpError(503, "The avatar studio is busy right now. Please try again in a minute.");
 }
 
+// FLUX.2 [klein] on Cloudflare Workers AI (free daily allowance)
+async function cloudflare(prompt: string, image: string): Promise<Uint8Array> {
+  const account = env("CF_ACCOUNT_ID", false);
+  const token = env("CF_API_TOKEN", false);
+  const form = new FormData();
+  form.append("prompt", prompt);
+  form.append("input_image_0", new Blob([b64ToBytes(image) as BlobPart], { type: "image/jpeg" }), "photo.jpg");
+  form.append("width", "768");
+  form.append("height", "768");
+  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${MODEL}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  const body = await res.json().catch(() => null) as { success?: boolean; result?: { image?: string }; errors?: { message?: string }[] } | null;
+  const out = body?.result?.image;
+  if (!res.ok || !out) {
+    console.error("cloudflare", res.status, JSON.stringify(body?.errors ?? body));
+    throw new HttpError(res.status === 429 ? 429 : 503, "cloudflare unavailable");
+  }
+  return b64ToBytes(out);
+}
+
+// Pollinations reads the photo from a link: put it in the user's own folder for a moment
+// deno-lint-ignore no-explicit-any
+async function pollinationsPhoto(db: any, uid: string, prompt: string, image: string): Promise<Uint8Array> {
+  const src = `${uid}/src-${Date.now()}.jpg`;
+  const up0 = await db.storage.from("avatars").upload(src, b64ToBytes(image), { contentType: "image/jpeg", upsert: false });
+  if (up0.error) throw new Error(up0.error.message);
+  try {
+    return await pollinations(prompt, db.storage.from("avatars").getPublicUrl(src).data.publicUrl);
+  } finally {
+    await db.storage.from("avatars").remove([src]);
+  }
+}
+
 serve(async (req) => {
   const user = await requireUser(req);
   const body0 = await req.json().catch(() => ({}));
@@ -117,41 +154,30 @@ serve(async (req) => {
   let bytes: Uint8Array;
   if (design) {
     bytes = await pollinations(designPrompt(traits ?? {}, style), undefined, true); // free model: no credits
-  } else if (!cfReady && polReady) {
-    // Pollinations reads the photo from a link: put it in the user's own folder for a moment
-    const src = `${user.id}/src-${Date.now()}.jpg`;
-    const up0 = await db.storage.from("avatars").upload(src, b64ToBytes(image), { contentType: "image/jpeg", upsert: false });
-    if (up0.error) throw new Error(up0.error.message);
-    try {
-      bytes = await pollinations(prompt, db.storage.from("avatars").getPublicUrl(src).data.publicUrl);
-    } finally {
-      await db.storage.from("avatars").remove([src]);
-    }
   } else {
-    const account = env("CF_ACCOUNT_ID", false);
-    const token = env("CF_API_TOKEN", false);
-    if (!account || !token) throw new HttpError(503, "Photo avatars are not switched on yet — use Design instead");
-
-    const photo = b64ToBytes(image);
-    const form = new FormData();
-    form.append("prompt", prompt);
-    form.append("input_image_0", new Blob([photo as BlobPart], { type: "image/jpeg" }), "photo.jpg");
-    form.append("width", "768");
-    form.append("height", "768");
-    const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${MODEL}`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-      body: form,
-    });
-    const body = await res.json().catch(() => null) as { success?: boolean; result?: { image?: string }; errors?: { message?: string }[] } | null;
-    const out = body?.result?.image;
-    if (!res.ok || !out) {
-      console.error("cloudflare", res.status, JSON.stringify(body?.errors ?? body));
-      if (res.status === 429) throw new HttpError(429, "The avatar studio is busy today. Please try again later.");
-      throw new HttpError(502, "Could not create the avatar. Try a clearer, front-facing photo.");
+    if (!cfReady && !polReady) throw new HttpError(503, "Photo avatars are not switched on yet — use Design instead");
+    // Cloudflare first (free daily allowance), Pollinations if Cloudflare fails or isn't set up
+    let lastErr: unknown = null;
+    let got: Uint8Array | null = null;
+    if (cfReady) {
+      try {
+        got = await cloudflare(prompt, image);
+      } catch (e) {
+        lastErr = e;
+        console.error("cloudflare failed, trying pollinations", e instanceof Error ? e.message : e);
+      }
     }
-
-    bytes = b64ToBytes(out);
+    if (!got && polReady) {
+      try {
+        got = await pollinationsPhoto(db, user.id, prompt, image);
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    if (!got) {
+      throw new HttpError(503, "The avatar studio is busy right now. Please try again later, or use Design me.");
+    }
+    bytes = got;
   }
   const isPng = bytes[0] === 0x89 && bytes[1] === 0x50;
   const path = `${user.id}/ai-${Date.now()}.${isPng ? "png" : "jpg"}`;
