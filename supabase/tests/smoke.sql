@@ -803,6 +803,8 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select (store_purchase('frame_rose', 14, null))->>'expires_at' is not null as bought_14;
 select (store_purchase('mic_rose', 7, '00000000-0000-0000-0000-00000000000c'))->>'to' is not null as sent_mic;
 select (store_purchase('bubble_love', 30, '00000000-0000-0000-0000-00000000000c'))->>'to' is not null as sent_bubble;
+select (store_send('bubble_gold', 7, '00000000-0000-0000-0000-00000000000c', 'Hello friend!'))->>'to' is not null as sent_note;
+select jsonb_typeof(my_people()) = 'array' as people_ok;
 \set ON_ERROR_STOP 0
 select store_purchase('mic_rose', 7, '00000000-0000-0000-0000-00000000000b');  -- not to yourself
 select store_purchase('mic_rose', 5, null);  -- bad days

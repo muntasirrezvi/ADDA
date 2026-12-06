@@ -19,8 +19,17 @@ class GreedyLive extends StatefulWidget {
   State<GreedyLive> createState() => _GreedyLiveState();
 }
 
+/// how the 8 items are laid out: a round wheel (Greedy), a square fruit-machine board (Fruit Party)
+/// or a race track (Car Wheel) — each game looks like its own thing
+enum WheelLayout { ring, board, track }
+
 class WheelCfg {
-  const WheelCfg({required this.game, required this.title, required this.items, required this.left, required this.right, required this.leftLabel, required this.rightLabel, required this.bg, required this.help});
+  const WheelCfg({required this.game, required this.title, required this.items, required this.left, required this.right, required this.leftLabel, required this.rightLabel, required this.bg, required this.help, this.layout = WheelLayout.ring, this.hub = const [Color(0xFFFFE9A8), Color(0xFFE9A92A), Color(0xFF9A5A0A)], this.pick = 'food'});
+  final WheelLayout layout;
+  /// gold rim colours of the centre timer
+  final List<Color> hub;
+  /// what the player picks ("food", "fruit", "car") for the hint line
+  final String pick;
   final String game;
   final String title;
   final List<_Food> items;
@@ -62,7 +71,10 @@ const fruitCfg = WheelCfg(
   right: _Food('g_big', 'fruit_watermelon', 4.3),
   leftLabel: 'Small',
   rightLabel: 'Big',
-  bg: [Color(0xFF2FA05A), Color(0xFF13603A), Color(0xFF07301C)],
+  bg: [Color(0xFFFFB84D), Color(0xFFE2582A), Color(0xFF6A1430)],
+  layout: WheelLayout.board,
+  hub: [Color(0xFFFFF59D), Color(0xFFFF9800), Color(0xFFB71C1C)],
+  pick: 'fruit',
   help: 'Small pays x1.25 if cherry, lemon, orange or apple wins. Big pays x4.3 if grape, banana, strawberry or watermelon wins.',
 );
 
@@ -83,7 +95,10 @@ const carCfg = WheelCfg(
   right: _Food('g_big', 'car_gold', 4.3),
   leftLabel: 'Small',
   rightLabel: 'Big',
-  bg: [Color(0xFF2A6FD8), Color(0xFF123A80), Color(0xFF07163A)],
+  bg: [Color(0xFF3A4A5E), Color(0xFF1C2532), Color(0xFF0A0F16)],
+  layout: WheelLayout.track,
+  hub: [Color(0xFFE0E0E0), Color(0xFF9E9E9E), Color(0xFF424242)],
+  pick: 'car',
   help: 'Small pays x1.25 if the silver, red, blue or white car wins. Big pays x4.3 if the green, orange, black or gold car wins.',
 );
 
@@ -315,7 +330,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
                   GoldPanel(
                     padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
                     child: Column(children: [
-                      Text(_phase == 'bet' ? 'Choose the amount  →  Choose food' : 'Round closed, the next one starts soon',
+                      Text(_phase == 'bet' ? 'Choose the amount  →  Choose ${widget.cfg.pick}' : 'Round closed, the next one starts soon',
                           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 8),
                       SizedBox(
@@ -380,14 +395,38 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
         final cx = w / 2;
         final cy = h * .44;
         final r = w * .34;
-        final item = w * .25;
+        final layout = widget.cfg.layout;
+        final item = layout == WheelLayout.ring ? w * .25 : w * .23;
+        // centre of item i (clockwise from the top / top-left, same order as the server)
+        Offset at(int i) {
+          switch (layout) {
+            case WheelLayout.ring:
+              return Offset(cx + r * math.cos(-math.pi / 2 + i * math.pi / 4), cy + r * math.sin(-math.pi / 2 + i * math.pi / 4));
+            case WheelLayout.board:
+              const cells = [(0, 0), (1, 0), (2, 0), (2, 1), (2, 2), (1, 2), (0, 2), (0, 1)];
+              final g = w * .27;
+              return Offset(cx + (cells[i].$1 - 1) * g, cy + (cells[i].$2 - 1) * g);
+            case WheelLayout.track:
+              final a = -math.pi / 2 + i * math.pi / 4;
+              return Offset(cx + w * .38 * math.cos(a), cy + w * .3 * math.sin(a));
+          }
+        }
+
         return Stack(clipBehavior: Clip.none, children: [
-          // spokes
-          Positioned.fill(child: CustomPaint(painter: _SpokePainter(Offset(cx, cy), r))),
+          // the board under the items: spokes, a fruit-machine cabinet or a race track
+          Positioned.fill(
+            child: CustomPaint(
+              painter: switch (layout) {
+                WheelLayout.ring => _SpokePainter(Offset(cx, cy), r),
+                WheelLayout.board => _BoardPainter(Offset(cx, cy), w * .27, _light, _pulse.value),
+                WheelLayout.track => _TrackPainter(Offset(cx, cy), w * .38, w * .3),
+              },
+            ),
+          ),
           for (var i = 0; i < 8; i++)
             Positioned(
-              left: cx + r * math.cos(-math.pi / 2 + i * math.pi / 4) - item / 2,
-              top: cy + r * math.sin(-math.pi / 2 + i * math.pi / 4) - item / 2,
+              left: at(i).dx - item / 2,
+              top: at(i).dy - item / 2,
               width: item,
               height: item,
               child: GestureDetector(
@@ -405,25 +444,51 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
             ),
           // center hub with the countdown
           Positioned(
-            left: cx - w * .17,
-            top: cy - w * .17,
-            width: w * .34,
-            height: w * .34,
+            left: cx - w * (layout == WheelLayout.board ? .125 : .17),
+            top: cy - w * (layout == WheelLayout.board ? .125 : .17),
+            width: w * (layout == WheelLayout.board ? .25 : .34),
+            height: w * (layout == WheelLayout.board ? .25 : .34),
             child: AnimatedBuilder(
               animation: _pulse,
               builder: (_, __) => Container(
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const RadialGradient(colors: [Color(0xFFFFE9A8), Color(0xFFE9A92A), Color(0xFF9A5A0A)]),
+                  shape: layout == WheelLayout.board ? BoxShape.rectangle : BoxShape.circle,
+                  borderRadius: layout == WheelLayout.board ? BorderRadius.circular(w * .04) : null,
+                  gradient: RadialGradient(colors: widget.cfg.hub),
                   boxShadow: [BoxShadow(color: const Color(0xFFFFD54F).withValues(alpha: .35 + .25 * _pulse.value), blurRadius: 22, spreadRadius: 2)],
                 ),
                 padding: EdgeInsets.all(w * .012),
                 child: Container(
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: _phase == 'bet' ? const Color(0xFFD32F2F) : const Color(0xFFF2B01E)),
+                  decoration: BoxDecoration(
+                    shape: layout == WheelLayout.board ? BoxShape.rectangle : BoxShape.circle,
+                    borderRadius: layout == WheelLayout.board ? BorderRadius.circular(w * .03) : null,
+                    color: layout == WheelLayout.track
+                        ? const Color(0xFF151515)
+                        : _phase == 'bet'
+                            ? const Color(0xFFD32F2F)
+                            : const Color(0xFFF2B01E),
+                  ),
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    art('crown', size: w * .1),
-                    Text(_phase == 'bet' ? 'Bet Time' : 'Show Time', style: TextStyle(color: _phase == 'bet' ? Colors.white : const Color(0xFF5A2A00), fontWeight: FontWeight.w800, fontSize: w * .036)),
-                    Text('${left}s', style: TextStyle(color: _phase == 'bet' ? Colors.white : const Color(0xFF5A2A00), fontWeight: FontWeight.w900, fontSize: w * .07, height: 1.05)),
+                    if (layout == WheelLayout.track)
+                      // a traffic light: red while betting, green when the race runs
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        for (final c in [const Color(0xFFFF3B30), const Color(0xFFFFCC00), const Color(0xFF34C759)])
+                          Container(
+                            margin: EdgeInsets.all(w * .005),
+                            width: w * .04,
+                            height: w * .04,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: (_phase == 'bet' ? c == const Color(0xFFFF3B30) : c == const Color(0xFF34C759)) ? c : c.withValues(alpha: .18),
+                              boxShadow: (_phase == 'bet' ? c == const Color(0xFFFF3B30) : c == const Color(0xFF34C759)) ? [BoxShadow(color: c, blurRadius: 8)] : null,
+                            ),
+                          ),
+                      ])
+                    else
+                      art(layout == WheelLayout.board ? 'fruit_cherry' : 'crown', size: w * .1),
+                    Text(layout == WheelLayout.track ? (_phase == 'bet' ? 'Place bets' : 'Racing!') : (_phase == 'bet' ? 'Bet Time' : 'Show Time'),
+                        style: TextStyle(color: _phase == 'bet' || layout == WheelLayout.track ? Colors.white : const Color(0xFF5A2A00), fontWeight: FontWeight.w800, fontSize: w * .036)),
+                    Text('${left}s', style: TextStyle(color: _phase == 'bet' || layout == WheelLayout.track ? Colors.white : const Color(0xFF5A2A00), fontWeight: FontWeight.w900, fontSize: w * .07, height: 1.05)),
                   ]),
                 ),
               ),
@@ -566,6 +631,113 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
           actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK', style: TextStyle(color: C.gold)))],
         ),
       );
+}
+
+/// Fruit Party: a bright fruit-machine cabinet with a 3x3 grid and running bulbs around it.
+class _BoardPainter extends CustomPainter {
+  _BoardPainter(this.c, this.g, this.light, this.pulse);
+  final Offset c;
+  final double g;
+  final int light;
+  final double pulse;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final outer = RRect.fromRectAndRadius(Rect.fromCenter(center: c, width: g * 3.55, height: g * 3.55), Radius.circular(g * .28));
+    canvas.drawRRect(outer.shift(const Offset(0, 6)), Paint()..color = Colors.black.withValues(alpha: .35)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10));
+    canvas.drawRRect(outer, Paint()..shader = const LinearGradient(colors: [Color(0xFFFFE082), Color(0xFFFF8F00), Color(0xFFC62828)], begin: Alignment.topLeft, end: Alignment.bottomRight).createShader(outer.outerRect));
+    final inner = outer.deflate(g * .12);
+    canvas.drawRRect(inner, Paint()..color = const Color(0xFF3A0A1A));
+    // cell tiles
+    for (var x = -1; x <= 1; x++) {
+      for (var y = -1; y <= 1; y++) {
+        if (x == 0 && y == 0) continue;
+        final r = RRect.fromRectAndRadius(Rect.fromCenter(center: c + Offset(x * g, y * g), width: g * .92, height: g * .92), Radius.circular(g * .14));
+        canvas.drawRRect(r, Paint()..shader = const RadialGradient(colors: [Color(0xFFFFF8E1), Color(0xFFFFCC80)]).createShader(r.outerRect));
+      }
+    }
+    // bulbs chasing round the edge
+    const n = 28;
+    final m = outer.deflate(g * .06);
+    for (var i = 0; i < n; i++) {
+      final t = i / n;
+      final per = (m.width + m.height) * 2;
+      var d = t * per;
+      Offset p;
+      if (d < m.width) {
+        p = Offset(m.left + d, m.top);
+      } else if ((d -= m.width) < m.height) {
+        p = Offset(m.right, m.top + d);
+      } else if ((d -= m.height) < m.width) {
+        p = Offset(m.right - d, m.bottom);
+      } else {
+        d -= m.width;
+        p = Offset(m.left, m.bottom - d);
+      }
+      final on = ((i + (pulse * n).floor()) % 3) == 0;
+      canvas.drawCircle(p, g * .035, Paint()..color = on ? const Color(0xFFFFFDE7) : const Color(0xFFFFB300).withValues(alpha: .5));
+      if (on) canvas.drawCircle(p, g * .06, Paint()..color = const Color(0x66FFF59D)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BoardPainter o) => o.light != light || o.pulse != pulse || o.c != c || o.g != g;
+}
+
+/// Car Wheel: an oval race track with kerbs, a dashed centre line and a chequered start.
+class _TrackPainter extends CustomPainter {
+  _TrackPainter(this.c, this.rx, this.ry);
+  final Offset c;
+  final double rx, ry;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final track = Rect.fromCenter(center: c, width: rx * 2, height: ry * 2);
+    final width = rx * .42;
+    // grass
+    canvas.drawOval(track.inflate(width * .9), Paint()..color = const Color(0xFF1E5E2E));
+    // kerb (red / white)
+    final kerb = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width + 10;
+    canvas.drawOval(track, kerb..color = Colors.white);
+    final dash = Path()..addOval(track);
+    for (final m in dash.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 22) {
+        canvas.drawPath(m.extractPath(d, d + 11), Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width + 10
+          ..color = const Color(0xFFD32F2F));
+      }
+    }
+    // asphalt
+    canvas.drawOval(track, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..color = const Color(0xFF2B2B2B));
+    // dashed centre line
+    for (final m in dash.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 18) {
+        canvas.drawPath(m.extractPath(d, d + 9), Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = Colors.white.withValues(alpha: .7));
+      }
+    }
+    // infield
+    canvas.drawOval(track.deflate(width / 2), Paint()..color = const Color(0xFF2E7D32));
+    // chequered start line at the bottom
+    final y = c.dy + ry;
+    const sq = 6.0;
+    for (var i = 0; i < 4; i++) {
+      for (var j = 0; j < (width / sq).floor(); j++) {
+        if ((i + j).isEven) {
+          canvas.drawRect(Rect.fromLTWH(c.dx - sq * 2 + i * sq, y - width / 2 + j * sq, sq, sq), Paint()..color = Colors.white);
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TrackPainter o) => o.c != c || o.rx != rx || o.ry != ry;
 }
 
 class _SpokePainter extends CustomPainter {

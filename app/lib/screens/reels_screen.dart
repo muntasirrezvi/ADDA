@@ -18,8 +18,12 @@ import 'reel_menu.dart';
 const reelSelect = '*, user:profiles!reels_user_id_fkey(id, username, avatar_url, avatar_preset), track:music_tracks(id, title, artist, audio_url)';
 
 class ReelsScreen extends StatefulWidget {
-  const ReelsScreen({super.key, required this.active, this.initial, this.startIndex = 0});
+  const ReelsScreen({super.key, required this.active, this.initial, this.startIndex = 0, this.videosOnly = false, this.title});
   final bool active;
+  /// only video reels (photo and text posts live in Moments → Posts)
+  final bool videosOnly;
+  /// replaces the "Reels" title (Moments puts its Posts / Reels switch here)
+  final Widget? title;
   final List<Map<String, dynamic>>? initial;
   final int startIndex;
   @override
@@ -101,6 +105,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
       final topic = _topic;
       var q = db.from('reels').select(reelSelect).eq('status', 'active');
       if (topic != null) q = q.eq('topic', topic);
+      if (widget.videosOnly) q = q.eq('media_type', 'video');
       final rows = await q.order('created_at', ascending: false).range(_fetched, _fetched + 14);
       if (topic != _topic) {
         // the filter changed while loading: start again for the new one
@@ -191,11 +196,13 @@ class _ReelsScreenState extends State<ReelsScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Row(children: [
                 if (widget.initial != null) const BackButton(color: Colors.white),
-                Text('Reels', style: serif(24, color: Colors.white)),
+                widget.title ?? Text('Reels', style: serif(24, color: Colors.white)),
                 const Spacer(),
                 IconButton(
                   icon: const Icon(Icons.add_box_outlined, color: Colors.white),
-                  onPressed: () => showCreatePost(context, () => const ReelCreateScreen()),
+                  onPressed: () => widget.videosOnly
+                      ? Navigator.push(context, MaterialPageRoute(builder: (_) => const ReelCreateScreen()))
+                      : showCreatePost(context, () => const ReelCreateScreen()),
                 ),
               ]),
             ),

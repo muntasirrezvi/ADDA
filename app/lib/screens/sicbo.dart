@@ -18,7 +18,7 @@ class SicBoGame extends StatefulWidget {
   State<SicBoGame> createState() => _SicBoGameState();
 }
 
-const _totalPays = {4: 61, 5: 31, 6: 18, 7: 13, 8: 9, 9: 7, 10: 7, 11: 7, 12: 7, 13: 9, 14: 13, 15: 18, 16: 31, 17: 61};
+const _totalPays = {4: '68', 5: '34', 6: '20', 7: '13.5', 8: '9.8', 9: '8.2', 10: '7.6', 11: '7.6', 12: '8.2', 13: '9.8', 14: '13.5', 15: '20', 16: '34', 17: '68'};
 
 /// does bet [k] win on dice [d]?
 bool sicboWins(String k, List<int> d) {
@@ -184,18 +184,22 @@ class _SicBoGameState extends State<SicBoGame> with LiveRound<SicBoGame> {
                 margin: const EdgeInsets.only(top: 4),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                 decoration: BoxDecoration(
-                  color: (myWin > myBetTotal ? const Color(0xFF1E8C4E) : const Color(0xFF8A1E28)).withValues(alpha: .85),
+                  color: (myWin > 0 ? const Color(0xFF1E8C4E) : const Color(0xFF8A1E28)).withValues(alpha: .85),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: myWin > myBetTotal ? const Color(0xFF7CF5B5) : const Color(0xFFFF8A80)),
+                  border: Border.all(color: myWin > 0 ? const Color(0xFF7CF5B5) : const Color(0xFFFF8A80)),
                 ),
-                child: Text(
-                  myWin > myBetTotal
-                      ? 'YOU WIN +${grouped(myWin - myBetTotal)}  (bet ${compact(myBetTotal)} → got ${compact(myWin)})'
-                      : myWin > 0
-                          ? 'LOST ${grouped(myBetTotal - myWin)}  (bet ${compact(myBetTotal)} → got back ${compact(myWin)})'
-                          : 'LOST ${grouped(myBetTotal)}',
-                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Colors.white),
-                ),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(
+                    myWin > 0 ? 'YOU WON ${grouped(myWin)} 🎉' : 'NO WIN THIS ROUND',
+                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Colors.white),
+                  ),
+                  Text(
+                    myWin > 0
+                        ? 'bet ${compact(myBetTotal)} · ${myWin >= myBetTotal ? 'profit +${compact(myWin - myBetTotal)}' : 'net -${compact(myBetTotal - myWin)}'}'
+                        : 'bet ${compact(myBetTotal)}',
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5, color: Colors.white70),
+                  ),
+                ]),
               ),
             ),
           if (live != null) Center(child: Padding(padding: const EdgeInsets.only(top: 4), child: Text("Today's win ${grouped(todayWin)}  ·  ${live?['players'] ?? 0} playing", style: const TextStyle(color: Colors.white70, fontSize: 12)))),
@@ -203,7 +207,7 @@ class _SicBoGameState extends State<SicBoGame> with LiveRound<SicBoGame> {
           // table
           Row(children: [
             Expanded(child: _cell('small', 'SMALL', '4–10 · x2', h: 70)),
-            Expanded(child: _cell('any_triple', 'ANY TRIPLE', 'x31', h: 70)),
+            Expanded(child: _cell('any_triple', 'ANY TRIPLE', 'x34', h: 70)),
             Expanded(child: _cell('big', 'BIG', '11–17 · x2', h: 70)),
           ]),
           Row(children: [
@@ -214,7 +218,7 @@ class _SicBoGameState extends State<SicBoGame> with LiveRound<SicBoGame> {
             Row(children: [for (final t in row) Expanded(child: _cell('total_$t', '$t', 'x${_totalPays[t]}', h: 58, small: true))]),
           Row(children: [
             for (var n = 1; n <= 6; n++)
-              Expanded(child: _cell('single_$n', '', 'x2–4', h: 64, small: true, icon: 'die_$n')),
+              Expanded(child: _cell('single_$n', '', 'x2–12', h: 64, small: true, icon: 'die_$n')),
           ]),
           const SizedBox(height: 10),
           chipRow(),
@@ -250,7 +254,7 @@ class _SicBoGameState extends State<SicBoGame> with LiveRound<SicBoGame> {
             ),
           ],
         ]),
-        if (revealed && myWin > myBetTotal) Positioned.fill(child: CoinBurst(key: ValueKey('sw${history.length}$myWin'), count: 34, origin: const Alignment(0, -.6), big: myWin >= myBetTotal * 5)),
+        if (revealed && myWin > 0) Positioned.fill(child: CoinBurst(key: ValueKey('sw${history.length}$myWin'), count: 34, origin: const Alignment(0, -.6), big: myWin >= myBetTotal * 5)),
         ]),
       ),
     );
@@ -292,9 +296,10 @@ class _SicBoGameState extends State<SicBoGame> with LiveRound<SicBoGame> {
               'Live table: pick a chip and tap the table while the timer runs. When betting closes three dice are rolled for everyone; a new round starts every 35 seconds.\n\n'
               '• Small (4–10) / Big (11–17): x2. Lose on any triple.\n'
               '• Odd / Even: x2. Lose on any triple.\n'
-              '• Any triple (all three the same): x31.\n'
-              '• Total: x7 to x61 if the three dice add up to it.\n'
-              '• Single number: x2 if one die shows it, x3 for two, x4 for three.\n\n'
+              '• Any triple (all three the same): x34.\n'
+              '• Total: x7.6 to x68 if the three dice add up to it.\n'
+              '• Single number: x2 if one die shows it, x3 for two, x12 for all three.\n\n'
+              'Tip: betting on many boxes at once means some of them always lose — you get coins back on the winning boxes, but the round can still end below what you bet.\n\n'
               'Numbers include your bet. Coins only — no real money.',
             ),
           ),

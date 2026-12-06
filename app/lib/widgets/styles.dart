@@ -65,22 +65,26 @@ class FancyIdBadge extends StatelessWidget {
 
 // ---------------------------------------------------------------- mic skins
 
+enum _MicKind { flame, ice, rose, galaxy, royal }
+
 class _MicLook {
-  const _MicLook(this.colors, this.icon, this.glow);
+  const _MicLook(this.colors, this.icon, this.glow, this.kind);
   final List<Color> colors;
   final IconData icon;
   final Color glow;
+  final _MicKind kind;
 }
 
 const _mics = <String, _MicLook>{
-  'mic_phoenix': _MicLook([Color(0xFFFFE08A), Color(0xFFFF7A1A), Color(0xFFC2185B)], Icons.local_fire_department, Color(0xFFFF8A00)),
-  'mic_crystal': _MicLook([Color(0xFFE0F7FF), Color(0xFF64C8FF), Color(0xFF3A6BFF)], Icons.ac_unit, Color(0xFF64C8FF)),
-  'mic_rose': _MicLook([Color(0xFFFFB3C7), Color(0xFFE91E63), Color(0xFF8E0F3A)], Icons.local_florist, Color(0xFFFF4D8D)),
-  'mic_galaxy': _MicLook([Color(0xFFB388FF), Color(0xFF536DFE), Color(0xFF00E5FF)], Icons.auto_awesome, Color(0xFF7C4DFF)),
-  'mic_royal': _MicLook([Color(0xFFFFF3B0), Color(0xFFFFC83D), Color(0xFF9C6A00)], Icons.workspace_premium, Color(0xFFFFC83D)),
+  'mic_phoenix': _MicLook([Color(0xFFFFE08A), Color(0xFFFF7A1A), Color(0xFFC2185B)], Icons.local_fire_department, Color(0xFFFF8A00), _MicKind.flame),
+  'mic_crystal': _MicLook([Color(0xFFE0F7FF), Color(0xFF64C8FF), Color(0xFF3A6BFF)], Icons.ac_unit, Color(0xFF64C8FF), _MicKind.ice),
+  'mic_rose': _MicLook([Color(0xFFFFB3C7), Color(0xFFE91E63), Color(0xFF8E0F3A)], Icons.local_florist, Color(0xFFFF4D8D), _MicKind.rose),
+  'mic_galaxy': _MicLook([Color(0xFFB388FF), Color(0xFF536DFE), Color(0xFF00E5FF)], Icons.auto_awesome, Color(0xFF7C4DFF), _MicKind.galaxy),
+  'mic_royal': _MicLook([Color(0xFFFFF3B0), Color(0xFFFFC83D), Color(0xFF9C6A00)], Icons.workspace_premium, Color(0xFFFFC83D), _MicKind.royal),
 };
 
-/// A turning, glowing ring with a little emblem under the photo of someone on the mic.
+/// Each mic skin has its own animation around the photo of someone on the mic: flames, ice shards, roses,
+/// orbiting planets or a royal crown ring, plus a little emblem under the photo.
 class MicSkin extends StatefulWidget {
   const MicSkin({super.key, required this.id, required this.size, required this.child});
   final String id;
@@ -103,23 +107,24 @@ class _MicSkinState extends State<MicSkin> with SingleTickerProviderStateMixin {
     final look = _mics[widget.id];
     if (look == null) return widget.child;
     final s = widget.size;
+    Widget layer(bool front) => Positioned(
+          left: -s * .3,
+          top: -s * .3,
+          width: s * 1.6,
+          height: s * 1.6,
+          child: IgnorePointer(
+            child: RepaintBoundary(
+              child: AnimatedBuilder(animation: _c, builder: (_, __) => CustomPaint(painter: _MicPainter(look, _c.value, front))),
+            ),
+          ),
+        );
     return SizedBox(
       width: s,
       height: s,
       child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-        Positioned(
-          left: -s * .14,
-          top: -s * .14,
-          width: s * 1.28,
-          height: s * 1.28,
-          child: IgnorePointer(
-            child: AnimatedBuilder(
-              animation: _c,
-              builder: (_, __) => CustomPaint(painter: _MicRingPainter(look, _c.value)),
-            ),
-          ),
-        ),
+        layer(false),
         widget.child,
+        layer(true),
         Positioned(
           bottom: -s * .2,
           child: IgnorePointer(
@@ -139,36 +144,219 @@ class _MicSkinState extends State<MicSkin> with SingleTickerProviderStateMixin {
   }
 }
 
-class _MicRingPainter extends CustomPainter {
-  _MicRingPainter(this.look, this.t);
+class _MicPainter extends CustomPainter {
+  _MicPainter(this.look, this.t, this.front);
   final _MicLook look;
   final double t;
+  final bool front;
+
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
-    final r = size.width / 2 * .9;
-    final glow = Paint()
-      ..color = look.glow.withValues(alpha: .35)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = size.width * .09
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6);
-    canvas.drawCircle(c, r, glow);
-    final ring = Paint()
-      ..shader = SweepGradient(colors: [...look.colors, look.colors.first], transform: GradientRotation(t * math.pi * 2)).createShader(Rect.fromCircle(center: c, radius: r))
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = size.width * .045;
-    canvas.drawCircle(c, r, ring);
-    // little gems going round
-    final dot = Paint()..color = Colors.white;
-    for (var i = 0; i < 6; i++) {
-      final a = t * math.pi * 2 + i * math.pi / 3;
-      final p = c + Offset(math.cos(a), math.sin(a)) * r;
-      canvas.drawCircle(p, size.width * (i.isEven ? .028 : .018), dot..color = (i.isEven ? Colors.white : look.colors[1]).withValues(alpha: .95));
+    final w = size.width;
+    final r = w * .36; // just outside the photo (photo radius = w * .3125)
+    if (!front) {
+      // soft aura + sound pulse behind the photo
+      canvas.drawCircle(c, r, Paint()
+        ..color = look.glow.withValues(alpha: .35)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * .07
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
+      final pulse = (t * 3) % 1;
+      canvas.drawCircle(c, r + w * .12 * pulse, Paint()
+        ..color = look.colors[1].withValues(alpha: .5 * (1 - pulse))
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * .012);
+      return;
+    }
+    switch (look.kind) {
+      case _MicKind.flame:
+        _flames(canvas, c, r, w);
+      case _MicKind.ice:
+        _ice(canvas, c, r, w);
+      case _MicKind.rose:
+        _roses(canvas, c, r, w);
+      case _MicKind.galaxy:
+        _galaxy(canvas, c, r, w);
+      case _MicKind.royal:
+        _royal(canvas, c, r, w);
     }
   }
 
+  void _flames(Canvas canvas, Offset c, double r, double w) {
+    for (var i = 0; i < 14; i++) {
+      final a = i * math.pi * 2 / 14 + t * math.pi * 2 * .25;
+      final flick = .7 + .3 * math.sin(t * math.pi * 2 * 6 + i * 1.7);
+      final len = w * .13 * flick;
+      final dir = Offset(math.cos(a), math.sin(a));
+      final side = Offset(-dir.dy, dir.dx);
+      final base = c + dir * (r - w * .01);
+      final tip = c + dir * (r + len);
+      final path = Path()
+        ..moveTo(base.dx + side.dx * w * .035, base.dy + side.dy * w * .035)
+        ..quadraticBezierTo(base.dx + dir.dx * len * .6 + side.dx * w * .03, base.dy + dir.dy * len * .6 + side.dy * w * .03, tip.dx, tip.dy)
+        ..quadraticBezierTo(base.dx + dir.dx * len * .6 - side.dx * w * .03, base.dy + dir.dy * len * .6 - side.dy * w * .03,
+            base.dx - side.dx * w * .035, base.dy - side.dy * w * .035)
+        ..close();
+      canvas.drawPath(path, Paint()
+        ..shader = RadialGradient(colors: [look.colors[0], look.colors[1], look.colors[2].withValues(alpha: 0)], stops: const [0, .55, 1])
+            .createShader(Rect.fromCircle(center: base, radius: len + w * .02)));
+    }
+    canvas.drawCircle(c, r, Paint()
+      ..color = look.colors[0]
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * .014);
+    // embers rising
+    for (var i = 0; i < 8; i++) {
+      final k = (t * 2 + i / 8) % 1;
+      final a = i * 2.4;
+      final p = c + Offset(math.cos(a) * r * 1.05, -r * .2 - k * w * .35);
+      canvas.drawCircle(p, w * .008 * (1 - k) + w * .003, Paint()..color = look.colors[1].withValues(alpha: 1 - k));
+    }
+  }
+
+  void _ice(Canvas canvas, Offset c, double r, double w) {
+    canvas.drawCircle(c, r, Paint()
+      ..shader = SweepGradient(colors: [look.colors[0], look.colors[1], look.colors[0]], transform: GradientRotation(t * math.pi * 2)).createShader(Rect.fromCircle(center: c, radius: r))
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * .018);
+    for (var i = 0; i < 8; i++) {
+      final a = i * math.pi / 4 + t * math.pi * 2 * .1;
+      final dir = Offset(math.cos(a), math.sin(a));
+      final side = Offset(-dir.dy, dir.dx);
+      final len = w * (i.isEven ? .14 : .09);
+      final b = c + dir * r;
+      final shard = Path()
+        ..moveTo(b.dx + side.dx * w * .025, b.dy + side.dy * w * .025)
+        ..lineTo(b.dx + dir.dx * len, b.dy + dir.dy * len)
+        ..lineTo(b.dx - side.dx * w * .025, b.dy - side.dy * w * .025)
+        ..lineTo(b.dx - dir.dx * w * .02, b.dy - dir.dy * w * .02)
+        ..close();
+      canvas.drawPath(shard, Paint()..shader = LinearGradient(colors: [Colors.white, look.colors[1], look.colors[2]]).createShader(shard.getBounds()));
+      canvas.drawPath(shard, Paint()
+        ..color = Colors.white.withValues(alpha: .8)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1);
+    }
+    // twinkles
+    for (var i = 0; i < 6; i++) {
+      final k = math.sin(((t * 2 + i / 6) % 1) * math.pi);
+      final a = i * 1.05 + .4;
+      final p = c + Offset(math.cos(a), math.sin(a)) * (r + w * .1);
+      _star(canvas, p, w * .02 * k, Colors.white.withValues(alpha: k));
+    }
+  }
+
+  void _roses(Canvas canvas, Offset c, double r, double w) {
+    // green vine ring
+    canvas.drawCircle(c, r, Paint()
+      ..color = const Color(0xFF2E7D32)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * .012);
+    for (var i = 0; i < 7; i++) {
+      final a = i * math.pi * 2 / 7 + t * math.pi * 2 * .15;
+      final p = c + Offset(math.cos(a), math.sin(a)) * r;
+      final rr = w * (i.isEven ? .055 : .045);
+      // leaves
+      final lp = Paint()..color = const Color(0xFF43A047);
+      canvas.drawOval(Rect.fromCenter(center: p + Offset(math.cos(a + 1.2), math.sin(a + 1.2)) * rr * 1.1, width: rr * 1.3, height: rr * .7), lp);
+      // layered rose
+      for (var k = 0; k < 3; k++) {
+        canvas.drawCircle(p, rr * (1 - k * .3), Paint()..color = Color.lerp(look.colors[2], look.colors[0], k / 2)!);
+      }
+      canvas.drawArc(Rect.fromCircle(center: p, radius: rr * .55), a, 3.6, false, Paint()
+        ..color = look.colors[2]
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2);
+    }
+    // falling petals
+    for (var i = 0; i < 6; i++) {
+      final k = (t * 1.5 + i / 6) % 1;
+      final x = c.dx + math.sin(i * 2.1 + k * 6) * r * 1.1;
+      final y = c.dy - r * 1.1 + k * r * 2.4;
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.rotate(k * 6 + i);
+      canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: w * .03, height: w * .018), Paint()..color = look.colors[1].withValues(alpha: (1 - k) * .9));
+      canvas.restore();
+    }
+  }
+
+  void _galaxy(Canvas canvas, Offset c, double r, double w) {
+    for (var o = 0; o < 3; o++) {
+      final tilt = o * math.pi / 3 + t * math.pi * .2;
+      canvas.save();
+      canvas.translate(c.dx, c.dy);
+      canvas.rotate(tilt);
+      final rect = Rect.fromCenter(center: Offset.zero, width: (r + w * .05) * 2, height: (r + w * .05) * .9);
+      canvas.drawOval(rect, Paint()
+        ..color = look.colors[o].withValues(alpha: .55)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2);
+      final a = t * math.pi * 2 * (1 + o * .6) + o * 2;
+      final p = Offset(math.cos(a) * rect.width / 2, math.sin(a) * rect.height / 2);
+      canvas.drawCircle(p, w * .04, Paint()..color = look.colors[o].withValues(alpha: .35)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+      canvas.drawCircle(p, w * (.022 + o * .006), Paint()
+        ..shader = RadialGradient(colors: [Colors.white, look.colors[o]], center: const Alignment(-.3, -.3)).createShader(Rect.fromCircle(center: p, radius: w * .03)));
+      canvas.restore();
+    }
+    final rnd = math.Random(7);
+    for (var i = 0; i < 16; i++) {
+      final a = rnd.nextDouble() * math.pi * 2;
+      final d = r + rnd.nextDouble() * w * .14;
+      final k = .5 + .5 * math.sin(t * math.pi * 2 * 3 + i);
+      canvas.drawCircle(c + Offset(math.cos(a), math.sin(a)) * d, w * .006, Paint()..color = Colors.white.withValues(alpha: k));
+    }
+  }
+
+  void _royal(Canvas canvas, Offset c, double r, double w) {
+    final gold = Paint()
+      ..shader = SweepGradient(colors: [look.colors[0], look.colors[1], look.colors[2], look.colors[1], look.colors[0]], transform: GradientRotation(t * math.pi * 2))
+          .createShader(Rect.fromCircle(center: c, radius: r + w * .1));
+    canvas.drawCircle(c, r, Paint()
+      ..shader = gold.shader
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * .03);
+    // crown spikes all around
+    final pulse = 1 + .08 * math.sin(t * math.pi * 2 * 2);
+    for (var i = 0; i < 12; i++) {
+      final a = i * math.pi / 6;
+      final dir = Offset(math.cos(a), math.sin(a));
+      final side = Offset(-dir.dy, dir.dx);
+      final b = c + dir * (r + w * .012);
+      final len = w * (i.isEven ? .1 : .065) * pulse;
+      final spike = Path()
+        ..moveTo(b.dx + side.dx * w * .03, b.dy + side.dy * w * .03)
+        ..lineTo(b.dx + dir.dx * len, b.dy + dir.dy * len)
+        ..lineTo(b.dx - side.dx * w * .03, b.dy - side.dy * w * .03)
+        ..close();
+      canvas.drawPath(spike, gold);
+      if (i.isEven) {
+        final gem = b + dir * len;
+        final colors = [const Color(0xFFE53935), const Color(0xFF1E88E5), const Color(0xFF43A047)];
+        canvas.drawCircle(gem, w * .018, Paint()..color = colors[(i ~/ 2) % 3]);
+        canvas.drawCircle(gem - Offset(w * .005, w * .005), w * .006, Paint()..color = Colors.white.withValues(alpha: .9));
+      }
+    }
+    // a shine running around the ring
+    final a = t * math.pi * 2;
+    _star(canvas, c + Offset(math.cos(a), math.sin(a)) * r, w * .03, Colors.white);
+  }
+
+  void _star(Canvas canvas, Offset p, double r, Color color) {
+    if (r <= 0) return;
+    final path = Path()
+      ..moveTo(p.dx, p.dy - r * 2)
+      ..quadraticBezierTo(p.dx, p.dy, p.dx + r * 2, p.dy)
+      ..quadraticBezierTo(p.dx, p.dy, p.dx, p.dy + r * 2)
+      ..quadraticBezierTo(p.dx, p.dy, p.dx - r * 2, p.dy)
+      ..quadraticBezierTo(p.dx, p.dy, p.dx, p.dy - r * 2)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
   @override
-  bool shouldRepaint(_MicRingPainter old) => old.t != t;
+  bool shouldRepaint(_MicPainter old) => old.t != t || old.front != front;
 }
 
 // ---------------------------------------------------------------- chat bubbles

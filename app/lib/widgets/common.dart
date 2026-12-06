@@ -10,7 +10,7 @@ import 'frame_fx.dart';
 import 'svga_player.dart';
 
 export 'badges.dart';
-export 'frame_fx.dart' show aiFrames, frameScale;
+export 'frame_fx.dart' show aiFrames, photoScale;
 
 /// avatar frames that are SVGA animations (svgastore.com free pack)
 const svgaFrames = {'pframe_gold_flame': 'assets/svga/gold_flame_ring.svga'};
@@ -66,13 +66,17 @@ class Avatar extends StatelessWidget {
       width: size,
       height: size,
       child: Stack(clipBehavior: Clip.none, children: [
-        Positioned.fill(child: base),
+        // painted frames have a thicker ring: the photo shrinks a little so the whole thing keeps the same room
+        if (photoScale(frame) < 1)
+          Positioned.fill(child: Center(child: SizedBox(width: size * photoScale(frame), height: size * photoScale(frame), child: FittedBox(child: base))))
+        else
+          Positioned.fill(child: base),
         if (frame != null)
           Positioned(
-            left: -size * (frameScale(frame) - 1) / 2,
-            top: -size * (frameScale(frame) - 1) / 2,
-            width: size * frameScale(frame),
-            height: size * frameScale(frame),
+            left: -size * (frameScale - 1) / 2,
+            top: -size * (frameScale - 1) / 2,
+            width: size * frameScale,
+            height: size * frameScale,
             child: IgnorePointer(
               child: svgaFrames[frame] != null && size >= 40
                   // animated SVGA frame (only on bigger avatars, small ones show the still picture)

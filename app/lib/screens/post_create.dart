@@ -84,7 +84,7 @@ Future<void> showCreatePost(BuildContext context, Widget Function() videoScreen)
   );
 }
 
-/// A simple photo post (one picture and a caption) or a text post (words on a colour), shown in Reels.
+/// Share a post: words on a colour, or a photo with a caption (tap "Add a photo"). Shown in Moments → Posts.
 class PostCreateScreen extends StatefulWidget {
   const PostCreateScreen({super.key, required this.photo});
   final bool photo;
@@ -98,6 +98,8 @@ class _PostCreateScreenState extends State<PostCreateScreen> {
   String _bg = 'royal';
   String? _topic;
   bool _busy = false;
+  /// a photo post (picked a picture) or a text post
+  late bool _photo = widget.photo;
 
   @override
   void initState() {
@@ -115,31 +117,41 @@ class _PostCreateScreenState extends State<PostCreateScreen> {
     final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1440, maxHeight: 1920, imageQuality: 85);
     if (!mounted) return;
     if (x == null && _image == null) {
-      Navigator.pop(context);
+      // no picture chosen: stay (or go back to) a text post
+      if (widget.photo && _text.text.isEmpty) {
+        Navigator.pop(context);
+      } else {
+        setState(() => _photo = false);
+      }
       return;
     }
-    if (x != null) setState(() => _image = x);
+    if (x != null) {
+      setState(() {
+        _image = x;
+        _photo = true;
+      });
+    }
   }
 
   Future<void> _post() async {
     final text = _text.text.trim();
-    if (widget.photo && _image == null) return toast(context, 'Pick a photo first');
-    if (!widget.photo && text.isEmpty) return toast(context, 'Write something first');
+    if (_photo && _image == null) return toast(context, 'Pick a photo first');
+    if (!_photo && text.isEmpty) return toast(context, 'Write something first');
     setState(() => _busy = true);
     final ok = await attempt(context, () async {
       String url = '';
-      if (widget.photo) {
+      if (_photo) {
         final bytes = await File(_image!.path).readAsBytes();
         if (bytes.length > 10 * 1024 * 1024) throw Exception('This photo is over 10 MB');
         url = await App.i.upload('reels', bytes, 'jpg');
       }
       await db.from('reels').insert({
         'user_id': myId,
-        'media_type': widget.photo ? 'image' : 'text',
+        'media_type': _photo ? 'image' : 'text',
         'video_url': url,
-        'cover_url': widget.photo ? url : null,
+        'cover_url': _photo ? url : null,
         'caption': text,
-        'bg': widget.photo ? null : _bg,
+        'bg': _photo ? null : _bg,
         if (_topic != null) 'topic': _topic,
       });
     }, ok: 'Posted');
@@ -152,7 +164,7 @@ class _PostCreateScreenState extends State<PostCreateScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.photo ? 'Photo post' : 'Text post'),
+        title: const Text('Share a post'),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 10),
@@ -161,7 +173,7 @@ class _PostCreateScreenState extends State<PostCreateScreen> {
         ],
       ),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        if (widget.photo) ...[
+        if (_photo) ...[
           GestureDetector(
             onTap: _busy ? null : _pick,
             child: ClipRRect(
@@ -179,6 +191,19 @@ class _PostCreateScreenState extends State<PostCreateScreen> {
           ),
           const SizedBox(height: 14),
           TextField(controller: _text, maxLength: 300, maxLines: 4, minLines: 2, decoration: const InputDecoration(hintText: 'Write a caption…')),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _busy
+                  ? null
+                  : () => setState(() {
+                        _image = null;
+                        _photo = false;
+                      }),
+              icon: const Icon(Icons.text_fields, color: C.gold),
+              label: const Text('Remove photo — post text only', style: TextStyle(color: C.gold)),
+            ),
+          ),
           TopicPicker(value: _topic, onChanged: (t) => setState(() => _topic = t)),
         ] else ...[
           ClipRRect(
@@ -223,6 +248,13 @@ class _PostCreateScreenState extends State<PostCreateScreen> {
                   ),
                 ),
             ]),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _busy ? null : _pick,
+            icon: const Icon(Icons.add_photo_alternate, color: C.gold),
+            label: const Text('Add a photo', style: TextStyle(color: C.gold, fontWeight: FontWeight.w800)),
+            style: OutlinedButton.styleFrom(side: const BorderSide(color: C.gold), padding: const EdgeInsets.symmetric(vertical: 12)),
           ),
           const SizedBox(height: 14),
           TopicPicker(value: _topic, onChanged: (t) => setState(() => _topic = t)),

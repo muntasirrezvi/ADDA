@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../services/api.dart';
@@ -378,22 +380,34 @@ class _ItemSheetState extends State<_ItemSheet> {
     App.i.diamonds.value = (m['diamonds'] as num? ?? App.i.diamonds.value).toInt();
   }
 
-  /// Send this item to someone: type their ID, check who it is, confirm, pay.
+  /// your own words in the chat bubble preview (bubble items)
+  final _bubbleText = TextEditingController();
+
+  @override
+  void dispose() {
+    _bubbleText.dispose();
+    super.dispose();
+  }
+
+  /// Send this item to someone: pick them from your friends (or search name / ID), add a message, confirm, pay.
   Future<void> _send() async {
     final it = widget.item;
     final premium = it['currency'] == 'diamonds';
     final price = _price(it, _days);
-    final who = await showDialog<Map<String, dynamic>>(context: context, builder: (_) => const _FindUserDialog());
+    final who = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF1A1322),
+      builder: (_) => const _PeoplePicker(),
+    );
     if (who == null || !mounted) return;
-    if (who['id'] == myId) {
-      toast(context, 'That is you — use Buy instead', bad: true);
-      return;
-    }
-    final yes = await confirm(context, 'Send ${it['name']}?',
-        'Send ${it['name']} for $_days days to ${who['username']} for ${grouped(price)} ${premium ? 'diamonds' : 'coins'}? They put it on from the Store if they already wear something like it.',
-        yes: 'Send');
-    if (!yes || !mounted || !_canPay(price, premium)) return;
-    await _run(() async => _paid(await App.i.rpc('store_purchase', {'p_item': it['id'], 'p_days': _days, 'p_to': who['id']})), 'Sent to ${who['username']} 🎁');
+    final note = await showDialog<String>(
+      context: context,
+      builder: (_) => _SendConfirm(item: it, who: who, days: _days, price: price, premium: premium, note: _bubbleText.text.trim()),
+    );
+    if (note == null || !mounted || !_canPay(price, premium)) return;
+    await _run(() async => _paid(await App.i.rpc('store_send', {'p_item': it['id'], 'p_days': _days, 'p_to': who['id'], 'p_note': note})),
+        'Sent to ${who['username']} 🎁');
   }
 
   @override
@@ -429,9 +443,30 @@ class _ItemSheetState extends State<_ItemSheet> {
             child: Stack(alignment: Alignment.center, children: [
               const Positioned.fill(child: Rays(opacity: .25, count: 14)),
               const Positioned.fill(child: Sparkles(count: 20)),
-              Padding(padding: EdgeInsets.only(top: widget.kind == 'entrance' ? 24 : 30), child: _preview(it)),
+              Padding(
+                padding: EdgeInsets.only(top: widget.kind == 'entrance' ? 24 : 30),
+                child: widget.kind == 'bubble' ? _bubblePreview('${it['id']}', _bubbleText.text) : _preview(it),
+              ),
             ]),
           ),
+          if (widget.kind == 'bubble')
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: TextField(
+                controller: _bubbleText,
+                maxLength: 60,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  isDense: true,
+                  counterText: '',
+                  hintText: 'Write your own message to see it in this bubble',
+                  prefixIcon: const Icon(Icons.edit, size: 18),
+                  filled: true,
+                  fillColor: Colors.white.withValues(alpha: .06),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                ),
+              ),
+            ),
           if (widget.kind == 'entrance')
             Center(
               child: TextButton.icon(
@@ -600,6 +635,9 @@ const _about = {
   'float': 'Little effects float around your photo on the mic, on your profile and on your card.',
 };
 
+/// my photo without frame / crown (for previews of mic skins and floating effects)
+Map<String, dynamic> _plain() => {...?App.i.me.value, 'frame_id': null, 'crown_id': null};
+
 /// What an item looks like on me (photo with frame/crown/mic/float, a chat bubble, or the vehicle).
 Widget _preview(Map<String, dynamic> it, {bool small = false}) {
   final kind = '${it['kind']}';
@@ -609,9 +647,10 @@ Widget _preview(Map<String, dynamic> it, {bool small = false}) {
     case 'entrance':
       return _EntranceThumb(id, big: !small);
     case 'mic':
-      return MicSkin(id: id, size: size, child: Avatar(profile: App.i.me.value, size: size));
+      // without the frame they wear, so the mic skin itself is what you see
+      return MicSkin(id: id, size: size * .82, child: Avatar(profile: _plain(), size: size * .82));
     case 'float':
-      return FloatFx(id: id, size: size, child: Avatar(profile: App.i.me.value, size: size));
+      return FloatFx(id: id, size: size * .82, child: Avatar(profile: _plain(), size: size * .82));
     case 'bubble':
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -626,85 +665,175 @@ Widget _preview(Map<String, dynamic> it, {bool small = false}) {
         ),
       );
     default:
-      // painted frames are drawn at 2x the photo, so the photo gets a bit smaller to keep the same footprint
-      final k = kind == 'frame' ? 1.6 / frameScale(id) : 1.0;
-      return Avatar(profile: _wearing(kind, id), size: size * k);
+      return Avatar(profile: _wearing(kind, id), size: size);
   }
 }
 
-/// Type someone's ID and see who it is before sending them a present.
-class _FindUserDialog extends StatefulWidget {
-  const _FindUserDialog();
+/// A chat bubble with the user's own words (or a sample line).
+Widget _bubblePreview(String id, String text) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: StyledBubble(
+        id: id,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: bubbleDecoration(id),
+          child: Text('${App.i.me.value?['username'] ?? 'You'}: ${text.isEmpty ? 'Hello everyone!' : text}',
+              maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: bubbles[id]?.text ?? Colors.white, fontWeight: FontWeight.w600)),
+        ),
+      ),
+    );
+
+/// Your people (CP, close friends, friends, following, followers) one by one, with a search by name or ID.
+class _PeoplePicker extends StatefulWidget {
+  const _PeoplePicker();
   @override
-  State<_FindUserDialog> createState() => _FindUserDialogState();
+  State<_PeoplePicker> createState() => _PeoplePickerState();
 }
 
-class _FindUserDialogState extends State<_FindUserDialog> {
-  final _c = TextEditingController();
-  Map<String, dynamic>? _who;
-  bool _busy = false;
-  String? _err;
+class _PeoplePickerState extends State<_PeoplePicker> {
+  final _q = TextEditingController();
+  List<Map<String, dynamic>>? _people;
+  Map<String, dynamic>? _byId; // someone found by ID who isn't in the list
+  Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
 
   @override
   void dispose() {
-    _c.dispose();
+    _q.dispose();
+    _debounce?.cancel();
     super.dispose();
   }
 
-  Future<void> _find() async {
-    final id = int.tryParse(_c.text.trim());
-    if (id == null) {
-      setState(() => _err = 'Type the person\'s ID number');
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _err = null;
-      _who = null;
-    });
+  Future<void> _load() async {
+    final q = _q.text.trim();
     try {
-      final r = await App.i.rpc('find_user', {'p_public': id});
-      if (!mounted) return;
-      setState(() {
-        _who = r is Map ? Map<String, dynamic>.from(r) : null;
-        if (_who == null) _err = 'No one has this ID';
-      });
+      final r = await App.i.rpc('my_people', {'p_q': q.isEmpty ? null : q});
+      final list = (r as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      Map<String, dynamic>? found;
+      final id = int.tryParse(q);
+      if (id != null && list.isEmpty) {
+        final f = await App.i.rpc('find_user', {'p_public': id});
+        if (f is Map && f['id'] != myId) found = Map<String, dynamic>.from(f);
+      }
+      if (mounted && q == _q.text.trim()) {
+        setState(() {
+          _people = list;
+          _byId = found;
+        });
+      }
     } catch (e) {
-      if (mounted) setState(() => _err = errText(e));
-    } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _people = const []);
     }
+  }
+
+  void _changed(String _) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), _load);
+  }
+
+  Widget _row(Map<String, dynamic> p, String tag) => ListTile(
+        onTap: () => Navigator.pop(context, p),
+        leading: Avatar(profile: p, size: 44),
+        title: Text('${p['username'] ?? '…'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Row(children: [IdLabel(p), const SizedBox(width: 6), Text('· $tag', style: const TextStyle(color: C.mute, fontSize: 12))]),
+        trailing: const Icon(Icons.card_giftcard, color: Color(0xFFFF8AC8)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final list = _people;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        child: SizedBox(
+          height: MediaQuery.of(context).size.height * .7,
+          child: Column(children: [
+            Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 6), child: Text('Send to', style: serif(20))),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: TextField(
+                controller: _q,
+                onChanged: _changed,
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: 'Search a friend by name or ID',
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  filled: true,
+                  fillColor: Colors.white.withValues(alpha: .06),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Expanded(
+              child: list == null
+                  ? const Center(child: CircularProgressIndicator(color: C.gold))
+                  : list.isEmpty && _byId == null
+                      ? EmptyState(_q.text.trim().isEmpty ? 'Follow people or make friends to send them presents — or type their ID above' : 'No one found', icon: Icons.people)
+                      : ListView(children: [
+                          if (_byId != null) _row(_byId!, 'Found by ID'),
+                          for (final p in list) _row(p, '${p['tag'] ?? ''}'),
+                        ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Last step before sending: who, how long, price, and an optional message.
+class _SendConfirm extends StatefulWidget {
+  const _SendConfirm({required this.item, required this.who, required this.days, required this.price, required this.premium, this.note = ''});
+  final Map<String, dynamic> item, who;
+  final int days, price;
+  final bool premium;
+  final String note;
+  @override
+  State<_SendConfirm> createState() => _SendConfirmState();
+}
+
+class _SendConfirmState extends State<_SendConfirm> {
+  late final _note = TextEditingController(text: widget.note);
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final w = _who;
+    final w = widget.who;
     return AlertDialog(
       backgroundColor: const Color(0xFF1C1424),
-      title: const Text('Send to'),
+      title: Text('Send ${widget.item['name']}?'),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(
-          controller: _c,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(
-            hintText: 'Their ID',
-            suffixIcon: IconButton(icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.search), onPressed: _busy ? null : _find),
-          ),
-          onSubmitted: (_) => _find(),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Avatar(profile: w, size: 44),
+          title: Text('${w['username'] ?? '…'}', maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: IdLabel(w),
         ),
-        if (_err != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_err!, style: const TextStyle(color: Color(0xFFFF8A80)))),
-        if (w != null)
-          ListTile(
-            contentPadding: const EdgeInsets.only(top: 8),
-            leading: Avatar(profile: w, size: 44),
-            title: Text('${w['username'] ?? '…'}', maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: IdLabel(w),
-          ),
+        Text('${widget.days} days for ${grouped(widget.price)} ${widget.premium ? 'diamonds' : 'coins'}. They put it on from the Store if they already wear something like it.',
+            style: const TextStyle(color: C.mute, fontSize: 12.5)),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _note,
+          maxLength: 120,
+          maxLines: 2,
+          minLines: 1,
+          decoration: const InputDecoration(hintText: 'Add a message (optional)', isDense: true),
+        ),
       ]),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: w == null ? null : () => Navigator.pop(context, w), child: const Text('Next')),
+        FilledButton.icon(onPressed: () => Navigator.pop(context, _note.text.trim()), icon: const Icon(Icons.send, size: 18), label: const Text('Send')),
       ],
     );
   }

@@ -2,14 +2,18 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// Avatar frames drawn by the art studio (realistic, painted). They are drawn at 2x the avatar
-/// (the older 3D frames at 1.6x) and get a moving shine + a few twinkles on bigger avatars.
+/// Avatar frames drawn by the art studio (realistic, painted). Every frame takes 1.6x the avatar's room; the
+/// painted ones have a bigger ring, so the photo inside is drawn at 80% to fit their hole. They also get a moving
+/// shine + a few twinkles on bigger avatars.
 const aiFrames = {
   'frame_amethyst', 'frame_angel', 'frame_diamond', 'frame_fire', 'frame_galaxy', 'frame_ice', 'frame_laurel',
   'frame_royal', 'pframe_celestial',
 };
 
-double frameScale(String frame) => aiFrames.contains(frame) ? 2.0 : 1.6;
+const double frameScale = 1.6;
+
+/// how big the photo is inside the frame
+double photoScale(String? frame) => frame != null && aiFrames.contains(frame) ? .8 : 1.0;
 
 /// A frame picture with a slow light sweep across it and small twinkling stars around the ring.
 class ShinyFrame extends StatefulWidget {

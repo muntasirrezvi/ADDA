@@ -12,7 +12,7 @@ import 'inbox_screen.dart';
 import 'post_create.dart';
 import 'profile_screen.dart';
 import 'reel_create.dart';
-import 'reels_screen.dart';
+import 'moments_screen.dart';
 
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -70,12 +70,7 @@ class _ShellState extends State<Shell> {
               Navigator.push(context, MaterialPageRoute(builder: (_) => const ReelCreateScreen()));
             }),
             const SizedBox(height: 10),
-            _CreateTile(icon: Icons.photo, title: 'Share a photo', sub: 'Post a picture with a caption', onTap: () {
-              Navigator.pop(ctx);
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const PostCreateScreen(photo: true)));
-            }),
-            const SizedBox(height: 10),
-            _CreateTile(icon: Icons.text_fields, title: 'Write a post', sub: 'Share a thought on a colourful card', onTap: () {
+            _CreateTile(icon: Icons.dynamic_feed, title: 'Share a post', sub: 'Write something and add a photo if you like — shows in Moments', onTap: () {
               Navigator.pop(ctx);
               Navigator.push(context, MaterialPageRoute(builder: (_) => const PostCreateScreen(photo: false)));
             }),
@@ -89,7 +84,7 @@ class _ShellState extends State<Shell> {
   Widget build(BuildContext context) {
     final pages = [
       const HomeScreen(),
-      ReelsScreen(active: _tab == 1),
+      MomentsScreen(active: _tab == 1),
       GamesTab(openRooms: () => setState(() => _tab = 0)),
       const InboxScreen(),
       const MeScreen(),
@@ -124,7 +119,7 @@ class _ShellState extends State<Shell> {
           onDestinationSelected: (i) => setState(() => _tab = i),
           destinations: [
             const NavigationDestination(icon: Icon(Icons.mic_none), selectedIcon: Icon(Icons.mic), label: 'Rooms'),
-            const NavigationDestination(icon: Icon(Icons.play_circle_outline), selectedIcon: Icon(Icons.play_circle), label: 'Reels'),
+            const NavigationDestination(icon: Icon(Icons.auto_awesome_mosaic_outlined), selectedIcon: Icon(Icons.auto_awesome_mosaic), label: 'Moments'),
             const NavigationDestination(icon: Icon(Icons.sports_esports_outlined), selectedIcon: Icon(Icons.sports_esports), label: 'Games'),
             NavigationDestination(
               icon: Badge(isLabelVisible: unread > 0, label: Text(unread > 99 ? '99+' : '$unread'), child: const Icon(Icons.chat_bubble_outline)),
