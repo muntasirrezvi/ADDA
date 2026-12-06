@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 const aiFrames = {
   'frame_amethyst', 'frame_angel', 'frame_diamond', 'frame_fire', 'frame_galaxy', 'frame_ice', 'frame_laurel',
   'frame_royal', 'pframe_celestial', 'pframe_amethyst_crown',
+  'pframe_dragon', 'pframe_imperial', 'pframe_inferno',
 };
 
 const double frameScale = 1.6;
