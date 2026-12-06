@@ -64,8 +64,12 @@ serve(async () => {
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       console.error("art job", j.id, msg);
+      if (msg.includes(" 429")) {
+        // daily allowance used up: put the job back without counting the try, and stop for now
+        await db.from("art_jobs").update({ status: "queued", tries: Math.max(0, (j.tries ?? 1) - 1), error: msg.slice(0, 500) }).eq("id", j.id);
+        break;
+      }
       await db.from("art_jobs").update({ status: (j.tries ?? 1) >= 3 ? "failed" : "queued", error: msg.slice(0, 500) }).eq("id", j.id);
-      if (msg.includes(" 429")) break; // daily allowance used up: stop for now
     }
   }
   return json({ done });
