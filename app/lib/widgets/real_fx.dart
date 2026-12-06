@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 /// Filmed / rendered effects (fire, fireworks, petals, gold confetti, light bursts) that play over the room.
@@ -24,6 +25,62 @@ const realFx = <String, FxClip>{
   'ring': FxClip(48, 20, 1), // blue energy ring
 };
 
+/// Keeps only a few frames of a frame-by-frame animation decoded: the next [ahead] frames are
+/// prepared while it plays, frames already shown are let go. Holding all 60 frames of an entrance
+/// (plus its effects) at once took 100+ MB and old phones closed the app.
+class FrameWindow {
+  FrameWindow(this.frames, {this.ahead = 10, this.behind = 2, this.loopFrom});
+  final List<ImageProvider> frames;
+  final int ahead;
+  final int behind;
+  /// for animations that repeat a part (helicopter, yacht, rain): the first frame of that part
+  final int? loopFrom;
+  final _held = <int>{};
+  int _at = -999;
+
+  int _wrap(int j) {
+    final n = frames.length;
+    if (j < n) return j;
+    final lf = loopFrom;
+    if (lf == null) return n - 1;
+    return lf + (j - lf) % (n - lf);
+  }
+
+  void _hold(BuildContext c, int j) {
+    if (_held.add(j)) precacheImage(frames[j], c).catchError((_) {});
+  }
+
+  /// decode the first frames; finishes when they are ready (or after [wait])
+  Future<void> prime(BuildContext c, {Duration wait = const Duration(milliseconds: 900)}) {
+    final first = [for (var j = 0; j < math.min(ahead, frames.length); j++) j];
+    for (final j in first) {
+      _held.add(j);
+    }
+    return Future.wait([for (final j in first) precacheImage(frames[j], c).catchError((_) {})]).timeout(wait, onTimeout: () => []);
+  }
+
+  /// call with the frame being shown now
+  void at(BuildContext c, int i) {
+    if (i == _at) return;
+    _at = i;
+    final keep = <int>{for (var j = i - behind; j <= i + ahead; j++) if (j >= 0) _wrap(j)};
+    for (final j in keep) {
+      _hold(c, j);
+    }
+    for (final j in _held.where((j) => !keep.contains(j)).toList()) {
+      _held.remove(j);
+      frames[j].evict();
+    }
+  }
+
+  void dispose() {
+    for (final f in frames) {
+      f.evict();
+    }
+    _held.clear();
+  }
+}
+
 List<ImageProvider> _framesOf(String name) {
   final c = realFx[name]!;
   return [for (var i = 1; i <= c.frames; i++) AssetImage('assets/fx/$name/f_${i.toString().padLeft(2, '0')}.webp')];
@@ -33,7 +90,8 @@ List<ImageProvider> _framesOf(String name) {
 void precacheRealFx(BuildContext context, Iterable<String> names) {
   for (final n in names) {
     if (!realFx.containsKey(n)) continue;
-    for (final f in _framesOf(n)) {
+    // only the first frames; the rest are prepared while it plays (see FrameWindow)
+    for (final f in _framesOf(n).take(8)) {
       precacheImage(f, context).catchError((_) {});
     }
   }
@@ -55,6 +113,7 @@ class RealFx extends StatefulWidget {
 class _RealFxState extends State<RealFx> with SingleTickerProviderStateMixin {
   late final FxClip _c = realFx[widget.name]!;
   late final List<ImageProvider> _f = _framesOf(widget.name);
+  late final FrameWindow _w = FrameWindow(_f, ahead: 8, loopFrom: widget.loop ? 0 : null);
   late final AnimationController _a = AnimationController(vsync: this, duration: Duration(milliseconds: (_c.frames / _c.fps * 1000).round()));
   bool _started = false;
   bool _done = false;
@@ -65,11 +124,8 @@ class _RealFxState extends State<RealFx> with SingleTickerProviderStateMixin {
     if (_started) return;
     _started = true;
     // wait for the first frames to decode (cheap phones), but never longer than a moment
-    Future.wait([for (final f in _f.take(8)) precacheImage(f, context).catchError((_) {})]).timeout(const Duration(milliseconds: 600), onTimeout: () => []).whenComplete(() {
+    _w.prime(context, wait: const Duration(milliseconds: 600)).whenComplete(() {
       if (!mounted) return;
-      for (final f in _f.skip(8)) {
-        precacheImage(f, context).catchError((_) {});
-      }
       if (widget.loop) {
         _a.repeat();
       } else {
@@ -84,9 +140,7 @@ class _RealFxState extends State<RealFx> with SingleTickerProviderStateMixin {
   void dispose() {
     _a.dispose();
     // free the decoded frames (memory on old phones)
-    for (final f in _f) {
-      f.evict();
-    }
+    _w.dispose();
     super.dispose();
   }
 
@@ -98,6 +152,7 @@ class _RealFxState extends State<RealFx> with SingleTickerProviderStateMixin {
         animation: _a,
         builder: (_, __) {
           final i = (_a.value * _c.frames).floor().clamp(0, _c.frames - 1);
+          _w.at(context, i);
           // bursts fade out over their last few frames
           final fade = widget.loop ? 1.0 : (1 - ((_a.value - .8) / .2).clamp(0.0, 1.0));
           return Opacity(

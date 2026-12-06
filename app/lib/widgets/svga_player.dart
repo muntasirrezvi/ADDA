@@ -5,6 +5,7 @@
 // sprites (each picture's position / size / transform / alpha for every frame) and optional sounds.
 // We draw the bitmap sprites; vector shapes and masks are skipped (rare in gift files).
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:io' show ZLibCodec, File;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -311,6 +312,11 @@ class SvgaMovie {
   SvgaMovie._(this.data, this.pictures);
   final SvgaData data;
   final Map<String, ui.Image> pictures;
+  /// large full-screen animation: not kept in memory after it played
+  bool isBig = false;
+
+  /// free everything kept (called when Android says memory is low)
+  static void clearCache() => _cache.clear();
 
   static final _cache = <String, Future<SvgaMovie>>{};
 
@@ -323,17 +329,20 @@ class SvgaMovie {
     }
     final f = _load(source);
     _cache[source] = f;
-    // forget failed loads so they can be tried again
-    unawaited(f.then<void>((_) {}, onError: (Object _) {
+    // forget failed loads so they can be tried again; big ones are not kept either (the player holds its own copy)
+    unawaited(f.then<void>((m) {
+      if (m.isBig) _cache.remove(source);
+    }, onError: (Object _) {
       _cache.remove(source);
     }));
-    while (_cache.length > 6) {
+    while (_cache.length > 5) {
       _cache.remove(_cache.keys.first);
     }
     return f;
   }
 
   static Future<SvgaMovie> _load(String source) async {
+    var big = false;
     final Uint8List bytes;
     if (source.startsWith('http')) {
       final r = await http.get(Uri.parse(source)).timeout(const Duration(seconds: 20));
@@ -344,6 +353,10 @@ class SvgaMovie {
     }
     final data = await compute(SvgaData.parse, bytes);
     final pics = <String, ui.Image>{};
+    // read the picture sizes first (cheap) so a huge animation can be decoded a bit smaller:
+    // big full-screen SVGAs can need 50+ MB of memory at full size, too much for old phones
+    final descs = <String, ui.ImageDescriptor>{};
+    var bytesNeeded = 0;
     for (final e in data.images.entries) {
       final v = e.value;
       // pictures are PNG/JPEG/WebP; sounds (mp3) share the same table and are skipped here
@@ -351,11 +364,26 @@ class SvgaMovie {
           ((v[0] == 0x89 && v[1] == 0x50) || (v[0] == 0xFF && v[1] == 0xD8) || (v[0] == 0x52 && v[1] == 0x49 && v[2] == 0x46 && v[3] == 0x46));
       if (!isPic) continue;
       try {
-        final codec = await ui.instantiateImageCodec(v);
-        pics[e.key] = (await codec.getNextFrame()).image;
+        final buf = await ui.ImmutableBuffer.fromUint8List(v);
+        final d = await ui.ImageDescriptor.encoded(buf);
+        buf.dispose();
+        descs[e.key] = d;
+        bytesNeeded += d.width * d.height * 4;
       } catch (_) {}
     }
-    return SvgaMovie._(data, pics);
+    const budget = 22 << 20;
+    final k = bytesNeeded > budget ? math.max(.5, math.sqrt(budget / bytesNeeded)) : 1.0;
+    for (final e in descs.entries) {
+      try {
+        final d = e.value;
+        final codec = k < 1 ? await d.instantiateCodec(targetWidth: math.max(1, (d.width * k).round()), targetHeight: math.max(1, (d.height * k).round())) : await d.instantiateCodec();
+        pics[e.key] = (await codec.getNextFrame()).image;
+        codec.dispose();
+      } catch (_) {}
+      e.value.dispose();
+    }
+    big = bytesNeeded * k * k > (12 << 20);
+    return SvgaMovie._(data, pics)..isBig = big;
   }
 }
 

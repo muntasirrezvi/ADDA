@@ -74,7 +74,7 @@ class RoomBackground extends StatelessWidget {
             const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .45, .75, 1], colors: [Color(0xCC05030F), Color(0x2205030F), Color(0x0005030F), Color(0x8805030F)]))),
           ])
         : g;
-    final base = (image == null || image!.isEmpty) ? pic : CachedNetworkImage(imageUrl: image!, fit: BoxFit.cover, placeholder: (_, __) => pic, errorWidget: (_, __, ___) => pic);
+    final base = (image == null || image!.isEmpty) ? pic : CachedNetworkImage(imageUrl: image!, memCacheWidth: 900, fit: BoxFit.cover, placeholder: (_, __) => pic, errorWidget: (_, __, ___) => pic);
     if (!animatedThemes.contains(themeId)) return base;
     return ValueListenableBuilder<bool>(
       valueListenable: RoomEffects.theme,
@@ -2152,7 +2152,11 @@ class _SpeakingSeatState extends State<SpeakingSeat> with SingleTickerProviderSt
       child: AnimatedBuilder(
         animation: _a,
         builder: (_, __) => Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-          // talking: sound waves spread out from the whole photo (no mic icon)
+          // talking: sound waves spread out from the whole photo (no mic icon).
+          // Always one child here, so the photo below keeps its place in the list and is never rebuilt
+          // from scratch when someone starts or stops talking (that rebuilt frames/photos many times a second).
+          IgnorePointer(
+            child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
           if (widget.speaking)
             for (final k in const [0.0, 0.33, 0.66])
               Builder(builder: (_) {
@@ -2174,7 +2178,10 @@ class _SpeakingSeatState extends State<SpeakingSeat> with SingleTickerProviderSt
                   ),
                 );
               }),
+            ]),
+          ),
           Transform.scale(
+            key: const ValueKey('photo'),
             scale: widget.speaking ? 1 + .035 * math.sin(_a.value * 2 * math.pi * 3).abs() : 1,
             child: Container(
               padding: const EdgeInsets.all(2),

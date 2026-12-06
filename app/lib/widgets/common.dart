@@ -50,6 +50,8 @@ String? activeDecor(Map<String, dynamic>? p, String kind) {
   return id;
 }
 
+int _px(double v) => v <= 96 ? 96 : v <= 192 ? 192 : v <= 320 ? 320 : 512;
+
 class Avatar extends StatelessWidget {
   const Avatar({super.key, this.profile, this.size = 44, this.ring, this.decor = true});
   final Map<String, dynamic>? profile;
@@ -60,7 +62,7 @@ class Avatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final base = _base();
+    final base = _base(MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.5);
     if (!decor || size < 30) return base;
     final frame = activeDecor(profile, 'frame');
     final crown = activeDecor(profile, 'crown');
@@ -102,7 +104,7 @@ class Avatar extends StatelessWidget {
     );
   }
 
-  Widget _base() {
+  Widget _base(double dpr) {
     final p = profile;
     final url = p?['avatar_url'] as String?;
     final preset = (p?['avatar_preset'] as num?)?.toInt() ?? 0;
@@ -121,7 +123,9 @@ class Avatar extends StatelessWidget {
       child: ClipOval(
         child: p == null
             ? Container(color: C.card, child: Icon(Icons.person, color: C.mute, size: size * .5))
-            : CachedNetworkImage(imageUrl: src, fit: BoxFit.cover, placeholder: (_, __) => fallback, errorWidget: (_, __, ___) => fallback),
+            // decode the photo at the size it is shown (a few sizes so the same photo is shared), not at full
+            // camera size: a full photo is ~4 MB in memory each, which filled old phones in busy rooms
+            : CachedNetworkImage(imageUrl: src, memCacheWidth: _px(size * dpr), fit: BoxFit.cover, placeholder: (_, __) => fallback, errorWidget: (_, __, ___) => fallback),
       ),
     );
   }
@@ -158,7 +162,7 @@ class CoverArt extends StatelessWidget {
       borderRadius: BorderRadius.circular(radius),
       child: (imageUrl == null || imageUrl!.isEmpty)
           ? art
-          : CachedNetworkImage(imageUrl: imageUrl!, fit: BoxFit.cover, placeholder: (_, __) => art, errorWidget: (_, __, ___) => art),
+          : CachedNetworkImage(imageUrl: imageUrl!, memCacheWidth: 480, fit: BoxFit.cover, placeholder: (_, __) => art, errorWidget: (_, __, ___) => art),
     );
   }
 }

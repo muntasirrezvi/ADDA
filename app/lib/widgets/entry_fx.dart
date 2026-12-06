@@ -306,6 +306,7 @@ class _CarEntranceState extends State<_CarEntrance> with SingleTickerProviderSta
   late final List<ImageProvider> _frames = [
     for (var i = 1; i <= 60; i++) AssetImage('assets/entrance/${widget.art}/f_${i.toString().padLeft(2, '0')}.webp'),
   ];
+  late final FrameWindow _w = FrameWindow(_frames, ahead: 12, loopFrom: _hover.contains(widget.art) ? 40 : null);
   bool _ready = false;
 
   @override
@@ -317,7 +318,7 @@ class _CarEntranceState extends State<_CarEntrance> with SingleTickerProviderSta
     final fx = widget.fx;
     if (fx != null) precacheRealFx(context, [if (fx.$1 != null) fx.$1!, ...fx.$2]);
     // decode the frames first so the car moves smoothly
-    Future.wait([for (final f in _frames) precacheImage(f, context).catchError((_) {})]).timeout(const Duration(seconds: 3), onTimeout: () => []).whenComplete(() {
+    _w.prime(context, wait: const Duration(seconds: 2)).whenComplete(() {
       if (!mounted) return;
       Sfx.play(_sound[widget.id] ?? 'entrance_car', volume: .8, always: true);
       if (widget.tier >= 6) Future.delayed(const Duration(milliseconds: 1900), () => Sfx.play('entrance_royal', volume: .8, always: true));
@@ -328,10 +329,8 @@ class _CarEntranceState extends State<_CarEntrance> with SingleTickerProviderSta
   @override
   void dispose() {
     _a.dispose();
-    // free the 60 decoded car frames (memory on old phones)
-    for (final f in _frames) {
-      f.evict();
-    }
+    // free the decoded car frames (memory on old phones)
+    _w.dispose();
     super.dispose();
   }
 
@@ -353,6 +352,7 @@ class _CarEntranceState extends State<_CarEntrance> with SingleTickerProviderSta
             final raw = ((s - _carStart) * _fps).floor();
             // helicopter and yacht keep moving on the spot: frames 41..60 repeat
             final frame = raw < 0 ? 0 : raw <= 59 ? raw : _hover.contains(widget.art) ? 40 + (raw - 40) % 20 : 59;
+            _w.at(context, frame);
             final stopAt = _carStart + _stopFrame / _fps;
             final since = s - stopAt;
             final out = 1 - ((s - (_secs - .7)) / .7).clamp(0.0, 1.0);

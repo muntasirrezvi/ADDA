@@ -106,6 +106,16 @@ for name in ("android/app/build.gradle.kts", "android/app/build.gradle"):
         line = ('        ((project.findProperty("addaAbi") as String?) ?: System.getenv("ADDA_ABI"))?.let { abi -> ndk { abiFilters.clear(); abiFilters += abi.split("+", ",") } }\n' if name.endswith(".kts")
                 else '        def addaAbi = project.findProperty("addaAbi") ?: System.getenv("ADDA_ABI")\n        if (addaAbi) { ndk { abiFilters(*addaAbi.split(/[+,]/)) } }\n')
         t = re.sub(r'(defaultConfig\s*\{\n)', lambda m: m.group(1) + line, t, count=1)
+    # Agora parts the app never turns on (video face/body effects, lip sync, 3D sound, screen share...).
+    # Agora's own "reduce app size" guide says these extension libraries can be left out. Kept on purpose:
+    # the main SDK, ffmpeg/aac/soundtouch (room music), video encoder/decoder (video calls),
+    # AI noise + echo cancellation and audio beauty (voice quality, voice effects later).
+    if "agora_lip_sync_extension" not in t:
+        unused = ["lip_sync", "clear_vision", "spatial_audio", "segmentation", "face_capture", "face_detection",
+                  "content_inspect", "video_quality_analyzer", "video_av1_encoder", "screen_capture"]
+        libs = ", ".join(f'"**/libagora_{u}_extension.so"' for u in unused)
+        t += (f"\nandroid.packaging.jniLibs.excludes += listOf({libs})\n" if name.endswith(".kts")
+              else f"\nandroid.packagingOptions.jniLibs.excludes.addAll([{libs}])\n")
     # one permanent signing key (ADDA_KEYSTORE / ADDA_KEY_PASS), so every new APK installs over the old one
     if "ADDA_KEYSTORE" not in t:
         if name.endswith(".kts"):

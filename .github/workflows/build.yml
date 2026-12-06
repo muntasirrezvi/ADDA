@@ -136,6 +136,11 @@ jobs:
           ls -la ../dist
           echo "Phone types inside the APK:"; unzip -l ../dist/adda.apk | grep -oE 'lib/[^/]+/' | sort | uniq -c
           unzip -l ../dist/adda.apk | grep -q 'lib/armeabi-v7a/libflutter.so' || { echo "::error::APK has no 32-bit Flutter library"; exit 1; }
+          # unused Agora extensions are left out; the parts the app needs must still be there
+          for need in libagora-rtc-sdk.so libagora-ffmpeg.so libagora_ai_noise_suppression_extension.so libagora_video_encoder_extension.so libAgoraRtcWrapper.so; do
+            unzip -l ../dist/adda.apk | grep -q "lib/arm64-v8a/$need" || { echo "::error::APK is missing $need"; exit 1; }
+          done
+          if unzip -l ../dist/adda.apk | grep -q 'libagora_lip_sync_extension.so'; then echo "::warning::unused Agora parts are still inside the APK"; fi
       - name: Plain build (branches)
         if: steps.mode.outputs.mode == 'build'
         run: flutter build apk --release --split-per-abi $DEFINES

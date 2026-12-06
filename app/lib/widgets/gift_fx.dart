@@ -81,6 +81,7 @@ class SeqPlayer extends StatefulWidget {
 class _SeqPlayerState extends State<SeqPlayer> with SingleTickerProviderStateMixin {
   late final List<ImageProvider> _f = [for (var i = 1; i <= widget.frames; i++) AssetImage('${widget.folder}/f_${i.toString().padLeft(2, '0')}.webp')];
   late final AnimationController _a = AnimationController(vsync: this, duration: Duration(milliseconds: (widget.frames / 24 * 1000).round()));
+  late final FrameWindow _w = FrameWindow(_f);
   bool _started = false;
 
   @override
@@ -88,25 +89,25 @@ class _SeqPlayerState extends State<SeqPlayer> with SingleTickerProviderStateMix
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
-    Future.wait([for (final f in _f) precacheImage(f, context).catchError((_) {})])
-        .timeout(const Duration(milliseconds: 1500), onTimeout: () => [])
-        .whenComplete(() => mounted ? _a.forward() : null);
+    _w.prime(context, wait: const Duration(milliseconds: 1500)).whenComplete(() => mounted ? _a.forward() : null);
   }
 
   @override
   void dispose() {
     _a.dispose();
     // let go of the decoded frames: a full sequence is tens of MB and old phones run out of memory
-    for (final f in _f) {
-      f.evict();
-    }
+    _w.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
         animation: _a,
-        builder: (_, __) => Image(image: _f[(_a.value * (widget.frames - 1)).round()], fit: widget.fit, gaplessPlayback: true),
+        builder: (_, __) {
+          final i = (_a.value * (widget.frames - 1)).round();
+          _w.at(context, i);
+          return Image(image: _f[i], fit: widget.fit, gaplessPlayback: true);
+        },
       );
 }
 
@@ -124,7 +125,7 @@ class GiftIcon extends StatelessWidget {
       child: Icon(look.$1, size: size, color: Colors.white),
     );
     if (url != null && url.isNotEmpty) {
-      return CachedNetworkImage(imageUrl: url, width: size, height: size, fit: BoxFit.contain, errorWidget: (_, __, ___) => fallback);
+      return CachedNetworkImage(imageUrl: url, width: size, height: size, memCacheWidth: size.isFinite ? (size * 3).round().clamp(96, 600) : null, fit: BoxFit.contain, errorWidget: (_, __, ___) => fallback);
     }
     if (_bundledGifts.contains(id)) {
       return Image.asset('assets/gifts/$id.webp', width: size, height: size, fit: BoxFit.contain, filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => fallback);

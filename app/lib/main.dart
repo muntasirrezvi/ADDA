@@ -21,13 +21,26 @@ import 'services/tour.dart';
 import 'theme.dart';
 import 'widgets/room_bubble.dart';
 import 'widgets/global_banners.dart';
+import 'widgets/svga_player.dart' show SvgaMovie;
 
 final navKey = GlobalKey<NavigatorState>();
+
+/// Android says memory is low: let go of kept animations and pictures before it closes the app.
+class _LowMemory with WidgetsBindingObserver {
+  @override
+  void didHaveMemoryPressure() {
+    SvgaMovie.clearCache();
+    PaintingBinding.instance.imageCache
+      ..clear()
+      ..clearLiveImages();
+  }
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // keep decoded pictures under ~80 MB (default 100 MB); old phones were closing the app for memory
   PaintingBinding.instance.imageCache.maximumSizeBytes = 80 << 20;
+  WidgetsBinding.instance.addObserver(_LowMemory());
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.light));
   if (supabaseUrl.isEmpty || supabaseAnonKey.isEmpty) {
     runApp(const _MissingConfig());
