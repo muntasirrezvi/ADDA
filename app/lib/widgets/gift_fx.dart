@@ -17,10 +17,11 @@ const svgaGifts = {
   'crown_shower': 'assets/svga/crown_shower.svga',
   'crystal_rose': 'assets/svga/crystal_rose.svga', // svgastore.com free pack
   'heart_balloons': 'assets/svga/heart_balloons.svga', // svgastore.com free pack
+  'celestial_angel': 'assets/svga/celestial_angel.svga', // free pack from Rezvi
 };
 
 /// how long the built-in SVGA gifts run (ms), so the show lasts as long as the animation
-const _svgaLength = {'crown_shower': 4400, 'crystal_rose': 4800, 'heart_balloons': 9300};
+const _svgaLength = {'crown_shower': 4400, 'crystal_rose': 4800, 'heart_balloons': 9300, 'celestial_angel': 9700};
 
 String? svgaSourceOf(Map gift) {
   final a = '${gift['animation_url'] ?? ''}';
@@ -51,7 +52,7 @@ const giftLook = <String, (IconData, List<Color>)>{
 
 /// Gifts with bundled 3D art (assets/gifts/<id>.webp) and full-screen animations (anim_<id>.webp).
 const _bundledGifts = {
-  'crown_shower', 'crystal_rose', 'heart_balloons', 'dolphin3d', 'whale3d', 'horse3d', 'trex3d',
+  'crown_shower', 'crystal_rose', 'heart_balloons', 'celestial_angel', 'dolphin3d', 'whale3d', 'horse3d', 'trex3d',
   'rose', 'coffee', 'kiss', 'perfume', 'teddy', 'snowflake', 'moon', 'firework', 'ring', 'crown', 'car', 'falcon', 'yacht', 'jet', 'palace', 'dragon', 'phoenix',
   'lipstick', 'chocolate', 'cake', 'champagne', 'handbag', 'watch', 'briefcase', 'gold_bars', 'diamond', 'ferris', 'treasure', 'throne', 'helicopter',
   'castle', 'cruise', 'galaxy_rocket', 'lucky_coin', 'lucky_clover', 'lucky_box', 'lucky_star', 'friend_cheers', 'friend_band', 'friend_trophy',
@@ -644,7 +645,7 @@ const _giftSounds = {
   'cp_letter': 'g_heart', 'cp_lock': 'g_heart', 'cp_rings': 'g_bells', 'cp_swans': 'g_harp', 'cp_cake': 'g_bells', 'cp_castle': 'g_bells',
   'friend_band': 'g_chime', 'friend_trophy': 'g_fanfare', 'friend_boombox': 'g_boombox',
   'lucky_coin': 'g_coins', 'lucky_clover': 'g_chime', 'lucky_box': 'g_coins', 'lucky_star': 'g_sparkle',
-  'crown': 'g_fanfare', 'vip_crown': 'g_fanfare', 'throne': 'g_fanfare', 'vip_sceptre': 'g_fanfare', 'palace': 'g_fanfare', 'vip_palace': 'g_fanfare', 'castle': 'g_musicbox',
+  'crown': 'g_fanfare', 'vip_crown': 'g_fanfare', 'throne': 'g_fanfare', 'vip_sceptre': 'g_fanfare', 'celestial_angel': 'g_fanfare', 'palace': 'g_fanfare', 'vip_palace': 'g_fanfare', 'castle': 'g_musicbox',
   'briefcase': 'g_coins', 'gold_bars': 'g_coins', 'treasure': 'g_coins', 'firework': 'g_firework', 'ferris': 'g_musicbox',
   'car': 'g_engine', 'vip_car': 'g_engine', 'yacht': 'g_boat', 'cruise': 'g_boat', 'helicopter': 'g_heli', 'jet': 'g_jet',
   'galaxy_rocket': 'g_rocket', 'dragon': 'g_roar', 'phoenix': 'g_phoenix', 'falcon': 'g_phoenix',

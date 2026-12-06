@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 /// shine + a few twinkles on bigger avatars.
 const aiFrames = {
   'frame_amethyst', 'frame_angel', 'frame_diamond', 'frame_fire', 'frame_galaxy', 'frame_ice', 'frame_laurel',
-  'frame_royal', 'pframe_celestial',
+  'frame_royal', 'pframe_celestial', 'pframe_amethyst_crown',
 };
 
 const double frameScale = 1.6;

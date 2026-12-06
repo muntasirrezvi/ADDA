@@ -13,7 +13,10 @@ export 'badges.dart';
 export 'frame_fx.dart' show aiFrames, photoScale;
 
 /// avatar frames that are SVGA animations (svgastore.com free pack)
-const svgaFrames = {'pframe_gold_flame': 'assets/svga/gold_flame_ring.svga'};
+const svgaFrames = {
+  'pframe_gold_flame': 'assets/svga/gold_flame_ring.svga',
+  'pframe_amethyst_crown': 'assets/svga/amethyst_crown_frame.svga',
+};
 
 void toast(BuildContext context, String msg, {bool bad = false}) {
   ScaffoldMessenger.of(context)
