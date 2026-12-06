@@ -413,7 +413,8 @@ def place(f):
         # the cheetah runs left to right towards the camera, the panther right to left (both side-on)
         d = Vector((0.78, -0.62, 0)).normalized() if KIND == 'cheetah' else Vector((-0.83, 0.42, 0)).normalized()
         u = (f - STOP) / (STOP - 1)        # -1 at the start, 0 in the middle
-        dist = 11.0 * u if u < 0 else 11.0 * u * 1.15
+        run = float(os.environ.get('RUN_DIST', '11'))  # shorter run = slower, clearer sprint
+        dist = run * u if u < 0 else run * u * 1.15
         p = d * dist
         yaw = math.atan2(-d.x, d.y) + math.pi
         return p.x, p.y, 0, yaw, 0, 0, 0, 0

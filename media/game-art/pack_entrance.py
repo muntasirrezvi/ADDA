@@ -19,7 +19,8 @@ assert len(frames) == 60, f'{len(frames)} frames in {src}'
 best, best_area = None, -1
 for i, f in enumerate(frames, 1):
     im = Image.open(f).convert('RGBA')
-    small = im.resize((360, 640), Image.LANCZOS)
+    pw = int(os.environ.get('PACK_W', '360'))  # the animals are packed bigger so their fur stays sharp
+    small = im.resize((pw, pw * 16 // 9), Image.LANCZOS)
     small.save(os.path.join(dst, f'f_{i:02d}.webp'), 'WEBP', quality=82, method=6)
     if 30 <= i <= 44:
         bb = im.getchannel('A').point(lambda a: 255 if a > 60 else 0).getbbox()
