@@ -235,31 +235,82 @@ class _TrackPicker extends StatefulWidget {
   State<_TrackPicker> createState() => _TrackPickerState();
 }
 
+/// Music picker like Instagram: "Used on Adda" (songs other reels used) plus a big free catalogue (Audius,
+/// open licence, artists always credited) in tabs, and search.
 class _TrackPickerState extends State<_TrackPicker> {
+  static const _tabs = [
+    ('adda', 'On Adda'),
+    ('trending', 'Trending'),
+    ('pop', 'Pop'),
+    ('hiphop', 'Hip-Hop'),
+    ('lofi', 'Lo-fi'),
+    ('romantic', 'Romantic'),
+    ('chill', 'Chill'),
+    ('party', 'Party'),
+    ('world', 'World'),
+  ];
+  static final Map<String, List<Map<String, dynamic>>> _cache = {};
+
+  String _tab = 'trending';
   List<Map<String, dynamic>> _tracks = [];
   final _preview = AudioPlayer();
+  final _search = TextEditingController();
+  Timer? _debounce;
   String? _playing;
+  String? _picking;
   bool _loading = true;
+  String? _error;
+  int _req = 0;
 
   @override
   void initState() {
     super.initState();
-    db.from('music_tracks').select().eq('active', true).order('uses', ascending: false).limit(100).then((r) {
-      if (mounted) {
-        setState(() {
-          _tracks = List<Map<String, dynamic>>.from(r);
-          _loading = false;
-        });
-      }
-    }).catchError((_) {
-      if (mounted) setState(() => _loading = false);
-    });
+    _load();
   }
 
   @override
   void dispose() {
+    _debounce?.cancel();
+    _search.dispose();
     _preview.dispose();
     super.dispose();
+  }
+
+  Future<void> _load() async {
+    final q = _search.text.trim();
+    final key = q.isNotEmpty ? 'q:$q' : _tab;
+    final my = ++_req;
+    final hit = _cache[key];
+    setState(() {
+      _error = null;
+      _loading = hit == null;
+      if (hit != null) _tracks = hit;
+    });
+    if (hit != null) return;
+    try {
+      List<Map<String, dynamic>> list;
+      if (q.isEmpty && _tab == 'adda') {
+        final r = await db.from('music_tracks').select().eq('active', true).order('uses', ascending: false).limit(100);
+        list = List<Map<String, dynamic>>.from(r);
+      } else {
+        final r = await db.functions.invoke('music', body: q.isNotEmpty ? {'q': q} : {'tab': _tab});
+        list = [for (final t in (r.data is Map ? (r.data['tracks'] as List? ?? const []) : const [])) Map<String, dynamic>.from(t as Map)];
+      }
+      _cache[key] = list;
+      if (mounted && my == _req) {
+        setState(() {
+          _tracks = list;
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted && my == _req) {
+        setState(() {
+          _loading = false;
+          _error = errText(e);
+        });
+      }
+    }
   }
 
   Future<void> _toggle(Map<String, dynamic> t) async {
@@ -272,44 +323,163 @@ class _TrackPickerState extends State<_TrackPicker> {
     try {
       await _preview.setUrl(t['audio_url'] as String);
       _preview.play();
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) toast(context, "This song can't play right now");
+    }
+  }
+
+  /// Catalogue songs are saved on our side first (so reels can point at them), then handed back.
+  Future<void> _use(Map<String, dynamic> t) async {
+    final src = t['source_id'];
+    if (src == null) {
+      Navigator.pop(context, t);
+      return;
+    }
+    setState(() => _picking = t['id'] as String);
+    try {
+      final r = await db.functions.invoke('music', body: {'use': '$src'});
+      final row = r.data is Map ? r.data['track'] : null;
+      if (!mounted) return;
+      if (row is Map) {
+        await _preview.stop();
+        if (mounted) Navigator.pop(context, Map<String, dynamic>.from(row));
+      }
+    } catch (e) {
+      if (mounted) toast(context, errText(e));
+    } finally {
+      if (mounted) setState(() => _picking = null);
+    }
+  }
+
+  Future<void> _report(Map<String, dynamic> t) async {
+    try {
+      await db.from('reports').insert({
+        'reporter_id': myId,
+        'reason': 'music_copyright',
+        'details': 'Song ${t['id']}: ${t['title']} · ${t['artist']}',
+      });
+      if (mounted) toast(context, 'Thanks, our team will check this song');
+    } catch (e) {
+      if (mounted) toast(context, errText(e));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final searching = _search.text.trim().isNotEmpty;
     return SizedBox(
-      height: MediaQuery.of(context).size.height * .7,
+      height: MediaQuery.of(context).size.height * .85,
       child: Column(children: [
-        Text('Trending sounds', style: serif(20)),
+        const SizedBox(height: 8),
+        Text('Add music', style: serif(20)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+          child: SizedBox(
+            height: 42,
+            child: TextField(
+              controller: _search,
+              textInputAction: TextInputAction.search,
+              onChanged: (_) {
+                _debounce?.cancel();
+                _debounce = Timer(const Duration(milliseconds: 450), _load);
+                setState(() {});
+              },
+              onSubmitted: (_) => _load(),
+              decoration: InputDecoration(
+                hintText: 'Search songs or artists',
+                prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: searching
+                    ? IconButton(
+                        icon: const Icon(Icons.close, size: 18),
+                        onPressed: () {
+                          _search.clear();
+                          _load();
+                        })
+                    : null,
+                filled: true,
+                fillColor: Colors.white10,
+                contentPadding: EdgeInsets.zero,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
+              ),
+            ),
+          ),
+        ),
+        if (!searching)
+          SizedBox(
+            height: 40,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              children: [
+                for (final (id, label) in _tabs)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: ChoiceChip(
+                      label: Text(label),
+                      selected: _tab == id,
+                      selectedColor: C.gold,
+                      labelStyle: TextStyle(color: _tab == id ? const Color(0xFF1A1206) : null, fontWeight: FontWeight.w600),
+                      onSelected: (_) {
+                        setState(() => _tab = id);
+                        _load();
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
         TextButton(onPressed: () => Navigator.pop(context, {'id': '__none'}), child: const Text('No music (use my voice)', style: TextStyle(color: C.mute))),
         Expanded(
           child: _loading
               ? const Center(child: CircularProgressIndicator(color: C.gold))
-              : _tracks.isEmpty
-                  ? const EmptyState('No tracks yet', icon: Icons.music_off)
-                  : ListView.builder(
-                      itemCount: _tracks.length,
-                      itemBuilder: (_, i) {
-                        final t = _tracks[i];
-                        final cover = t['cover_url'] as String?;
-                        return ListTile(
-                          leading: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: SizedBox(
-                              width: 48,
-                              height: 48,
-                              child: cover != null ? CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover) : Container(color: C.card, child: const Icon(Icons.music_note, color: C.gold)),
-                            ),
-                          ),
-                          title: Text('${t['title']}', maxLines: 1, overflow: TextOverflow.ellipsis),
-                          subtitle: Text('${t['artist']} · ${compact(t['uses'] as num)} reels', style: const TextStyle(color: C.mute, fontSize: 12)),
-                          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                            IconButton(icon: Icon(_playing == t['id'] ? Icons.pause_circle : Icons.play_circle, color: C.gold), onPressed: () => _toggle(t)),
-                            TextButton(onPressed: () => Navigator.pop(context, t), child: const Text('Use', style: TextStyle(color: C.gold, fontWeight: FontWeight.w700))),
-                          ]),
-                        );
-                      },
-                    ),
+              : _error != null
+                  ? Center(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text(_error!, style: const TextStyle(color: C.mute), textAlign: TextAlign.center),
+                        TextButton(onPressed: _load, child: const Text('Try again')),
+                      ]),
+                    )
+                  : _tracks.isEmpty
+                      ? EmptyState(searching ? 'No songs found' : 'No songs yet', icon: Icons.music_off)
+                      : ListView.builder(
+                          itemCount: _tracks.length,
+                          itemBuilder: (_, i) {
+                            final t = _tracks[i];
+                            final cover = t['cover_url'] as String?;
+                            final uses = t['uses'] as num?;
+                            final secs = (t['duration_s'] as num?)?.toInt() ?? 0;
+                            final sub = [
+                              '${t['artist']}',
+                              if (secs > 0) '${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}',
+                              if (uses != null && uses > 0) '${compact(uses)} reels',
+                            ].join(' · ');
+                            return ListTile(
+                              onLongPress: () => _report(t),
+                              leading: ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: SizedBox(
+                                  width: 48,
+                                  height: 48,
+                                  child: cover != null
+                                      ? CachedNetworkImage(imageUrl: cover, memCacheWidth: 144, fit: BoxFit.cover, errorWidget: (_, __, ___) => Container(color: C.card, child: const Icon(Icons.music_note, color: C.gold)))
+                                      : Container(color: C.card, child: const Icon(Icons.music_note, color: C.gold)),
+                                ),
+                              ),
+                              title: Text('${t['title']}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                              subtitle: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.mute, fontSize: 12)),
+                              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                                IconButton(icon: Icon(_playing == t['id'] ? Icons.pause_circle : Icons.play_circle, color: C.gold), onPressed: () => _toggle(t)),
+                                _picking == t['id']
+                                    ? const SizedBox(width: 48, child: Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: C.gold))))
+                                    : TextButton(onPressed: _picking == null ? () => _use(t) : null, child: const Text('Use', style: TextStyle(color: C.gold, fontWeight: FontWeight.w700))),
+                              ]),
+                            );
+                          },
+                        ),
+        ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 2, 16, 10),
+          child: Text('Free music from independent artists (Audius). Hold a song to report it.', style: TextStyle(color: C.mute, fontSize: 11), textAlign: TextAlign.center),
         ),
       ]),
     );

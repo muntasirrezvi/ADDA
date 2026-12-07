@@ -30,3 +30,7 @@ verify_jwt = false # "forgot password" works signed out; owner actions check the
 
 [functions.carrom-shot]
 verify_jwt = true
+
+# reels music from the free Audius catalogue
+[functions.music]
+verify_jwt = true
