@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../services/room_sound.dart';
 import '../services/active_room.dart';
 import '../services/api.dart';
 import 'room_rocket.dart';
@@ -1636,6 +1637,16 @@ class _RoomScreenState extends State<RoomScreen> {
         _barBtn(Icons.chat_bubble_outline, () => setState(() => _typing = true)),
         const SizedBox(width: 10),
         _barBtn(Icons.emoji_emotions_outlined, _quickEmoji),
+        const SizedBox(width: 10),
+        // room mute: only I stop hearing the room
+        ValueListenableBuilder<bool>(
+          valueListenable: roomSoundOff,
+          builder: (_, off, __) => _barBtn(off ? Icons.volume_off : Icons.volume_up, () async {
+            await _r?.setRoomSound(!off);
+            if (!mounted) return;
+            toast(context, !off ? 'Room muted for you. Others still hear everything. Tap again to listen.' : 'Room sound is back on');
+          }, color: off ? const Color(0xFFC0392B) : null),
+        ),
         if (_isAdmin && (_applyMode || (_r?.micQueue.isNotEmpty ?? false))) ...[
           const SizedBox(width: 10),
           Badge(

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -41,6 +42,8 @@ Future<void> main() async {
   // keep decoded pictures under ~80 MB (default 100 MB); old phones were closing the app for memory
   PaintingBinding.instance.imageCache.maximumSizeBytes = 80 << 20;
   WidgetsBinding.instance.addObserver(_LowMemory());
+  // keep the screen on while the app is open (rooms, talking, games); Android lets it sleep again when the app is closed
+  unawaited(WakelockPlus.enable().catchError((_) {}));
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.light));
   if (supabaseUrl.isEmpty || supabaseAnonKey.isEmpty) {
     runApp(const _MissingConfig());
@@ -148,6 +151,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // online status follows the app being open; the room pauses itself if background voice is not allowed
+    if (state == AppLifecycleState.resumed) unawaited(WakelockPlus.enable().catchError((_) {}));
     if (state == AppLifecycleState.resumed && db.auth.currentSession != null) {
       OnlineStatus.start();
     } else if (state == AppLifecycleState.paused) {

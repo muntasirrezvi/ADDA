@@ -1,3 +1,4 @@
+import 'room_sound.dart';
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -111,6 +112,7 @@ class ActiveRoom extends ChangeNotifier {
     try {
       if (isOwner) await Permission.microphone.request();
       await s.start();
+      if (roomSoundOff.value) await s.engine?.muteAllRemoteAudioStreams(true);
       s.micOn.addListener(() => BackgroundAudio.update(micOn: mySeat != null && s.micOn.value));
       await BackgroundAudio.start('${room?['name'] ?? 'Voice room'}', micOn: mySeat != null && s.micOn.value);
       voiceError = null;
@@ -118,6 +120,18 @@ class ActiveRoom extends ChangeNotifier {
       voiceError = errText(e);
     }
     _notify();
+  }
+
+  /// Room mute for me only: stop hearing voices, room music and effect sounds (the others hear everything).
+  Future<void> setRoomSound(bool off) async {
+    roomSoundOff.value = off;
+    final e = rtc?.engine;
+    if (e == null) return;
+    try {
+      await e.muteAllRemoteAudioStreams(off);
+      // music I play myself is heard on my phone through the mixer, so silence that too (others still hear it)
+      await e.adjustAudioMixingPlayoutVolume(off ? 0 : 100);
+    } catch (_) {}
   }
 
   void _notify() {
@@ -151,7 +165,7 @@ class ActiveRoom extends ChangeNotifier {
       await s.setMic(false);
       await s.engine?.muteAllRemoteAudioStreams(true);
     } else if (state == AppLifecycleState.resumed && r._micBeforePause != null) {
-      await s.engine?.muteAllRemoteAudioStreams(false);
+      await s.engine?.muteAllRemoteAudioStreams(roomSoundOff.value);
       await s.setMic(r._micBeforePause!);
       r._micBeforePause = null;
     }
@@ -499,6 +513,7 @@ class ActiveRoom extends ChangeNotifier {
     if (_left) return;
     _left = true;
     _poll?.cancel();
+    roomSoundOff.value = false;
     BackgroundAudio.onAction = null;
     if (_ch != null) await db.removeChannel(_ch!);
     await rtc?.stop();

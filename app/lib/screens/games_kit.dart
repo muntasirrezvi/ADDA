@@ -6,6 +6,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/api.dart';
+import '../services/room_sound.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'wallet_screen.dart';
@@ -50,7 +51,7 @@ class Sfx {
 
   /// [always] plays even when game sound is off (gift sounds in rooms)
   static Future<void> play(String name, {double volume = 1, bool always = false}) async {
-    if (muted && !always) return;
+    if ((muted && !always) || roomSoundOff.value) return;
     try {
       final list = _pool.putIfAbsent(name, () => []);
       if (list.length < 3) {

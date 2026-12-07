@@ -17,6 +17,8 @@ import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../services/room_sound.dart';
+
 // ------------------------------------------------------------------ SVG path (sprite clip masks)
 /// Reads an SVG path string (M L H V C S Q T Z, absolute and relative) into a Flutter [Path].
 Path svgPath(String d) {
@@ -417,7 +419,7 @@ class _SvgaViewState extends State<SvgaView> with SingleTickerProviderStateMixin
       _c.duration = m.data.duration;
       _c.addStatusListener(_status);
       _c.forward(from: 0);
-      if (widget.sound) _playSounds(m.data);
+      if (widget.sound && !roomSoundOff.value) _playSounds(m.data);
     }).catchError((Object _) {
       if (!mounted) return;
       setState(() => _failed = true);

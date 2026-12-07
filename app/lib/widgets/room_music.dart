@@ -1,3 +1,4 @@
+import '../services/room_sound.dart';
 import 'dart:io';
 import 'dart:math';
 
@@ -93,6 +94,7 @@ class RoomMusic {
     try {
       await rtc.engine!.startAudioMixing(filePath: list[index].path!, loopback: false, cycle: 1);
       await rtc.engine!.adjustAudioMixingVolume((volume.value * 100).round());
+      if (roomSoundOff.value) await rtc.engine!.adjustAudioMixingPlayoutVolume(0);
       await rtc.setMixing(true);
       current.value = index;
       paused.value = false;
@@ -144,6 +146,7 @@ class RoomMusic {
   Future<void> setVolume(double v) async {
     volume.value = v;
     await _rtc?.engine?.adjustAudioMixingVolume((v * 100).round());
+    if (roomSoundOff.value) await _rtc?.engine?.adjustAudioMixingPlayoutVolume(0);
   }
 
   Future<void> stop() async {
