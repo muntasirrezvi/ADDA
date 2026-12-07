@@ -1,107 +1,102 @@
 [
  {
-  "name": "frame_rose",
-  "file": "frame_rose-15.jpg",
-  "kind": "f"
- },
- {
-  "name": "pframe_dragon",
-  "file": "pframe_dragon-18.jpg",
-  "kind": "f"
- },
- {
-  "name": "pframe_gold_flame",
-  "file": "pframe_gold_flame-19.jpg",
-  "kind": "f"
- },
- {
-  "name": "pframe_imperial",
-  "file": "pframe_imperial-20.jpg",
-  "kind": "f"
- },
- {
-  "name": "pframe_inferno",
-  "file": "pframe_inferno-21.jpg",
-  "kind": "f"
- },
- {
-  "name": "crown_emerald",
-  "file": "crown_emerald-23.jpg",
-  "kind": "c"
- },
- {
-  "name": "crown_gold",
-  "file": "crown_gold-24.jpg",
-  "kind": "c"
- },
- {
-  "name": "crown_imperial",
-  "file": "crown_imperial-25.jpg",
-  "kind": "c"
- },
- {
-  "name": "crown_onyx",
-  "file": "crown_onyx-26.jpg",
-  "kind": "c"
- },
- {
-  "name": "crown_rose",
-  "file": "crown_rose-27.jpg",
-  "kind": "c"
- },
- {
-  "name": "crown_silver",
-  "file": "crown_silver-28.jpg",
-  "kind": "c"
- },
- {
-  "name": "pcrown_celestial",
-  "file": "pcrown_celestial-29.jpg",
-  "kind": "c"
- },
- {
-  "name": "pcrown_dragon",
-  "file": "pcrown_dragon-30.jpg",
-  "kind": "c"
- },
- {
-  "name": "pcrown_emperor",
-  "file": "pcrown_emperor-31.jpg",
-  "kind": "c"
- },
- {
-  "name": "pcrown_tiara",
-  "file": "pcrown_tiara-32.jpg",
-  "kind": "c"
- },
- {
-  "name": "briefcase",
-  "file": "briefcase-33.jpg",
+  "name": "coffee",
+  "file": "coffee-39.jpg",
   "kind": "g"
  },
  {
-  "name": "cake",
-  "file": "cake-34.jpg",
+  "name": "cp_cake",
+  "file": "cp_cake-40.jpg",
   "kind": "g"
  },
  {
-  "name": "car",
-  "file": "car-35.jpg",
+  "name": "cp_castle",
+  "file": "cp_castle-41.jpg",
   "kind": "g"
  },
  {
-  "name": "castle",
-  "file": "castle-36.jpg",
+  "name": "cp_letter",
+  "file": "cp_letter-42.jpg",
   "kind": "g"
  },
  {
-  "name": "champagne",
-  "file": "champagne-37.jpg",
+  "name": "cp_lock",
+  "file": "cp_lock-43.jpg",
   "kind": "g"
  },
  {
-  "name": "chocolate",
-  "file": "chocolate-38.jpg",
+  "name": "cp_rings",
+  "file": "cp_rings-44.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "cp_swans",
+  "file": "cp_swans-45.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "crown",
+  "file": "crown-46.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "crown_shower",
+  "file": "crown_shower-47.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "cruise",
+  "file": "cruise-48.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "crystal_rose",
+  "file": "crystal_rose-49.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "diamond",
+  "file": "diamond-50.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "dolphin3d",
+  "file": "dolphin3d-51.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "dragon",
+  "file": "dragon-52.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "falcon",
+  "file": "falcon-53.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "ferris",
+  "file": "ferris-54.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "firework",
+  "file": "firework-55.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "friend_band",
+  "file": "friend_band-56.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "friend_boombox",
+  "file": "friend_boombox-57.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "friend_cheers",
+  "file": "friend_cheers-58.jpg",
   "kind": "g"
  }
 ]
