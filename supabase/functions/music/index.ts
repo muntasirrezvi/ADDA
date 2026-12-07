@@ -33,7 +33,7 @@ const COPIED = new RegExp(
     "t[- ]?series", "sony ?music", "zee ?music", "saregama", "tips ?(music|official)", "\\byrf\\b", "eros ?now", "speed ?records",
     "venus ?(music|records)", "g[- ]?series", "laser ?vision", "sangeeta", "cd ?choice", "universal ?music", "warner", "atlantic ?records",
     "official ?(music ?|audio ?|lyric(al)? ?)?video", "full ?(video ?)?song", "lyrical", "lyrics? ?video", "mp3_?\\d", "\\(\\d{2,3}k\\)",
-    "\\d{3} ?kbps", "\\bmovie\\b", "\\bfilm\\b", "bollywood ?hits?", "\\bremake\\b", "slowed", "\\breverb\\b", "8d ?audio", "mashup", "\\(video\\)", "latest ?(hindi|bangla|bengali) ?song", "\\bost\\b",
+    "\\d{3} ?kbps", "\\bmovie\\b", "\\bfilm\\b", "bollywood ?hits?", "\\bremake\\b", "slowed", "\\breverb\\b", "8d ?audio", "mashup", "remix", "bootleg", "\\bflip\\b", "\\bedit\\)", "\\bcover\\b", "\\(video\\)", "latest ?(hindi|bangla|bengali) ?song", "\\bost\\b",
     "arijit", "atif ?aslam", "shreya ?ghoshal", "neha ?kakkar", "badshah", "sonu ?nigam", "lata ?mangeshkar", "kishore ?kumar",
     "habib ?wahid", "imran ?mahmudul", "tahsan", "minar ?rahman", "coke ?studio", "taylor ?swift", "justin ?bieber", "ed ?sheeran",
     "the ?weeknd", "billie ?eilish", "dua ?lipa", "eminem", "\\bdrake\\b", "ariana ?grande", "\\bbts\\b", "blackpink",
