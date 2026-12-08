@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 /// Animated layer for premium room themes (drawn over the theme colours, under everything else).
-const animatedThemes = {'palace', 'galaxy', 'sakura', 'gold', 'love', 'aurora', 'neon', 'diamond', 'castle_night', 'sea_palace', 'sky_lounge'};
+const animatedThemes = {'palace', 'galaxy', 'sakura', 'gold', 'love', 'aurora', 'neon', 'diamond', 'castle_night', 'sea_palace', 'sky_lounge', 'zodiac'};
 
 /// Themes with a rendered 3D picture underneath the animation (assets/themes/<id>.webp).
 const pictureThemes = {'castle_night', 'sea_palace', 'sky_lounge'};
@@ -44,6 +44,9 @@ class _FxPainter extends CustomPainter {
       case 'galaxy':
         _nebula(canvas, s, const [Color(0xFF7A3AE0), Color(0xFF1AA0FF), Color(0xFFE040A0)]);
         _stars(canvas, s, 90, Colors.white);
+      case 'zodiac':
+        _nebula(canvas, s, const [Color(0xFF2A3AE0), Color(0xFF6A2AC0), Color(0xFF1A80FF)]);
+        _stars(canvas, s, 110, const Color(0xFFDDE6FF));
       case 'sakura':
         _glow(canvas, s, const Color(0xFFFF9AC8), .18);
         _fall(canvas, s, 34, (c, p, i, r) => _petal(c, p, r, const Color(0xFFFFB7D5), i), speed: .05);
@@ -334,4 +337,77 @@ class _FxPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FxPainter o) => o.t != t || o.id != id;
+}
+
+
+/// Zodiac theme: a glowing star-sign wheel that slowly turns behind the 12 seats set in a circle.
+class ZodiacWheel extends StatefulWidget {
+  const ZodiacWheel({super.key});
+  @override
+  State<ZodiacWheel> createState() => _ZodiacWheelState();
+}
+
+class _ZodiacWheelState extends State<ZodiacWheel> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(seconds: 120), animationBehavior: AnimationBehavior.preserve)..repeat();
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: RepaintBoundary(child: AnimatedBuilder(animation: _c, builder: (_, __) => CustomPaint(painter: _ZodiacPainter(_c.value), size: Size.infinite))),
+      );
+}
+
+class _ZodiacPainter extends CustomPainter {
+  _ZodiacPainter(this.t);
+  final double t;
+  static const _signs = ['♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓'];
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final c = Offset(s.width / 2, s.height / 2);
+    final r = math.min(s.width, s.height) / 2;
+    const gold = Color(0xFFE9C46A);
+    // soft glow in the middle
+    canvas.drawCircle(c, r * .55, Paint()..shader = RadialGradient(colors: [const Color(0xFF6A8CFF).withValues(alpha: .35), Colors.transparent]).createShader(Rect.fromCircle(center: c, radius: r * .55)));
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..color = gold.withValues(alpha: .55)
+      ..strokeWidth = 1.2;
+    for (final f in [.98, .86, .5, .3]) {
+      canvas.drawCircle(c, r * f, line..strokeWidth = f > .9 ? 2 : 1);
+    }
+    canvas.save();
+    canvas.translate(c.dx, c.dy);
+    canvas.rotate(t * 2 * math.pi);
+    for (var i = 0; i < 12; i++) {
+      final a = i * math.pi / 6;
+      canvas.drawLine(Offset(math.cos(a) * r * .5, math.sin(a) * r * .5), Offset(math.cos(a) * r * .86, math.sin(a) * r * .86), line..strokeWidth = .8);
+      final m = a + math.pi / 12;
+      final tp = TextPainter(
+        text: TextSpan(text: _signs[i], style: TextStyle(fontSize: r * .085, color: gold.withValues(alpha: .85), shadows: const [Shadow(color: Color(0xFF6A8CFF), blurRadius: 8)])),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final p = Offset(math.cos(m) * r * .92, math.sin(m) * r * .92);
+      tp.paint(canvas, p - Offset(tp.width / 2, tp.height / 2));
+    }
+    // inner star
+    final star = Path();
+    for (var i = 0; i < 12; i++) {
+      final rr = i.isEven ? r * .28 : r * .12;
+      final a = i * math.pi / 6;
+      final pt = Offset(math.cos(a) * rr, math.sin(a) * rr);
+      i == 0 ? star.moveTo(pt.dx, pt.dy) : star.lineTo(pt.dx, pt.dy);
+    }
+    star.close();
+    canvas.drawPath(star, Paint()..color = gold.withValues(alpha: .18));
+    canvas.drawPath(star, line..strokeWidth = 1);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_ZodiacPainter o) => o.t != t;
 }

@@ -57,6 +57,7 @@ const themeLook = <String, List<Color>>{
   'castle_night': [Color(0xFF1A0E3A), Color(0xFF3A1446), Color(0xFF0C0618)],
   'sea_palace': [Color(0xFF0A4A5A), Color(0xFF06303A), Color(0xFF031418)],
   'sky_lounge': [Color(0xFF14082E), Color(0xFF3A1236), Color(0xFF0A0510)],
+  'zodiac': [Color(0xFF14246A), Color(0xFF0A1240), Color(0xFF04061A)],
 };
 
 class RoomBackground extends StatelessWidget {
@@ -1197,6 +1198,30 @@ class _RoomScreenState extends State<RoomScreen> {
               child: Stack(children: [
                 Positioned.fill(child: PkSeatTint(pk: _pk)),
                 LayoutBuilder(builder: (context, box) {
+                // Zodiac theme: up to 12 seats around a turning star-sign wheel
+                if ('${r['theme']}' == 'zodiac' && r['group_mode'] != true && others.isNotEmpty && others.length <= 12) {
+                  final size = math.min(box.maxWidth, 420.0);
+                  final n = others.length;
+                  const cell = 72.0;
+                  final rad = size / 2 - cell / 2;
+                  final avatar = n > 10 ? 40.0 : 46.0;
+                  return Center(
+                    child: SizedBox(
+                      width: size,
+                      height: size,
+                      child: Stack(clipBehavior: Clip.none, children: [
+                        const Positioned.fill(child: Padding(padding: EdgeInsets.all(18), child: ZodiacWheel())),
+                        for (var i = 0; i < n; i++)
+                          Positioned(
+                            left: size / 2 + rad * math.cos(-math.pi / 2 + 2 * math.pi * i / n) - cell / 2,
+                            top: size / 2 + rad * math.sin(-math.pi / 2 + 2 * math.pi * i / n) - cell / 2 - 6,
+                            width: cell,
+                            child: _seatView(others[i], avatar: avatar),
+                          ),
+                      ]),
+                    ),
+                  );
+                }
                 if (r['group_mode'] == true && others.length >= 2) {
                   final half = (others.length / 2).ceil();
                   final cell = (box.maxWidth - 10) / 4;
