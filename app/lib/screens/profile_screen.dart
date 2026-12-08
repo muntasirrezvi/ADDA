@@ -29,6 +29,7 @@ import 'store_screen.dart';
 import 'family_screen.dart';
 import 'events_screen.dart';
 import '../widgets/medals.dart';
+import 'showcase.dart';
 import '../widgets/styles.dart';
 import 'gift_wall.dart';
 import '../widgets/svga_player.dart' show SvgaView;
@@ -272,7 +273,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ])
                 else
                   const Text('You blocked this person.', style: TextStyle(color: C.ruby)),
+                ShowcaseCard(key: ValueKey('sc${widget.userId}'), userId: widget.userId),
                 GiftWallCard(key: ValueKey('gw${widget.userId}'), userId: widget.userId),
+                MedalWallCard(key: ValueKey('mw${widget.userId}'), userId: widget.userId),
                 RelationsCard(key: ValueKey('rel${widget.userId}'), userId: widget.userId),
                 BadgeWallCard(key: ValueKey('badges${widget.userId}'), userId: widget.userId),
                 if (_mine) ...[
