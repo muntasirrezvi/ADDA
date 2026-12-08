@@ -231,10 +231,49 @@ class PkSeatTint extends StatelessWidget {
         valueListenable: pk.state,
         builder: (_, s, __) {
           if (s == null || s['mode'] != 'team') return const SizedBox.shrink();
+          // Yari-style battle field: deep red half and deep blue half, a glowing split line and a VS badge
           return IgnorePointer(
-            child: Row(children: [
-              Expanded(child: Container(decoration: BoxDecoration(borderRadius: const BorderRadius.horizontal(left: Radius.circular(16)), gradient: LinearGradient(colors: [pkRed.withValues(alpha: .38), const Color(0xFF8A1A6A).withValues(alpha: .25)])))),
-              Expanded(child: Container(decoration: BoxDecoration(borderRadius: const BorderRadius.horizontal(right: Radius.circular(16)), gradient: LinearGradient(colors: [const Color(0xFF3A2AAF).withValues(alpha: .25), pkBlue.withValues(alpha: .38)])))),
+            child: Stack(children: [
+              Row(children: [
+                Expanded(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: const BorderRadius.horizontal(left: Radius.circular(16)),
+                      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [pkRed.withValues(alpha: .62), const Color(0xFF8A1A6A).withValues(alpha: .42)]),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: const BorderRadius.horizontal(right: Radius.circular(16)),
+                      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [pkBlue.withValues(alpha: .62), const Color(0xFF3A2AAF).withValues(alpha: .42)]),
+                    ),
+                  ),
+                ),
+              ]),
+              Center(
+                child: Container(
+                  width: 3,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.white, Colors.transparent]),
+                    boxShadow: [BoxShadow(color: Colors.white.withValues(alpha: .7), blurRadius: 10)],
+                  ),
+                ),
+              ),
+              Align(
+                alignment: Alignment.topCenter,
+                child: Container(
+                  margin: const EdgeInsets.only(top: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [pkRed, pkBlue]),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFFFD36B), width: 1.4),
+                  ),
+                  child: const Text('VS', style: TextStyle(fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, fontSize: 12, color: Colors.white)),
+                ),
+              ),
             ]),
           );
         },
