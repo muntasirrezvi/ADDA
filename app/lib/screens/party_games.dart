@@ -9,6 +9,7 @@ import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'carrom.dart' show CarromChips;
+import '../widgets/drag_float.dart';
 import 'games_kit.dart';
 import 'pk.dart';
 
@@ -251,17 +252,21 @@ class _PartyLayerState extends State<PartyLayer> {
     final rest = list.where((g) => g['kind'] != 'pk').take(4).toList();
     final top = MediaQuery.of(context).size.height * .36;
     return Stack(children: [
-      Positioned(
-        right: 8,
-        top: top,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          CarromChips(roomId: _roomId),
-          for (final g in rest)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: g['kind'] == 'luckybag' ? _BagChip(game: g) : _TableChip(game: g),
-            ),
-        ]),
+      // game chips (carrom, lucky bag, tables): drag them anywhere so they never cover a seat
+      Positioned.fill(
+        child: DragFloat(
+          id: 'party',
+          size: const Size(72, 120),
+          start: (s) => Offset(s.width - 80, top),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+            CarromChips(roomId: _roomId),
+            for (final g in rest)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: g['kind'] == 'luckybag' ? _BagChip(game: g) : _TableChip(game: g),
+              ),
+          ]),
+        ),
       ),
       if (_bottle != null)
         Positioned.fill(

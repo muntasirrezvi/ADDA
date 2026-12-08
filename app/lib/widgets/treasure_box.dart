@@ -11,14 +11,17 @@ import 'real_fx.dart';
 /// Room Treasure Box (like Viya): every gift in the room fills today's box. When a level fills it opens:
 /// the top gifter of the day gets half the coins plus an item, people in the room share the rest.
 class TreasureBoxButton extends StatefulWidget {
-  const TreasureBoxButton({super.key, required this.roomId, required this.refresh});
+  const TreasureBoxButton({super.key, required this.roomId, required this.refresh, this.hidden = false});
   final int roomId;
   final Listenable refresh;
+
+  /// keeps track of the box without showing a button on the room (opened from Tools instead)
+  final bool hidden;
   @override
-  State<TreasureBoxButton> createState() => _TreasureBoxButtonState();
+  State<TreasureBoxButton> createState() => TreasureBoxButtonState();
 }
 
-class _TreasureBoxButtonState extends State<TreasureBoxButton> with SingleTickerProviderStateMixin {
+class TreasureBoxButtonState extends State<TreasureBoxButton> with SingleTickerProviderStateMixin {
   Map<String, dynamic>? _d;
   Timer? _t, _debounce;
   int? _openedSeen;
@@ -132,8 +135,12 @@ class _TreasureBoxButtonState extends State<TreasureBoxButton> with SingleTicker
     );
   }
 
+  /// open the box sheet (from the room Tools)
+  void openSheet() => _sheet();
+
   @override
   Widget build(BuildContext context) {
+    if (widget.hidden) return const SizedBox.shrink();
     final n = _next;
     final pct = _pct;
     return GestureDetector(

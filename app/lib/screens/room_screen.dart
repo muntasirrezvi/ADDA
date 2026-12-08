@@ -15,6 +15,7 @@ import '../services/background.dart';
 import '../services/presence.dart';
 import '../services/rtc.dart';
 import '../theme.dart';
+import '../widgets/drag_float.dart';
 import '../widgets/common.dart';
 import '../widgets/entry_fx.dart';
 import '../widgets/gift_fx.dart';
@@ -141,6 +142,7 @@ class _RoomScreenState extends State<RoomScreen> {
   late final PkLive _pk = PkLive(widget.roomId)..start();
   late final GiftCombo _combo = GiftCombo(widget.roomId);
   bool _typing = false;
+  final _treasureKey = GlobalKey<TreasureBoxButtonState>();
   final _inputFocus = FocusNode();
   Map<String, dynamic>? get _room => _r?.room;
   List<Map<String, dynamic>> get _seats => _r?.seats ?? const [];
@@ -269,6 +271,7 @@ class _RoomScreenState extends State<RoomScreen> {
           }),
         RoomTool('Effect', Icons.auto_awesome, const Color(0xFF7A4AD0), _effectsSheet, off: !RoomEffects.allOn),
         RoomTool('My Items', Icons.checkroom, const Color(0xFFB07CFF), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StoreScreen()))),
+        RoomTool('Treasure Box', Icons.redeem, const Color(0xFFC8902A), () => _treasureKey.currentState?.openSheet()),
       ];
 
   /// Gift / vehicle / theme effects, each on or off on this phone.
@@ -678,6 +681,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   final at = '@${p?['username'] ?? ''} ';
                   _input.text = _input.text.contains(at) ? _input.text : '$at${_input.text}';
                   _input.selection = TextSelection.collapsed(offset: _input.text.length);
+                  setState(() => _typing = true); // opens the typing bar (it focuses itself)
                   _inputFocus.requestFocus();
                 }),
                 if (seat != null && _rtc != null && p?['public_id'] != null)
@@ -1159,7 +1163,8 @@ class _RoomScreenState extends State<RoomScreen> {
       ..sort((a, b) => (a['seat'] as num).compareTo(b['seat'] as num));
 
     return Scaffold(
-      resizeToAvoidBottomInset: true,
+      // the keyboard does not squeeze the room; the typing bar floats just above the keyboard instead
+      resizeToAvoidBottomInset: false,
       body: Stack(fit: StackFit.expand, children: [
         RoomBackground(themeId: '${r['theme']}', image: _themeImage),
         Container(color: Colors.black.withValues(alpha: .25)),
@@ -1258,7 +1263,7 @@ class _RoomScreenState extends State<RoomScreen> {
               ]),
             ),
             Expanded(child: _chat()),
-            _bottomBar(),
+            if (_typing) const SizedBox(height: 56) else _bottomBar(),
           ]),
         ),
         if (_entries.isNotEmpty)
@@ -1271,18 +1276,18 @@ class _RoomScreenState extends State<RoomScreen> {
               if (mounted) setState(() => _entries.removeAt(0));
             }),
           ),
+        // rocket: a button you can drag anywhere so it never covers a seat
         if (_r != null)
-          Positioned(
-            right: 6,
-            bottom: MediaQuery.of(context).padding.bottom + 160,
-            child: RoomRocketButton(roomId: _id, refresh: _r!),
+          Positioned.fill(
+            child: DragFloat(
+              id: 'rocket',
+              size: const Size(64, 84),
+              start: (s) => Offset(s.width - 70, s.height - MediaQuery.of(context).padding.bottom - 250),
+              child: RoomRocketButton(roomId: _id, refresh: _r!),
+            ),
           ),
-        if (_r != null)
-          Positioned(
-            right: 8,
-            bottom: MediaQuery.of(context).padding.bottom + 262,
-            child: TreasureBoxButton(roomId: _id, refresh: _r!),
-          ),
+        // treasure box: no button on the room any more; it opens from Tools
+        if (_r != null) TreasureBoxButton(key: _treasureKey, roomId: _id, refresh: _r!, hidden: true),
         if (_r != null) Positioned.fill(child: PartyLayer(key: ValueKey('party${_r!.id}'), room: _r!)),
         if (_r != null) Positioned.fill(child: GiftStage(controller: _r!.stage)),
         if (_r != null)
@@ -1295,6 +1300,14 @@ class _RoomScreenState extends State<RoomScreen> {
             ),
           ),
         Positioned.fill(child: ComboLayer(combo: _combo, bottom: MediaQuery.of(context).padding.bottom + 66, top: MediaQuery.of(context).padding.top + 56)),
+        // typing: the bar sits right on top of the keyboard so you always see what you type
+        if (_typing)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: math.max(MediaQuery.viewInsetsOf(context).bottom, MediaQuery.paddingOf(context).bottom),
+            child: _bottomBar(),
+          ),
       ]),
     );
   }
