@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
+import '../widgets/entry_fx.dart' show entranceThumb;
 import '../widgets/common.dart';
 import '../widgets/gift_fx.dart' show RocketFlame;
 import 'games_kit.dart' show Sfx;
@@ -813,6 +814,24 @@ Future<void> showRocketReward(BuildContext context, Map<String, dynamic> res) {
                           ),
                       ]),
                     ),
+                    // Top 1/2/3 also win an entrance / frame / crown for some days
+                    for (final it in ((e['items'] as List?) ?? const []).whereType<Map>())
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(6), border: Border.all(color: const Color(0xFF2A6A70))),
+                            child: Image.asset(
+                              '${it['id']}'.startsWith('ent_') ? entranceThumb('${it['id']}') : 'assets/store/${it['id']}.webp',
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, size: 18, color: C.gold),
+                            ),
+                          ),
+                          Text('${it['days']}d', style: const TextStyle(fontSize: 9, color: Color(0xFF9FE5DA))),
+                        ]),
+                      ),
                     Image.asset('assets/games/coins_pile.webp', width: 26, height: 26),
                     const SizedBox(width: 4),
                     Text('x${grouped(e['coins'] as num)}', style: const TextStyle(fontWeight: FontWeight.w900, color: C.gold)),
