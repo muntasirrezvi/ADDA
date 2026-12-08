@@ -139,6 +139,8 @@ class VipBadgeLive extends StatelessWidget {
   final bool big;
   @override
   Widget build(BuildContext context) {
+    // VIP 6 uses Rezvi's crown-and-wings SVIP 6 badge picture
+    if (level == 6) return _PictureBadge(asset: 'assets/levels/svip6.webp', height: big ? 34 : 22);
     final svip = level >= 7;
     final colors = svip
         ? (level >= 9 ? const [Color(0xFF1A1A1A), Color(0xFFFF4E6A), Color(0xFFFFD36B)] : const [Color(0xFFFF4E6A), Color(0xFF8A1030)])
@@ -275,4 +277,38 @@ class LevelEmblem extends StatelessWidget {
     }
     return body;
   }
+}
+
+
+/// A picture badge that breathes gently and catches a light now and then.
+class _PictureBadge extends StatefulWidget {
+  const _PictureBadge({required this.asset, required this.height});
+  final String asset;
+  final double height;
+  @override
+  State<_PictureBadge> createState() => _PictureBadgeState();
+}
+
+class _PictureBadgeState extends State<_PictureBadge> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400), animationBehavior: AnimationBehavior.preserve)..repeat(reverse: true);
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (_, child) => Transform.scale(
+            scale: 1 + .06 * Curves.easeInOut.transform(_c.value),
+            child: DecoratedBox(
+              decoration: BoxDecoration(boxShadow: [BoxShadow(color: const Color(0xFFE04AC0).withValues(alpha: .25 + .25 * _c.value), blurRadius: 10)], shape: BoxShape.circle),
+              child: child,
+            ),
+          ),
+          child: Image.asset(widget.asset, height: widget.height, filterQuality: FilterQuality.medium),
+        ),
+      );
 }

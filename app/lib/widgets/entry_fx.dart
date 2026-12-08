@@ -24,7 +24,7 @@ import 'svga_player.dart';
 ///  6 Royal Emperor  — gold R8, crown, real fireworks, gold confetti and fanfare (premium, VIP 3+)
 const entranceTiers = {
   'ent_spark': 2, 'ent_silver': 2, 'ent_ruby': 3, 'ent_fox': 3, 'ent_flame_car': 4, 'ent_black': 4, 'ent_heli': 4, 'ent_jet': 4,
-  'ent_yacht': 5, 'ent_gold': 5, 'ent_rocket': 5, 'ent_royal': 6,
+  'ent_yacht': 5, 'ent_gold': 5, 'ent_rocket': 5, 'ent_royal': 6, 'ent_tiger': 5,
 };
 /// entrances that are SVGA files (svgastore.com free pack)
 const _svgaEntrances = {'ent_flame_car': 'assets/svga/flame_car.svga'};
@@ -95,6 +95,9 @@ class _EntryShowState extends State<EntryShow> {
     final id = widget.entrance ?? activeEntrance(p);
     final tier = entranceTiers[id] ?? 0;
     if (_svgaEntrances[id] != null) return _SvgaEntrance(profile: p, source: _svgaEntrances[id]!, onDone: widget.onDone);
+    if (id == 'ent_tiger') return _TigerEntrance(profile: p, onDone: widget.onDone);
+    // VIP 1 without a bought entrance: the SVIP 1 banner slides in with their name
+    if (id == null && widget.entrance == null && vipLevelOf(p) == 1) return _BannerEntrance(profile: p, asset: 'assets/entrance/svip1_banner.webp', onDone: widget.onDone);
     if (tier >= 2 && _art[id] != null) return _CarEntrance(profile: p, id: id!, tier: tier, art: _art[id]!, animal: _noLights.contains(id), fx: _entRealFx[id], onDone: widget.onDone);
     return _LightEntrance(profile: p, star: tier == 1, onDone: widget.onDone);
   }
@@ -721,6 +724,190 @@ class _SvgaEntranceState extends State<_SvgaEntrance> with SingleTickerProviderS
           ]),
         ),
       ),
+    );
+  }
+}
+
+
+/// Tiger King entrance: the walking tiger (Rezvi's animation, frame for frame) zooms in with a roar.
+class _TigerEntrance extends StatefulWidget {
+  const _TigerEntrance({required this.profile, required this.onDone});
+  final Map<String, dynamic>? profile;
+  final VoidCallback onDone;
+  @override
+  State<_TigerEntrance> createState() => _TigerEntranceState();
+}
+
+class _TigerEntranceState extends State<_TigerEntrance> with SingleTickerProviderStateMixin {
+  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 5200), animationBehavior: AnimationBehavior.preserve);
+
+  @override
+  void initState() {
+    super.initState();
+    Sfx.play('g_roar', always: true);
+    _a.forward().whenComplete(widget.onDone);
+  }
+
+  @override
+  void dispose() {
+    _a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.profile;
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _a,
+        builder: (context, _) {
+          final t = _a.value;
+          final fadeIn = Curves.easeOut.transform((t / .12).clamp(0.0, 1.0));
+          final fadeOut = 1 - Curves.easeIn.transform(((t - .86) / .14).clamp(0.0, 1.0));
+          final o = fadeIn * fadeOut;
+          final zoom = .7 + .3 * Curves.easeOutBack.transform((t / .25).clamp(0.0, 1.0));
+          // a second roar shake right after it lands
+          final shake = t > .2 && t < .32 ? math.sin(t * 160) * 4 : 0.0;
+          return LayoutBuilder(builder: (context, box) {
+            final w = math.min(box.maxWidth * .82, 360.0);
+            return Opacity(
+              opacity: o,
+              child: Stack(alignment: Alignment.center, children: [
+                Container(color: Colors.black.withValues(alpha: .45)),
+                const Positioned.fill(child: RealFx('embers', opacity: .8)),
+                Transform.translate(
+                  offset: Offset(shake, 0),
+                  child: Transform.scale(
+                    scale: zoom,
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Container(
+                        width: w,
+                        height: w * 438 / 389,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: const Color(0xFFFFB347), width: 2.5),
+                          boxShadow: [BoxShadow(color: const Color(0xFFFF8A1E).withValues(alpha: .6), blurRadius: 30, spreadRadius: 2)],
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Image.asset('assets/entrance/tiger.webp', fit: BoxFit.cover, gaplessPlayback: true),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(6, 6, 16, 6),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(colors: [Color(0xFF8A3A00), Color(0xFFE07A10), Color(0xFF8A3A00)]),
+                          borderRadius: BorderRadius.circular(30),
+                          border: Border.all(color: const Color(0xFFFFD36B), width: 1.5),
+                        ),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Avatar(profile: p, size: 34, decor: false),
+                          const SizedBox(width: 8),
+                          Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                            Text('${p?['username'] ?? 'Someone'}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                            const Text('arrived with the Tiger King 🐯', style: TextStyle(fontSize: 11, color: Color(0xFFFFE3B0))),
+                          ]),
+                        ]),
+                      ),
+                    ]),
+                  ),
+                ),
+              ]),
+            );
+          });
+        },
+      ),
+    );
+  }
+}
+
+/// A picture banner (e.g. SVIP 1) that slides in from the left with the person's photo and name on it.
+class _BannerEntrance extends StatefulWidget {
+  const _BannerEntrance({required this.profile, required this.asset, required this.onDone});
+  final Map<String, dynamic>? profile;
+  final String asset;
+  final VoidCallback onDone;
+  @override
+  State<_BannerEntrance> createState() => _BannerEntranceState();
+}
+
+class _BannerEntranceState extends State<_BannerEntrance> with SingleTickerProviderStateMixin {
+  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 3600), animationBehavior: AnimationBehavior.preserve);
+
+  @override
+  void initState() {
+    super.initState();
+    Sfx.play('entrance_royal', volume: .8, always: true);
+    _a.forward().whenComplete(widget.onDone);
+  }
+
+  @override
+  void dispose() {
+    _a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.profile;
+    return IgnorePointer(
+      child: LayoutBuilder(builder: (context, box) {
+        final w = math.min(box.maxWidth * .96, 460.0);
+        final h = w * 342 / 1024;
+        return AnimatedBuilder(
+          animation: _a,
+          builder: (context, _) {
+            final t = _a.value;
+            final inX = 1 - Curves.easeOutCubic.transform((t / .18).clamp(0.0, 1.0));
+            final outX = Curves.easeInCubic.transform(((t - .84) / .16).clamp(0.0, 1.0));
+            final dx = -inX * (box.maxWidth + w) + outX * (box.maxWidth + w);
+            final shine = ((t - .2) / .35).clamp(0.0, 1.0);
+            return Stack(children: [
+              Positioned(
+                left: (box.maxWidth - w) / 2 + dx,
+                top: box.maxHeight * .18,
+                width: w,
+                height: h,
+                child: Stack(children: [
+                  Positioned.fill(child: Image.asset(widget.asset, fit: BoxFit.fill)),
+                  // light sweep across the banner once
+                  if (shine > 0 && shine < 1)
+                    Positioned.fill(
+                      child: ShaderMask(
+                        blendMode: BlendMode.srcATop,
+                        shaderCallback: (r) => LinearGradient(
+                          begin: Alignment(-1 + 2.6 * shine - .3, -.3),
+                          end: Alignment(-1 + 2.6 * shine + .3, .3),
+                          colors: [Colors.transparent, Colors.white.withValues(alpha: .55), Colors.transparent],
+                        ).createShader(r),
+                        child: Image.asset(widget.asset, fit: BoxFit.fill),
+                      ),
+                    ),
+                  // photo and name in the purple bar
+                  Positioned(
+                    left: w * .49,
+                    right: w * .06,
+                    top: h * .36,
+                    bottom: h * .2,
+                    child: Row(children: [
+                      Avatar(profile: p, size: h * .36, decor: false),
+                      SizedBox(width: w * .02),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                          Text('${p?['username'] ?? 'Someone'}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontWeight: FontWeight.w900, fontSize: h * .15, color: const Color(0xFFFFE3A0), shadows: const [Shadow(color: Colors.black, blurRadius: 4)])),
+                          Text('joined the room', style: TextStyle(fontSize: h * .1, color: Colors.white70)),
+                        ]),
+                      ),
+                    ]),
+                  ),
+                ]),
+              ),
+            ]);
+          },
+        );
+      }),
     );
   }
 }
