@@ -227,7 +227,7 @@ jobs:
         with: { version: latest }
       - name: Link the project
         if: steps.check.outputs.skip != 'true'
-        run: supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+        run: supabase link --project-ref "$PROJECT_REF"
       # Database changes are NOT pushed from here: they are applied to the live project one by one (Supabase MCP),
       # so the live migration history uses different version numbers than these files and a `db push --include-all`
       # would try to run every file again on live data. Only server functions and secrets are deployed below.
@@ -248,7 +248,7 @@ jobs:
                       GOOGLE_SERVICE_ACCOUNT_JSON FIREBASE_SERVICE_ACCOUNT_JSON PUSH_WEBHOOK_SECRET; do
             if [ -n "${!name}" ]; then args+=("$name=${!name}"); echo "will set $name"; fi
           done
-          supabase secrets set --project-ref "$PROJECT_REF" "${args[@]}" > /dev/null
+          supabase secrets set --yes --project-ref "$PROJECT_REF" "${args[@]}" > /dev/null
       - name: Deploy server functions
         if: steps.check.outputs.skip != 'true'
-        run: supabase functions deploy --project-ref "$PROJECT_REF"
+        run: supabase functions deploy --yes --project-ref "$PROJECT_REF"
