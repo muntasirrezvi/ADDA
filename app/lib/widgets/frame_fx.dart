@@ -9,7 +9,7 @@ const aiFrames = {
   'frame_amethyst', 'frame_angel', 'frame_diamond', 'frame_fire', 'frame_galaxy', 'frame_ice', 'frame_laurel',
   'frame_royal', 'pframe_celestial', 'pframe_amethyst_crown',
   'pframe_dragon', 'pframe_imperial', 'pframe_inferno',
-  'frame_rose', 'frame_sakura', 'frame_seraph', 'frame_serpent',
+  'frame_rose', 'frame_sakura', 'frame_seraph', 'frame_serpent', 'frame_peacock', 'frame_rosequeen',
 };
 
 const double frameScale = 1.6;
