@@ -633,7 +633,9 @@ class _RoomScreenState extends State<RoomScreen> {
             const SizedBox(height: 8),
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Flexible(child: Text('${p?['username'] ?? ''}', overflow: TextOverflow.ellipsis, style: serif(20))),
-              if (uid == _room?['owner_id']) const Padding(padding: EdgeInsets.only(left: 6), child: HostTag()),
+              if (uid == _room?['owner_id']) const Padding(padding: EdgeInsets.only(left: 6), child: RoleBadge('owner', height: 30))
+              else if (_isRoomAdmin(uid)) const Padding(padding: EdgeInsets.only(left: 6), child: RoleBadge('admin', height: 30)),
+              if (p?['role'] == 'host') const Padding(padding: EdgeInsets.only(left: 6), child: RoleBadge('host', height: 30)),
               const SizedBox(width: 6),
               LevelBadge(levelOf(p)),
             ]),
@@ -1477,7 +1479,8 @@ class _RoomScreenState extends State<RoomScreen> {
                   WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(right: 5), child: LevelBadge(levelOf(p)))),
                   if (isPremium(p)) WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(right: 5), child: VipBadge(p))),
                   for (final hb in honorBadges(p, max: 1)) WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(right: 5), child: hb)),
-                  if (m['user_id'] == _room?['owner_id']) const WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: EdgeInsets.only(right: 5), child: HostTag(small: true))),
+                  if (m['user_id'] == _room?['owner_id']) const WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: EdgeInsets.only(right: 5), child: RoleBadge('owner', height: 22, tap: false)))
+                  else if (m['user_id'] is String && _isRoomAdmin(m['user_id'] as String)) const WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: EdgeInsets.only(right: 5), child: RoleBadge('admin', height: 22, tap: false))),
                   TextSpan(text: '${p?['username'] ?? '…'}: ', style: const TextStyle(color: C.gold, fontWeight: FontWeight.w700, fontSize: 13)),
                   TextSpan(text: '${m['body'] ?? ''}', style: TextStyle(fontSize: 13, color: bubbles[activeDecor(p, 'bubble')]?.text)),
                   if (bubbles[activeDecor(p, 'bubble')] != null) TextSpan(text: ' ${bubbles[activeDecor(p, 'bubble')]!.icon}', style: const TextStyle(fontSize: 12)),

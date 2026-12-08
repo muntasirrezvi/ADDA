@@ -62,6 +62,7 @@ flutter:
     - assets/svga/
     - assets/home/
     - assets/levels/
+    - assets/badges/
     - assets/fx/hearts/
     - assets/fx/petals/
     - assets/fx/goldrain/

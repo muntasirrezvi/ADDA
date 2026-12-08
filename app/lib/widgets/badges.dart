@@ -16,8 +16,136 @@ int levelOf(Map<String, dynamic>? p) {
   return (p['wealth_level'] as num?)?.toInt() ?? 1;
 }
 
-/// "VIP 1" … "VIP 6", then "SVIP 1" … "SVIP 4"
-String vipLabel(int lv) => lv <= 6 ? 'VIP$lv' : 'SVIP${lv - 6}';
+/// "SVIP 1" … "SVIP 10" — one picture badge per level (assets/levels/svipN.webp)
+String vipLabel(int lv) => 'SVIP$lv';
+
+/// The glow colour of each SVIP badge picture, matching its colour.
+const svipGlow = <int, Color>{
+  1: Color(0xFFD08A4A), 2: Color(0xFF59B8FF), 3: Color(0xFFB36BFF), 4: Color(0xFF3FE0C0), 5: Color(0xFF5A7BFF),
+  6: Color(0xFFE04AC0), 7: Color(0xFFFF4E6A), 8: Color(0xFF3FD07A), 9: Color(0xFFB0B0B0), 10: Color(0xFFA8E8FF),
+};
+
+String svipAsset(int lv) => 'assets/levels/svip${lv.clamp(1, 10)}.webp';
+
+/// Room / staff role badges (owner, admin, host) — tiger shield pictures.
+const roleBadgeInfo = <String, (String, String)>{
+  'owner': ('Room Owner', 'Shown to the person who owns this room.'),
+  'admin': ('Admin', 'Given by the room owner to a room admin, or to Adda staff admins.'),
+  'host': ('Official Host', 'Given by Adda to approved official hosts.'),
+};
+
+class RoleBadge extends StatelessWidget {
+  const RoleBadge(this.role, {super.key, this.height = 22, this.tap = true});
+  final String role;
+  final double height;
+  final bool tap;
+  @override
+  Widget build(BuildContext context) {
+    final pic = _PictureBadge(asset: 'assets/badges/role_$role.webp', height: height, glow: const Color(0xFFFFC94A));
+    if (!tap) return pic;
+    final info = roleBadgeInfo[role];
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => showBadgeFull(context, image: 'assets/badges/role_$role.webp', title: info?.$1 ?? role, how: info?.$2 ?? ''),
+      child: pic,
+    );
+  }
+}
+
+/// A badge opened big over the whole screen: the picture, its stars, its name and how to win it.
+Future<void> showBadgeFull(BuildContext context, {String? image, Widget? art, required String title, String how = '', int? stars, Color glow = const Color(0xFFFFC94A)}) {
+  return showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'badge',
+    barrierColor: Colors.black.withValues(alpha: .88),
+    transitionDuration: const Duration(milliseconds: 260),
+    pageBuilder: (ctx, _, __) => _BadgeFull(image: image, art: art, title: title, how: how, stars: stars, glow: glow),
+    transitionBuilder: (_, a, __, child) => Transform.scale(scale: .6 + .4 * Curves.easeOutBack.transform(a.value), child: Opacity(opacity: a.value, child: child)),
+  );
+}
+
+class _BadgeFull extends StatefulWidget {
+  const _BadgeFull({this.image, this.art, required this.title, required this.how, this.stars, required this.glow});
+  final String? image;
+  final Widget? art;
+  final String title, how;
+  final int? stars;
+  final Color glow;
+  @override
+  State<_BadgeFull> createState() => _BadgeFullState();
+}
+
+class _BadgeFullState extends State<_BadgeFull> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.of(context).size.width;
+    final side = math.min(w * .78, 340.0);
+    return Material(
+      type: MaterialType.transparency,
+      child: SafeArea(
+        child: Stack(children: [
+          Positioned.fill(child: GestureDetector(onTap: () => Navigator.pop(context))),
+          Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              SizedBox(
+                width: side,
+                height: side,
+                child: AnimatedBuilder(
+                  animation: _c,
+                  builder: (_, child) => Stack(alignment: Alignment.center, children: [
+                    // slow turning rays behind the badge
+                    Transform.rotate(
+                      angle: _c.value * 2 * math.pi,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: SweepGradient(colors: [
+                            for (var i = 0; i < 12; i++) ...[widget.glow.withValues(alpha: .28), Colors.transparent],
+                            widget.glow.withValues(alpha: .28),
+                          ]),
+                        ),
+                      ),
+                    ),
+                    Container(decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [widget.glow.withValues(alpha: .45), Colors.transparent]))),
+                    Transform.scale(scale: 1 + .04 * math.sin(_c.value * 4 * math.pi), child: child),
+                  ]),
+                  child: Padding(
+                    padding: EdgeInsets.all(side * .1),
+                    child: widget.art != null ? FittedBox(child: widget.art) : Image.asset(widget.image!, fit: BoxFit.contain, filterQuality: FilterQuality.high),
+                  ),
+                ),
+              ),
+              if (widget.stars != null)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  for (var i = 0; i < 3; i++) Icon(Icons.star, size: 30, color: i < widget.stars! ? const Color(0xFFFFD36B) : Colors.white24),
+                ]),
+              const SizedBox(height: 8),
+              Text(widget.title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white)),
+              if (widget.how.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(34, 8, 34, 0),
+                  child: Text(widget.how, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, height: 1.4)),
+                ),
+            ]),
+          ),
+          Positioned(
+            top: 8,
+            right: 8,
+            child: IconButton(icon: const Icon(Icons.close, color: Colors.white, size: 28), onPressed: () => Navigator.pop(context)),
+          ),
+        ]),
+      ),
+    );
+  }
+}
 
 /// A pill that floats gently and has a light sweeping across it, so badges feel alive.
 class LiveBadge extends StatefulWidget {
@@ -139,27 +267,9 @@ class VipBadgeLive extends StatelessWidget {
   final bool big;
   @override
   Widget build(BuildContext context) {
-    // VIP 6 uses Rezvi's crown-and-wings SVIP 6 badge picture
-    if (level == 6) return _PictureBadge(asset: 'assets/levels/svip6.webp', height: big ? 34 : 22);
-    final svip = level >= 7;
-    final colors = svip
-        ? (level >= 9 ? const [Color(0xFF1A1A1A), Color(0xFFFF4E6A), Color(0xFFFFD36B)] : const [Color(0xFFFF4E6A), Color(0xFF8A1030)])
-        : level >= 4
-            ? const [Color(0xFFB36BFF), Color(0xFF4A1B8C)]
-            : const [Color(0xFFFFE3A0), Color(0xFFC08A2E)];
-    final dark = !svip && level < 4;
-    final fg = dark ? const Color(0xFF3A2306) : Colors.white;
-    return LiveBadge(
-      colors: colors,
-      glow: svip ? const Color(0xFFFF4E6A) : level >= 4 ? const Color(0xFFB36BFF) : const Color(0xFFFFC94A),
-      border: svip ? const Color(0xFFFFD36B) : null,
-      padding: EdgeInsets.symmetric(horizontal: big ? 9 : 6, vertical: big ? 3 : 1.5),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(svip ? Icons.diamond : Icons.workspace_premium, size: big ? 14 : 11, color: fg),
-        const SizedBox(width: 2),
-        Text(vipLabel(level), style: TextStyle(fontSize: big ? 12 : 9.5, fontWeight: FontWeight.w900, color: fg, height: 1.1, letterSpacing: .3)),
-      ]),
-    );
+    final lv = level.clamp(1, 10);
+    // one picture per SVIP level (Rezvi's SVIP 6 badge, recoloured for each level)
+    return _PictureBadge(asset: svipAsset(lv), height: big ? 34 : 22, glow: svipGlow[lv]!);
   }
 }
 
@@ -282,9 +392,10 @@ class LevelEmblem extends StatelessWidget {
 
 /// A picture badge that breathes gently and catches a light now and then.
 class _PictureBadge extends StatefulWidget {
-  const _PictureBadge({required this.asset, required this.height});
+  const _PictureBadge({required this.asset, required this.height, this.glow = const Color(0xFFE04AC0)});
   final String asset;
   final double height;
+  final Color glow;
   @override
   State<_PictureBadge> createState() => _PictureBadgeState();
 }
@@ -304,7 +415,7 @@ class _PictureBadgeState extends State<_PictureBadge> with SingleTickerProviderS
           builder: (_, child) => Transform.scale(
             scale: 1 + .06 * Curves.easeInOut.transform(_c.value),
             child: DecoratedBox(
-              decoration: BoxDecoration(boxShadow: [BoxShadow(color: const Color(0xFFE04AC0).withValues(alpha: .25 + .25 * _c.value), blurRadius: 10)], shape: BoxShape.circle),
+              decoration: BoxDecoration(boxShadow: [BoxShadow(color: widget.glow.withValues(alpha: .25 + .25 * _c.value), blurRadius: 10)], shape: BoxShape.circle),
               child: child,
             ),
           ),

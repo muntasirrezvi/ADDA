@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
+import 'badges.dart';
 import 'common.dart';
 
 /// Medals, like Yari: you win them by doing things (1 to 3 stars) and can wear up to 5 on your profile.
@@ -27,7 +28,7 @@ const medalAbout = {
   'charm_master': 'Get gifts from 10, 50 and 200 different people',
   'weekly_top': 'Win a weekly top-3 honour badge 1, 5 and 20 times',
   'cp_star': 'Have a CP, then stay together 30 and 100 days',
-  'vip_star': 'Be VIP 1, VIP 4 and VIP 7',
+  'vip_star': 'Reach SVIP 1, SVIP 4 and SVIP 7',
   'family': 'Join a family',
 };
 
@@ -110,6 +111,84 @@ class _WornMedalsState extends State<WornMedals> {
         child: Wrap(spacing: 4, alignment: WrapAlignment.center, children: [
           for (final id in worn)
             if (all[id] != null) MedalView(medal: all[id]!, size: widget.size, label: false, level: (_d?['level'] as num? ?? 1).toInt()),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Yari-style badge row on a profile: SVIP badge, role badges and every medal they have won.
+/// Tap any badge to see it big over the whole screen. Nothing shows that was not earned:
+/// medals come from the server with their stars (0 stars = not won, hidden here).
+class ProfileBadgeRow extends StatefulWidget {
+  const ProfileBadgeRow({super.key, required this.userId, required this.profile, this.size = 40});
+  final String userId;
+  final Map<String, dynamic>? profile;
+  final double size;
+  @override
+  State<ProfileBadgeRow> createState() => _ProfileBadgeRowState();
+}
+
+class _ProfileBadgeRowState extends State<ProfileBadgeRow> {
+  Map<String, dynamic>? _d;
+  @override
+  void initState() {
+    super.initState();
+    loadMedals(widget.userId).then((v) {
+      if (mounted) setState(() => _d = v);
+    }, onError: (_) {});
+  }
+
+  Widget _tapper(Widget child, VoidCallback onTap) => GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: Padding(padding: const EdgeInsets.only(right: 6), child: child));
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.profile;
+    final s = widget.size;
+    final vip = vipLevelOf(p);
+    final role = '${p?['role'] ?? ''}';
+    final level = (_d?['level'] as num? ?? 1).toInt();
+    final worn = List<String>.from((_d?['worn'] as List?) ?? const []);
+    final won = [for (final m in ((_d?['medals'] as List?) ?? const [])) Map<String, dynamic>.from(m as Map)]
+        .where((m) => (m['stars'] as num? ?? 0) > 0)
+        .toList()
+      // worn medals first, then the rest by stars
+      ..sort((a, b) {
+        final wa = worn.indexOf('${a['id']}'), wb = worn.indexOf('${b['id']}');
+        if (wa >= 0 || wb >= 0) return (wa < 0 ? 99 : wa).compareTo(wb < 0 ? 99 : wb);
+        return (b['stars'] as num).compareTo(a['stars'] as num);
+      });
+    final items = <Widget>[
+      if (vip > 0)
+        _tapper(
+          VipBadgeLive(vip, big: true),
+          () => showBadgeFull(context, image: svipAsset(vip), title: vipLabel(vip), glow: svipGlow[vip.clamp(1, 10)]!, how: 'Won by buying coins. Each SVIP level needs more VIP points; it stays while VIP is active.'),
+        ),
+      if (role == 'host') Padding(padding: const EdgeInsets.only(right: 6), child: RoleBadge('host', height: s * .9)),
+      if (role == 'admin') Padding(padding: const EdgeInsets.only(right: 6), child: RoleBadge('admin', height: s * .9)),
+      for (final m in won)
+        _tapper(
+          MedalView(medal: m, size: s, label: false, level: level),
+          () => showBadgeFull(
+            context,
+            art: MedalView(medal: m, size: 240, label: false, level: level),
+            title: '${m['name']}',
+            stars: (m['stars'] as num).toInt(),
+            how: medalAbout['${m['id']}'] ?? '',
+          ),
+        ),
+    ];
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: SizedBox(
+        height: s + 4,
+        child: ListView(scrollDirection: Axis.horizontal, children: [
+          ...items,
+          GestureDetector(
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MedalsScreen(userId: widget.userId))),
+            child: const Center(child: Icon(Icons.chevron_right, color: C.mute)),
+          ),
         ]),
       ),
     );

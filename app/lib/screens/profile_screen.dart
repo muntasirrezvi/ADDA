@@ -218,7 +218,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           if (isPremium(p)) VipBadge(p, big: true),
                           ...honorBadges(p, max: 5),
                           if (p['family_tag'] != null) FamilyTag('${p['family_tag']}', size: 11),
-                          if (p['role'] == 'host') _tag('HOST', C.ruby),
                           if (p['role'] == 'agent')
                             // animated agent plate (svgastore.com free pack)
                             const SizedBox(width: 93, height: 33, child: SvgaView(source: 'assets/svga/agent_plate.svga', loops: 0, sound: false, fit: BoxFit.contain)),
@@ -228,7 +227,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           IdLabel(p),
                           if (p['country'] != null) Text('· ${p['country']}', style: const TextStyle(color: C.mute, fontSize: 12)),
                         ]),
-                        WornMedals(key: ValueKey('wm${widget.userId}'), userId: widget.userId, size: 30),
+                        ProfileBadgeRow(key: ValueKey('wm${widget.userId}'), userId: widget.userId, profile: p, size: 38),
                         const SizedBox(height: 4),
                         PresenceText(widget.userId),
                       ]),

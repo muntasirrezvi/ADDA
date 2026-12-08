@@ -96,8 +96,9 @@ class _EntryShowState extends State<EntryShow> {
     final tier = entranceTiers[id] ?? 0;
     if (_svgaEntrances[id] != null) return _SvgaEntrance(profile: p, source: _svgaEntrances[id]!, onDone: widget.onDone);
     if (id == 'ent_tiger') return _TigerEntrance(profile: p, onDone: widget.onDone);
-    // VIP 1 without a bought entrance: the SVIP 1 banner slides in with their name
-    if (id == null && widget.entrance == null && vipLevelOf(p) == 1) return _BannerEntrance(profile: p, asset: 'assets/entrance/svip1_banner.webp', onDone: widget.onDone);
+    // SVIP without a bought entrance: their level's banner slides in with their name
+    final vip = vipLevelOf(p);
+    if (id == null && widget.entrance == null && vip > 0) return _BannerEntrance(profile: p, asset: 'assets/entrance/svip${vip.clamp(1, 10)}_banner.webp', onDone: widget.onDone);
     if (tier >= 2 && _art[id] != null) return _CarEntrance(profile: p, id: id!, tier: tier, art: _art[id]!, animal: _noLights.contains(id), fx: _entRealFx[id], onDone: widget.onDone);
     return _LightEntrance(profile: p, star: tier == 1, onDone: widget.onDone);
   }
