@@ -46,6 +46,13 @@ class _WeeklySalaryCardState extends State<WeeklySalaryCard> {
     double prog(num have, num need) => need <= 0 ? 1 : (have / need).clamp(0, 1).toDouble();
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (d['enabled'] == false)
+        Container(
+          margin: const EdgeInsets.only(top: 14),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: C.ruby.withValues(alpha: .2), borderRadius: BorderRadius.circular(12)),
+          child: const Text('Invite salary is paused right now. New purchases by your invites are not counted until it is back on.', textAlign: TextAlign.center),
+        ),
       Container(
         margin: const EdgeInsets.only(top: 14),
         padding: const EdgeInsets.all(16),
