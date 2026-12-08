@@ -959,6 +959,7 @@ class _RoomScreenState extends State<RoomScreen> {
     final r = _room ?? const {};
     final name = TextEditingController(text: '${r['name'] ?? ''}');
     final notice = TextEditingController(text: '${r['announcement'] ?? ''}');
+    final welcome = TextEditingController(text: '${r['welcome'] ?? ''}');
     final ga = TextEditingController(text: '${r['group_a'] ?? 'Red'}');
     final gb = TextEditingController(text: '${r['group_b'] ?? 'Blue'}');
     String? newCover;
@@ -1005,6 +1006,7 @@ class _RoomScreenState extends State<RoomScreen> {
               const SizedBox(height: 14),
               TextField(controller: name, maxLength: 30, decoration: const InputDecoration(labelText: 'Room name')),
               TextField(controller: notice, maxLength: 300, maxLines: 2, decoration: const InputDecoration(labelText: 'Room notice')),
+              TextField(controller: welcome, maxLength: 150, decoration: const InputDecoration(labelText: 'Welcome message', hintText: 'Hello, nice to meet you! Enjoy your time here 🎉')),
               const SizedBox(height: 6),
               const Text('Group names (used when the room is split in 2 groups)', style: TextStyle(color: C.mute, fontSize: 12)),
               Row(children: [
@@ -1022,7 +1024,13 @@ class _RoomScreenState extends State<RoomScreen> {
                         final n = name.text.trim();
                         final nothing = newCover == null && n == '${r['name']}' && notice.text.trim() == '${r['announcement'] ?? ''}' &&
                             ga.text.trim() == '${r['group_a'] ?? ''}' && gb.text.trim() == '${r['group_b'] ?? ''}';
-                        if (nothing) return Navigator.pop(ctx, false);
+                        final welcomeChanged = welcome.text.trim() != '${r['welcome'] ?? ''}';
+                        if (nothing && !welcomeChanged) return Navigator.pop(ctx, false);
+                        if (welcomeChanged && !await attempt(ctx, () => App.i.rpc('room_set_welcome', {'p_room': _id, 'p_text': welcome.text.trim()}))) return;
+                        if (nothing) {
+                          if (ctx.mounted) Navigator.pop(ctx, true);
+                          return;
+                        }
                         final ok = await attempt(ctx, () => App.i.rpc('room_edit', {
                               'p_room': _id,
                               'p_name': n == '${r['name']}' ? null : n,
@@ -1407,6 +1415,7 @@ class _RoomScreenState extends State<RoomScreen> {
           final m = _msgs[i];
           final p = Profiles.get(m['user_id'] as String?);
           if (m['kind'] == 'system' && m['body'] == 'joined the room') return _joinBubble(m, p);
+          if (m['kind'] == 'welcome') return _welcomeBubble(m, p);
           if (m['kind'] == 'system' && '${m['body']}'.startsWith('sent 🎁 ')) return _giftBubble(m, p);
           if (m['kind'] == 'system') {
             final joined = m['body'] == 'joined the room';
@@ -1500,6 +1509,35 @@ class _RoomScreenState extends State<RoomScreen> {
             ),
           ]),
         ),
+      ),
+    );
+  }
+
+  /// The host's greeting to me when I join (gold frame, like a pinned card).
+  Widget _welcomeBubble(Map<String, dynamic> m, Map<String, dynamic>? p) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.fromLTRB(6, 6, 10, 6),
+        constraints: const BoxConstraints(maxWidth: 300),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: [const Color(0xFF3A1E5C).withValues(alpha: .9), const Color(0xFF6B2C7A).withValues(alpha: .8)]),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: C.gold, width: 1.4),
+          boxShadow: [BoxShadow(color: C.gold.withValues(alpha: .25), blurRadius: 10)],
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Avatar(profile: p, size: 26),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text('${p?['username'] ?? 'Host'} · Host', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFFFFE3A0))),
+              const SizedBox(height: 2),
+              Text('${m['body']}', style: const TextStyle(fontSize: 12.5)),
+            ]),
+          ),
+        ]),
       ),
     );
   }

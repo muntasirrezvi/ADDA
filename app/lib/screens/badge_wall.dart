@@ -66,13 +66,29 @@ class _BadgeWallCardState extends State<BadgeWallCard> {
           const SizedBox(height: 12),
           const Text('Honours', style: TextStyle(fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            for (final h in live) HonorBadge('${h['b']}', (h['r'] as num?)?.toInt() ?? 3, big: true),
-          ]),
-          if (won.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(won.entries.map((e) => '${honors[e.key]?.title ?? e.key} ×${e.value}').join(' · '), style: const TextStyle(color: C.mute, fontSize: 11)),
-          ],
+          Builder(builder: (context) {
+            // one chip per honour (its best rank), at most 4 here; the rest open with "More"
+            final best = <String, int>{};
+            for (final h in live) {
+              final b = '${h['b']}';
+              final r = (h['r'] as num?)?.toInt() ?? 3;
+              if (!best.containsKey(b) || r < best[b]!) best[b] = r;
+            }
+            final list = best.entries.toList()..sort((x, y) => x.value.compareTo(y.value));
+            final more = list.length > 4 || won.isNotEmpty;
+            return Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              for (final e in list.take(4)) HonorBadge(e.key, e.value, big: true),
+              if (more)
+                GestureDetector(
+                  onTap: () => _allHonours(context, list, won),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: Border.all(color: C.gold)),
+                    child: Text(list.length > 4 ? '+${list.length - 4} More ›' : 'More ›', style: const TextStyle(color: C.gold, fontSize: 12, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+            ]);
+          }),
         ],
         const SizedBox(height: 12),
         Row(children: [
@@ -98,6 +114,36 @@ class _BadgeWallCardState extends State<BadgeWallCard> {
   }
 
   void _howTo(BuildContext context) => Navigator.push(context, MaterialPageRoute(builder: (_) => const LevelGuideScreen()));
+
+  void _allHonours(BuildContext context, List<MapEntry<String, int>> list, Map<String, dynamic> won) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: C.card,
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Honours', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+            const SizedBox(height: 10),
+            Wrap(spacing: 6, runSpacing: 6, children: [for (final e in list) HonorBadge(e.key, e.value, big: true)]),
+            if (won.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              const Text('Times won', style: TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              for (final e in won.entries)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(children: [
+                    Expanded(child: Text(honors[e.key]?.title ?? e.key, style: const TextStyle(color: C.mute))),
+                    Text('×${e.value}', style: const TextStyle(fontWeight: FontWeight.w800, color: C.gold)),
+                  ]),
+                ),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
 }
 
 

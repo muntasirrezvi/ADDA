@@ -174,7 +174,7 @@ class ActiveRoom extends ChangeNotifier {
   Future<void> refreshRoom() async {
     final r = await db
         .from('rooms')
-        .select('id, owner_id, name, topic, language, announcement, cover_url, cover_template, theme, seats, locked, status, listeners, score_today, mic_mode, group_mode, group_a, group_b, chat_cleared_at, super_mic_id, super_mic_muted')
+        .select('id, owner_id, name, topic, language, announcement, welcome, cover_url, cover_template, theme, seats, locked, status, listeners, score_today, mic_mode, group_mode, group_a, group_b, chat_cleared_at, super_mic_id, super_mic_muted')
         .eq('id', id)
         .maybeSingle();
     if (_left) return;
@@ -378,6 +378,7 @@ class ActiveRoom extends ChangeNotifier {
 
   bool _takingSeat = false;
   bool _leavingSeat = false;
+  bool _welcomed = false;
 
   /// Wraps my own seat changes so they are not mistaken for admin actions.
   Future<T> mySeatChange<T>(Future<T> Function() fn, {bool leaving = false}) async {
@@ -408,6 +409,19 @@ class ActiveRoom extends ChangeNotifier {
     if (row['kind'] == 'system') {
       final body = '${row['body']}';
       if (body == 'joined the room') joins.add(row); // you also see your own entrance
+      // my own entrance: the host greets me (only on my screen)
+      if (body == 'joined the room' && row['user_id'] == myId && !_welcomed && room?['owner_id'] != myId) {
+        _welcomed = true;
+        final text = '${room?['welcome'] ?? ''}'.trim();
+        await Profiles.load([room?['owner_id'] as String?]);
+        msgs.add({
+          'id': 'welcome-$id',
+          'kind': 'welcome',
+          'user_id': room?['owner_id'],
+          'body': text.isEmpty ? 'Hello, nice to meet you! Enjoy your time here 🎉' : text,
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+        });
+      }
       if (body.contains('mic to apply mode') || body.startsWith('opened the mic')) unawaited(refreshRoom());
       if (body.contains('two groups')) unawaited(refreshRoom());
       if (body.contains('Super Mic')) unawaited(refreshRoom());
