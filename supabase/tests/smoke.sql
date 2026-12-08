@@ -1,6 +1,8 @@
 -- Smoke test for a local Postgres 16 (not Supabase): run local_stubs.sql, then every migration, then this file.
 \set ON_ERROR_STOP 1
 set client_min_messages = notice;
+-- salaries can be paused live; the tests check them switched on
+update app_settings set value = 'true'::jsonb where key in ('host_salary_enabled', 'referral_salary_enabled');
 insert into auth.users(id,email,phone,raw_user_meta_data) values
  ('00000000-0000-0000-0000-00000000000a','admin@x.com','+8801','{"username":"rezvi"}'),
  ('00000000-0000-0000-0000-00000000000b','b@x.com','+8802','{"username":"bob"}'),
