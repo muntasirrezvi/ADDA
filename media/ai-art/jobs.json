@@ -1,13 +1,43 @@
 [
  {
-  "name": "frame_rose",
-  "file": "frame_rose-91.jpg",
-  "kind": "f"
+  "name": "friend_trophy",
+  "file": "friend_trophy-59.jpg",
+  "kind": "g"
  },
  {
-  "name": "frame_seraph",
-  "file": "frame_seraph-92.jpg",
-  "kind": "f"
+  "name": "galaxy_rocket",
+  "file": "galaxy_rocket-60.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "gold_bars",
+  "file": "gold_bars-61.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "handbag",
+  "file": "handbag-62.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "heart_balloons",
+  "file": "heart_balloons-63.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "helicopter",
+  "file": "helicopter-64.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "horse3d",
+  "file": "horse3d-65.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "jet",
+  "file": "jet-66.jpg",
+  "kind": "g"
  },
  {
   "name": "frame_peacock",
@@ -15,48 +45,8 @@
   "kind": "f"
  },
  {
-  "name": "frame_sakura",
-  "file": "frame_sakura-94.jpg",
-  "kind": "f"
- },
- {
-  "name": "frame_serpent",
-  "file": "frame_serpent-95.jpg",
-  "kind": "f"
- },
- {
   "name": "frame_rosequeen",
   "file": "frame_rosequeen-96.jpg",
   "kind": "f"
- },
- {
-  "name": "angel_wings",
-  "file": "gift_angel_wings-97.jpg",
-  "kind": "g"
- },
- {
-  "name": "pegasus",
-  "file": "gift_pegasus-98.jpg",
-  "kind": "g"
- },
- {
-  "name": "diamond_swan",
-  "file": "gift_diamond_swan-99.jpg",
-  "kind": "g"
- },
- {
-  "name": "peacock_throne",
-  "file": "gift_peacock_throne-100.jpg",
-  "kind": "g"
- },
- {
-  "name": "sakura_palace",
-  "file": "gift_sakura_palace-101.jpg",
-  "kind": "g"
- },
- {
-  "name": "friend_cheers",
-  "file": "friend_cheers-102.jpg",
-  "kind": "g"
  }
 ]
