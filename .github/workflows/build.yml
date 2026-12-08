@@ -202,7 +202,7 @@ jobs:
           fi
 
   # Sets up your live Supabase project: database changes, then the server functions.
-  # Runs only on the main branch, only after the database test passes, and only once the
+  # Deploys server functions (not database changes, see below). Runs only on the main branch, only after the database test passes, and only once the
   # SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF and SUPABASE_DB_PASSWORD secrets exist.
   deploy:
     needs: database
@@ -228,9 +228,9 @@ jobs:
       - name: Link the project
         if: steps.check.outputs.skip != 'true'
         run: supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
-      - name: Apply database changes
-        if: steps.check.outputs.skip != 'true'
-        run: supabase db push --include-all --password "$SUPABASE_DB_PASSWORD"
+      # Database changes are NOT pushed from here: they are applied to the live project one by one (Supabase MCP),
+      # so the live migration history uses different version numbers than these files and a `db push --include-all`
+      # would try to run every file again on live data. Only server functions and secrets are deployed below.
       - name: Copy server secrets from GitHub to Supabase
         if: steps.check.outputs.skip != 'true'
         env:
