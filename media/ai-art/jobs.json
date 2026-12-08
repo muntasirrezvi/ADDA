@@ -1,102 +1,62 @@
 [
  {
-  "name": "coffee",
-  "file": "coffee-39.jpg",
+  "name": "frame_rose",
+  "file": "frame_rose-91.jpg",
+  "kind": "f"
+ },
+ {
+  "name": "frame_seraph",
+  "file": "frame_seraph-92.jpg",
+  "kind": "f"
+ },
+ {
+  "name": "frame_peacock",
+  "file": "frame_peacock-93.jpg",
+  "kind": "f"
+ },
+ {
+  "name": "frame_sakura",
+  "file": "frame_sakura-94.jpg",
+  "kind": "f"
+ },
+ {
+  "name": "frame_serpent",
+  "file": "frame_serpent-95.jpg",
+  "kind": "f"
+ },
+ {
+  "name": "frame_rosequeen",
+  "file": "frame_rosequeen-96.jpg",
+  "kind": "f"
+ },
+ {
+  "name": "angel_wings",
+  "file": "gift_angel_wings-97.jpg",
   "kind": "g"
  },
  {
-  "name": "cp_cake",
-  "file": "cp_cake-40.jpg",
+  "name": "pegasus",
+  "file": "gift_pegasus-98.jpg",
   "kind": "g"
  },
  {
-  "name": "cp_castle",
-  "file": "cp_castle-41.jpg",
+  "name": "diamond_swan",
+  "file": "gift_diamond_swan-99.jpg",
   "kind": "g"
  },
  {
-  "name": "cp_letter",
-  "file": "cp_letter-42.jpg",
+  "name": "peacock_throne",
+  "file": "gift_peacock_throne-100.jpg",
   "kind": "g"
  },
  {
-  "name": "cp_lock",
-  "file": "cp_lock-43.jpg",
-  "kind": "g"
- },
- {
-  "name": "cp_rings",
-  "file": "cp_rings-44.jpg",
-  "kind": "g"
- },
- {
-  "name": "cp_swans",
-  "file": "cp_swans-45.jpg",
-  "kind": "g"
- },
- {
-  "name": "crown",
-  "file": "crown-46.jpg",
-  "kind": "g"
- },
- {
-  "name": "crown_shower",
-  "file": "crown_shower-47.jpg",
-  "kind": "g"
- },
- {
-  "name": "cruise",
-  "file": "cruise-48.jpg",
-  "kind": "g"
- },
- {
-  "name": "crystal_rose",
-  "file": "crystal_rose-49.jpg",
-  "kind": "g"
- },
- {
-  "name": "diamond",
-  "file": "diamond-50.jpg",
-  "kind": "g"
- },
- {
-  "name": "dolphin3d",
-  "file": "dolphin3d-51.jpg",
-  "kind": "g"
- },
- {
-  "name": "dragon",
-  "file": "dragon-52.jpg",
-  "kind": "g"
- },
- {
-  "name": "falcon",
-  "file": "falcon-53.jpg",
-  "kind": "g"
- },
- {
-  "name": "ferris",
-  "file": "ferris-54.jpg",
-  "kind": "g"
- },
- {
-  "name": "firework",
-  "file": "firework-55.jpg",
-  "kind": "g"
- },
- {
-  "name": "friend_band",
-  "file": "friend_band-56.jpg",
-  "kind": "g"
- },
- {
-  "name": "friend_boombox",
-  "file": "friend_boombox-57.jpg",
+  "name": "sakura_palace",
+  "file": "gift_sakura_palace-101.jpg",
   "kind": "g"
  },
  {
   "name": "friend_cheers",
-  "file": "friend_cheers-58.jpg",
+  "file": "friend_cheers-102.jpg",
   "kind": "g"
  }
 ]
