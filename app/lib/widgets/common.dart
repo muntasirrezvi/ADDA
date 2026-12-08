@@ -87,7 +87,7 @@ class Avatar extends StatelessWidget {
                   // animated SVGA frame (only on bigger avatars, small ones show the still picture)
                   ? SvgaView(source: svgaFrames[frame]!, loops: 0, sound: false, fit: BoxFit.contain)
                   // painted frames shine on bigger avatars (seats, profile, cards)
-                  : ShinyFrame(asset: 'assets/store/$frame.webp', animate: size >= 48 && aiFrames.contains(frame)),
+                  : ShinyFrame(asset: 'assets/store/$frame.webp', animate: false), // light sweep turned off (Rezvi: not wanted)
             ),
           ),
         if (crown != null)
