@@ -392,7 +392,7 @@ class _CarEntranceState extends State<_CarEntrance> with SingleTickerProviderSta
                         Positioned.fill(child: RealFx(n, loop: true, opacity: .9)),
                     if (widget.fx!.$1 != null) RealBurst(widget.fx!.$1!, center: Offset(w / 2, top + fh * .49), size: w * 1.1),
                   ],
-                  if (tier >= 3 && since > 0) Positioned(left: 0, right: 0, top: top + fh * .62, child: _emblem(lv, vip, since)),
+                  if (tier >= 3 && since > 0) Positioned(left: 0, right: 0, top: top + fh * .62, child: _emblem(p, lv, vip, since)),
                   if (tier == 2 && since > 0 && !_noLevel.contains(widget.id))
                     Positioned(
                       left: 0,
@@ -419,7 +419,7 @@ class _CarEntranceState extends State<_CarEntrance> with SingleTickerProviderSta
     );
   }
 
-  Widget _emblem(int lv, int vip, double since) {
+  Widget _emblem(Map<String, dynamic>? p, int lv, int vip, double since) {
     final pop = Curves.elasticOut.transform((since / .8).clamp(0.0, 1.0));
     final gold = widget.tier >= 5;
     return Center(
@@ -444,9 +444,22 @@ class _CarEntranceState extends State<_CarEntrance> with SingleTickerProviderSta
                 child: SizedBox(width: 150, height: 58, child: MetalText(vip > 0 ? vipLabel(vip) : 'Lv.$lv', size: 46, sweep: ((since - .4) / 1.2).clamp(0.0, 1.0))),
               ),
             ),
+            // the person's photo in a gold ring between the wings (like Yari's SVIP entrance)
+            Positioned(
+              top: -26,
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFF1B8), Color(0xFFD9A23A), Color(0xFF8A5A12)]),
+                  boxShadow: [BoxShadow(color: (gold ? const Color(0xFFFFC94A) : const Color(0xFFB36BFF)).withValues(alpha: .7), blurRadius: 18)],
+                ),
+                child: Avatar(profile: p, size: 70),
+              ),
+            ),
             if (widget.tier >= 6)
               Positioned(
-                top: -38 + 30 * (1 - Curves.bounceOut.transform(((since - .3) / .8).clamp(0.0, 1.0))),
+                top: -74 + 30 * (1 - Curves.bounceOut.transform(((since - .3) / .8).clamp(0.0, 1.0))),
                 child: Opacity(opacity: ((since - .3) / .2).clamp(0.0, 1.0), child: const Text('👑', style: TextStyle(fontSize: 46))),
               ),
           ]),
