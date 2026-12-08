@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 
@@ -28,6 +29,7 @@ void openEventAction(BuildContext context, String action) {
   if (action == 'vip') w = const PremiumScreen();
   if (action == 'store') w = const StoreScreen();
   if (action == 'topup') w = const WalletScreen();
+  if (action == 'recharge') w = const RechargeEventScreen();
   if (w != null) Navigator.push(context, MaterialPageRoute(builder: (_) => w!));
 }
 
@@ -422,4 +424,205 @@ class _WheelPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_WheelPainter o) => o.labels.join() != labels.join();
+}
+
+
+/// Recharge Event (like Yari): open up to 3 Daily Jackpot chests by how many coins you bought today,
+/// see this week's top rechargers, and how long is left.
+class RechargeEventScreen extends StatefulWidget {
+  const RechargeEventScreen({super.key});
+  @override
+  State<RechargeEventScreen> createState() => _RechargeEventScreenState();
+}
+
+class _RechargeEventScreenState extends State<RechargeEventScreen> {
+  Map<String, dynamic>? _d;
+  Timer? _tick;
+  int _left = 0, _weekLeft = 0;
+  int? _opening;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() {
+        if (_left > 0) _left--;
+        if (_weekLeft > 0) _weekLeft--;
+      });
+      if (_left == 0 && _d != null) _load();
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await App.i.rpc('recharge_event');
+      if (!mounted || r is! Map) return;
+      setState(() {
+        _d = Map<String, dynamic>.from(r);
+        _left = (_d!['ends_in'] as num?)?.toInt() ?? 0;
+        _weekLeft = (_d!['week_ends_in'] as num?)?.toInt() ?? 0;
+      });
+    } catch (e) {
+      if (mounted) toast(context, errText(e));
+    }
+  }
+
+  Future<void> _open(int tier) async {
+    setState(() => _opening = tier);
+    try {
+      final r = await App.i.rpc('recharge_claim', {'p_tier': tier});
+      Sfx.play('win');
+      if (mounted && r is Map) {
+        final item = r['item'];
+        toast(context, 'Opened! +${compact(r['coins'] as num? ?? 0)} coins${item is List ? ' and a ${item[1]}-day gift' : ''}');
+      }
+      await _load();
+    } catch (e) {
+      if (mounted) toast(context, errText(e));
+    } finally {
+      if (mounted) setState(() => _opening = null);
+    }
+  }
+
+  String _hms(int s) {
+    final d = s ~/ 86400, h = (s % 86400) ~/ 3600, m = (s % 3600) ~/ 60, x = s % 60;
+    String two(int v) => v.toString().padLeft(2, '0');
+    return d > 0 ? '${d}d ${two(h)}:${two(m)}:${two(x)}' : '${two(h)}:${two(m)}:${two(x)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = _d;
+    const gold = Color(0xFFFFD36B);
+    return Scaffold(
+      backgroundColor: const Color(0xFF2A0A0A),
+      appBar: AppBar(backgroundColor: Colors.transparent, title: const Text('Recharge Event')),
+      body: d == null
+          ? const Center(child: CircularProgressIndicator(color: C.gold))
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(padding: const EdgeInsets.fromLTRB(14, 4, 14, 24), children: [
+                // banner
+                Container(
+                  height: 120,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    gradient: const LinearGradient(colors: [Color(0xFF8A1A0A), Color(0xFFB8860B), Color(0xFF5A0A0A)]),
+                    border: Border.all(color: gold, width: 1.5),
+                    boxShadow: [BoxShadow(color: gold.withValues(alpha: .3), blurRadius: 16)],
+                  ),
+                  child: Stack(children: [
+                    const LightSweep(period: 3, radius: 18),
+                    Positioned(right: 6, bottom: 0, top: 0, child: Image.asset('assets/home/coins.webp', width: 110, errorBuilder: (_, __, ___) => const SizedBox())),
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                        const Text('Daily Jackpot', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: gold, letterSpacing: .5)),
+                        const SizedBox(height: 4),
+                        const Text('Recharge today, open the chests for free coins', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                        const SizedBox(height: 8),
+                        Text('Ends in ${_hms(_left)}', style: const TextStyle(fontWeight: FontWeight.w800, fontFeatures: [FontFeature.tabularFigures()])),
+                      ]),
+                    ),
+                  ]),
+                ),
+                const SizedBox(height: 14),
+                Text('Bought today: ${compact(d['today'] as num? ?? 0)} coins', style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 10),
+                Row(children: [
+                  for (final t in ((d['tiers'] as List?) ?? const []).whereType<Map>()) Expanded(child: _chest(t, (d['today'] as num? ?? 0).toInt())),
+                ]),
+                const SizedBox(height: 14),
+                GoldButton(label: 'Recharge now', icon: Icons.add_card, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen())).then((_) => _load())),
+                const SizedBox(height: 22),
+                Row(children: [
+                  const Text('Weekly Ranking', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: gold)),
+                  const Spacer(),
+                  Text('Ends in ${_hms(_weekLeft)}', style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                ]),
+                if ('${d['weekly_note'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${d['weekly_note']}', style: const TextStyle(color: Colors.white70, fontSize: 12))),
+                const SizedBox(height: 8),
+                ...[
+                  for (final (i, u) in ((d['week'] as List?) ?? const []).whereType<Map>().indexed)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: u['user_id'] == myId ? gold.withValues(alpha: .15) : Colors.white.withValues(alpha: .05),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: i < 3 ? gold.withValues(alpha: .6) : Colors.white12),
+                      ),
+                      child: Row(children: [
+                        SizedBox(width: 28, child: Text(i < 3 ? ['🥇', '🥈', '🥉'][i] : '${i + 1}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900))),
+                        Avatar(profile: Map<String, dynamic>.from(u), size: 34, decor: false),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text('${u['username'] ?? 'Someone'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))),
+                        Image.asset('assets/games/coin.webp', width: 16),
+                        const SizedBox(width: 4),
+                        Text(compact(u['coins'] as num? ?? 0), style: const TextStyle(fontWeight: FontWeight.w900, color: gold)),
+                      ]),
+                    ),
+                ],
+                if (((d['week'] as List?) ?? const []).isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('No one has recharged this week yet. Be the first!', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60))),
+                const SizedBox(height: 6),
+                Text('Your total this week: ${compact(d['my_week'] as num? ?? 0)} coins', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              ]),
+            ),
+    );
+  }
+
+  Widget _chest(Map t, int today) {
+    final need = (t['need'] as num? ?? 1).toInt();
+    final tier = (t['tier'] as num? ?? 0).toInt();
+    final claimed = t['claimed'] == true;
+    final ready = today >= need && !claimed;
+    final item = t['item'];
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: .25),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: ready ? const Color(0xFFFFD36B) : Colors.white12, width: ready ? 1.6 : 1),
+      ),
+      child: Column(children: [
+        Opacity(opacity: claimed ? .45 : 1, child: Image.asset('assets/games/chest_${const [1, 3, 5][tier.clamp(0, 2)]}.webp', height: 58)),
+        const SizedBox(height: 6),
+        Text('+${compact(t['coins'] as num? ?? 0)}', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFFFD36B))),
+        if (item is List) Text('+ ${item[1]}-day gift', style: const TextStyle(fontSize: 10, color: Colors.white70)),
+        const SizedBox(height: 4),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(value: (today / need).clamp(0.0, 1.0), minHeight: 5, backgroundColor: Colors.white12, valueColor: const AlwaysStoppedAnimation(Color(0xFFFFB020))),
+        ),
+        const SizedBox(height: 3),
+        Text('${compact(today.clamp(0, need))}/${compact(need)}', style: const TextStyle(fontSize: 10.5, color: Colors.white70)),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 30,
+          width: double.infinity,
+          child: ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: ready ? const Color(0xFFFFC94A) : Colors.white12,
+              foregroundColor: const Color(0xFF3A1A00),
+              padding: EdgeInsets.zero,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            ),
+            onPressed: ready && _opening == null ? () => _open(tier) : null,
+            child: _opening == tier
+                ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                : Text(claimed ? 'Opened' : 'Get', style: const TextStyle(fontWeight: FontWeight.w900)),
+          ),
+        ),
+      ]),
+    );
+  }
 }
