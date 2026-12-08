@@ -10,6 +10,7 @@ import '../widgets/common.dart';
 import '../widgets/home_fx.dart' show PremiumCard, LightSweep, HighlightText, IdleArt, homeArtFor, noEmoji;
 import '../widgets/svga_player.dart' show SvgaView;
 import 'family_screen.dart';
+import 'ranking_jackpot.dart';
 import 'games_kit.dart' show Sfx;
 import 'social_vip.dart' show PremiumScreen;
 import 'store_screen.dart';
@@ -30,6 +31,7 @@ void openEventAction(BuildContext context, String action) {
   if (action == 'store') w = const StoreScreen();
   if (action == 'topup') w = const WalletScreen();
   if (action == 'recharge') w = const RechargeEventScreen();
+  if (action == 'jackpot') w = const RankingJackpotScreen();
   if (w != null) Navigator.push(context, MaterialPageRoute(builder: (_) => w!));
 }
 

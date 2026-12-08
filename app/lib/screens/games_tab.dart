@@ -4,6 +4,7 @@ import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'games.dart';
+import 'ranking_jackpot.dart';
 import 'games_kit.dart';
 import 'wallet_screen.dart';
 
@@ -44,6 +45,30 @@ class GamesTab extends StatelessWidget {
       body: ListView(padding: const EdgeInsets.fromLTRB(14, 4, 14, 30), children: [
         const Text('Play solo — no room needed. Results are drawn on our server, fair for everyone.', style: TextStyle(color: C.mute, fontSize: 12)),
         const SizedBox(height: 12),
+        // Ranking Jackpot: VIP players' daily top 15 share a pool from every bet
+        GestureDetector(
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RankingJackpotScreen())),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF8A1A3A), Color(0xFF3A0F2A)]),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFFFD36B), width: 1.4),
+            ),
+            child: Row(children: [
+              Image.asset('assets/games/sym_77.webp', width: 40, height: 40, errorBuilder: (_, __, ___) => const Text('🎰', style: TextStyle(fontSize: 30))),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Ranking Jackpot', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFFFFD36B))),
+                  Text('VIP players: top 15 of the day share the jackpot', style: TextStyle(fontSize: 12, color: Colors.white70)),
+                ]),
+              ),
+              const Icon(Icons.chevron_right, color: Color(0xFFFFD36B)),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 14),
         GridView.count(
           crossAxisCount: 4,
           shrinkWrap: true,
