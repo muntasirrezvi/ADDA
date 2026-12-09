@@ -12,10 +12,30 @@ const aiFrames = {
   'frame_rose', 'frame_sakura', 'frame_seraph', 'frame_serpent', 'frame_peacock', 'frame_rosequeen',
 };
 
-const double frameScale = 1.6;
+/// Picture frames now sit close around the photo: the whole thing takes 1.4x the avatar's room (was 1.6x),
+/// so frames no longer spill over names and the seats next to them. Animated (SVGA) frames keep 1.6x.
+const double frameScale = 1.4;
+const double svgaFrameScale = 1.6;
 
-/// how big the photo is inside the frame
-double photoScale(String? frame) => frame != null && aiFrames.contains(frame) ? .8 : 1.0;
+/// size of each frame's empty middle, as a share of the picture's width (measured from the art),
+/// so the photo is fitted to every frame's own hole instead of one size for all
+const _hole = {
+  'frame_amethyst': .54, 'frame_angel': .52, 'frame_diamond': .52, 'frame_fire': .52, 'frame_galaxy': .53, 'frame_ice': .52,
+  'frame_laurel': .52, 'frame_peacock': .51, 'frame_rose': .53, 'frame_rosequeen': .50, 'frame_royal': .54, 'frame_sakura': .54,
+  'frame_seraph': .52, 'frame_serpent': .54, 'pframe_amethyst_crown': .50, 'pframe_celestial': .51, 'pframe_dragon': .51,
+  'pframe_gold_flame': .62, 'pframe_imperial': .52, 'pframe_inferno': .51,
+};
+
+double frameScaleFor(String? frame, {bool svga = false}) => svga ? svgaFrameScale : frameScale;
+
+/// how big the photo is inside the frame: just filling the frame's hole
+double photoScale(String? frame, {bool svga = false}) {
+  if (frame == null) return 1.0;
+  if (svga) return aiFrames.contains(frame) ? .8 : 1.0;
+  final h = _hole[frame];
+  if (h == null) return aiFrames.contains(frame) ? .8 * frameScale / 1.6 : 1.0;
+  return (h * frameScale * 1.04).clamp(.55, 1.0);
+}
 
 /// A frame picture with a slow light sweep across it and small twinkling stars around the ring.
 class ShinyFrame extends StatefulWidget {

@@ -1253,7 +1253,13 @@ class _LudoViewState extends State<_LudoView> with TickerProviderStateMixin {
     if (widget.game['status'] != 'playing' || me < 0 || me == turn) return;
     if (DateTime.now().difference(_turnSince).inSeconds >= _turnSeconds + 3 && _claimed != _turnKey) {
       _claimed = _turnKey;
-      App.i.rpc('party_move', {'p_id': widget.game['id'], 'p_move': {'action': 'timeout'}}).catchError((_) => null);
+      // if the server says "give them a moment" (phone clocks differ), try again a little later
+      App.i.rpc('party_move', {'p_id': widget.game['id'], 'p_move': {'action': 'timeout'}}).catchError((_) {
+        Future<void>.delayed(const Duration(seconds: 5), () {
+          if (mounted && _claimed == _turnKey) _claimed = '';
+        });
+        return null;
+      });
     }
   }
 

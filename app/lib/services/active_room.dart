@@ -174,7 +174,7 @@ class ActiveRoom extends ChangeNotifier {
   Future<void> refreshRoom() async {
     final r = await db
         .from('rooms')
-        .select('id, owner_id, name, topic, language, announcement, welcome, cover_url, cover_template, theme, seats, locked, status, listeners, score_today, mic_mode, group_mode, group_a, group_b, chat_cleared_at, super_mic_id, super_mic_muted')
+        .select('id, owner_id, name, topic, language, announcement, welcome, cover_url, cover_template, theme, seats, locked, status, listeners, score_today, mic_mode, group_mode, group_a, group_b, chat_cleared_at, super_mic_id, super_mic_muted, mics, bg_url')
         .eq('id', id)
         .maybeSingle();
     if (_left) return;

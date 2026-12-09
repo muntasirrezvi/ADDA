@@ -412,6 +412,7 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
   Map<String, dynamic> get _st => Map<String, dynamic>.from((_g?['state'] as Map?) ?? const {});
   List<String> get _players => List<String>.from((_g?['players'] as List?) ?? const []);
   int get _me => _players.indexOf(myId ?? '');
+  Offset _grab = Offset.zero;
   bool get _flip => _me == 1; // Black sees the board turned round
   int get _turn => (_st['turn'] as num?)?.toInt() ?? 0;
   bool get _myTurn => _g?['status'] == 'playing' && _me >= 0 && _turn == _me && _anim == null;
@@ -476,7 +477,7 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
     }
   }
 
-  int get _turnSeconds => 20;
+  int get _turnSeconds => 30;
 
   /// The server keeps `until` (when the turn runs out). Measured from the row's own time, so phone clocks don't matter.
   void _setDeadline(Map<String, dynamic> row, DateTime received) {
@@ -797,11 +798,14 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
           ? (d) {
               final p = _toBoard(d.localPosition, size);
               final s = Offset(_sx, strikerY(_me));
-              // pull back from near the striker
-              if ((p - s).distance < .12) setState(() => _drag = p);
+              // put the finger down anywhere near your striker (a big, easy target) and pull back
+              if ((p - s).distance < .22) {
+                _grab = p - s; // the pull is measured from where the finger went down
+                setState(() => _drag = s);
+              }
             }
           : null,
-      onPanUpdate: _myTurn ? (d) => setState(() => _drag = _drag == null ? null : _toBoard(d.localPosition, size)) : null,
+      onPanUpdate: _myTurn ? (d) => setState(() => _drag = _drag == null ? null : _toBoard(d.localPosition, size) - _grab) : null,
       onPanEnd: _myTurn
           ? (_) {
               final s = Offset(_sx, strikerY(_me));

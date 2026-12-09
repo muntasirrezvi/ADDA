@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/relation_fx.dart';
 import '../widgets/svga_player.dart' show SvgaView;
 import '../widgets/badges.dart' show vipLabel;
 import 'games_kit.dart' show art, Floaty;
@@ -256,6 +257,7 @@ class RelationsCard extends StatefulWidget {
 class _RelationsCardState extends State<RelationsCard> {
   Map<String, dynamic>? _d;
   bool get _mine => widget.userId == myId;
+  bool _ownLoaded = false;
 
   @override
   void initState() {
@@ -309,11 +311,21 @@ class _RelationsCardState extends State<RelationsCard> {
     if (ok == true && mounted && await attempt(context, () => App.i.rpc('rel_end', {'p_id': id}))) _load();
   }
 
+  Widget _pairSide(Map<String, dynamic> p) => SizedBox(
+        width: 96,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          RelationRing(size: 54, child: Avatar(profile: p, size: 54, decor: false)),
+          const SizedBox(height: 4),
+          Text('${p['username'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
     final d = _d;
     if (d == null) return const SizedBox(height: 8);
     final cp = d['cp'] as Map?;
+    Profiles.load([widget.userId]).then((_) { if (mounted && Profiles.get(widget.userId) != null && !_ownLoaded) setState(() => _ownLoaded = true); });
     final friends = List<Map>.from(d['friends'] as List? ?? const []);
     final incoming = List<Map>.from(d['incoming'] as List? ?? const []);
     final outgoing = List<Map>.from(d['outgoing'] as List? ?? const []);
@@ -343,9 +355,9 @@ class _RelationsCardState extends State<RelationsCard> {
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            const Icon(Icons.favorite, color: Color(0xFFFF5C8A), size: 18),
+            const CpLogo(size: 24, beat: false),
             const SizedBox(width: 6),
-            const Text('CP', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1)),
+            const Text('Couple', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5)),
             const Spacer(),
             if (!_mine && cp == null && !hasCp)
               TextButton.icon(onPressed: () => _ask('cp'), icon: const Icon(Icons.favorite_border, size: 16, color: Color(0xFFFF5C8A)), label: const Text('Be my CP', style: TextStyle(color: Color(0xFFFF5C8A)))),
@@ -358,18 +370,27 @@ class _RelationsCardState extends State<RelationsCard> {
             InkWell(
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProfileScreen(userId: cp['user_id'] as String))),
               onLongPress: _mine || cp['user_id'] == myId ? () => _end((cp['id'] as num).toInt(), 'your CP') : null,
-              child: Row(children: [
-                Avatar(profile: Map<String, dynamic>.from(cp), size: 40, ring: const Color(0xFFFF5C8A)),
-                const SizedBox(width: 6),
-                const Icon(Icons.favorite, color: Color(0xFFFF5C8A), size: 16),
-                const SizedBox(width: 6),
-                Expanded(child: Text('${cp['username']}', style: const TextStyle(fontWeight: FontWeight.w800))),
-                if (cp['since'] != null) Text('since ${ago(cp['since'] as String)}'.replaceAll(' ago', ''), style: const TextStyle(color: C.mute, fontSize: 11)),
-              ]),
+              // the two of them in pink CP rings with the beating CP heart in between
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  _pairSide(Profiles.get(widget.userId) ?? {'id': widget.userId, 'username': ''}),
+                  Column(mainAxisSize: MainAxisSize.min, children: [
+                    const CpLogo(size: 40),
+                    if (cp['since'] != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text('Together ${DateTime.now().difference(DateTime.parse(cp['since'] as String)).inDays + 1} days',
+                            style: const TextStyle(color: cpRose, fontSize: 10.5, fontWeight: FontWeight.w800)),
+                      ),
+                  ]),
+                  _pairSide(Map<String, dynamic>.from(cp)),
+                ]),
+              ),
             ),
           const Divider(height: 22, color: Colors.white12),
           Row(children: [
-            const Icon(Icons.handshake, color: C.gold, size: 18),
+            const BffLogo(size: 22),
             const SizedBox(width: 6),
             Text('Close friends (${friends.length})', style: const TextStyle(fontWeight: FontWeight.w900)),
             const Spacer(),
@@ -382,7 +403,7 @@ class _RelationsCardState extends State<RelationsCard> {
             const Text('No close friends yet', style: TextStyle(color: C.mute, fontSize: 12))
           else
             SizedBox(
-              height: 64,
+              height: 80,
               child: ListView(scrollDirection: Axis.horizontal, children: [
                 for (final f in friends)
                   GestureDetector(
@@ -391,8 +412,12 @@ class _RelationsCardState extends State<RelationsCard> {
                     child: Padding(
                       padding: const EdgeInsets.only(right: 10),
                       child: Column(children: [
-                        Avatar(profile: Map<String, dynamic>.from(f), size: 40),
-                        SizedBox(width: 52, child: Text('${f['username']}', maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10))),
+                        Stack(clipBehavior: Clip.none, alignment: Alignment.bottomCenter, children: [
+                          RelationRing(size: 40, cp: false, child: Avatar(profile: Map<String, dynamic>.from(f), size: 40, decor: false)),
+                          const Positioned(bottom: -4, child: BffLogo(size: 16)),
+                        ]),
+                        const SizedBox(height: 3),
+                        SizedBox(width: 56, child: Text('${f['username']}', maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10))),
                       ]),
                     ),
                   ),

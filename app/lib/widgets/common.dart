@@ -10,7 +10,7 @@ import 'frame_fx.dart';
 import 'svga_player.dart';
 
 export 'badges.dart';
-export 'frame_fx.dart' show aiFrames, photoScale;
+export 'frame_fx.dart' show aiFrames, photoScale, frameScaleFor;
 
 /// avatar frames that are SVGA animations (svgastore.com free pack)
 const svgaFrames = {
@@ -67,23 +67,26 @@ class Avatar extends StatelessWidget {
     final frame = activeDecor(profile, 'frame');
     final crown = activeDecor(profile, 'crown');
     if (frame == null && crown == null) return base;
+    final svga = frame != null && svgaFrames[frame] != null && size >= 40;
+    final ps = photoScale(frame, svga: svga);
+    final fs = frameScaleFor(frame, svga: svga);
     return SizedBox(
       width: size,
       height: size,
       child: Stack(clipBehavior: Clip.none, children: [
         // painted frames have a thicker ring: the photo shrinks a little so the whole thing keeps the same room
-        if (photoScale(frame) < 1)
-          Positioned.fill(child: Center(child: SizedBox(width: size * photoScale(frame), height: size * photoScale(frame), child: FittedBox(child: base))))
+        if (ps < 1)
+          Positioned.fill(child: Center(child: SizedBox(width: size * ps, height: size * ps, child: FittedBox(child: base))))
         else
           Positioned.fill(child: base),
         if (frame != null)
           Positioned(
-            left: -size * (frameScale - 1) / 2,
-            top: -size * (frameScale - 1) / 2,
-            width: size * frameScale,
-            height: size * frameScale,
+            left: -size * (fs - 1) / 2,
+            top: -size * (fs - 1) / 2,
+            width: size * fs,
+            height: size * fs,
             child: IgnorePointer(
-              child: svgaFrames[frame] != null && size >= 40
+              child: svga
                   // animated SVGA frame (only on bigger avatars, small ones show the still picture)
                   ? SvgaView(source: svgaFrames[frame]!, loops: 0, sound: false, fit: BoxFit.contain)
                   // painted frames shine on bigger avatars (seats, profile, cards)

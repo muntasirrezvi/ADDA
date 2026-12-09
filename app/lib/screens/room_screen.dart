@@ -16,6 +16,7 @@ import '../services/presence.dart';
 import '../services/rtc.dart';
 import '../theme.dart';
 import '../widgets/drag_float.dart';
+import '../widgets/mic_count.dart';
 import '../widgets/common.dart';
 import '../widgets/entry_fx.dart';
 import '../widgets/gift_fx.dart';
@@ -901,11 +902,61 @@ class _RoomScreenState extends State<RoomScreen> {
               SizedBox(
                 height: 118,
                 child: ListView(scrollDirection: Axis.horizontal, children: [
+                  // the owner's own photo from the gallery
+                  if (_isOwner)
+                    GestureDetector(
+                      onTap: () async {
+                        final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1080, imageQuality: 85);
+                        if (x == null || !mounted) return;
+                        final ok = await attempt(context, () async {
+                          final ext = x.name.split('.').last.toLowerCase();
+                          final url = await App.i.upload('room-covers', await x.readAsBytes(), ext == 'png' || ext == 'webp' ? ext : 'jpg');
+                          await App.i.rpc('room_set_bg', {'p_room': _id, 'p_url': url});
+                          _r?.room?['bg_url'] = url;
+                        }, ok: 'Your photo is the background now');
+                        if (ok) {
+                          if (mounted) setState(() {});
+                          set(() {});
+                          unawaited(_r?.refreshRoom());
+                        }
+                      },
+                      onLongPress: _room?['bg_url'] == null
+                          ? null
+                          : () async {
+                              final ok = await attempt(context, () async {
+                                await App.i.rpc('room_set_bg', {'p_room': _id, 'p_url': null});
+                                _r?.room?['bg_url'] = null;
+                              }, ok: 'Photo removed, theme is back');
+                              if (ok) {
+                                if (mounted) setState(() {});
+                                set(() {});
+                              }
+                            },
+                      child: Container(
+                        width: 96,
+                        margin: const EdgeInsets.only(right: 10),
+                        child: Column(children: [
+                          Container(
+                            height: 84,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: _room?['bg_url'] != null ? C.gold : C.line, width: 2),
+                              gradient: const LinearGradient(colors: [Color(0xFF3A2A6A), Color(0xFF1A1030)]),
+                            ),
+                            child: _room?['bg_url'] != null
+                                ? ClipRRect(borderRadius: BorderRadius.circular(10), child: CachedNetworkImage(imageUrl: '${_room!['bg_url']}', fit: BoxFit.cover, memCacheWidth: 200))
+                                : const Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.add_photo_alternate, color: C.gold, size: 28), SizedBox(height: 2), Text('Gallery', style: TextStyle(fontSize: 10, color: C.gold))]),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(_room?['bg_url'] != null ? 'My photo · hold to remove' : 'My photo', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: C.gold)),
+                        ]),
+                      ),
+                    ),
                   for (final t in themes)
                     GestureDetector(
                       onTap: () async {
                         final id = t['id'] as String;
-                        if (id == cur) return;
+                        if (id == cur && _room?['bg_url'] == null) return;
                         if (t['owned'] != true) {
                           final yes = await confirm(sheet, 'Buy ${t['name']}?', 'This theme costs ${grouped(t['price'] as num)} coins. You keep it forever for all your rooms.', yes: 'Buy');
                           if (!yes || !mounted) return;
@@ -919,6 +970,10 @@ class _RoomScreenState extends State<RoomScreen> {
                         if (!mounted) return;
                         final ok = await attempt(context, () async {
                           final res = Map<String, dynamic>.from(await App.i.rpc('room_set_theme', {'p_room': _id, 'p_theme': id}) as Map);
+                          if (_room?['bg_url'] != null && _isOwner) {
+                            await App.i.rpc('room_set_bg', {'p_room': _id, 'p_url': null});
+                            _r?.room?['bg_url'] = null;
+                          }
                           _r?.room?['theme'] = res['theme'];
                           _r?.themeImage = res['image_url'] as String?;
                         }, ok: 'Theme changed for everyone');
@@ -1103,6 +1158,15 @@ class _RoomScreenState extends State<RoomScreen> {
       if (_canEdit)
         ('Edit room name, picture & group names', Icons.edit_note, _quickEdit),
       if (_isOwner)
+        ('Mic count (${roomMics(_room)} mics)', Icons.grid_view_rounded, () async {
+          final n = await pickMicCount(context, roomMics(_room));
+          if (n == null || !mounted) return;
+          if (await attempt(context, () => App.i.rpc('room_set_mics', {'p_room': _id, 'p_mics': n}), ok: 'Room now has $n mics')) {
+            await _r?.refreshRoom();
+            if (mounted) setState(() {});
+          }
+        }),
+      if (_isOwner)
         ('Room theme, topic & language', Icons.palette, () async {
           final changed = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => RoomEditor(room: _room)));
           if (changed == true) {
@@ -1158,7 +1222,7 @@ class _RoomScreenState extends State<RoomScreen> {
     }
     final r = _room;
     if (r == null) return const Scaffold(body: Center(child: CircularProgressIndicator(color: C.gold)));
-    final seatsCount = (r['seats'] as num).toInt();
+    final seatsCount = roomMics(r);
     final host = _seats.where((s) => s['seat'] == 0).firstOrNull;
     // the Super Mic is an extra seat next to the host (like Yari); the app calls it seat 99
     final superMic = _seats.where((s) => s['seat'] == 99).firstOrNull;
@@ -1169,7 +1233,7 @@ class _RoomScreenState extends State<RoomScreen> {
       // the keyboard does not squeeze the room; the typing bar floats just above the keyboard instead
       resizeToAvoidBottomInset: false,
       body: Stack(fit: StackFit.expand, children: [
-        RoomBackground(themeId: '${r['theme']}', image: _themeImage),
+        RoomBackground(themeId: '${r['theme']}', image: (r['bg_url'] as String?) ?? _themeImage),
         Container(color: Colors.black.withValues(alpha: .25)),
         SafeArea(
           child: Column(children: [
@@ -1256,11 +1320,24 @@ class _RoomScreenState extends State<RoomScreen> {
                     panel('${r['group_b'] ?? 'Blue'}', const Color(0xFF4CA8FF), others.sublist(half)),
                   ]);
                 }
-                // seats numbered No.1, No.2 … row by row from the top; size follows the screen width
-                final cell = box.maxWidth / 4;
-                final avatar = (cell - 26).clamp(36.0, 58.0);
-                return Wrap(children: [
-                  for (final s in others) SizedBox(width: cell, child: Padding(padding: const EdgeInsets.only(top: 4, bottom: 4), child: _seatView(s, avatar: avatar))),
+                // seats numbered No.1, No.2 … in a fixed grid: every row is full (5 or 4 across) and every
+                // cell has the same height, so seats never jump around when someone sits, talks or gets gifts
+                final cols = micCols(seatsCount);
+                final cell = box.maxWidth / cols;
+                final avatar = (cell - (cols == 5 ? 22 : 26)).clamp(34.0, 58.0);
+                final rows = <List<Map<String, dynamic>>>[for (var i = 0; i < others.length; i += cols) others.sublist(i, math.min(i + cols, others.length))];
+                return Column(children: [
+                  for (final row in rows)
+                    SizedBox(
+                      height: avatar + 46,
+                      child: OverflowBox(
+                        maxHeight: double.infinity,
+                        alignment: Alignment.topCenter,
+                        child: Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          for (final s in row) SizedBox(width: cell, child: Padding(padding: const EdgeInsets.only(top: 4), child: _seatView(s, avatar: avatar))),
+                        ]),
+                      ),
+                    ),
                 ]);
               }),
               ]),
@@ -1405,7 +1482,9 @@ class _RoomScreenState extends State<RoomScreen> {
             );
           },
         ),
-        if (uid != null && _r != null)
+        if (uid == null || _r == null)
+          const SizedBox(height: 8)
+        else
           Transform.translate(
             offset: const Offset(0, -9),
             child: ValueListenableBuilder<Map<String, int>>(

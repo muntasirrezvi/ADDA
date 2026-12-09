@@ -324,7 +324,7 @@ class _ExchangeScreenState extends State<ExchangeScreen> {
         const Section('Diamonds → Coins'),
         _card(
           children: [
-            Text('1 diamond = ${grouped(d2c)} coin${d2c == 1 ? '' : 's'} · minimum 1,000 diamonds', style: const TextStyle(color: C.gold, fontWeight: FontWeight.w800)),
+            Text('You get ${(d2c * 100).round()}% back as coins · 1,000 diamonds = ${grouped((1000 * d2c).floor())} coins · no daily limit', style: const TextStyle(color: C.gold, fontWeight: FontWeight.w800)),
             const SizedBox(height: 10),
             TextField(controller: _toCoins, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Diamonds to exchange', prefixIcon: Icon(Icons.diamond, color: Color(0xFF7FB0FF)))),
             const SizedBox(height: 8),

@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/mic_count.dart';
 import 'home_screen.dart';
 import 'room_screen.dart';
 
@@ -41,7 +42,7 @@ class _RoomEditorState extends State<RoomEditor> {
   final _pw = TextEditingController();
   late String _topic = widget.room?['topic'] as String? ?? 'Talk';
   late String _lang = widget.room?['language'] as String? ?? 'English';
-  late int _seats = (widget.room?['seats'] as num?)?.toInt() ?? 8;
+  late int _seats = roomMics(widget.room);
   late String _template = widget.room?['cover_template'] as String? ?? 'lantern';
   late String? _cover = widget.room?['cover_url'] as String?;
   late String _theme = widget.room?['theme'] as String? ?? 'majlis';
@@ -82,11 +83,11 @@ class _RoomEditorState extends State<RoomEditor> {
         });
         await db.from('rooms').update({'topic': _topic, 'language': _lang, 'cover_template': _template, 'theme': _theme}).eq('id', id);
       } else {
-        final r = await App.i.rpc('create_room', {
+        final r = await App.i.rpc('create_room_mics', {
           'p_name': name,
           'p_topic': _topic,
           'p_language': _lang,
-          'p_seats': _seats,
+          'p_mics': _seats,
           'p_cover_url': _cover,
           'p_cover_template': _template,
           'p_theme': _theme,
@@ -179,12 +180,8 @@ class _RoomEditorState extends State<RoomEditor> {
           onChanged: (v) => setState(() => _lang = v ?? _lang),
         ),
         if (!_editing) ...[
-          const Section('Seats'),
-          SegmentedButton<int>(
-            segments: const [ButtonSegment(value: 8, label: Text('8')), ButtonSegment(value: 12, label: Text('12')), ButtonSegment(value: 16, label: Text('16'))],
-            selected: {_seats},
-            onSelectionChanged: (s) => setState(() => _seats = s.first),
-          ),
+          const Section('Mic count'),
+          MicCountPicker(value: _seats, onChanged: (n) => setState(() => _seats = n)),
         ],
         const Section('Room theme'),
         SizedBox(

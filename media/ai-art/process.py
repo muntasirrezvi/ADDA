@@ -86,6 +86,9 @@ for j in jobs:
     img = Image.open(io.BytesIO(raw))
     if j["kind"] == "f": out, folder = frame(img), "store"
     elif j["kind"] == "c": out, folder = item(img), "store"
+    elif j["kind"] == "b":  # full-screen room background: keep the whole picture, 900 px wide
+      os.makedirs(f"{OUT}/themes", exist_ok=True)
+      img = img.convert("RGB"); out, folder = img.resize((900, round(img.height * 900 / img.width)), Image.LANCZOS), "themes"
     else: out, folder = item(img), "gifts"
     out.save(f"{OUT}/{folder}/{j['name']}.webp", "WEBP", quality=88, method=6)
     done.append((folder, j["name"]))
