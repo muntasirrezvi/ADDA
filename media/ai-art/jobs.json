@@ -1,52 +1,102 @@
 [
  {
-  "name": "friend_trophy",
-  "file": "friend_trophy-59.jpg",
+  "name": "kiss",
+  "file": "kiss-67.jpg",
   "kind": "g"
  },
  {
-  "name": "galaxy_rocket",
-  "file": "galaxy_rocket-60.jpg",
+  "name": "lipstick",
+  "file": "lipstick-68.jpg",
   "kind": "g"
  },
  {
-  "name": "gold_bars",
-  "file": "gold_bars-61.jpg",
+  "name": "lucky_box",
+  "file": "lucky_box-69.jpg",
   "kind": "g"
  },
  {
-  "name": "handbag",
-  "file": "handbag-62.jpg",
+  "name": "lucky_clover",
+  "file": "lucky_clover-70.jpg",
   "kind": "g"
  },
  {
-  "name": "heart_balloons",
-  "file": "heart_balloons-63.jpg",
+  "name": "lucky_coin",
+  "file": "lucky_coin-71.jpg",
   "kind": "g"
  },
  {
-  "name": "helicopter",
-  "file": "helicopter-64.jpg",
+  "name": "lucky_star",
+  "file": "lucky_star-72.jpg",
   "kind": "g"
  },
  {
-  "name": "horse3d",
-  "file": "horse3d-65.jpg",
+  "name": "moon",
+  "file": "moon-73.jpg",
   "kind": "g"
  },
  {
-  "name": "jet",
-  "file": "jet-66.jpg",
+  "name": "palace",
+  "file": "palace-74.jpg",
   "kind": "g"
  },
  {
-  "name": "frame_peacock",
-  "file": "frame_peacock-93.jpg",
-  "kind": "f"
+  "name": "perfume",
+  "file": "perfume-75.jpg",
+  "kind": "g"
  },
  {
-  "name": "frame_rosequeen",
-  "file": "frame_rosequeen-96.jpg",
-  "kind": "f"
+  "name": "phoenix",
+  "file": "phoenix-76.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "ring",
+  "file": "ring-77.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "rose",
+  "file": "rose-78.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "snowflake",
+  "file": "snowflake-79.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "teddy",
+  "file": "teddy-80.jpg",
+  "kind": "g"
+ },
+ {
+  "name": "bg_moon_lake",
+  "file": "bg_moon_lake-103.jpg",
+  "kind": "b"
+ },
+ {
+  "name": "bg_royal_hall",
+  "file": "bg_royal_hall-104.jpg",
+  "kind": "b"
+ },
+ {
+  "name": "bg_neon_city",
+  "file": "bg_neon_city-105.jpg",
+  "kind": "b"
+ },
+ {
+  "name": "bg_cherry_garden",
+  "file": "bg_cherry_garden-106.jpg",
+  "kind": "b"
+ },
+ {
+  "name": "bg_desert_night",
+  "file": "bg_desert_night-107.jpg",
+  "kind": "b"
+ },
+ {
+  "name": "bg_ocean_reef",
+  "file": "bg_ocean_reef-108.jpg",
+  "kind": "b"
  }
 ]
