@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:audio_session/audio_session.dart';
 import 'package:flutter/material.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:flutter/services.dart';
@@ -44,6 +45,15 @@ Future<void> main() async {
   WidgetsBinding.instance.addObserver(_LowMemory());
   // keep the screen on while the app is open (rooms, talking, games); Android lets it sleep again when the app is closed
   unawaited(WakelockPlus.enable().catchError((_) {}));
+  // app sounds mix with other audio and never take it over, so opening Adda during a phone /
+  // Messenger / WhatsApp call does not cut that call. Only taking a seat in a room uses the mic.
+  unawaited(AudioSession.instance.then((s) => s.configure(const AudioSessionConfiguration(
+        avAudioSessionCategory: AVAudioSessionCategory.ambient,
+        avAudioSessionCategoryOptions: AVAudioSessionCategoryOptions.mixWithOthers,
+        androidAudioAttributes: AndroidAudioAttributes(contentType: AndroidAudioContentType.sonification, usage: AndroidAudioUsage.game),
+        androidAudioFocusGainType: AndroidAudioFocusGainType.gainTransientMayDuck,
+        androidWillPauseWhenDucked: false,
+      ))).catchError((_) {}));
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.light));
   if (supabaseUrl.isEmpty || supabaseAnonKey.isEmpty) {
     runApp(const _MissingConfig());

@@ -55,7 +55,7 @@ class Sfx {
     try {
       final list = _pool.putIfAbsent(name, () => []);
       if (list.length < 3) {
-        final p = AudioPlayer();
+        final p = AudioPlayer(handleAudioSessionActivation: false); // never take audio focus: a phone/Messenger call keeps going
         await p.setAsset('assets/sfx/$name.wav');
         list.add(p);
       }

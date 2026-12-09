@@ -445,7 +445,7 @@ class _SvgaViewState extends State<SvgaView> with SingleTickerProviderStateMixin
         final dir = await getTemporaryDirectory();
         final f = File('${dir.path}/svga_${a.key}.mp3');
         if (!await f.exists()) await f.writeAsBytes(bytes);
-        final pl = AudioPlayer();
+        final pl = AudioPlayer(handleAudioSessionActivation: false);
         _players.add(pl);
         await pl.setFilePath(f.path);
         await pl.setVolume(.6);

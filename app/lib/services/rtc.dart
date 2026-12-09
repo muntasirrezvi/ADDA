@@ -82,6 +82,9 @@ class RtcSession {
       await e.startPreview();
     }
     await e.setDefaultAudioRouteToSpeakerphone(true);
+    // listeners: the microphone stays fully closed (not just muted), so a phone or Messenger call
+    // running at the same time keeps its mic. It opens only when they take a seat.
+    await e.enableLocalAudio(speaker);
     await e.joinChannel(
       token: t['token'] as String,
       channelId: channel,
@@ -113,6 +116,7 @@ class RtcSession {
     await e.renewToken(t['token'] as String);
     if (nowSpeaker != speaker) {
       speaker = nowSpeaker;
+      await e.enableLocalAudio(speaker);
       await e.updateChannelMediaOptions(ChannelMediaOptions(
         clientRoleType: speaker ? ClientRoleType.clientRoleBroadcaster : ClientRoleType.clientRoleAudience,
         publishMicrophoneTrack: speaker && micOn.value,
