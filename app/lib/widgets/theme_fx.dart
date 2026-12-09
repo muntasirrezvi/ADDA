@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 const animatedThemes = {'palace', 'galaxy', 'sakura', 'gold', 'love', 'aurora', 'neon', 'diamond', 'castle_night', 'sea_palace', 'sky_lounge', 'zodiac'};
 
 /// Themes with a rendered 3D picture underneath the animation (assets/themes/<id>.webp).
-const pictureThemes = {'castle_night', 'sea_palace', 'sky_lounge'};
+const pictureThemes = {'castle_night', 'sea_palace', 'sky_lounge', 'moon_lake', 'royal_hall', 'neon_city', 'cherry_garden', 'desert_night', 'ocean_reef'};
 
 class ThemeFx extends StatefulWidget {
   const ThemeFx({super.key, required this.themeId});

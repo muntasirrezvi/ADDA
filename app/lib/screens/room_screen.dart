@@ -59,6 +59,12 @@ const themeLook = <String, List<Color>>{
   'castle_night': [Color(0xFF1A0E3A), Color(0xFF3A1446), Color(0xFF0C0618)],
   'sea_palace': [Color(0xFF0A4A5A), Color(0xFF06303A), Color(0xFF031418)],
   'sky_lounge': [Color(0xFF14082E), Color(0xFF3A1236), Color(0xFF0A0510)],
+  'moon_lake': [Color(0xFF2A2458), Color(0xFF3A3E7A), Color(0xFF0E1030)],
+  'royal_hall': [Color(0xFF3A2410), Color(0xFF5A1A14), Color(0xFF1A0C06)],
+  'neon_city': [Color(0xFF14102E), Color(0xFF3A1250), Color(0xFF06081A)],
+  'cherry_garden': [Color(0xFF5A2A48), Color(0xFFB0607A), Color(0xFF2A1420)],
+  'desert_night': [Color(0xFF0E1A40), Color(0xFF2A3A6A), Color(0xFF3A2A14)],
+  'ocean_reef': [Color(0xFF0A3A5A), Color(0xFF0E5A6A), Color(0xFF041A2A)],
   'zodiac': [Color(0xFF14246A), Color(0xFF0A1240), Color(0xFF04061A)],
 };
 
