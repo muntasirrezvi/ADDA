@@ -576,7 +576,8 @@ class _RoomScreenState extends State<RoomScreen> {
       }
       if (_isAdmin) {
         _sheet([
-          if (_mySeat == null || _mySeat!['seat'] != 0) ('Take this seat', Icons.event_seat, () => _takeSeat(seat)),
+          // the owner (and room admins) can sit anywhere; the host chair simply stays empty meanwhile
+          ('Take this seat', Icons.event_seat, () => _takeSeat(seat)),
           ('Invite someone to No.$seat', Icons.person_add_alt_1, () => _pickToInvite(seat: seat)),
           ('Lock seat', Icons.lock, () => _seatAction(seat, 'lock')),
         ]);
@@ -593,7 +594,7 @@ class _RoomScreenState extends State<RoomScreen> {
       _sheet([
         if (forced) ('Muted by a room admin', Icons.mic_off, () => toast(context, 'A room admin muted you. Ask them to unmute you.'))
         else (muted ? 'Turn mic on' : 'Mute my mic', muted ? Icons.mic : Icons.mic_off, () => _rtc?.setMic(muted)),
-        if (seat != 0) ('Leave seat', Icons.logout, _leaveSeat),
+        if (seat != 0 || _isOwner) ('Leave seat', Icons.logout, _leaveSeat),
       ]);
       return;
     }

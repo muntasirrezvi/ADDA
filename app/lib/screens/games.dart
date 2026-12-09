@@ -79,12 +79,12 @@ Future<void> openGames(BuildContext context, {int? roomId, List<RoomTool> tools 
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: const Color(0xFF110D0A),
+    backgroundColor: Colors.transparent,
     builder: (ctx) => DraggableScrollableSheet(
       expand: false,
       initialChildSize: .72,
       maxChildSize: .94,
-      builder: (ctx, scroll) => ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(14, 8, 14, 24), children: [
+      builder: (ctx, scroll) => _GamesBackdrop(child: ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(14, 8, 14, 24), children: [
         Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)))),
         const SizedBox(height: 10),
         Row(children: [
@@ -92,31 +92,35 @@ Future<void> openGames(BuildContext context, {int? roomId, List<RoomTool> tools 
           const Spacer(),
           ValueListenableBuilder<int>(valueListenable: App.i.coins, builder: (_, c, __) => CoinText(compact(c))),
         ]),
+        const SizedBox(height: 12),
+        // Greedy is the main attraction: a big live banner on top
+        _GreedyHero(onTap: () => _go(ctx, context, luckyGames.firstWhere((g) => g.key == 'greedy').open(minBet, roomId))),
         const SizedBox(height: 14),
         const _Section('Lucky Games', 'Results are drawn on our server — fair for everyone'),
         _grid([
-          for (final g in luckyGames) _GameTile(g.title, g.image, g.short, g.color, () => _go(ctx, context, g.open(minBet, roomId))),
+          for (final (i, g) in luckyGames.indexed) _GameTile(g.title, g.image, g.short, g.color, () => _go(ctx, context, g.open(minBet, roomId)), i: i),
         ]),
         if (roomId != null) ...[
           const SizedBox(height: 14),
           const _Section('Party Game', 'Play live with everyone in this room'),
           _grid([
-            _GameTile('Lucky Bag', 'luckybag', 'Share coins', const Color(0xFFB0122B), () => _party(ctx, context, roomId, 'luckybag')),
-            _GameTile('PK Battle', 'vs', 'Gift battle', const Color(0xFF2A3FB8), () => _party(ctx, context, roomId, 'pk')),
-            _GameTile('Ludo', 'lk_pin_red', '2–4 players', const Color(0xFF1E7A3A), () => _party(ctx, context, roomId, 'ludo')),
+            _GameTile('Lucky Bag', 'luckybag', 'Share coins', const Color(0xFFB0122B), () => _party(ctx, context, roomId, 'luckybag'), i: 10),
+            _GameTile('PK Battle', 'vs', 'Gift battle', const Color(0xFF2A3FB8), () => _party(ctx, context, roomId, 'pk'), i: 11),
+            _GameTile('Ludo', 'lk_pin_red', '2–4 players', const Color(0xFF1E7A3A), () => _party(ctx, context, roomId, 'ludo'), i: 12),
             _GameTile('Carrom', 'carrom', '1 vs 1', const Color(0xFF8A4A1A), () {
               Navigator.pop(ctx);
               startCarrom(context, roomId);
-            }),
-            _GameTile('Spin the Bottle', 'bottle', 'Truth or dare', const Color(0xFF0E5A4A), () => _party(ctx, context, roomId, 'bottle')),
+            }, i: 13),
+            _GameTile('Spin the Bottle', 'bottle', 'Truth or dare', const Color(0xFF0E5A4A), () => _party(ctx, context, roomId, 'bottle'), i: 14),
           ]),
         ],
         if (tools.isNotEmpty) ...[
           const SizedBox(height: 14),
           const _Section('Tools', 'Room helpers'),
           _grid([
-            for (final t in tools)
-              Center(
+            for (final (i, t) in tools.indexed)
+              _PopIn(
+                i: 16 + i,
                 child: GestureDetector(
                   onTap: () {
                     Navigator.pop(ctx);
@@ -140,7 +144,7 @@ Future<void> openGames(BuildContext context, {int? roomId, List<RoomTool> tools 
               ),
           ]),
         ],
-      ]),
+      ])),
     ),
   );
 }
@@ -208,12 +212,198 @@ class _Section extends StatelessWidget {
 }
 
 class _GameTile extends StatelessWidget {
-  const _GameTile(this.title, this.image, this.sub, this.color, this.onTap);
+  const _GameTile(this.title, this.image, this.sub, this.color, this.onTap, {this.i = 0});
   final String title, image, sub;
   final Color color;
   final VoidCallback onTap;
+  final int i;
   @override
-  Widget build(BuildContext context) => Center(child: GameIcon(title: title, image: image, sub: sub, color: color, onTap: onTap, size: 62));
+  Widget build(BuildContext context) => _PopIn(i: i, child: GameIcon(title: title, image: image, sub: sub, color: color, onTap: onTap, size: 62));
+}
+
+/// Pops a tile in one after another when the sheet opens, then lets it float gently.
+class _PopIn extends StatefulWidget {
+  const _PopIn({required this.i, required this.child});
+  final int i;
+  final Widget child;
+  @override
+  State<_PopIn> createState() => _PopInState();
+}
+
+class _PopInState extends State<_PopIn> with TickerProviderStateMixin {
+  late final _in = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
+  late final _float = AnimationController(vsync: this, duration: Duration(milliseconds: 2600 + (widget.i % 5) * 230))..repeat(reverse: true);
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.delayed(Duration(milliseconds: 40 * widget.i), () {
+      if (mounted) _in.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _in.dispose();
+    _float.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: Listenable.merge([_in, _float]),
+        builder: (_, child) {
+          final t = Curves.easeOutBack.transform(_in.value);
+          final dy = math.sin(_float.value * math.pi) * 3 - 1.5;
+          return Opacity(
+            opacity: _in.value.clamp(0, 1),
+            child: Transform.translate(offset: Offset(0, (1 - t) * 24 + dy), child: Transform.scale(scale: .55 + .45 * t, child: child)),
+          );
+        },
+        child: Center(child: widget.child),
+      );
+}
+
+/// Night-sky gradient behind the games sheet with slow twinkling sparkles.
+class _GamesBackdrop extends StatefulWidget {
+  const _GamesBackdrop({required this.child});
+  final Widget child;
+  @override
+  State<_GamesBackdrop> createState() => _GamesBackdropState();
+}
+
+class _GamesBackdropState extends State<_GamesBackdrop> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(seconds: 8))..repeat();
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2B1352), Color(0xFF170B2E), Color(0xFF0D0716)]),
+            border: Border(top: BorderSide(color: Color(0x66FFD36B), width: 1.2)),
+          ),
+          child: Stack(children: [
+            Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _Sparkles(_c)))),
+            widget.child,
+          ]),
+        ),
+      );
+}
+
+class _Sparkles extends CustomPainter {
+  _Sparkles(this.a) : super(repaint: a);
+  final Animation<double> a;
+  static final _pts = List.generate(38, (i) {
+    final r = math.Random(i * 7919);
+    return (r.nextDouble(), r.nextDouble(), r.nextDouble(), .8 + r.nextDouble() * 1.8);
+  });
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint();
+    for (final (x, y, ph, rad) in _pts) {
+      final tw = (math.sin((a.value + ph) * 2 * math.pi) + 1) / 2;
+      // drift slowly upward
+      final yy = ((y - a.value * .06) % 1) * size.height;
+      p.color = const Color(0xFFFFE6A0).withValues(alpha: .12 + .55 * tw);
+      canvas.drawCircle(Offset(x * size.width, yy), rad * (.6 + .6 * tw), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Sparkles old) => false;
+}
+
+/// Big live banner for Greedy at the top of the games sheet.
+class _GreedyHero extends StatefulWidget {
+  const _GreedyHero({required this.onTap});
+  final VoidCallback onTap;
+  @override
+  State<_GreedyHero> createState() => _GreedyHeroState();
+}
+
+class _GreedyHeroState extends State<_GreedyHero> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
+  static const _foods = ['food_chicken', 'food_steak', 'food_shrimp', 'food_fish', 'food_corn'];
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: () {
+          Sfx.play('pop');
+          widget.onTap();
+        },
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (_, __) {
+            final v = _c.value;
+            final pulse = (math.sin(v * 2 * math.pi) + 1) / 2;
+            return Container(
+              height: 104,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                gradient: LinearGradient(
+                  begin: Alignment(-1 + v * 2, -1),
+                  end: Alignment(1 + v * 2, 1),
+                  colors: const [Color(0xFFB2361E), Color(0xFFE88A1A), Color(0xFFB2361E)],
+                  tileMode: TileMode.mirror,
+                ),
+                border: Border.all(color: const Color(0xFFFFD36B), width: 1.4),
+                boxShadow: [BoxShadow(color: const Color(0xFFFF8A1A).withValues(alpha: .25 + .3 * pulse), blurRadius: 18, spreadRadius: 1)],
+              ),
+              child: Stack(clipBehavior: Clip.none, children: [
+                // foods orbiting on the right
+                for (var k = 0; k < _foods.length; k++)
+                  Builder(builder: (_) {
+                    final ang = (v + k / _foods.length) * 2 * math.pi;
+                    return Positioned(
+                      right: 52 + math.cos(ang) * 40,
+                      top: 30 + math.sin(ang) * 22,
+                      child: Opacity(opacity: .55 + .45 * ((math.sin(ang) + 1) / 2), child: art(_foods[k], size: 30 + 10 * ((math.sin(ang) + 1) / 2))),
+                    );
+                  }),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Row(children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(color: Color.lerp(const Color(0xFFE0182D), const Color(0xFFFF5A6A), pulse), borderRadius: BorderRadius.circular(6)),
+                        child: const Text('LIVE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                      ),
+                      const SizedBox(width: 6),
+                      const Text('Win up to x45', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFFFF1C4))),
+                    ]),
+                    const SizedBox(height: 4),
+                    Text('Greedy', style: serif(26, color: Colors.white)),
+                    const SizedBox(height: 4),
+                    Transform.scale(
+                      scale: 1 + .05 * pulse,
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(20),
+                          gradient: const LinearGradient(colors: [Color(0xFFFFF1C4), Color(0xFFFFC94A)]),
+                        ),
+                        child: const Text('PLAY NOW', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF5A2A0F))),
+                      ),
+                    ),
+                  ]),
+                ),
+              ]),
+            );
+          },
+        ),
+      );
 }
 
 // =====================================================================================

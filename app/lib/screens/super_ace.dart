@@ -18,7 +18,7 @@ class SuperAce extends StatefulWidget {
   State<SuperAce> createState() => _SuperAceState();
 }
 
-const _bets = [1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000, 2000000, 5000000];
+const _bets = [1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000, 2000000, 5000000, 10000000, 20000000];
 const _syms = ['S', 'C', 'H', 'D', 'J', 'Q', 'K', 'A', 'W'];
 
 class _SuperAceState extends State<SuperAce> with TickerProviderStateMixin {

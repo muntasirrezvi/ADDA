@@ -144,7 +144,7 @@ class _LuckyBagSetupState extends State<_LuckyBagSetup> {
           const Text('Total coins', style: TextStyle(color: C.mute)),
           const SizedBox(height: 6),
           Wrap(spacing: 8, runSpacing: 6, children: [
-            for (final s in [10000, 50000, 100000, 500000, 1000000, 5000000].where((c) => c >= widget.minBet))
+            for (final s in [10000, 50000, 100000, 500000, 1000000, 5000000, 10000000, 20000000].where((c) => c >= widget.minBet))
               ChoiceChip(label: Text(compact(s)), selected: _total == s, selectedColor: C.gold, onSelected: (_) => setState(() => _total = s)),
           ]),
           const SizedBox(height: 12),

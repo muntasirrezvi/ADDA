@@ -7,43 +7,94 @@ import { Badge, Empty, Field, Loading, Modal, Page, useAsync } from "@/component
 
 type U = {
   id: string; public_id: number; username: string; email: string | null; phone: string | null; role: string; coins: number; diamonds: number;
-  lifetime_usd: number; wealth_level: number; verified: boolean; banned_until: string | null; deleted_at: string | null; created_at: string;
+  lifetime_usd: number; wealth_level: number; verified: boolean; banned_until: string | null; deleted_at: string | null; created_at: string; archived_at: string | null;
 };
+type List = { total: number; rows: U[]; active: number; archived: number };
 const ROLES = ["user", "host", "agent", "moderator", "superintendent", "admin"];
 const SUPER_ROLES = ["user", "host", "agent", "moderator"];
+const PER = 50;
 
 export default function Users() {
+  const run = useRun();
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
+  const [archived, setArchived] = useState(false);
+  const [sort, setSort] = useState<"name" | "new">("name");
+  const [page, setPage] = useState(0);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const [sel, setSel] = useState<U | null>(null);
-  const { data, loading, err, reload } = useAsync(() => rpc<U[]>("admin_find_users", { p_q: term, p_limit: 100 }), [term]);
+  const { data, loading, err, reload } = useAsync(
+    () => rpc<List>("admin_list_users", { p_q: term, p_archived: archived, p_sort: sort, p_offset: page * PER, p_limit: PER }),
+    [term, archived, sort, page],
+  );
+  const pages = Math.max(1, Math.ceil((data?.total ?? 0) / PER));
+  const reset = () => { setPage(0); setPicked(new Set()); };
+  const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const move = (ids: string[] | null, on: boolean, tests = false) => run(async () => {
+    await rpc("admin_archive_users", { p_ids: ids, p_on: on, p_tests: tests });
+    setPicked(new Set());
+    reload();
+  }, on ? "Moved to archive" : "Back in the user list");
 
   return (
-    <Page title="Users" sub="Search by username, email, phone or user ID. Click a name to see everything about that person.">
-      <form className="row mb" onSubmit={(e) => { e.preventDefault(); setTerm(q.trim()); }}>
-        <input placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 360 }} />
-        <button>Search</button>
-      </form>
-      {loading || err ? <Loading err={err} /> : !data?.length ? <Empty>No users found</Empty> : (
+    <Page title="Users" sub="Every user, A to Z, page by page. Search by username, email, phone or user ID. Test-drive accounts go to the Archive by themselves.">
+      <div className="row mb" style={{ flexWrap: "wrap", gap: 8 }}>
+        <button className={archived ? "ghost" : "gold"} onClick={() => { setArchived(false); reset(); }}>Users ({fmt(data?.active ?? 0)})</button>
+        <button className={archived ? "gold" : "ghost"} onClick={() => { setArchived(true); reset(); }}>Archive ({fmt(data?.archived ?? 0)})</button>
+        <form className="row" onSubmit={(e) => { e.preventDefault(); setTerm(q.trim()); reset(); }} style={{ flex: 1, minWidth: 260 }}>
+          <input placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 320 }} />
+          <button>Search</button>
+          {term && <button type="button" className="ghost" onClick={() => { setQ(""); setTerm(""); reset(); }}>Clear</button>}
+        </form>
+        <select value={sort} onChange={(e) => { setSort(e.target.value as "name" | "new"); reset(); }} style={{ width: 150 }}>
+          <option value="name">Name A → Z</option><option value="new">Newest first</option>
+        </select>
+      </div>
+      <div className="row mb" style={{ gap: 8, flexWrap: "wrap" }}>
+        {picked.size > 0 && (archived
+          ? <button className="sm" onClick={() => move([...picked], false)}>Restore {picked.size} selected</button>
+          : <button className="sm" onClick={() => move([...picked], true)}>Archive {picked.size} selected</button>)}
+        {!archived && <button className="sm ghost" onClick={() => move(null, true, true)}>Archive all test-drive accounts</button>}
+        <span className="muted sm" style={{ marginLeft: "auto" }}>{fmt(data?.total ?? 0)} {archived ? "archived" : "users"} · page {page + 1} of {pages}</span>
+      </div>
+      {loading || err ? <Loading err={err} /> : !data?.rows.length ? <Empty>No users found</Empty> : (
         <div className="card tw">
           <table>
-            <thead><tr><th>User</th><th>ID</th><th>Contact</th><th>Role</th><th>Coins</th><th>Diamonds</th><th>Spent</th><th>Status</th><th /></tr></thead>
+            <thead><tr>
+              <th><input type="checkbox" checked={data.rows.every((u) => picked.has(u.id))} onChange={(e) => setPicked(e.target.checked ? new Set(data.rows.map((u) => u.id)) : new Set())} /></th>
+              <th>#</th><th>User</th><th>ID</th><th>Contact</th><th>Role</th><th>Coins</th><th>Diamonds</th><th>Spent</th><th>Status</th><th />
+            </tr></thead>
             <tbody>
-              {data.map((u) => (
+              {data.rows.map((u, i) => (
                 <tr key={u.id}>
+                  <td><input type="checkbox" checked={picked.has(u.id)} onChange={() => toggle(u.id)} /></td>
+                  <td className="muted sm">{page * PER + i + 1}</td>
                   <td><Link href={`/users/view/?id=${u.id}`}><b style={{ color: "var(--gold)" }}>{u.username}</b></Link><small className="muted">Lv {u.wealth_level} {u.verified && "· verified"}</small></td>
                   <td>{u.public_id}</td>
                   <td className="sm">{u.email}<br /><span className="muted">{u.phone}</span></td>
                   <td><Badge tone={u.role === "admin" ? "gold" : u.role === "user" ? "dim" : ""}>{u.role}</Badge></td>
                   <td>{fmt(u.coins)}</td><td>{fmt(u.diamonds)}</td><td>{money(u.lifetime_usd)}</td>
                   <td>{status(u)}</td>
-                  <td className="act"><Link href={`/users/view/?id=${u.id}`}><button className="sm ghost">View all</button></Link> <button className="sm" onClick={() => setSel(u)}>Manage</button></td>
+                  <td className="act">
+                    <Link href={`/users/view/?id=${u.id}`}><button className="sm ghost">View all</button></Link>{" "}
+                    <button className="sm" onClick={() => setSel(u)}>Manage</button>{" "}
+                    <button className="sm ghost" onClick={() => move([u.id], !archived)}>{archived ? "Restore" : "Archive"}</button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+      <div className="row end" style={{ marginTop: 12, gap: 6, flexWrap: "wrap" }}>
+        <button className="sm ghost" disabled={page === 0} onClick={() => { setPage(0); setPicked(new Set()); }}>« First</button>
+        <button className="sm ghost" disabled={page === 0} onClick={() => { setPage(page - 1); setPicked(new Set()); }}>‹ Prev</button>
+        {Array.from({ length: pages }, (_, k) => k).filter((k) => Math.abs(k - page) <= 3 || k === 0 || k === pages - 1).map((k) => (
+          <button key={k} className={k === page ? "sm gold" : "sm ghost"} onClick={() => { setPage(k); setPicked(new Set()); }}>{k + 1}</button>
+        ))}
+        <button className="sm ghost" disabled={page >= pages - 1} onClick={() => { setPage(page + 1); setPicked(new Set()); }}>Next ›</button>
+        <button className="sm ghost" disabled={page >= pages - 1} onClick={() => { setPage(pages - 1); setPicked(new Set()); }}>Last »</button>
+      </div>
       {sel && <UserModal u={sel} onClose={() => { setSel(null); reload(); }} />}
     </Page>
   );

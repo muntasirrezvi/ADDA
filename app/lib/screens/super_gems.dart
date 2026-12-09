@@ -20,7 +20,7 @@ class SuperGems extends StatefulWidget {
 const _symArt = {'J': 'slot_J', 'Q': 'slot_Q', 'K': 'slot_K', 'A': 'slot_A', 'G': 'slot_green', 'B': 'slot_blue', 'R': 'slot_red', 'W': 'slot_wild'};
 const _mults = [1, 2, 3, 5, 10, 15];
 const _lines = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 4, 8], [6, 4, 2]];
-const _gemBets = [1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000, 2000000, 5000000];
+const _gemBets = [1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000, 2000000, 5000000, 10000000, 20000000];
 
 class _SuperGemsState extends State<SuperGems> with TickerProviderStateMixin {
   final _rnd = math.Random();
