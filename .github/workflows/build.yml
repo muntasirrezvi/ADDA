@@ -222,9 +222,11 @@ jobs:
           fi
       - uses: actions/checkout@v5
         if: steps.check.outputs.skip != 'true'
+      # pass the workflow token so looking up the newest CLI is not hit by GitHub's anonymous rate limit
       - uses: supabase/setup-cli@v1
         if: steps.check.outputs.skip != 'true'
         with: { version: latest }
+        env: { GITHUB_TOKEN: "${{ github.token }}", GH_TOKEN: "${{ github.token }}" }
       - name: Link the project
         if: steps.check.outputs.skip != 'true'
         run: supabase link --project-ref "$PROJECT_REF"
