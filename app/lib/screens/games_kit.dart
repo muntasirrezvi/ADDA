@@ -393,16 +393,36 @@ class GroundShadow extends StatelessWidget {
 }
 
 
-/// Sound switch and today's top 3 winners, floating at the top of every game.
-class GameHud extends StatefulWidget {
+/// Games that place the sound / top-winners bar themselves in an empty spot (so it never covers a slot).
+const hudPlacedByGame = {'greedy'};
+
+/// Sound switch and today's top 3 winners, floating at the top of every game
+/// (games in [hudPlacedByGame] put a [GameHudBar] where they have room instead).
+class GameHud extends StatelessWidget {
   const GameHud({super.key, required this.game, required this.child});
   final String game;
   final Widget child;
   @override
-  State<GameHud> createState() => _GameHudState();
+  Widget build(BuildContext context) {
+    if (hudPlacedByGame.contains(game)) return child;
+    final top = MediaQuery.of(context).padding.top;
+    return Stack(fit: StackFit.expand, children: [
+      child,
+      Positioned(top: top + 50, left: 0, right: 0, child: Center(child: GameHudBar(game: game))),
+    ]);
+  }
 }
 
-class _GameHudState extends State<GameHud> {
+/// The bar itself: sound on/off, top-30 list, and today's top winners taking turns.
+class GameHudBar extends StatefulWidget {
+  const GameHudBar({super.key, required this.game, this.maxText});
+  final String game;
+  final double? maxText;
+  @override
+  State<GameHudBar> createState() => _GameHudBarState();
+}
+
+class _GameHudBarState extends State<GameHudBar> {
   List<Map<String, dynamic>> _top = [];
   Timer? _t;
   int _i = 0;
@@ -436,61 +456,50 @@ class _GameHudState extends State<GameHud> {
 
   @override
   Widget build(BuildContext context) {
-    final top = MediaQuery.of(context).padding.top;
     final w = _top.isEmpty ? null : _top[_i.clamp(0, _top.length - 1)];
-    return Stack(fit: StackFit.expand, children: [
-      widget.child,
-      Positioned(
-        top: top + 50,
-        left: 0,
-        right: 0,
-        child: Center(
-          child: Material(
-            type: MaterialType.transparency,
-            child: Container(
-              height: 26,
-              padding: const EdgeInsets.only(left: 2, right: 8),
-              decoration: BoxDecoration(color: Colors.black.withValues(alpha: .55), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0x55FFD36B))),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                ValueListenableBuilder<bool>(
-                  valueListenable: Sfx.mutedNow,
-                  builder: (_, m, __) => InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: () => Sfx.setMuted(!m),
-                    child: Padding(padding: const EdgeInsets.all(4), child: Icon(m ? Icons.volume_off : Icons.volume_up, size: 16, color: m ? Colors.white54 : C.gold)),
-                  ),
-                ),
-                InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: _showAll,
-                  child: const Padding(padding: EdgeInsets.all(4), child: Icon(Icons.emoji_events, size: 16, color: C.gold)),
-                ),
-                if (w != null) ...[
-                  Container(width: 1, height: 14, color: Colors.white24, margin: const EdgeInsets.only(right: 6)),
-                  GestureDetector(
-                    onTap: _showAll,
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 350),
-                      transitionBuilder: (c, a) => SlideTransition(position: Tween(begin: const Offset(0, .6), end: Offset.zero).animate(a), child: FadeTransition(opacity: a, child: c)),
-                      child: ConstrainedBox(
-                        key: ValueKey(_i),
-                        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .6),
-                        child: Text(
-                          '${const ['🥇', '🥈', '🥉'][_i.clamp(0, 2)]} ${w['username']} won ${compact((w['win'] as num?) ?? 0)}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Colors.white),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ]),
+    return Material(
+      type: MaterialType.transparency,
+      child: Container(
+        height: 26,
+        padding: const EdgeInsets.only(left: 2, right: 8),
+        decoration: BoxDecoration(color: Colors.black.withValues(alpha: .55), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0x55FFD36B))),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          ValueListenableBuilder<bool>(
+            valueListenable: Sfx.mutedNow,
+            builder: (_, m, __) => InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => Sfx.setMuted(!m),
+              child: Padding(padding: const EdgeInsets.all(4), child: Icon(m ? Icons.volume_off : Icons.volume_up, size: 16, color: m ? Colors.white54 : C.gold)),
             ),
           ),
-        ),
+          InkWell(
+            customBorder: const CircleBorder(),
+            onTap: _showAll,
+            child: const Padding(padding: EdgeInsets.all(4), child: Icon(Icons.emoji_events, size: 16, color: C.gold)),
+          ),
+          if (w != null) ...[
+            Container(width: 1, height: 14, color: Colors.white24, margin: const EdgeInsets.only(right: 6)),
+            GestureDetector(
+              onTap: _showAll,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 350),
+                transitionBuilder: (c, a) => SlideTransition(position: Tween(begin: const Offset(0, .6), end: Offset.zero).animate(a), child: FadeTransition(opacity: a, child: c)),
+                child: ConstrainedBox(
+                  key: ValueKey(_i),
+                  constraints: BoxConstraints(maxWidth: widget.maxText ?? MediaQuery.of(context).size.width * .6),
+                  child: Text(
+                    '${const ['🥇', '🥈', '🥉'][_i.clamp(0, 2)]} ${w['username']} won ${compact((w['win'] as num?) ?? 0)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Colors.white),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ]),
       ),
-    ]);
+    );
   }
 }
 

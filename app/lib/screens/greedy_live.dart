@@ -493,6 +493,9 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
               ),
             ),
           ),
+          // sound / top winners bar in the empty middle between the two group bets (it used to cover the top food)
+          if (hudPlacedByGame.contains(widget.cfg.game))
+            Positioned(left: w * .26, right: w * .26, bottom: w * .02, child: Center(child: GameHudBar(game: widget.cfg.game, maxText: w * .3))),
           // group bets
           Positioned(left: 0, bottom: 0, width: w * .25, child: GestureDetector(onLongPress: () => _withdraw(widget.cfg.left.id), child: _GroupButton(food: widget.cfg.left, label: widget.cfg.leftLabel, mine: _mine(widget.cfg.left.id), onTap: () => _bet(widget.cfg.left.id)))),
           Positioned(right: 0, bottom: 0, width: w * .25, child: GestureDetector(onLongPress: () => _withdraw(widget.cfg.right.id), child: _GroupButton(food: widget.cfg.right, label: widget.cfg.rightLabel, mine: _mine(widget.cfg.right.id), onTap: () => _bet(widget.cfg.right.id)))),
