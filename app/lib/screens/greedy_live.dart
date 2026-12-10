@@ -272,7 +272,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     if (_phase != 'bet') return toast(context, 'Betting is closed — bets can only be taken back before the timer ends');
     final total = item == null ? _myOpen : ((_s?['my_bets'] as Map?)?[item] as num? ?? 0).toInt();
     if (total <= 0) return toast(context, 'You have no bets here');
-    final yes = await confirm(context, item == null ? 'Take back all your bets?' : 'Take back this bet?', '${item == null ? 'Tip: hold down on one item to take back only that bet. ' : ''}You get ${grouped(total)} coins back. Bets that opened a reward chest today take that chest back too.', yes: 'Take back');
+    final yes = await confirm(context, item == null ? 'Take back all your bets?' : 'Take back this bet?', '${item == null ? 'Tip: hold down on one item to take back only that bet. ' : ''}You get ${compact(total)} coins back. Bets that opened a reward chest today take that chest back too.', yes: 'Take back');
     if (!yes || !mounted) return;
     try {
       final r = Map<String, dynamic>.from(await App.i.rpc('wheel_withdraw', {'p_game': widget.cfg.game, 'p_item': item}) as Map);
@@ -280,7 +280,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
       Sfx.play('coin');
       if (!mounted) return;
       setState(() => _s = {...?_s, 'my_bets': r['my_bets'], 'chests': r['chests']});
-      toast(context, '${grouped((r['refunded'] as num).toInt())} coins back');
+      toast(context, '${compact((r['refunded'] as num).toInt())} coins back');
     } catch (e) {
       if (mounted) toast(context, errText(e), bad: true);
     }
@@ -339,7 +339,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
                       decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(20)),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         const Text("TODAY'S WIN  ", style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w800, fontSize: 12)),
-                        Text(grouped(todayWin), style: const TextStyle(color: Color(0xFFFFD54F), fontWeight: FontWeight.w900, fontSize: 15)),
+                        Text(compact(todayWin), style: const TextStyle(color: Color(0xFFFFD54F), fontWeight: FontWeight.w900, fontSize: 15)),
                       ]),
                     ),
                   ]),
@@ -562,7 +562,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     final win = (me?['win'] as num? ?? 0).toInt();
     final top = (s['top'] as List? ?? const []).cast<Map>();
     final result = '${s['result']}';
-    final msg = me == null ? 'You did not bet in this round' : (win > 0 ? 'You won ${grouped(win)}!' : 'Better luck next round');
+    final msg = me == null ? 'You did not bet in this round' : (win > 0 ? 'You won ${compact(win)}!' : 'Better luck next round');
     return GestureDetector(
       onTap: () => setState(() => _showPopup = false),
       child: Container(

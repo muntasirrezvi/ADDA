@@ -438,7 +438,7 @@ class _CrashLiveState extends State<CrashLive> {
           Expanded(
             child: Column(children: [
               const Text('Bet', style: TextStyle(color: Colors.white54, fontSize: 12)),
-              Text(grouped(_amount), style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
+              Text(compact(_amount), style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
             ]),
           ),
           _Step(icon: Icons.add, onTap: canEdit ? () => setState(() => _amount = _amount * 2) : null),

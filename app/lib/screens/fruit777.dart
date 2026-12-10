@@ -130,7 +130,7 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
                       ),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         const Text("TODAY'S WIN      ", style: TextStyle(fontWeight: FontWeight.w800, color: Colors.white)),
-                        Text(grouped(todayWin), style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFFFD54F), fontSize: 18)),
+                        Text(compact(todayWin), style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFFFD54F), fontSize: 18)),
                       ]),
                     ),
                   ),
@@ -323,7 +323,7 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
             ),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(myWin > 0 ? 'YOU WIN' : 'NO LUCK', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: 3, color: Color(0xFFFFE9A8))),
-              if (myWin > 0) CoinText('+${grouped(myWin)}', size: 26) else const Text('Try the next round!', style: TextStyle(color: Colors.white70)),
+              if (myWin > 0) CoinText('+${compact(myWin)}', size: 26) else const Text('Try the next round!', style: TextStyle(color: Colors.white70)),
             ]),
           ),
         ),

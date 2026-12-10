@@ -277,7 +277,7 @@ class _SuperGemsState extends State<SuperGems> with TickerProviderStateMixin {
                           TweenAnimationBuilder<double>(
                             tween: Tween(begin: 0, end: _win.toDouble()),
                             duration: const Duration(milliseconds: 900),
-                            builder: (_, v, __) => Text(grouped(v.round()), style: _gold(28)),
+                            builder: (_, v, __) => Text(compact(v.round()), style: _gold(28)),
                           ),
                         ]),
                       ),

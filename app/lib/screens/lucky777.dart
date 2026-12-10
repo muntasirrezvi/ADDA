@@ -178,11 +178,11 @@ class _Lucky777State extends State<Lucky777> with TickerProviderStateMixin {
               _machine(),
               const SizedBox(height: 10),
               Row(children: [
-                Expanded(child: _Led(label: 'TOTAL BET', value: grouped(_bet))),
+                Expanded(child: _Led(label: 'TOTAL BET', value: compact(_bet))),
                 const SizedBox(width: 6),
-                Expanded(child: _Led(label: "TODAY'S WIN", value: grouped(todayWin), gold: true)),
+                Expanded(child: _Led(label: "TODAY'S WIN", value: compact(todayWin), gold: true)),
                 const SizedBox(width: 6),
-                Expanded(child: _Led(label: 'WIN', value: _lastWin > 0 ? grouped(_lastWin) : '', gold: true)),
+                Expanded(child: _Led(label: 'WIN', value: _lastWin > 0 ? compact(_lastWin) : '', gold: true)),
               ]),
               const SizedBox(height: 10),
               Row(children: [
@@ -223,7 +223,7 @@ class _Lucky777State extends State<Lucky777> with TickerProviderStateMixin {
                 tween: Tween(end: c.toDouble()),
                 duration: const Duration(milliseconds: 900),
                 curve: Curves.easeOutCubic,
-                builder: (_, v, __) => Text(grouped(v.round()), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
+                builder: (_, v, __) => Text(compact(v.round()), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
               ),
             ),
           ]),

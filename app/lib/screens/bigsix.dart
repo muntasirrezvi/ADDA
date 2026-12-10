@@ -198,7 +198,7 @@ class _BigSixGameState extends State<BigSixGame> with SingleTickerProviderStateM
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                           decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(20), border: Border.all(color: _segColor[_hit]!, width: 2)),
-                          child: Text(_lastWin > 0 ? '${_label(_hit!)}  ·  +${grouped(_lastWin)}' : '${_label(_hit!)}  ·  no win',
+                          child: Text(_lastWin > 0 ? '${_label(_hit!)}  ·  +${compact(_lastWin)}' : '${_label(_hit!)}  ·  no win',
                               style: TextStyle(color: _lastWin > 0 ? const Color(0xFFFFE07A) : Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
                         ),
                       ),

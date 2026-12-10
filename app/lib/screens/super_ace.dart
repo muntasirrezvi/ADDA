@@ -231,7 +231,7 @@ class _SuperAceState extends State<SuperAce> with TickerProviderStateMixin {
                         duration: const Duration(milliseconds: 700),
                         builder: (_, v, __) => Row(mainAxisSize: MainAxisSize.min, children: [
                           const Text('WIN  ', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFFFD36B), fontSize: 20)),
-                          CoinText(grouped(v.round()), size: 26),
+                          CoinText(compact(v.round()), size: 26),
                         ]),
                       )
                     : Text(_busy ? 'Good luck!' : "Today's win ${compact(_today)}", style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w700)),

@@ -186,7 +186,7 @@ class _MinesGameState extends State<MinesGame> {
                       const Text('Bet', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w700)),
                       const Spacer(),
                       _Mini(icon: Icons.remove, onTap: _playing ? null : () => setState(() => _bet = math.max(widget.minBet, _bet ~/ 2))),
-                      SizedBox(width: 110, child: Text(grouped(_bet), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900))),
+                      SizedBox(width: 110, child: Text(compact(_bet), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900))),
                       _Mini(icon: Icons.add, onTap: _playing ? null : () => setState(() => _bet *= 2)),
                     ]),
                     const SizedBox(height: 6),

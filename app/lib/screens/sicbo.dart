@@ -190,7 +190,7 @@ class _SicBoGameState extends State<SicBoGame> with LiveRound<SicBoGame> {
                 ),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Text(
-                    myWin > 0 ? 'YOU WON ${grouped(myWin)} 🎉' : 'NO WIN THIS ROUND',
+                    myWin > 0 ? 'YOU WON ${compact(myWin)} 🎉' : 'NO WIN THIS ROUND',
                     style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Colors.white),
                   ),
                   Text(
@@ -202,7 +202,7 @@ class _SicBoGameState extends State<SicBoGame> with LiveRound<SicBoGame> {
                 ]),
               ),
             ),
-          if (live != null) Center(child: Padding(padding: const EdgeInsets.only(top: 4), child: Text("Today's win ${grouped(todayWin)}  ·  ${live?['players'] ?? 0} playing", style: const TextStyle(color: Colors.white70, fontSize: 12)))),
+          if (live != null) Center(child: Padding(padding: const EdgeInsets.only(top: 4), child: Text("Today's win ${compact(todayWin)}  ·  ${live?['players'] ?? 0} playing", style: const TextStyle(color: Colors.white70, fontSize: 12)))),
           const SizedBox(height: 8),
           // table
           Row(children: [

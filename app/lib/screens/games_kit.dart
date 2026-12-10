@@ -294,7 +294,7 @@ class CountUp extends StatelessWidget {
         tween: Tween(begin: 0, end: value.toDouble()),
         duration: const Duration(milliseconds: 1100),
         curve: Curves.easeOutCubic,
-        builder: (_, v, __) => CoinText('$prefix${grouped(v.round())}', size: size),
+        builder: (_, v, __) => CoinText('$prefix${compact(v.round())}', size: size),
       );
 }
 
@@ -394,7 +394,7 @@ class GroundShadow extends StatelessWidget {
 
 
 /// Games that place the sound / top-winners bar themselves in an empty spot (so it never covers a slot).
-const hudPlacedByGame = {'greedy'};
+const hudPlacedByGame = {'greedy', 'fruit', 'carwheel'};
 
 /// Sound switch and today's top 3 winners, floating at the top of every game
 /// (games in [hudPlacedByGame] put a [GameHudBar] where they have room instead).

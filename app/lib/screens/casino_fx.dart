@@ -237,7 +237,7 @@ Future<void> showBigWin(BuildContext context, int amount, int bet) async {
               tween: Tween(begin: 0, end: amount.toDouble()),
               duration: const Duration(milliseconds: 2200),
               curve: Curves.easeOutCubic,
-              builder: (_, v, __) => CoinText(grouped(v.round()), size: 38),
+              builder: (_, v, __) => CoinText(compact(v.round()), size: 38),
             ),
             if (x > 0) Padding(padding: const EdgeInsets.only(top: 6), child: Text('×${x.toStringAsFixed(x >= 10 ? 0 : 1)}', style: const TextStyle(color: Color(0xFFFFE9A8), fontWeight: FontWeight.w900, fontSize: 22))),
           ]),

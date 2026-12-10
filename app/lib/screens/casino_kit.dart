@@ -269,7 +269,7 @@ void showChestPop(BuildContext context, int level, int reward) {
                     child: Column(children: [
                       const Text('REWARD BOX OPENED', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 2, color: Color(0xFFFFE9A8), fontSize: 16, shadows: [Shadow(color: Colors.black, blurRadius: 6)])),
                       const SizedBox(height: 4),
-                      CoinText('+${grouped(reward)}', size: 30),
+                      CoinText('+${compact(reward)}', size: 30),
                       const Text('Collected automatically', style: TextStyle(color: Colors.white70, fontSize: 12)),
                     ]),
                   ),
@@ -309,7 +309,7 @@ class LiveCoins extends StatelessWidget {
           tween: Tween(end: c.toDouble()),
           duration: const Duration(milliseconds: 900),
           curve: Curves.easeOutCubic,
-          builder: (_, v, __) => CoinText(grouped(v.round()), size: size),
+          builder: (_, v, __) => CoinText(compact(v.round()), size: size),
         ),
       );
 }
@@ -369,7 +369,7 @@ class RoundBetPill extends StatelessWidget {
             tween: Tween(end: total.toDouble()),
             duration: const Duration(milliseconds: 450),
             curve: Curves.easeOut,
-            builder: (_, v, __) => Text(grouped(v.round()), style: const TextStyle(color: Color(0xFFFFD54F), fontWeight: FontWeight.w900, fontSize: 15)),
+            builder: (_, v, __) => Text(compact(v.round()), style: const TextStyle(color: Color(0xFFFFD54F), fontWeight: FontWeight.w900, fontSize: 15)),
           ),
         ]),
       );

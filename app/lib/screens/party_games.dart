@@ -507,7 +507,7 @@ class _GrabDialogState extends State<_GrabDialog> with TickerProviderStateMixin 
                       const SizedBox(width: 8),
                       Expanded(child: Text(_name(_grabs[i]['user_id'] as String?), overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))),
                       if (i == 0 && _grabs.length > 1) const Text('Luckiest  ', style: TextStyle(fontSize: 10, color: C.gold)),
-                      CoinText(grouped(_grabs[i]['amount'] as num), size: 13),
+                      CoinText(compact(_grabs[i]['amount'] as num), size: 13),
                     ]),
                   ),
               ]),
@@ -789,7 +789,7 @@ class _PartyGameScreenState extends State<PartyGameScreen> {
       const SizedBox(height: 16),
       Text('Waiting for players  ${players.length}/$max', style: serif(20)),
       const SizedBox(height: 6),
-      if ((g['stake'] as num) > 0) Text('Stake ${grouped(g['stake'] as num)} coins each · winner takes the pot', style: const TextStyle(color: C.mute, fontSize: 12)),
+      if ((g['stake'] as num) > 0) Text('Stake ${compact(g['stake'] as num)} coins each · winner takes the pot', style: const TextStyle(color: C.mute, fontSize: 12)),
       const SizedBox(height: 22),
       if (!inGame)
         Padding(
