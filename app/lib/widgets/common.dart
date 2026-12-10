@@ -10,7 +10,7 @@ import 'frame_fx.dart';
 import 'svga_player.dart';
 
 export 'badges.dart';
-export 'frame_fx.dart' show aiFrames, photoScale, frameScaleFor, FrameFlap;
+export 'frame_fx.dart' show aiFrames, photoScale, frameScaleFor, FrameFlap, FrameMotion;
 
 /// avatar frames that are SVGA animations (svgastore.com free pack)
 const svgaFrames = {
@@ -104,11 +104,8 @@ class Avatar extends StatelessWidget {
               child: svga
                   // animated SVGA frame (only on bigger avatars, small ones show the still picture)
                   ? SvgaView(source: svgaFrames[frame]!, loops: 0, sound: false, fit: BoxFit.contain)
-                  // painted frames shine on bigger avatars (seats, profile, cards)
-                  // painted frames gently flap their wings on bigger avatars (no light sweep — Rezvi: not wanted)
-                  : size >= 40
-                      ? FrameFlap(child: ShinyFrame(asset: 'assets/store/$frame.webp', animate: false))
-                      : ShinyFrame(asset: 'assets/store/$frame.webp', animate: false),
+                  // painted frames move on bigger avatars: wings beat, snakes turn their head, petals fall, sparks rise
+                  : FrameMotion(key: ValueKey(frame), id: frame, still: size < 40),
             ),
           ),
         if (crown != null)

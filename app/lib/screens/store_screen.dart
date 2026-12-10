@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -294,7 +295,19 @@ class _ItemCard extends StatelessWidget {
           Expanded(
             child: Stack(alignment: Alignment.center, children: [
               const Positioned.fill(child: Sparkles(count: 10)),
-              Padding(padding: EdgeInsets.only(top: item['kind'] == 'entrance' ? 26 : 14, left: 6, right: 6), child: _preview(item, small: true)),
+              if (item['kind'] == 'frame')
+                // frames fill the card (the frame is 1.4x the photo): no empty space around them
+                Positioned.fill(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 22),
+                    child: LayoutBuilder(builder: (_, b) {
+                      final s = math.min(b.maxWidth, b.maxHeight) * .64;
+                      return Center(child: Avatar(profile: _wearing('frame', '${item['id']}'), size: s));
+                    }),
+                  ),
+                )
+              else
+                Padding(padding: EdgeInsets.only(top: item['kind'] == 'entrance' ? 26 : 14, left: 6, right: 6), child: _preview(item, small: true)),
               if (premium) const Positioned.fill(child: Rays(color: Color(0xFF8FD3FF), opacity: .18, count: 12)),
               if (vip > 0)
                 Positioned(top: 8, left: 8, child: VipBadge({'vip_until': '2999-01-01', 'vip_level': vip})),

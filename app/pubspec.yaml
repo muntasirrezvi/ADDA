@@ -58,6 +58,7 @@ flutter:
     - assets/entrance/rocket/
     - assets/gifts/seq_treasure/
     - assets/store/
+    - assets/store/layers/
     - assets/themes/
     - assets/3d/
     - assets/svga/
