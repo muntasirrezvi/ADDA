@@ -156,6 +156,22 @@ mixin LiveRound<T extends StatefulWidget> on State<T> {
     }
   }
 
+  /// coins on the table this round, live
+  int get roundTotal => myOpenBets + _pending.values.fold<int>(0, (a, v) => a + v);
+
+  /// take back only the newest bet, then the one before it…
+  Future<void> undoBet() async {
+    if (phase != 'bet') return toast(context, 'Betting is closed — bets can only be taken back before the timer ends');
+    try {
+      final r = Map<String, dynamic>.from(await App.i.rpc('wheel_undo', {'p_game': liveGame}) as Map);
+      App.i.coins.value = (r['coins'] as num).toInt();
+      Sfx.play('coin', volume: .6);
+      if (mounted) setState(() => live = {...?live, 'my_bets': r['my_bets'], 'chests': r['chests']});
+    } catch (e) {
+      if (mounted) toast(context, errText(e), bad: true);
+    }
+  }
+
   Widget withdrawChip() => GestureDetector(
         onTap: withdrawBets,
         child: Container(
@@ -178,7 +194,8 @@ mixin LiveRound<T extends StatefulWidget> on State<T> {
   Widget chipRow({Color bg = const Color(0x33000000)}) => SizedBox(
         height: 74,
         child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), children: [
-          if (phase == 'bet' && myOpenBets > 0) withdrawChip(),
+          Center(child: Padding(padding: const EdgeInsets.only(right: 4), child: RoundBetPill(total: roundTotal))),
+          if (phase == 'bet' && myOpenBets > 0) UndoBetChip(onUndo: undoBet, onAll: withdrawBets),
           for (final c in casinoChips.where((c) => c >= minBet))
             GestureDetector(
               onTap: () {

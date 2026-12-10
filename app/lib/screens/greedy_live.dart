@@ -286,6 +286,22 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     }
   }
 
+  /// coins on the table this round, including taps still on their way to the server
+  int get _roundTotal => _myOpen + _pending.values.fold<int>(0, (a, v) => a + v);
+
+  Future<void> _undo() async {
+    if (_phase != 'bet') return toast(context, 'Betting is closed — bets can only be taken back before the timer ends');
+    try {
+      final r = Map<String, dynamic>.from(await App.i.rpc('wheel_undo', {'p_game': widget.cfg.game}) as Map);
+      App.i.coins.value = (r['coins'] as num).toInt();
+      Sfx.play('coin', volume: .6);
+      if (!mounted) return;
+      setState(() => _s = {...?_s, 'my_bets': r['my_bets'], 'chests': r['chests']});
+    } catch (e) {
+      if (mounted) toast(context, errText(e), bad: true);
+    }
+  }
+
   int _mine(String id) => ((_s?['my_bets'] as Map?)?[id] as num? ?? 0).toInt() + (_pending[id] ?? 0);
 
   @override
@@ -316,16 +332,17 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
                 ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 16), children: [
                   _wheel(),
                   const SizedBox(height: 6),
-                  Center(
-                    child: Container(
+                  Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 6, children: [
+                    RoundBetPill(total: _roundTotal),
+                    Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                       decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(20)),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        const Text("TODAY'S WIN  ", style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w800, fontSize: 13)),
-                        Text(grouped(todayWin), style: const TextStyle(color: Color(0xFFFFD54F), fontWeight: FontWeight.w900, fontSize: 16)),
+                        const Text("TODAY'S WIN  ", style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w800, fontSize: 12)),
+                        Text(grouped(todayWin), style: const TextStyle(color: Color(0xFFFFD54F), fontWeight: FontWeight.w900, fontSize: 15)),
                       ]),
                     ),
-                  ),
+                  ]),
                   const SizedBox(height: 10),
                   GoldPanel(
                     padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
@@ -336,25 +353,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
                       SizedBox(
                         height: 70,
                         child: ListView(scrollDirection: Axis.horizontal, children: [
-                          if (_phase == 'bet' && _myOpen > 0)
-                            GestureDetector(
-                              onTap: () => _withdraw(),
-                              child: Container(
-                                margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-                                padding: const EdgeInsets.symmetric(horizontal: 12),
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(colors: [Color(0xFFE85A4A), Color(0xFF9A1420)]),
-                                  borderRadius: BorderRadius.circular(25),
-                                  border: Border.all(color: const Color(0xFFFFD36B), width: 1.5),
-                                ),
-                                child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                                  Icon(Icons.undo, size: 18, color: Colors.white),
-                                  SizedBox(width: 4),
-                                  Text('Withdraw all', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
-                                ]),
-                              ),
-                            ),
+                          if (_phase == 'bet' && _myOpen > 0) UndoBetChip(onUndo: _undo, onAll: () => _withdraw()),
                           for (final c in casinoChips.where((c) => c >= widget.minBet))
                             GestureDetector(
                               onTap: () {

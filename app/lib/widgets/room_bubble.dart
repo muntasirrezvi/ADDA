@@ -32,15 +32,23 @@ class _RoomBubbleState extends State<RoomBubble> with SingleTickerProviderStateM
         builder: (context, open, _) {
           if (room == null || open) return const SizedBox.shrink();
           final size = MediaQuery.of(context).size;
-          final pos = _pos ?? Offset(size.width - 92, size.height * .62);
+          // docked on the right edge, high up under the title bar, so it never sits on game buttons
+          // or slots; drag it and it snaps back to the nearest side
+          const d = 58.0;
+          final top = MediaQuery.of(context).padding.top;
+          final pos = _pos ?? Offset(size.width - d - 6, top + 64);
           final r = room.room ?? const {};
           return Positioned(
             left: pos.dx,
             top: pos.dy,
             child: GestureDetector(
-              onPanUpdate: (d) => setState(() {
-                final p = (_pos ?? pos) + d.delta;
-                _pos = Offset(p.dx.clamp(0.0, size.width - 80), p.dy.clamp(40.0, size.height - 120));
+              onPanUpdate: (g) => setState(() {
+                final p = (_pos ?? pos) + g.delta;
+                _pos = Offset(p.dx.clamp(0.0, size.width - d), p.dy.clamp(top + 40, size.height - 140));
+              }),
+              onPanEnd: (_) => setState(() {
+                final p = _pos ?? pos;
+                _pos = Offset(p.dx + d / 2 < size.width / 2 ? 6 : size.width - d - 6, p.dy);
               }),
               onTap: () {
                 widget.navigator.currentState?.push(MaterialPageRoute(builder: (_) => RoomScreen(roomId: room.id)));
@@ -48,23 +56,23 @@ class _RoomBubbleState extends State<RoomBubble> with SingleTickerProviderStateM
               child: Material(
                 type: MaterialType.transparency,
                 child: SizedBox(
-                  width: 80,
-                  height: 80,
+                  width: d,
+                  height: d,
                   child: Stack(clipBehavior: Clip.none, children: [
                     RotationTransition(
                       turns: _spin,
                       child: Container(
-                        width: 76,
-                        height: 76,
-                        padding: const EdgeInsets.all(3),
+                        width: d,
+                        height: d,
+                        padding: const EdgeInsets.all(2.5),
                         decoration: const BoxDecoration(shape: BoxShape.circle, gradient: SweepGradient(colors: [C.gold, C.ruby, C.emerald, C.gold])),
-                        child: ClipOval(child: CoverArt(imageUrl: r['cover_url'] as String?, template: '${r['cover_template'] ?? 'lantern'}', radius: 40, iconSize: 26)),
+                        child: ClipOval(child: CoverArt(imageUrl: r['cover_url'] as String?, template: '${r['cover_template'] ?? 'lantern'}', radius: 30, iconSize: 20)),
                       ),
                     ),
                     Positioned(
                       left: 0,
                       right: 4,
-                      bottom: -6,
+                      bottom: -7,
                       child: Center(
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -83,10 +91,10 @@ class _RoomBubbleState extends State<RoomBubble> with SingleTickerProviderStateM
                       child: GestureDetector(
                         onTap: () => room.leave(),
                         child: Container(
-                          width: 24,
-                          height: 24,
+                          width: 20,
+                          height: 20,
                           decoration: BoxDecoration(color: Colors.black87, shape: BoxShape.circle, border: Border.all(color: Colors.white24)),
-                          child: const Icon(Icons.close, size: 14, color: Colors.white),
+                          child: const Icon(Icons.close, size: 12, color: Colors.white),
                         ),
                       ),
                     ),

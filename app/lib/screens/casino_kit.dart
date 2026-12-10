@@ -318,3 +318,59 @@ class LiveCoins extends StatelessWidget {
 void coinsAfterReveal(int coins, {int delayMs = 700}) {
   Future.delayed(Duration(milliseconds: delayMs), () => App.i.coins.value = coins);
 }
+
+/// "Undo" button for the betting games: a tap takes back your newest bet (then the one before it…),
+/// holding it takes back everything.
+class UndoBetChip extends StatelessWidget {
+  const UndoBetChip({super.key, required this.onUndo, required this.onAll});
+  final VoidCallback onUndo, onAll;
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onUndo,
+        onLongPress: onAll,
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [Color(0xFFE85A4A), Color(0xFF9A1420)]),
+            borderRadius: BorderRadius.circular(25),
+            border: Border.all(color: const Color(0xFFFFD36B), width: 1.5),
+          ),
+          child: const Column(mainAxisSize: MainAxisSize.min, children: [
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.undo, size: 18, color: Colors.white),
+              SizedBox(width: 4),
+              Text('Undo', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+            ]),
+            Text('hold: all', style: TextStyle(fontSize: 8.5, color: Colors.white70)),
+          ]),
+        ),
+      );
+}
+
+/// How many coins you have on the table this round; counts up and down live as you bet or undo.
+class RoundBetPill extends StatelessWidget {
+  const RoundBetPill({super.key, required this.total});
+  final int total;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.black38,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: total > 0 ? const Color(0x99FFD36B) : Colors.white12),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Text('THIS ROUND  ', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w800, fontSize: 12)),
+          art('coin', size: 15),
+          const SizedBox(width: 3),
+          TweenAnimationBuilder<double>(
+            tween: Tween(end: total.toDouble()),
+            duration: const Duration(milliseconds: 450),
+            curve: Curves.easeOut,
+            builder: (_, v, __) => Text(grouped(v.round()), style: const TextStyle(color: Color(0xFFFFD54F), fontWeight: FontWeight.w900, fontSize: 15)),
+          ),
+        ]),
+      );
+}

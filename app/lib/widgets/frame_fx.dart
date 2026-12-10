@@ -34,7 +34,8 @@ double photoScale(String? frame, {bool svga = false}) {
   if (svga) return aiFrames.contains(frame) ? .8 : 1.0;
   final h = _hole[frame];
   if (h == null) return aiFrames.contains(frame) ? .8 * frameScale / 1.6 : 1.0;
-  return (h * frameScale * 1.04).clamp(.55, 1.0);
+  // a little bigger than the hole so no dark gap shows: the ring covers the photo's edge
+  return (h * frameScale * 1.15).clamp(.55, 1.0);
 }
 
 /// A frame picture with a slow light sweep across it and small twinkling stars around the ring.
@@ -122,4 +123,43 @@ class _Twinkles extends CustomPainter {
 
   @override
   bool shouldRepaint(_Twinkles o) => o.t != t;
+}
+
+
+/// Painted frames come alive: the sides (wings, flames, leaves) spread and fold a little, like wings
+/// flapping slowly, with a soft sway. One shared clock drives every frame on screen.
+class FrameFlap extends StatefulWidget {
+  const FrameFlap({super.key, required this.child});
+  final Widget child;
+  @override
+  State<FrameFlap> createState() => _FrameFlapState();
+}
+
+class _FrameFlapState extends State<FrameFlap> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1700))..repeat();
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (_, child) {
+            final t = _c.value * 2 * math.pi;
+            // quick spread, slow fold: like a wing beat
+            final flap = (math.sin(t) + .35 * math.sin(2 * t)) / 1.35;
+            return Transform(
+              alignment: Alignment.center,
+              transform: Matrix4.identity()
+                ..rotateZ(.018 * math.sin(t * .5))
+                ..scale(1 + .045 * flap, 1 - .012 * flap),
+              child: child,
+            );
+          },
+          child: widget.child,
+        ),
+      );
 }
