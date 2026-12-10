@@ -1,102 +1,47 @@
 [
  {
-  "name": "kiss",
-  "file": "kiss-67.jpg",
+  "name": "throne",
+  "file": "throne-81.jpg",
   "kind": "g"
  },
  {
-  "name": "lipstick",
-  "file": "lipstick-68.jpg",
+  "name": "treasure",
+  "file": "treasure-82.jpg",
   "kind": "g"
  },
  {
-  "name": "lucky_box",
-  "file": "lucky_box-69.jpg",
+  "name": "trex3d",
+  "file": "trex3d-83.jpg",
   "kind": "g"
  },
  {
-  "name": "lucky_clover",
-  "file": "lucky_clover-70.jpg",
+  "name": "vip_car",
+  "file": "vip_car-84.jpg",
   "kind": "g"
  },
  {
-  "name": "lucky_coin",
-  "file": "lucky_coin-71.jpg",
+  "name": "vip_crown",
+  "file": "vip_crown-85.jpg",
   "kind": "g"
  },
  {
-  "name": "lucky_star",
-  "file": "lucky_star-72.jpg",
+  "name": "vip_palace",
+  "file": "vip_palace-86.jpg",
   "kind": "g"
  },
  {
-  "name": "moon",
-  "file": "moon-73.jpg",
+  "name": "watch",
+  "file": "watch-88.jpg",
   "kind": "g"
  },
  {
-  "name": "palace",
-  "file": "palace-74.jpg",
+  "name": "whale3d",
+  "file": "whale3d-89.jpg",
   "kind": "g"
  },
  {
-  "name": "perfume",
-  "file": "perfume-75.jpg",
+  "name": "yacht",
+  "file": "yacht-90.jpg",
   "kind": "g"
- },
- {
-  "name": "phoenix",
-  "file": "phoenix-76.jpg",
-  "kind": "g"
- },
- {
-  "name": "ring",
-  "file": "ring-77.jpg",
-  "kind": "g"
- },
- {
-  "name": "rose",
-  "file": "rose-78.jpg",
-  "kind": "g"
- },
- {
-  "name": "snowflake",
-  "file": "snowflake-79.jpg",
-  "kind": "g"
- },
- {
-  "name": "teddy",
-  "file": "teddy-80.jpg",
-  "kind": "g"
- },
- {
-  "name": "bg_moon_lake",
-  "file": "bg_moon_lake-103.jpg",
-  "kind": "b"
- },
- {
-  "name": "bg_royal_hall",
-  "file": "bg_royal_hall-104.jpg",
-  "kind": "b"
- },
- {
-  "name": "bg_neon_city",
-  "file": "bg_neon_city-105.jpg",
-  "kind": "b"
- },
- {
-  "name": "bg_cherry_garden",
-  "file": "bg_cherry_garden-106.jpg",
-  "kind": "b"
- },
- {
-  "name": "bg_desert_night",
-  "file": "bg_desert_night-107.jpg",
-  "kind": "b"
- },
- {
-  "name": "bg_ocean_reef",
-  "file": "bg_ocean_reef-108.jpg",
-  "kind": "b"
  }
 ]
