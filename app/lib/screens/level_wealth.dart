@@ -1,0 +1,288 @@
+import 'package:flutter/material.dart';
+
+import '../services/api.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+import 'badge_wall.dart';
+import 'social_vip.dart' show ago;
+
+/// Names of store items (frames, entrances) for reward lists.
+final _itemNames = <String, Map<String, dynamic>>{};
+Future<void> _loadItemNames() async {
+  if (_itemNames.isNotEmpty) return;
+  try {
+    final r = await db.from('store_items').select('id, name, kind');
+    for (final e in r) {
+      _itemNames['${e['id']}'] = Map<String, dynamic>.from(e);
+    }
+  } catch (_) {}
+}
+
+String _itemName(String id) => '${_itemNames[id]?['name'] ?? id}';
+String _itemKind(String id) => '${_itemNames[id]?['kind'] ?? (id.startsWith('ent_') ? 'entrance' : 'frame')}';
+
+/// Level and Wealth are separate: Level comes from everything you do, Wealth only from coins you spend.
+class LevelWealthScreen extends StatefulWidget {
+  const LevelWealthScreen({super.key, this.wealth = false});
+  final bool wealth;
+  @override
+  State<LevelWealthScreen> createState() => _LevelWealthScreenState();
+}
+
+class _LevelWealthScreenState extends State<LevelWealthScreen> {
+  Map<String, dynamic>? _lv, _w;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    await _loadItemNames();
+    try {
+      final a = await App.i.rpc('level_rewards_info');
+      final b = await App.i.rpc('wealth_info');
+      if (mounted) setState(() {
+        _lv = Map<String, dynamic>.from(a as Map);
+        _w = Map<String, dynamic>.from(b as Map);
+      });
+    } catch (e) {
+      if (mounted) toast(context, errText(e), bad: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => DefaultTabController(
+        length: 2,
+        initialIndex: widget.wealth ? 1 : 0,
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('Level'),
+            bottom: const TabBar(indicatorColor: C.gold, labelColor: Colors.white, unselectedLabelColor: C.mute, tabs: [Tab(text: 'Level'), Tab(text: 'Wealth')]),
+          ),
+          body: _lv == null || _w == null
+              ? const Center(child: CircularProgressIndicator())
+              : TabBarView(children: [_levelTab(), _wealthTab()]),
+        ),
+      );
+
+  // ---------- Level ----------
+  Widget _levelTab() {
+    final lv = (_lv!['level'] as num?)?.toInt() ?? 1;
+    final rewards = [for (final r in (_lv!['rewards'] as List)) Map<String, dynamic>.from(r as Map)];
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 30), children: [
+        Row(children: [
+          LevelEmblem(lv, size: 54),
+          const SizedBox(width: 10),
+          Expanded(child: Text('You are Lv $lv', style: serif(20))),
+          TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LevelGuideScreen())), child: const Text('How it works', style: TextStyle(color: C.gold))),
+        ]),
+        const SizedBox(height: 10),
+        Text('Rewards ahead', style: serif(20)),
+        const Text('Given automatically the moment you reach the level.', style: TextStyle(color: C.mute, fontSize: 12)),
+        const SizedBox(height: 10),
+        Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0x66FFC94A)),
+            gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF241A3A), Color(0xFF151020)]),
+          ),
+          child: Column(children: [
+            for (final (i, r) in rewards.indexed) ...[
+              if (i > 0) const Divider(height: 1, color: Colors.white10, indent: 14, endIndent: 14),
+              _rewardRow(
+                left: _LevelPill(level: (r['level'] as num).toInt(), reached: lv >= (r['level'] as num)),
+                chips: [
+                  if ((r['coins'] as num) > 0) _chip(Icons.monetization_on, '${grouped(r['coins'] as num)} coins'),
+                  if ((r['vip'] as num) > 0) _chip(Icons.workspace_premium, 'SVIP ${r['vip']} · ${r['vip_days']}d'),
+                  for (final it in (r['items'] as List)) _chip(_itemKind('${it[0]}') == 'entrance' ? Icons.directions_car : Icons.circle_outlined, '${_itemName('${it[0]}')} · ${it[1]}d', asset: _itemKind('${it[0]}') == 'frame' ? 'assets/store/${it[0]}.webp' : null),
+                ],
+                claimed: r['claimed'] == true,
+              ),
+            ],
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  // ---------- Wealth ----------
+  Widget _wealthTab() {
+    final w = _w!;
+    final lv = (w['level'] as num).toInt();
+    final spent = (w['spent'] as num).toInt();
+    final a = (w['this_level_at'] as num).toInt(), b = (w['next_level_at'] as num).toInt();
+    final frac = ((spent - a) / (b - a)).clamp(0.0, 1.0);
+    final rewards = [for (final r in (w['rewards'] as List)) Map<String, dynamic>.from(r as Map)];
+    final history = [for (final h in (w['history'] as List)) Map<String, dynamic>.from(h as Map)];
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 30), children: [
+        // 1-6: level, coins spent, next level, coins needed, progress, badge
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0x99FFC94A)),
+            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF4A2A08), Color(0xFF2A1640), Color(0xFF120A1C)]),
+          ),
+          child: Column(children: [
+            Row(children: [
+              WealthEmblem(level: lv, size: 74),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Wealth level', style: TextStyle(color: C.mute, fontSize: 12)),
+                  Text('Lv $lv', style: serif(30, color: C.gold)),
+                  Text('Coins spent: ${grouped(spent)}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                ]),
+              ),
+            ]),
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(value: frac, minHeight: 10, backgroundColor: Colors.white12, valueColor: const AlwaysStoppedAnimation(C.gold)),
+            ),
+            const SizedBox(height: 6),
+            Row(children: [
+              Text('Lv $lv', style: const TextStyle(color: C.mute, fontSize: 12)),
+              const Spacer(),
+              Text('${grouped((b - spent).clamp(0, b))} coins to Lv ${lv + 1}', style: const TextStyle(color: C.gold, fontSize: 12, fontWeight: FontWeight.w800)),
+              const Spacer(),
+              Text('Lv ${lv + 1}: ${compact(b)}', style: const TextStyle(color: C.mute, fontSize: 12)),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 6),
+        const Text('Only coins you spend on gifts count for Wealth. Your ID level is separate.', style: TextStyle(color: C.mute, fontSize: 11.5)),
+        // 7-9: frames, entrances and rewards that unlock by themselves
+        const SizedBox(height: 16),
+        Text('Wealth rewards', style: serif(20)),
+        const Text('Special frames and entrances unlock automatically when you reach the level.', style: TextStyle(color: C.mute, fontSize: 12)),
+        const SizedBox(height: 10),
+        Container(
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), color: C.card, border: Border.all(color: C.line)),
+          child: Column(children: [
+            for (final (i, r) in rewards.indexed) ...[
+              if (i > 0) const Divider(height: 1, color: Colors.white10, indent: 14, endIndent: 14),
+              _rewardRow(
+                left: Column(mainAxisSize: MainAxisSize.min, children: [
+                  WealthEmblem(level: (r['level'] as num).toInt(), size: 40, locked: lv < (r['level'] as num)),
+                  Text(compact(r['at'] as num), style: const TextStyle(fontSize: 10, color: C.mute)),
+                ]),
+                chips: [
+                  for (final it in (r['items'] as List))
+                    _chip(_itemKind('${it[0]}') == 'entrance' ? Icons.directions_car : Icons.circle_outlined, '${_itemName('${it[0]}')} · ${it[1]}d',
+                        asset: _itemKind('${it[0]}') == 'frame' ? 'assets/store/${it[0]}.webp' : null),
+                ],
+                claimed: r['claimed'] == true,
+              ),
+            ],
+          ]),
+        ),
+        // 10: history
+        const SizedBox(height: 16),
+        Text('Wealth history', style: serif(20)),
+        const SizedBox(height: 6),
+        if (history.isEmpty)
+          const Padding(padding: EdgeInsets.all(16), child: Center(child: Text('Nothing spent yet', style: TextStyle(color: C.mute))))
+        else
+          for (final h in history)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(_histIcon('${h['kind']}'), color: C.gold),
+              title: Text(_histName('${h['kind']}')),
+              subtitle: Text(ago('${h['created_at']}'), style: const TextStyle(fontSize: 11, color: C.mute)),
+              trailing: Text('-${grouped(h['coins'] as num)}', style: const TextStyle(fontWeight: FontWeight.w800, color: C.gold)),
+            ),
+      ]),
+    );
+  }
+
+  IconData _histIcon(String k) => switch (k) { 'gift_sent' => Icons.card_giftcard, 'store' => Icons.storefront, 'theme' => Icons.palette, _ => Icons.redeem };
+  String _histName(String k) => switch (k) { 'gift_sent' => 'Sent a gift', 'store' => 'Bought from the store', 'theme' => 'Bought a room theme', 'luckybag_send' => 'Lucky bag', _ => k };
+
+  Widget _rewardRow({required Widget left, required List<Widget> chips, required bool claimed}) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        child: Row(children: [
+          SizedBox(width: 74, child: Center(child: left)),
+          const SizedBox(width: 6),
+          Expanded(child: Wrap(spacing: 6, runSpacing: 6, children: chips)),
+          if (claimed) const Icon(Icons.check_circle, color: Color(0xFF3FD07A)) else const Icon(Icons.lock_outline, color: C.mute, size: 20),
+        ]),
+      );
+
+  Widget _chip(IconData icon, String text, {String? asset}) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .07), borderRadius: BorderRadius.circular(10)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (asset != null) Image.asset(asset, width: 20, height: 20, errorBuilder: (_, __, ___) => Icon(icon, size: 16, color: C.gold)) else Icon(icon, size: 16, color: C.gold),
+          const SizedBox(width: 5),
+          Flexible(child: Text(text, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
+        ]),
+      );
+}
+
+class _LevelPill extends StatelessWidget {
+  const _LevelPill({required this.level, required this.reached});
+  final int level;
+  final bool reached;
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        LevelEmblem(level, size: 30, locked: !reached),
+        Container(
+          margin: const EdgeInsets.only(left: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            gradient: LinearGradient(colors: reached ? const [Color(0xFFFFC94A), Color(0xFFE07A1A)] : const [Color(0xFF6A4AC8), Color(0xFF3A2A8A)]),
+          ),
+          child: Text('$level', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+        ),
+      ]);
+}
+
+/// Wealth badge: a gold diamond with the wealth level, brighter every 10 levels.
+class WealthEmblem extends StatelessWidget {
+  const WealthEmblem({super.key, required this.level, this.size = 40, this.locked = false});
+  final int level;
+  final double size;
+  final bool locked;
+  static const _tiers = [
+    [Color(0xFFB08A5A), Color(0xFF6A4A2A)],
+    [Color(0xFFD0D8E0), Color(0xFF7A8A9A)],
+    [Color(0xFFFFD36B), Color(0xFFC07A10)],
+    [Color(0xFF7AE0FF), Color(0xFF1A7AB0)],
+    [Color(0xFFFF7AD0), Color(0xFFA01A7A)],
+    [Color(0xFFFF6A4A), Color(0xFF9A1A10)],
+  ];
+  @override
+  Widget build(BuildContext context) {
+    final t = _tiers[(level ~/ 10).clamp(0, _tiers.length - 1)];
+    final body = SizedBox(
+      width: size,
+      height: size,
+      child: Stack(alignment: Alignment.center, children: [
+        Transform.rotate(
+          angle: .785,
+          child: Container(
+            width: size * .72,
+            height: size * .72,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(size * .12),
+              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: t),
+              border: Border.all(color: Colors.white.withValues(alpha: .7), width: size * .03),
+              boxShadow: [BoxShadow(color: t[0].withValues(alpha: .5), blurRadius: size * .2)],
+            ),
+          ),
+        ),
+        Text('$level', style: TextStyle(fontSize: size * (level >= 100 ? .24 : .3), fontWeight: FontWeight.w900, color: Colors.white, shadows: const [Shadow(color: Colors.black54, blurRadius: 3)])),
+      ]),
+    );
+    return locked ? Opacity(opacity: .4, child: body) : body;
+  }
+}

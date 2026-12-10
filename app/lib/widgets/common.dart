@@ -44,11 +44,26 @@ Future<bool> attempt(BuildContext context, Future<void> Function() fn, {String? 
 /// The store frame / crown someone is wearing right now (null when none or expired).
 String? activeDecor(Map<String, dynamic>? p, String kind) {
   final id = p?['${kind}_id'] as String?;
-  if (id == null) return null;
   final until = DateTime.tryParse('${p?['${kind}_until'] ?? ''}');
-  if (until == null || until.isBefore(DateTime.now())) return null;
+  if (id == null || until == null || until.isBefore(DateTime.now())) {
+    // VIP special frame: an active SVIP who isn't wearing a frame (or crown) gets their level's frame
+    if (kind == 'frame' && activeDecorRaw(p, 'crown') == null) {
+      final v = vipLevelOf(p);
+      if (v > 0) return vipFrame(v);
+    }
+    return null;
+  }
   return id;
 }
+
+String? activeDecorRaw(Map<String, dynamic>? p, String kind) {
+  final id = p?['${kind}_id'] as String?;
+  final until = DateTime.tryParse('${p?['${kind}_until'] ?? ''}');
+  return id == null || until == null || until.isBefore(DateTime.now()) ? null : id;
+}
+
+/// The frame every SVIP level wears for free while VIP is active.
+String vipFrame(int v) => v >= 7 ? 'pframe_imperial' : v >= 5 ? 'frame_diamond' : v >= 3 ? 'frame_royal' : 'frame_laurel';
 
 int _px(double v) => v <= 96 ? 96 : v <= 192 ? 192 : v <= 320 ? 320 : 512;
 

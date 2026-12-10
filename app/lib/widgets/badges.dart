@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
@@ -21,8 +22,8 @@ String vipLabel(int lv) => 'SVIP$lv';
 
 /// The glow colour of each SVIP badge picture, matching its colour.
 const svipGlow = <int, Color>{
-  1: Color(0xFFD08A4A), 2: Color(0xFF59B8FF), 3: Color(0xFFB36BFF), 4: Color(0xFF3FE0C0), 5: Color(0xFF5A7BFF),
-  6: Color(0xFFE04AC0), 7: Color(0xFFFF4E6A), 8: Color(0xFF3FD07A), 9: Color(0xFFB0B0B0), 10: Color(0xFFA8E8FF),
+  1: Color(0xFFFFB13D), 2: Color(0xFF4FA8FF), 3: Color(0xFFD45CFF), 4: Color(0xFF3FE07A), 5: Color(0xFF4FD8FF),
+  6: Color(0xFFFF4FA8), 7: Color(0xFFFFC94A), 8: Color(0xFF3FD07A), 9: Color(0xFFB0B0B0), 10: Color(0xFFA8E8FF),
 };
 
 String svipAsset(int lv) => 'assets/levels/svip${lv.clamp(1, 10)}.webp';
@@ -401,7 +402,7 @@ class _PictureBadge extends StatefulWidget {
 }
 
 class _PictureBadgeState extends State<_PictureBadge> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400), animationBehavior: AnimationBehavior.preserve)..repeat(reverse: true);
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600), animationBehavior: AnimationBehavior.preserve)..repeat();
   @override
   void dispose() {
     _c.dispose();
@@ -409,17 +410,37 @@ class _PictureBadgeState extends State<_PictureBadge> with SingleTickerProviderS
   }
 
   @override
-  Widget build(BuildContext context) => RepaintBoundary(
-        child: AnimatedBuilder(
-          animation: _c,
-          builder: (_, child) => Transform.scale(
-            scale: 1 + .06 * Curves.easeInOut.transform(_c.value),
-            child: DecoratedBox(
-              decoration: BoxDecoration(boxShadow: [BoxShadow(color: widget.glow.withValues(alpha: .25 + .25 * _c.value), blurRadius: 10)], shape: BoxShape.circle),
-              child: child,
+  Widget build(BuildContext context) {
+    final img = Image.asset(widget.asset, height: widget.height, filterQuality: FilterQuality.medium);
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (_, __) {
+          final t = _c.value * 2 * math.pi;
+          // flickering fire-like aura behind the badge: a blurred, tinted copy that breathes unevenly
+          final flick = .55 + .25 * math.sin(t * 3) + .2 * math.sin(t * 7.3);
+          return Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+            Transform.translate(
+              offset: Offset(0, -widget.height * .04 * flick),
+              child: Transform.scale(
+                scale: 1.08 + .06 * flick,
+                child: Opacity(
+                  opacity: (.35 + .35 * flick).clamp(0, 1),
+                  child: ImageFiltered(
+                    imageFilter: ImageFilter.blur(sigmaX: widget.height * .09, sigmaY: widget.height * .12),
+                    child: ColorFiltered(colorFilter: ColorFilter.mode(widget.glow, BlendMode.srcATop), child: img),
+                  ),
+                ),
+              ),
             ),
-          ),
-          child: Image.asset(widget.asset, height: widget.height, filterQuality: FilterQuality.medium),
-        ),
-      );
+            // the badge itself, exactly as drawn: a light shake and a slow breath
+            Transform.rotate(
+              angle: .045 * math.sin(t * 2) * (math.sin(t) > 0 ? 1 : .4),
+              child: Transform.scale(scale: 1 + .035 * math.sin(t), child: img),
+            ),
+          ]);
+        },
+      ),
+    );
+  }
 }

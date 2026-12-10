@@ -11,6 +11,7 @@ import '../widgets/relation_fx.dart';
 import '../widgets/svga_player.dart' show SvgaView;
 import '../widgets/badges.dart' show vipLabel;
 import 'games_kit.dart' show art, Floaty;
+import 'cp_screen.dart';
 import 'profile_screen.dart';
 import 'room_treasure.dart';
 import 'salary.dart';
@@ -55,7 +56,12 @@ class _PremiumScreenState extends State<PremiumScreen> {
                 border: Border.all(color: C.gold2),
               ),
               child: Column(children: [
-                Floaty(child: Icon(Icons.workspace_premium, size: 64, color: on ? C.gold : C.mute)),
+                // the SVIP badge itself, big and alive (tap to see it full screen)
+                GestureDetector(
+                  onTap: () => showBadgeFull(context, image: svipAsset(lv.clamp(1, 10)), title: vipLabel(lv.clamp(1, 10)), glow: svipGlow[lv.clamp(1, 10)]!),
+                  child: Opacity(opacity: on ? 1 : .45, child: SizedBox(height: 96, child: Center(child: Transform.scale(scale: 3.2, child: VipBadgeLive(lv.clamp(1, 10)))))),
+                ),
+                const SizedBox(height: 18),
                 const SizedBox(height: 6),
                 if (on) VipBadge(me, big: true) else Text('Not active', style: serif(20, color: C.mute)),
                 const SizedBox(height: 8),
@@ -81,11 +87,41 @@ class _PremiumScreenState extends State<PremiumScreen> {
                 GoldButton(label: on ? 'Buy coins to extend' : 'Buy coins to get premium', icon: Icons.add_card, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()))),
               ]),
             ),
-            const Section('What you get'),
+            if (on && until != null) ...[
+              const Section('Your VIP'),
+              _perk(Icons.event, 'Expires ${_date(until)}', '${until.difference(DateTime.now()).inDays} days left. Buying coins again renews it: the new days are added on top.'),
+              _perk(Icons.autorenew, 'Renew', 'Any coin purchase renews VIP — tap the gold button above.'),
+            ],
+            const Section('SVIP badges'),
+            SizedBox(
+              height: 92,
+              child: ListView(scrollDirection: Axis.horizontal, children: [
+                for (var i = 1; i <= 10; i++)
+                  GestureDetector(
+                    onTap: () => showBadgeFull(context, image: svipAsset(i), title: vipLabel(i), glow: svipGlow[i]!, how: 'Buy ${compact(_vipCoins[i - 1])} coins in total (1 coin = 1 VIP point).'),
+                    child: Container(
+                      width: 78,
+                      margin: const EdgeInsets.only(right: 8),
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: lv >= i ? C.gold.withValues(alpha: .12) : C.card,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: lv >= i ? C.gold : C.line),
+                      ),
+                      child: Column(children: [
+                        Expanded(child: Opacity(opacity: lv >= i ? 1 : .5, child: Image.asset(svipAsset(i)))),
+                        Text(vipLabel(i), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: lv >= i ? C.gold : C.mute)),
+                      ]),
+                    ),
+                  ),
+              ]),
+            ),
+            const Section('VIP features'),
+            _perk(Icons.workspace_premium, 'VIP badge', 'Your SVIP badge (animated) next to your name in rooms, chat and your profile.'),
+            _perk(Icons.face_retouching_natural, 'Profile decoration & special frame', 'A free VIP frame on your photo while VIP is on: SVIP 1-2 Laurel, 3-4 Royal, 5-6 Diamond, 7+ Imperial. A frame you bought still shows first.'),
+            _perk(Icons.directions_car_filled, 'VIP special entrance', 'Your SVIP banner slides in with your name when you enter a room.'),
             _perk(Icons.visibility, 'See who visited your profile', 'Everyone sees how many people visited. Only VIP sees who.'),
-            _perk(Icons.workspace_premium, 'VIP badge everywhere', 'In rooms, chat, your profile and when you enter a room.'),
             _perk(Icons.card_giftcard, 'VIP-only gifts', 'VIP Crown, VIP Supercar, Royal Sceptre and VIP Palace.'),
-            _perk(Icons.auto_awesome, 'Grand room entrance', 'Your entry banner shines with your VIP level.'),
             const Section('How many days?'),
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 4),
@@ -359,6 +395,11 @@ class _RelationsCardState extends State<RelationsCard> {
             const SizedBox(width: 6),
             const Text('Couple', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5)),
             const Spacer(),
+            if (_mine || cp != null)
+              TextButton(
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CpScreen(userId: widget.userId))),
+                child: const Text('CP page ›', style: TextStyle(color: Color(0xFFFF5C8A))),
+              ),
             if (!_mine && cp == null && !hasCp)
               TextButton.icon(onPressed: () => _ask('cp'), icon: const Icon(Icons.favorite_border, size: 16, color: Color(0xFFFF5C8A)), label: const Text('Be my CP', style: TextStyle(color: Color(0xFFFF5C8A)))),
             if (!_mine && hasCp && cp == null) const Text('CP request sent', style: TextStyle(color: C.mute, fontSize: 12)),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'level_wealth.dart';
 
 /// Level progress and every badge a person has earned, on their profile.
 class BadgeWallCard extends StatefulWidget {
@@ -89,6 +90,28 @@ class _BadgeWallCardState extends State<BadgeWallCard> {
                 ),
             ]);
           }),
+        ],
+        if (widget.userId == myId) ...[
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(foregroundColor: C.gold, side: const BorderSide(color: C.gold)),
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LevelWealthScreen())),
+                icon: const Icon(Icons.card_giftcard, size: 18),
+                label: const Text('Level rewards'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(foregroundColor: C.gold, side: const BorderSide(color: C.gold)),
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LevelWealthScreen(wealth: true))),
+                icon: const Icon(Icons.diamond, size: 18),
+                label: const Text('Wealth'),
+              ),
+            ),
+          ]),
         ],
         const SizedBox(height: 12),
         Row(children: [

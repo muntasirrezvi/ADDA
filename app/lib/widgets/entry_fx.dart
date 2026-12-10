@@ -25,6 +25,15 @@ import 'svga_player.dart';
 const entranceTiers = {
   'ent_spark': 2, 'ent_silver': 2, 'ent_ruby': 3, 'ent_fox': 3, 'ent_flame_car': 4, 'ent_black': 4, 'ent_heli': 4, 'ent_jet': 4,
   'ent_yacht': 5, 'ent_gold': 5, 'ent_rocket': 5, 'ent_royal': 6, 'ent_tiger': 5,
+  'ent_city_car': 3, 'ent_super_bike': 4, 'ent_yellow_ferrari': 5, 'ent_premium_3d': 6, 'ent_special_vip': 6,
+};
+/// one-picture entrances (AI art): (picture, sound, line under the name, glow colour, effects)
+const _stillEntrances = <String, (String, String, String, Color, List<String>)>{
+  'ent_yellow_ferrari': ('assets/entrance/yellow_ferrari.webp', 'entrance_royal', 'roared in by yellow Ferrari', Color(0xFFFFD21A), ['goldrain']),
+  'ent_super_bike': ('assets/entrance/super_bike.webp', 'entrance_royal', 'rode in on a super bike', Color(0xFFB06AFF), ['embers']),
+  'ent_city_car': ('assets/entrance/city_car.webp', 'entrance_star', 'drove in by city car', Color(0xFFFF4A4A), []),
+  'ent_premium_3d': ('assets/entrance/premium_3d.webp', 'g_roar', 'flew in on the golden dragon', Color(0xFFFFA21A), ['embers', 'fireworks']),
+  'ent_special_vip': ('assets/entrance/special_vip.webp', 'entrance_royal', 'the VIP carriage has arrived', Color(0xFFE0B0FF), ['goldrain', 'fireworks']),
 };
 /// entrances that are SVGA files (svgastore.com free pack)
 const _svgaEntrances = {'ent_flame_car': 'assets/svga/flame_car.svga'};
@@ -96,6 +105,8 @@ class _EntryShowState extends State<EntryShow> {
     final tier = entranceTiers[id] ?? 0;
     if (_svgaEntrances[id] != null) return _SvgaEntrance(profile: p, source: _svgaEntrances[id]!, onDone: widget.onDone);
     if (id == 'ent_tiger') return _TigerEntrance(profile: p, onDone: widget.onDone);
+    final still = _stillEntrances[id];
+    if (still != null) return _StillEntrance(profile: p, asset: still.$1, sound: still.$2, line: still.$3, glow: still.$4, fx: still.$5, onDone: widget.onDone);
     // SVIP without a bought entrance: their level's banner slides in with their name
     final vip = vipLevelOf(p);
     if (id == null && widget.entrance == null && vip > 0) return _BannerEntrance(profile: p, asset: 'assets/entrance/svip${vip.clamp(1, 10)}_banner.webp', onDone: widget.onDone);
@@ -911,4 +922,126 @@ class _BannerEntranceState extends State<_BannerEntrance> with SingleTickerProvi
       }),
     );
   }
+}
+
+
+/// A vehicle / creature picture that speeds in from the left with speed lines, bobs in the middle with
+/// the person's name, then shoots off to the right.
+class _StillEntrance extends StatefulWidget {
+  const _StillEntrance({required this.profile, required this.asset, required this.sound, required this.line, required this.glow, required this.fx, required this.onDone});
+  final Map<String, dynamic>? profile;
+  final String asset, sound, line;
+  final Color glow;
+  final List<String> fx;
+  final VoidCallback onDone;
+  @override
+  State<_StillEntrance> createState() => _StillEntranceState();
+}
+
+class _StillEntranceState extends State<_StillEntrance> with SingleTickerProviderStateMixin {
+  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 5000), animationBehavior: AnimationBehavior.preserve);
+
+  @override
+  void initState() {
+    super.initState();
+    Sfx.play(widget.sound, volume: .85, always: true);
+    _a.forward().whenComplete(widget.onDone);
+  }
+
+  @override
+  void dispose() {
+    _a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.profile;
+    return IgnorePointer(
+      child: LayoutBuilder(builder: (context, box) {
+        final w = math.min(box.maxWidth * .9, 420.0);
+        return AnimatedBuilder(
+          animation: _a,
+          builder: (context, _) {
+            final t = _a.value;
+            final inX = 1 - Curves.easeOutCubic.transform((t / .2).clamp(0.0, 1.0));
+            final outX = Curves.easeInCubic.transform(((t - .82) / .18).clamp(0.0, 1.0));
+            final dx = -inX * (box.maxWidth + w) + outX * (box.maxWidth + w);
+            final moving = inX > .02 || outX > .02;
+            final bob = moving ? 0.0 : math.sin(t * 40) * 3;
+            final fade = 1 - Curves.easeIn.transform(((t - .9) / .1).clamp(0.0, 1.0));
+            return Stack(children: [
+              Positioned.fill(child: Opacity(opacity: .35 * fade * (1 - inX), child: const ColoredBox(color: Colors.black))),
+              for (final f in widget.fx) Positioned.fill(child: Opacity(opacity: fade * (1 - inX), child: RealFx(f, opacity: .8))),
+              Positioned(
+                left: (box.maxWidth - w) / 2 + dx,
+                top: box.maxHeight * .22 + bob,
+                width: w,
+                child: Column(children: [
+                  Stack(alignment: Alignment.center, children: [
+                    // glow pool under it
+                    Positioned(
+                      bottom: 0,
+                      child: Container(
+                        width: w * .8,
+                        height: w * .12,
+                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(w), boxShadow: [BoxShadow(color: widget.glow.withValues(alpha: .55), blurRadius: 30, spreadRadius: 4)]),
+                      ),
+                    ),
+                    // speed lines while it moves
+                    if (moving)
+                      Positioned.fill(
+                        child: CustomPaint(painter: _SpeedLines(t, widget.glow, inX > .02 ? -1 : 1)),
+                      ),
+                    Image.asset(widget.asset, width: w, fit: BoxFit.contain),
+                  ]),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(6, 6, 16, 6),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: [Colors.black.withValues(alpha: .75), widget.glow.withValues(alpha: .55), Colors.black.withValues(alpha: .75)]),
+                      borderRadius: BorderRadius.circular(30),
+                      border: Border.all(color: widget.glow, width: 1.5),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Avatar(profile: p, size: 34, decor: false),
+                      const SizedBox(width: 8),
+                      Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                        Text('${p?['username'] ?? 'Someone'}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Colors.white)),
+                        Text(widget.line, style: const TextStyle(fontSize: 11, color: Color(0xFFFFE3B0))),
+                      ]),
+                    ]),
+                  ),
+                ]),
+              ),
+            ]);
+          },
+        );
+      }),
+    );
+  }
+}
+
+class _SpeedLines extends CustomPainter {
+  _SpeedLines(this.t, this.c, this.dir);
+  final double t;
+  final Color c;
+  final int dir;
+  @override
+  void paint(Canvas canvas, Size s) {
+    final r = math.Random(7);
+    final paint = Paint()..strokeCap = StrokeCap.round;
+    for (var i = 0; i < 14; i++) {
+      final y = s.height * (.15 + .7 * r.nextDouble());
+      final len = s.width * (.25 + .35 * r.nextDouble());
+      final x0 = dir < 0 ? -len * .2 - s.width * .1 * r.nextDouble() : s.width * (1.05 + .1 * r.nextDouble());
+      paint
+        ..strokeWidth = 1.5 + 2 * r.nextDouble()
+        ..color = (i.isEven ? Colors.white : c).withValues(alpha: .35 + .35 * r.nextDouble());
+      canvas.drawLine(Offset(x0, y), Offset(x0 + (dir < 0 ? -len : len), y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SpeedLines old) => old.t != t;
 }
