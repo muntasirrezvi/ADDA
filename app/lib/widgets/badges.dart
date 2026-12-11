@@ -234,7 +234,9 @@ const _tiers = [
   _Tier('Legend', [Color(0xFFFF4E6A), Color(0xFFFFD36B), Color(0xFF4CD6FF), Color(0xFFB36BFF)], Icons.emoji_events, false, Color(0xFFFFFFFF)),
 ];
 
-_Tier _tierFor(int level) => _tiers[(level.clamp(1, 100) ~/ 10).clamp(0, _tiers.length - 1)];
+/// one look per 10 levels; Lv 71–99 all wear the Royal badge, Lv 100+ the Legend one
+_Tier _tierFor(int level) => level >= 100 ? _tiers.last : level >= 71 ? _tiers[8] : _tiers[(level.clamp(1, 100) ~/ 10).clamp(0, _tiers.length - 1)];
+List<Color> levelTierColors(int level) => _tierFor(level).colors;
 String levelTierName(int level) => _tiers.isEmpty ? '' : _tierFor(level).name;
 
 /// The Lv badge: every level has its own badge, and its look changes every 10 levels.

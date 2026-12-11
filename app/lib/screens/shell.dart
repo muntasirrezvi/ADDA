@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 
+import '../services/active_room.dart';
 import '../services/api.dart';
 import '../theme.dart';
+import '../widgets/level_up.dart';
 import 'create_room.dart';
 import 'games_tab.dart';
 import 'home_screen.dart';
@@ -32,21 +34,50 @@ class _ShellState extends State<Shell> {
       if (!mounted) return;
       final type = (n['data'] as Map?)?['type'];
       if (type == 'call') return; // the call screen handles this
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Row(children: [
-          const Icon(Icons.notifications_active, color: C.gold, size: 20),
-          const SizedBox(width: 10),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text('${n['title']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-            if (n['body'] != null) Text('${n['body']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.mute, fontSize: 12)),
-          ])),
-        ]),
-      ));
+      // level up: the big celebration with what this level gave
+      if (type == 'level') {
+        final lv = ((n['data'] as Map)['level'] as num?)?.toInt();
+        if (lv != null) showLevelUp(context, lv);
+        return;
+      }
+      if (type == 'level_reward' && (n['data'] as Map)['kind'] == 'level') return; // shown inside the celebration
+      // gifts sent to you inside the room you are in already show in the room chat: no extra pop-up
+      if (type == 'gift' && ActiveRoom.screenOpen.value) return;
+      _topToast(n);
+    });
+  }
+
+  OverlayEntry? _toast;
+  Timer? _toastTimer;
+
+  /// A small pill at the top that slides down, stays ~2.5 s and goes away by itself. It sits above the
+  /// app bar area so the room's bottom bar, chat box and buttons stay usable; tap it to close it.
+  void _topToast(Map<String, dynamic> n) {
+    _toastTimer?.cancel();
+    _toast?.remove();
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay == null) return;
+    late final OverlayEntry e;
+    e = OverlayEntry(builder: (ctx) => _TopToast(n: n, onClose: () {
+          if (_toast == e) {
+            e.remove();
+            _toast = null;
+          }
+        }));
+    _toast = e;
+    overlay.insert(e);
+    _toastTimer = Timer(const Duration(milliseconds: 2800), () {
+      if (_toast == e) {
+        e.remove();
+        _toast = null;
+      }
     });
   }
 
   @override
   void dispose() {
+    _toastTimer?.cancel();
+    _toast?.remove();
     _sub?.cancel();
     super.dispose();
   }
@@ -165,4 +196,61 @@ class _CreateTile extends StatelessWidget {
           ),
         ),
       );
+}
+
+
+class _TopToast extends StatelessWidget {
+  const _TopToast({required this.n, required this.onClose});
+  final Map<String, dynamic> n;
+  final VoidCallback onClose;
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.of(context).padding.top;
+    final gift = (n['data'] as Map?)?['type'] == 'gift';
+    return Positioned(
+      top: top + 6,
+      left: 0,
+      right: 0,
+      child: Center(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 320),
+          curve: Curves.easeOutBack,
+          builder: (_, v, child) => Transform.translate(offset: Offset(0, -40 * (1 - v)), child: Opacity(opacity: v.clamp(0, 1), child: child)),
+          child: Material(
+            color: Colors.transparent,
+            child: GestureDetector(
+              onTap: onClose,
+              child: Container(
+                constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .86),
+                padding: const EdgeInsets.fromLTRB(8, 6, 14, 6),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xEE2A1A4A), Color(0xEE1A1030)]),
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: const Color(0x66FFC94A)),
+                  boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 10, offset: Offset(0, 3))],
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: C.gold.withValues(alpha: .18)),
+                    child: Icon(gift ? Icons.card_giftcard : Icons.notifications_active, color: C.gold, size: 16),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text('${n['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Colors.white)),
+                      if (n['body'] != null)
+                        Text('${n['body']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFFFE3A0), fontSize: 11.5)),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

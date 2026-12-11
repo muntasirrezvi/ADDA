@@ -24,9 +24,15 @@ const _hole = {
   'frame_laurel': .52, 'frame_peacock': .51, 'frame_rose': .53, 'frame_rosequeen': .50, 'frame_royal': .54, 'frame_sakura': .54,
   'frame_seraph': .52, 'frame_serpent': .54, 'pframe_amethyst_crown': .50, 'pframe_celestial': .51, 'pframe_dragon': .51,
   'pframe_gold_flame': .62, 'pframe_imperial': .52, 'pframe_inferno': .51,
+  'frame_super_admin': .365,
 };
 
-double frameScaleFor(String? frame, {bool svga = false}) => svga ? svgaFrameScale : frameScale;
+/// frames whose art is much bigger than the photo get more room
+const _bigFrames = {'frame_super_admin': 1.9};
+/// frames that already move by themselves (animated pictures) — no extra flapping
+const animatedFrames = {'frame_super_admin'};
+
+double frameScaleFor(String? frame, {bool svga = false}) => svga ? svgaFrameScale : (_bigFrames[frame] ?? frameScale);
 
 /// how big the photo is inside the frame: just filling the frame's hole
 double photoScale(String? frame, {bool svga = false}) {
@@ -35,7 +41,7 @@ double photoScale(String? frame, {bool svga = false}) {
   final h = _hole[frame];
   if (h == null) return aiFrames.contains(frame) ? .8 * frameScale / 1.6 : 1.0;
   // a little bigger than the hole so no dark gap shows: the ring covers the photo's edge
-  return (h * frameScale * 1.15).clamp(.55, 1.0);
+  return (h * frameScaleFor(frame) * 1.15).clamp(.55, 1.0);
 }
 
 /// A frame picture with a slow light sweep across it and small twinkling stars around the ring.

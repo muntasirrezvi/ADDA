@@ -10,7 +10,7 @@ import 'frame_fx.dart';
 import 'svga_player.dart';
 
 export 'badges.dart';
-export 'frame_fx.dart' show aiFrames, photoScale, frameScaleFor, FrameFlap;
+export 'frame_fx.dart' show aiFrames, photoScale, frameScaleFor, FrameFlap, animatedFrames;
 
 /// avatar frames that are SVGA animations (svgastore.com free pack)
 const svgaFrames = {
@@ -46,7 +46,9 @@ String? activeDecor(Map<String, dynamic>? p, String kind) {
   final id = p?['${kind}_id'] as String?;
   final until = DateTime.tryParse('${p?['${kind}_until'] ?? ''}');
   if (id == null || until == null || until.isBefore(DateTime.now())) {
-    // VIP special frame: an active SVIP who isn't wearing a frame (or crown) gets their level's frame
+    // Super Admin frame for admins, else the VIP special frame for an active SVIP — only when they
+    // aren't wearing a frame (or crown) of their own
+    if (kind == 'frame' && activeDecorRaw(p, 'crown') == null && p?['role'] == 'admin') return 'frame_super_admin';
     if (kind == 'frame' && activeDecorRaw(p, 'crown') == null) {
       final v = vipLevelOf(p);
       if (v > 0) return vipFrame(v);
@@ -106,7 +108,7 @@ class Avatar extends StatelessWidget {
                   ? SvgaView(source: svgaFrames[frame]!, loops: 0, sound: false, fit: BoxFit.contain)
                   // painted frames shine on bigger avatars (seats, profile, cards)
                   // painted frames gently flap their wings on bigger avatars (no light sweep — Rezvi: not wanted)
-                  : size >= 40
+                  : size >= 40 && !animatedFrames.contains(frame)
                       ? FrameFlap(child: ShinyFrame(asset: 'assets/store/$frame.webp', animate: false))
                       : ShinyFrame(asset: 'assets/store/$frame.webp', animate: false),
             ),

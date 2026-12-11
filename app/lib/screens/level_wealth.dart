@@ -30,7 +30,7 @@ class LevelWealthScreen extends StatefulWidget {
 }
 
 class _LevelWealthScreenState extends State<LevelWealthScreen> {
-  Map<String, dynamic>? _lv, _w;
+  Map<String, dynamic>? _lv, _w, _info;
 
   @override
   void initState() {
@@ -43,7 +43,9 @@ class _LevelWealthScreenState extends State<LevelWealthScreen> {
     try {
       final a = await App.i.rpc('level_rewards_info');
       final b = await App.i.rpc('wealth_info');
+      final c = await App.i.rpc('level_info');
       if (mounted) setState(() {
+        _info = Map<String, dynamic>.from(c as Map);
         _lv = Map<String, dynamic>.from(a as Map);
         _w = Map<String, dynamic>.from(b as Map);
       });
@@ -81,6 +83,8 @@ class _LevelWealthScreenState extends State<LevelWealthScreen> {
           TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LevelGuideScreen())), child: const Text('How it works', style: TextStyle(color: C.gold))),
         ]),
         const SizedBox(height: 10),
+        if (_info != null) _xpCard(_info!),
+        const SizedBox(height: 16),
         Text('Rewards ahead', style: serif(20)),
         const Text('Given automatically the moment you reach the level. Lv 1 is your welcome gift.', style: TextStyle(color: C.mute, fontSize: 12)),
         const SizedBox(height: 10),
@@ -109,6 +113,116 @@ class _LevelWealthScreenState extends State<LevelWealthScreen> {
       ]),
     );
   }
+
+  Widget _xpCard(Map<String, dynamic> i) {
+    final lv = (i['level'] as num).toInt();
+    final xp = (i['xp'] as num).toInt();
+    final a = (i['this_at'] as num).toInt(), b = (i['next_at'] as num).toInt();
+    final maxed = lv >= ((i['max'] as num?)?.toInt() ?? 100);
+    final frac = maxed ? 1.0 : ((xp - a) / (b - a)).clamp(0.0, 1.0);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: C.line)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Text('User Level', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          const Spacer(),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(color: const Color(0x223FD07A), borderRadius: BorderRadius.circular(20)),
+            child: Text('LV. $lv · ${levelTierName(lv)}', style: const TextStyle(color: Color(0xFF3FD07A), fontWeight: FontWeight.w800, fontSize: 12)),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: xp.toDouble()),
+            duration: const Duration(milliseconds: 900),
+            builder: (_, v, __) => Text('${grouped(v.round())} XP', style: serif(30, color: C.gold)),
+          ),
+          const Spacer(),
+          if (!maxed) Text('Next level: ${grouped(b)} XP', style: const TextStyle(color: C.mute, fontSize: 12)),
+        ]),
+        const SizedBox(height: 8),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: frac),
+            duration: const Duration(milliseconds: 900),
+            builder: (_, v, __) => LinearProgressIndicator(value: v, minHeight: 10, backgroundColor: Colors.white12, valueColor: const AlwaysStoppedAnimation(C.gold)),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(maxed ? 'Top level reached 🏆' : 'Earn ${grouped(b - xp)} more XP to reach Level ${lv + 1}.', style: const TextStyle(color: C.mute, fontSize: 12)),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () => _history(context, 'XP history', [
+                for (final h in (i['xp_history'] as List))
+                  ListTile(
+                    dense: true,
+                    leading: Icon(_xpIcon('${h['source']}'), color: C.gold),
+                    title: Text(_xpName('${h['source']}')),
+                    subtitle: Text('${ago('${h['at']}')} · total ${grouped(h['total'] as num)} XP · Lv ${h['level']}', style: const TextStyle(fontSize: 11, color: C.mute)),
+                    trailing: Text('+${h['xp']} XP', style: const TextStyle(color: C.gold, fontWeight: FontWeight.w800)),
+                  ),
+              ]),
+              icon: const Icon(Icons.history, size: 18),
+              label: const Text('XP history'),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () => _history(context, 'Reward history', [
+                for (final h in (i['reward_history'] as List))
+                  ListTile(
+                    dense: true,
+                    leading: Icon(h['kind'] == 'wealth' ? Icons.diamond : Icons.card_giftcard, color: C.gold),
+                    title: Text('${h['kind'] == 'wealth' ? 'Wealth' : 'Level'} ${h['level']} reward'),
+                    subtitle: Text([
+                      if ((h['coins'] as num? ?? 0) > 0) '${compact(h['coins'] as num)} coins',
+                      if ((h['vip'] as num? ?? 0) > 0) 'SVIP ${h['vip']} · ${h['vip_days']}d',
+                      for (final it in (h['items'] as List? ?? const [])) '${_itemName('${it[0]}')} · ${it[1]}d',
+                      if (h['theme'] != null) 'theme ${h['theme']}',
+                    ].join(', '), style: const TextStyle(fontSize: 11, color: C.mute)),
+                    trailing: Text(ago('${h['at']}'), style: const TextStyle(fontSize: 11, color: C.mute)),
+                  ),
+              ]),
+              icon: const Icon(Icons.redeem, size: 18),
+              label: const Text('Reward history'),
+            ),
+          ),
+        ]),
+      ]),
+    );
+  }
+
+  void _history(BuildContext context, String title, List<Widget> rows) => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: C.bg,
+        builder: (_) => DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: .7,
+          builder: (_, sc) => ListView(controller: sc, children: [
+            Padding(padding: const EdgeInsets.all(16), child: Text(title, style: serif(22))),
+            if (rows.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('Nothing yet', style: TextStyle(color: C.mute)))),
+            ...rows,
+          ]),
+        ),
+      );
+
+  IconData _xpIcon(String s) => switch (s) {
+        'gift' => Icons.card_giftcard, 'charm' => Icons.favorite, 'game' => Icons.casino, 'buy' => Icons.shopping_bag, 'checkin' || 'streak' => Icons.event_available,
+        'task' || 'daily_task' => Icons.task_alt, 'chat' => Icons.chat_bubble, 'join' => Icons.meeting_room, 'mic' => Icons.mic, 'reel' => Icons.movie, 'follower' => Icons.person_add, _ => Icons.bolt
+      };
+  String _xpName(String s) => switch (s) {
+        'gift' => 'Sent gifts', 'charm' => 'Received gifts', 'game' => 'Played games', 'buy' => 'Bought coins', 'checkin' => 'Daily login',
+        'streak' => '7-day login streak bonus', 'task' => 'Diamond task', 'daily_task' => 'Daily task bonus', 'chat' => 'Chatted in a room',
+        'join' => 'Joined a room', 'mic' => 'Time on the mic in voice rooms', 'reel' => 'Posted a reel', 'follower' => 'Got a follower', _ => s
+      };
 
   // ---------- Wealth ----------
   Widget _wealthTab() {
