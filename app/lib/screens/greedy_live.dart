@@ -1693,10 +1693,10 @@ class _Medallion extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final s = box.maxWidth;
-        final n = total <= 0 ? 0 : math.min(14, 1 + (math.log(total / 1000 + 1) / math.ln10 * 2.5).floor());
+        final n = total <= 0 ? 0 : math.min(10, 1 + (math.log(total / 1000 + 1) / math.ln10 * 2).floor());
         final rnd = math.Random(food.id.hashCode);
         final chips = List.generate(n, (_) {
-          final r = s * (.18 + rnd.nextDouble() * .22);
+          final r = s * (.24 + rnd.nextDouble() * .18);
           final a = rnd.nextDouble() * 2 * math.pi;
           return (Offset(s / 2 + r * math.cos(a), s / 2 + r * math.sin(a)), _protoChips[rnd.nextInt(_protoChips.length)]);
         });
