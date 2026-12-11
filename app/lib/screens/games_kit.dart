@@ -394,7 +394,7 @@ class GroundShadow extends StatelessWidget {
 
 
 /// Games that place the sound / top-winners bar themselves in an empty spot (so it never covers a slot).
-const hudPlacedByGame = {'greedy', 'carwheel', 'fruit', 'fruit777', 'slots777', 'crash', 'mines', 'sicbo', 'superace', 'supergems'};
+const hudPlacedByGame = {'greedy', 'carwheel', 'luxcar', 'fruit', 'fruit777', 'slots777', 'crash', 'mines', 'sicbo', 'superace', 'supergems'};
 
 /// Sound switch and today's top 3 winners, floating at the top of every game
 /// (games in [hudPlacedByGame] put a [GameHudBar] where they have room instead).

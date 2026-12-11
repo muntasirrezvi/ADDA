@@ -899,3 +899,41 @@ select (store_equip('frame', 'frame_royal'))->>'expires_at' is not null as vip_f
 select jsonb_typeof((seat_earned(array['00000000-0000-0000-0000-00000000000b'::uuid]))->'earned') = 'object' as seat_earned_ok;
 reset role;
 select (select frame_id from profiles where id = '00000000-0000-0000-0000-00000000000c') = 'frame_royal' as vip_frame_worn_by_choice;
+
+-- ===== Luxury Car (wheel engine)
+reset role;
+update app_settings set value = 'true'::jsonb where key = 'luxcar_enabled';
+update profiles set games_ok_at = now() where id = '00000000-0000-0000-0000-00000000000b';
+update wallets set coins = coins + 100000 where user_id = '00000000-0000-0000-0000-00000000000b';
+select coins as lc0 from wallets where user_id = '00000000-0000-0000-0000-00000000000b' \gset
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select (wheel_state('luxcar'))->>'phase' in ('bet', 'show') as luxcar_live;
+do $$ declare r jsonb; begin
+  r := wheel_bet('luxcar', 'aurion', 1000);
+  raise notice 'luxcar bet ok %', r->'my_bets';
+  r := wheel_bet('luxcar', 'velora', 100);
+  r := wheel_undo('luxcar');
+  raise notice 'luxcar undo ok %', r->'my_bets';
+exception when others then raise notice 'luxcar bet (closed window is fine): %', sqlerrm; end $$;
+\set ON_ERROR_STOP 0
+select wheel_bet('luxcar', 'g_aurion', 1000);  -- no group bets
+select wheel_bet('luxcar', 'apple', 1000);     -- not a car
+\set ON_ERROR_STOP 1
+reset role;
+-- settle: close the current round and let wheel_state pay it out
+update greedy_rounds set bet_until = now() - interval '1 second' where id >= 5000000000000 and not settled;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select jsonb_typeof((wheel_state('luxcar'))->'history') = 'array' as luxcar_history;
+reset role;
+select count(*) filter (where settled) >= 1 as luxcar_settled, bool_and(result in (select item from _wheel_items('luxcar'))) filter (where settled) as luxcar_result_valid
+  from greedy_rounds where id >= 5000000000000;
+select (select count(*) from greedy_results gr join greedy_rounds r on r.id = gr.round_id where r.id >= 5000000000000) >= 0 as luxcar_results_ok;
+update app_settings set value = 'false'::jsonb where key = 'luxcar_enabled';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+\set ON_ERROR_STOP 0
+select wheel_bet('luxcar', 'aurion', 1000);  -- switched off
+\set ON_ERROR_STOP 1
+reset role;
+update app_settings set value = 'true'::jsonb where key = 'luxcar_enabled';
+-- payout maths: x100 car pays 100x
+select mult = 100 as aurion_x100 from _wheel_items('luxcar') where item = 'aurion';

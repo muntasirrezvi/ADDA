@@ -56,6 +56,7 @@ const _kinds = <String, _Kind>{
 const _gameNames = {
   'greedy': 'Greedy',
   'carwheel': 'Car Wheel',
+  'luxcar': 'Luxury Car',
   'fruit': 'Fruit Party',
   'slots777': 'Lucky 777',
   'crash': 'Rocket',
