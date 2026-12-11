@@ -54,6 +54,32 @@ class ActiveRoom extends ChangeNotifier {
   final rocketShow = ValueNotifier<String?>(null);
   /// coins each person received in this room today (shown under the seats)
   final seatCoins = ValueNotifier<Map<String, int>>({});
+  /// diamonds each seated person has earned from gifts, ever (grows live as gifts arrive)
+  final seatEarned = ValueNotifier<Map<String, int>>({});
+  double _earnRate = .5;
+  final Set<String> _earnAsked = {};
+  final Set<String> _earnWant = {};
+  Timer? _earnT;
+
+  /// Asks the server for the lifetime earnings of people as they sit down (batched, once each).
+  void wantEarned(String uid) {
+    if (_earnAsked.contains(uid)) return;
+    _earnAsked.add(uid);
+    _earnWant.add(uid);
+    _earnT ??= Timer(const Duration(milliseconds: 250), () async {
+      _earnT = null;
+      final ids = _earnWant.toList();
+      _earnWant.clear();
+      try {
+        final r = Map<String, dynamic>.from(await App.i.rpc('seat_earned', {'p_users': ids}) as Map);
+        _earnRate = (r['rate'] as num?)?.toDouble() ?? _earnRate;
+        final e = Map<String, dynamic>.from((r['earned'] as Map?) ?? const {});
+        seatEarned.value = {...seatEarned.value, for (final id in ids) id: (e[id] as num?)?.toInt() ?? 0};
+      } catch (_) {
+        _earnAsked.removeAll(ids); // try again next time the seat draws
+      }
+    });
+  }
 
   /// Shows an emoji over [to]'s photo for everyone in the room.
   Future<void> sendEmoji(String to, String e) async {
@@ -504,6 +530,9 @@ class ActiveRoom extends ChangeNotifier {
   Future<void> _onGift(Map<String, dynamic> row) async {
     final rid = row['receiver_id'] as String?;
     if (rid != null) seatCoins.value = {...seatCoins.value, rid: (seatCoins.value[rid] ?? 0) + ((row['total'] as num?)?.toInt() ?? 0)};
+    if (rid != null && seatEarned.value.containsKey(rid)) {
+      seatEarned.value = {...seatEarned.value, rid: seatEarned.value[rid]! + (((row['total'] as num?) ?? 0) * _earnRate).floor()};
+    }
     final g = gifts.where((x) => x['id'] == row['gift_id']).firstOrNull;
     if (g == null) return;
     await Profiles.load([row['sender_id'] as String?, row['receiver_id'] as String?]);

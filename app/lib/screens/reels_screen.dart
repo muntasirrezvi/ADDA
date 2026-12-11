@@ -15,7 +15,7 @@ import 'profile_screen.dart';
 import 'reel_create.dart';
 import 'reel_menu.dart';
 
-const reelSelect = '*, user:profiles!reels_user_id_fkey(id, username, avatar_url, avatar_preset), track:music_tracks(id, title, artist, audio_url)';
+const reelSelect = '*, user:profiles!reels_user_id_fkey(id, username, avatar_url, avatar_preset, role), track:music_tracks(id, title, artist, audio_url)';
 
 class ReelsScreen extends StatefulWidget {
   const ReelsScreen({super.key, required this.active, this.initial, this.startIndex = 0, this.videosOnly = false, this.title});

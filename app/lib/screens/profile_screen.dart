@@ -209,6 +209,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Row(children: [
+                          if (isStaff(p)) Padding(padding: const EdgeInsets.only(right: 6), child: StaffBadge(p, height: 22)),
                           Flexible(child: Text('${p['username']}', overflow: TextOverflow.ellipsis, style: serif(24))),
                           if (p['verified'] == true) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.verified, color: C.gold, size: 18)),
                         ]),

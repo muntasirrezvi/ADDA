@@ -52,6 +52,7 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
       final r = Map<String, dynamic>.from(await App.i.rpc('room_people', {'p_room': widget.roomId}) as Map);
       _active = List<Map<String, dynamic>>.from((r['active'] as List).map((e) => Map<String, dynamic>.from(e as Map)));
       _left = List<Map<String, dynamic>>.from((r['left'] as List).map((e) => Map<String, dynamic>.from(e as Map)));
+      await Profiles.load([for (final p in [..._active, ..._left]) p['id'] as String?]);
     } catch (e) {
       if (mounted) toast(context, errText(e), bad: true);
     }
@@ -85,6 +86,7 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
           Positioned(right: 0, bottom: 0, child: Container(width: 12, height: 12, decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF3DDC84), border: Border.all(color: C.bg, width: 2)))),
       ]),
       title: Row(children: [
+        if (isStaff(Profiles.get(p['id'] as String?))) Padding(padding: const EdgeInsets.only(right: 5), child: StaffBadge(Profiles.get(p['id'] as String?))),
         Flexible(child: Text('${p['username']}', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: here ? C.text : C.mute))),
         const SizedBox(width: 6),
         LevelBadge(levelOf(p)),

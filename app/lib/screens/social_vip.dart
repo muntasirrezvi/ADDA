@@ -118,7 +118,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
             ),
             const Section('VIP features'),
             _perk(Icons.workspace_premium, 'VIP badge', 'Your SVIP badge (animated) next to your name in rooms, chat and your profile.'),
-            _perk(Icons.face_retouching_natural, 'Profile decoration & special frame', 'A free VIP frame on your photo while VIP is on: SVIP 1-2 Laurel, 3-4 Royal, 5-6 Diamond, 7+ Imperial. A frame you bought still shows first.'),
+            _perk(Icons.face_retouching_natural, 'Profile decoration & special frame', 'A free VIP frame to wear while VIP is on: SVIP 1-2 Laurel, 3-4 Royal, 5-6 Diamond, 7+ Imperial. Put it on in Store → Frames when you want it.'),
             _perk(Icons.directions_car_filled, 'VIP special entrance', 'Your SVIP banner slides in with your name when you enter a room.'),
             _perk(Icons.visibility, 'See who visited your profile', 'Everyone sees how many people visited. Only VIP sees who.'),
             _perk(Icons.card_giftcard, 'VIP-only gifts', 'VIP Crown, VIP Supercar, Royal Sceptre and VIP Palace.'),

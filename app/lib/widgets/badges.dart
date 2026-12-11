@@ -446,3 +446,55 @@ class _PictureBadgeState extends State<_PictureBadge> with SingleTickerProviderS
     );
   }
 }
+
+/// Official staff badge shown right before the name of Adda admins (role admin = ADMIN, superintendent = OFFICIAL).
+bool isStaff(Map<String, dynamic>? p) => p?['role'] == 'admin' || p?['role'] == 'superintendent';
+
+class StaffBadge extends StatelessWidget {
+  const StaffBadge(this.profile, {super.key, this.height = 16, this.iconOnly = false});
+  final Map<String, dynamic>? profile;
+  final double height;
+  /// just the round shield (for tight spots like the name under a mic seat)
+  final bool iconOnly;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isStaff(profile)) return const SizedBox.shrink();
+    final admin = profile?['role'] == 'admin';
+    final h = height;
+    return Container(
+      height: h,
+      width: iconOnly ? h : null,
+      padding: iconOnly ? EdgeInsets.zero : EdgeInsets.only(left: 1.5, right: h * .38),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: admin ? const [Color(0xFF2F7BFF), Color(0xFF1240B8)] : const [Color(0xFF14B88A), Color(0xFF0A6E52)]),
+        borderRadius: BorderRadius.circular(h / 2),
+        border: Border.all(color: const Color(0xFFFFE08A), width: h * .07),
+        boxShadow: [BoxShadow(color: (admin ? const Color(0xFF2F7BFF) : const Color(0xFF14B88A)).withValues(alpha: .45), blurRadius: h * .4)],
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+        // gold shield with a tick
+        Container(
+          width: h * .82,
+          height: h * .82,
+          decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFF0B8), Color(0xFFE0A72A)])),
+          child: Icon(Icons.verified_user, size: h * .6, color: admin ? const Color(0xFF1240B8) : const Color(0xFF0A6E52)),
+        ),
+        if (!iconOnly) SizedBox(width: h * .18),
+        if (!iconOnly) Text(admin ? 'ADMIN' : 'OFFICIAL',
+            style: TextStyle(fontSize: h * .52, height: 1, fontWeight: FontWeight.w900, letterSpacing: .6, color: Colors.white, shadows: const [Shadow(color: Colors.black45, blurRadius: 2)])),
+      ]),
+    );
+  }
+}
+
+/// A name with the staff badge in front of it (when the person is staff).
+/// [iconOnly] (small spots) shows just the shield; it is on by default when the badge is small.
+Widget nameWithStaff(Map<String, dynamic>? p, Widget name, {double badge = 16, MainAxisAlignment align = MainAxisAlignment.start, bool? iconOnly}) {
+  if (!isStaff(p)) return name;
+  return Row(mainAxisSize: align == MainAxisAlignment.center ? MainAxisSize.max : MainAxisSize.min, mainAxisAlignment: align, children: [
+    StaffBadge(p, height: badge, iconOnly: iconOnly ?? badge < 14),
+    SizedBox(width: badge * .25),
+    Flexible(child: name),
+  ]);
+}

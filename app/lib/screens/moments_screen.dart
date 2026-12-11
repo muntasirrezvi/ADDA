@@ -239,7 +239,7 @@ class _PostCard extends StatelessWidget {
         ListTile(
           onTap: user?['id'] == null ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProfileScreen(userId: '${user!['id']}'))),
           leading: Avatar(profile: user, size: 40),
-          title: Text('${user?['username'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800)),
+          title: nameWithStaff(user, Text('${user?['username'] ?? ''}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800))),
           subtitle: Text([ago(p['created_at'] as String?), if (topic != null) '#$topic'].where((e) => e.isNotEmpty).join(' · '), style: const TextStyle(color: C.mute, fontSize: 12)),
         ),
         if (photo && caption.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 10), child: Text(caption, style: const TextStyle(fontSize: 14.5, height: 1.35))),

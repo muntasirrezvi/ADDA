@@ -536,6 +536,7 @@ class _RoomScreenState extends State<RoomScreen> {
                           return ListTile(
                             leading: Avatar(profile: r, size: 40),
                             title: Row(children: [
+                              if (isStaff(Map<String, dynamic>.from(r))) Padding(padding: const EdgeInsets.only(right: 5), child: StaffBadge(Map<String, dynamic>.from(r))),
                               Flexible(child: Text('${r['username']}', overflow: TextOverflow.ellipsis)),
                               const SizedBox(width: 6),
                               LevelBadge(levelOf(r)),
@@ -640,6 +641,7 @@ class _RoomScreenState extends State<RoomScreen> {
             styledAvatar(p, 72, Avatar(profile: p, size: 72, ring: C.gold)),
             const SizedBox(height: 8),
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              if (isStaff(p)) Padding(padding: const EdgeInsets.only(right: 6), child: StaffBadge(p, height: 20)),
               Flexible(child: Text('${p?['username'] ?? ''}', overflow: TextOverflow.ellipsis, style: serif(20))),
               if (uid == _room?['owner_id']) const Padding(padding: EdgeInsets.only(left: 6), child: RoleBadge('owner', height: 30))
               else if (_isRoomAdmin(uid)) const Padding(padding: EdgeInsets.only(left: 6), child: RoleBadge('admin', height: 30)),
@@ -1493,36 +1495,23 @@ class _RoomScreenState extends State<RoomScreen> {
         else
           Transform.translate(
             offset: const Offset(0, -9),
-            child: ValueListenableBuilder<Map<String, int>>(
-              valueListenable: _r!.seatCoins,
-              builder: (_, coins, __) {
-                final c = coins[uid] ?? 0;
-                return Container(
-                  padding: const EdgeInsets.fromLTRB(7, 1.5, 5, 1.5),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: c > 0 ? const [Color(0xFF4F8CFF), Color(0xFF2B5FE0)] : const [Color(0xFFFF5C93), Color(0xFFD9336E)]),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.white.withValues(alpha: .7), width: 1),
-                    boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 4, offset: Offset(0, 1))],
-                  ),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(compact(c), style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Colors.white, height: 1.15)),
-                    const SizedBox(width: 2),
-                    const Icon(Icons.star_rounded, size: 12, color: Color(0xFFFFD84A)),
-                  ]),
-                );
-              },
-            ),
+            // never wider than the seat: big numbers shrink to fit
+            child: ConstrainedBox(constraints: BoxConstraints(maxWidth: size + 24), child: FittedBox(fit: BoxFit.scaleDown, child: SeatEarnPill(room: _r!, uid: uid))),
           ),
         const SizedBox(height: 4),
         SizedBox(
           width: size + 22,
-          child: Text(
-            uid == null ? (seat == 0 ? 'Host' : seat == 99 ? 'Super Mic' : 'No.$seat') : '${p?['username'] ?? ''}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 11, color: uid == null ? Colors.white54 : Colors.white, fontWeight: seat == 0 ? FontWeight.w700 : FontWeight.w500),
+          child: nameWithStaff(
+            uid == null ? null : p,
+            Text(
+              uid == null ? (seat == 0 ? 'Host' : seat == 99 ? 'Super Mic' : 'No.$seat') : '${p?['username'] ?? ''}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 11, color: uid == null ? Colors.white54 : Colors.white, fontWeight: seat == 0 ? FontWeight.w700 : FontWeight.w500),
+            ),
+            badge: 13,
+            align: MainAxisAlignment.center,
           ),
         ),
       ]),
@@ -1567,6 +1556,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   for (final hb in honorBadges(p, max: 1)) WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(right: 5), child: hb)),
                   if (m['user_id'] == _room?['owner_id']) const WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: EdgeInsets.only(right: 5), child: RoleBadge('owner', height: 22, tap: false)))
                   else if (m['user_id'] is String && _isRoomAdmin(m['user_id'] as String)) const WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: EdgeInsets.only(right: 5), child: RoleBadge('admin', height: 22, tap: false))),
+                  if (isStaff(p)) WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(right: 4), child: StaffBadge(p, height: 16))),
                   TextSpan(text: '${p?['username'] ?? '…'}: ', style: const TextStyle(color: C.gold, fontWeight: FontWeight.w700, fontSize: 13)),
                   TextSpan(text: '${m['body'] ?? ''}', style: TextStyle(fontSize: 13, color: bubbles[activeDecor(p, 'bubble')]?.text)),
                   if (bubbles[activeDecor(p, 'bubble')] != null) TextSpan(text: ' ${bubbles[activeDecor(p, 'bubble')]!.icon}', style: const TextStyle(fontSize: 12)),
@@ -2445,4 +2435,62 @@ class _EmojiOnPhotoState extends State<EmojiOnPhoto> with SingleTickerProviderSt
       ),
     );
   }
+}
+
+/// Live counter under a mic seat: 🎁 coins of gifts received in this room today, and 💎 everything this
+/// person has earned from gifts. Both count up on the spot when a gift lands.
+class SeatEarnPill extends StatelessWidget {
+  const SeatEarnPill({super.key, required this.room, required this.uid});
+  final ActiveRoom room;
+  final String uid;
+
+  @override
+  Widget build(BuildContext context) {
+    room.wantEarned(uid);
+    return ValueListenableBuilder<Map<String, int>>(
+      valueListenable: room.seatCoins,
+      builder: (_, coins, __) => ValueListenableBuilder<Map<String, int>>(
+        valueListenable: room.seatEarned,
+        builder: (_, earned, __) {
+          final g = coins[uid] ?? 0;
+          final e = earned[uid];
+          return Container(
+            padding: const EdgeInsets.fromLTRB(4, 1.5, 5, 1.5),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF2A1748), Color(0xFF14092A)]),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: g > 0 ? const Color(0xFFFFD36B) : Colors.white38, width: 1),
+              boxShadow: [BoxShadow(color: g > 0 ? const Color(0x66FFC94A) : Colors.black38, blurRadius: 5, offset: const Offset(0, 1))],
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Text('🎁', style: TextStyle(fontSize: 9.5, height: 1.1)),
+              const SizedBox(width: 1.5),
+              _Count(g, color: const Color(0xFFFFE08A)),
+              if (e != null) ...[
+                Container(width: 1, height: 9, color: Colors.white24, margin: const EdgeInsets.symmetric(horizontal: 3)),
+                const Text('💎', style: TextStyle(fontSize: 9, height: 1.1)),
+                const SizedBox(width: 1.5),
+                _Count(e, color: const Color(0xFF9EE7FF)),
+              ],
+            ]),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// A number that rolls up to its new value (so a gift landing is seen counting).
+class _Count extends StatelessWidget {
+  const _Count(this.value, {required this.color});
+  final int value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(end: value.toDouble()),
+        duration: const Duration(milliseconds: 900),
+        curve: Curves.easeOutCubic,
+        builder: (_, v, __) => Text(compact(v.round()), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: color, height: 1.15)),
+      );
 }

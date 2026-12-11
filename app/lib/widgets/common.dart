@@ -45,16 +45,9 @@ Future<bool> attempt(BuildContext context, Future<void> Function() fn, {String? 
 String? activeDecor(Map<String, dynamic>? p, String kind) {
   final id = p?['${kind}_id'] as String?;
   final until = DateTime.tryParse('${p?['${kind}_until'] ?? ''}');
-  if (id == null || until == null || until.isBefore(DateTime.now())) {
-    // Super Admin frame for admins, else the VIP special frame for an active SVIP — only when they
-    // aren't wearing a frame (or crown) of their own
-    if (kind == 'frame' && activeDecorRaw(p, 'crown') == null && p?['role'] == 'admin') return 'frame_super_admin';
-    if (kind == 'frame' && activeDecorRaw(p, 'crown') == null) {
-      final v = vipLevelOf(p);
-      if (v > 0) return vipFrame(v);
-    }
-    return null;
-  }
+  // only what the person picked themselves is shown: no frame is ever added on its own
+  // (the VIP frame and the Super Admin frame are in their store/backpack, to wear when they choose)
+  if (id == null || until == null || until.isBefore(DateTime.now())) return null;
   return id;
 }
 

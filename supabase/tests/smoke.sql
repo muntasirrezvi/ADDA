@@ -884,3 +884,18 @@ update app_settings set value = 'true'::jsonb where key = 'phone_strict';
 select _phone_valid('+8801712345678') as bd_ok, not _phone_valid('+88017007792') as bd_short_rejected, not _phone_valid('+8801212345678') as bd_bad_prefix_rejected,
        _phone_valid('+966512345678') as sa_ok, not _phone_valid('+96651234567') as sa_short_rejected, _phone_valid('+60123456789') as my_ok,
        not _email_ok('a@mailinator.com') as temp_mail_rejected, _email_ok('a@gmail.com') as gmail_ok;
+
+-- frames only go on when the person picks them; seat earnings counter
+reset role;
+update profiles set frame_id = null, frame_until = null, vip_level = 3, vip_until = now() + interval '5 days' where id = '00000000-0000-0000-0000-00000000000c';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select (store_purchase('frame_ice', 7, '00000000-0000-0000-0000-00000000000c'))->>'to' is not null as sent_frame;
+select (select frame_id from profiles where id = '00000000-0000-0000-0000-00000000000b') = 'frame_rose' as own_buy_worn;
+reset role;
+select (select frame_id from profiles where id = '00000000-0000-0000-0000-00000000000c') is null as present_frame_not_worn;
+select exists (select 1 from user_items where user_id = '00000000-0000-0000-0000-00000000000c' and item_id = 'frame_ice') as present_in_backpack;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select (store_equip('frame', 'frame_royal'))->>'expires_at' is not null as vip_frame_wearable;
+select jsonb_typeof((seat_earned(array['00000000-0000-0000-0000-00000000000b'::uuid]))->'earned') = 'object' as seat_earned_ok;
+reset role;
+select (select frame_id from profiles where id = '00000000-0000-0000-0000-00000000000c') = 'frame_royal' as vip_frame_worn_by_choice;

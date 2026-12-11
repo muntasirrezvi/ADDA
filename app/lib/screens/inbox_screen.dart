@@ -151,7 +151,7 @@ class _InboxScreenState extends State<InboxScreen> {
                       return ListTile(
                         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                         leading: Avatar(profile: p, size: 48),
-                        title: Text('${p?['username'] ?? ''}', style: TextStyle(fontWeight: unread > 0 ? FontWeight.w800 : FontWeight.w600)),
+                        title: nameWithStaff(p, Text('${p?['username'] ?? ''}', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: unread > 0 ? FontWeight.w800 : FontWeight.w600))),
                         subtitle: Text(_preview(t), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: unread > 0 ? C.text : C.mute)),
                         trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                           Text(shortTime('${t['created_at']}'), style: const TextStyle(color: C.mute, fontSize: 11)),
@@ -407,7 +407,7 @@ class _ChatScreenState extends State<ChatScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text('${p?['username'] ?? ''}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                nameWithStaff(p, Text('${p?['username'] ?? ''}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)), badge: 17),
                 PresenceText(_o, size: 11),
               ]),
             ),
