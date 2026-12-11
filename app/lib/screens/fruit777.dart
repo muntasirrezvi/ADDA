@@ -135,7 +135,7 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
                       ),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         const Text('YOUR BET  ', style: TextStyle(fontWeight: FontWeight.w800, color: Colors.white70, fontSize: 12)),
-                        Text(compact(myBetTotal), style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white, fontSize: 16)),
+                        Text(compact(phase == 'bet' || roundBet > 0 ? roundBet : myBetTotal), style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white, fontSize: 16)),
                         Container(width: 1, height: 18, color: Colors.white24, margin: const EdgeInsets.symmetric(horizontal: 12)),
                         const Text("TODAY'S WIN  ", style: TextStyle(fontWeight: FontWeight.w800, color: Colors.white70, fontSize: 12)),
                         Text(compact(todayWin), style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFFFD54F), fontSize: 16)),

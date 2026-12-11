@@ -115,6 +115,12 @@ mixin LiveRound<T extends StatefulWidget> on State<T> {
   }
 
   int get myWin => ((live?['me'] as Map?)?['win'] as num? ?? 0).toInt();
+  /// what I have on the table this round right now, counting taps still on their way to the server
+  int get roundBet {
+    final ids = {...(((live?['my_bets'] as Map?) ?? const {}).keys.map((k) => '$k')), ..._pending.keys};
+    return ids.fold(0, (t, id) => t + mine(id));
+  }
+
   int get myBetTotal => ((live?['me'] as Map?)?['bet'] as num? ?? 0).toInt();
 
   Future<void> placeBet(String item) async {
