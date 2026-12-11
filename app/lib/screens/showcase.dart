@@ -33,58 +33,190 @@ class _ShowcaseCardState extends State<ShowcaseCard> {
   Widget build(BuildContext context) {
     final d = _d;
     if (d == null || d.isEmpty) return const SizedBox.shrink();
+    List<Map> items(String kind) => ((d[kind] as List?) ?? const []).whereType<Map>().toList();
+    Widget tile(Map it, String kind) {
+      final id = '${it['id']}';
+      return StageCard(
+        label: '${it['name'] ?? ''}',
+        stars: _stars(it),
+        child: Image.asset(kind == 'entrance' ? entranceThumb(id) : 'assets/store/$id.webp', fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, color: C.gold)),
+      );
+    }
+
     Widget section(String title, String kind) {
-      final items = ((d[kind] as List?) ?? const []).whereType<Map>().toList();
-      if (items.isEmpty) return const SizedBox.shrink();
+      final list = items(kind);
+      if (list.isEmpty) return const SizedBox.shrink();
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const SizedBox(height: 16),
+        Row(children: [
+          Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          const Spacer(),
+          if (list.length > 4)
+            GestureDetector(
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => StageGridScreen(title: title, tiles: [for (final it in list) tile(it, kind)]))),
+              child: const Text('See all ›', style: TextStyle(color: C.mute)),
+            ),
+        ]),
         const SizedBox(height: 10),
-        Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-        const SizedBox(height: 6),
-        SizedBox(
-          height: 96,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
-            itemBuilder: (_, i) {
-              final it = items[i];
-              final id = '${it['id']}';
-              final art = kind == 'entrance' ? entranceThumb(id) : 'assets/store/$id.webp';
-              final s = _stars(it);
-              return Container(
-                width: 82,
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [
-                    [const Color(0xFF3A2A5A), const Color(0xFF5A2A7A), const Color(0xFF7A4A12)][s - 1],
-                    const Color(0xFF14101E),
-                  ]),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: s == 3 ? C.gold : Colors.white24),
-                ),
-                child: Column(children: [
-                  Expanded(child: Image.asset(art, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, color: C.gold))),
-                  Text('★' * s, style: const TextStyle(color: C.gold, fontSize: 11, height: 1.1)),
-                  Text('${it['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Colors.white70)),
-                ]),
-              );
-            },
-          ),
-        ),
+        StageGrid(tiles: [for (final it in list.take(8)) tile(it, kind)]),
       ]);
     }
 
-    return Container(
-      margin: const EdgeInsets.only(top: 14),
-      padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
-      decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.line)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        section('Vehicle', 'entrance'),
-        section('Frame', 'frame'),
-        section('Crown', 'crown'),
-      ]),
-    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      section('Entrance', 'entrance'),
+      section('Frames', 'frame'),
+      section('Crowns', 'crown'),
+    ]);
   }
+}
+
+/// Yari-style item card: gold laurel border, a gem on top, a curtained stage with a pedestal, and the
+/// name on a plate at the bottom.
+class StageCard extends StatelessWidget {
+  const StageCard({super.key, required this.child, required this.label, this.stars = 0, this.onTap, this.blue = false});
+  final Widget child;
+  final String label;
+  final int stars;
+  final VoidCallback? onTap;
+  final bool blue;
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: AspectRatio(
+          aspectRatio: .82,
+          child: LayoutBuilder(builder: (_, box) {
+            final w = box.maxWidth;
+            return Stack(clipBehavior: Clip.none, children: [
+              // gold frame
+              Positioned.fill(
+                top: w * .06,
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(w * .14),
+                    gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFF0B0), Color(0xFFE0A030), Color(0xFF8A5A10), Color(0xFFE0A030)]),
+                  ),
+                  padding: EdgeInsets.all(w * .035),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(w * .11),
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: blue ? const [Color(0xFF0E6A7A), Color(0xFF0A2A4A), Color(0xFF14204A)] : const [Color(0xFF4A2A8A), Color(0xFF2A1A5A), Color(0xFF1A1440)],
+                      ),
+                    ),
+                    child: Stack(children: [
+                      // curtain folds
+                      Positioned.fill(
+                        child: CustomPaint(painter: _Curtain(blue ? const Color(0x2266E0FF) : const Color(0x22B08AFF))),
+                      ),
+                      // pedestal
+                      Positioned(
+                        left: w * .14,
+                        right: w * .14,
+                        bottom: w * .22,
+                        child: Container(
+                          height: w * .1,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.all(Radius.elliptical(w, w * .1)),
+                            gradient: const LinearGradient(colors: [Color(0xFF8A5A10), Color(0xFFFFE08A), Color(0xFF8A5A10)]),
+                          ),
+                        ),
+                      ),
+                      Positioned(left: w * .1, right: w * .1, top: w * .12, bottom: w * .28, child: child),
+                      // name plate
+                      Positioned(
+                        left: w * .04,
+                        right: w * .04,
+                        bottom: w * .03,
+                        child: Container(
+                          height: w * .2,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(w * .08),
+                            color: const Color(0xFF14204A),
+                            border: Border.all(color: const Color(0xFFE0A030), width: 1),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: w * .11, color: Colors.white)),
+                          ),
+                        ),
+                      ),
+                      if (stars > 0)
+                        Positioned(
+                          top: w * .02,
+                          right: w * .06,
+                          child: Text('★' * stars, style: TextStyle(color: C.gold, fontSize: w * .1)),
+                        ),
+                    ]),
+                  ),
+                ),
+              ),
+              // gem on top
+              Positioned(
+                top: 0,
+                left: w * .41,
+                child: Transform.rotate(
+                  angle: .785,
+                  child: Container(
+                    width: w * .16,
+                    height: w * .16,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(colors: [Color(0xFF8AD0FF), Color(0xFF1A4AD0)]),
+                      border: Border.all(color: const Color(0xFFFFD36B), width: 2),
+                    ),
+                  ),
+                ),
+              ),
+            ]);
+          }),
+        ),
+      );
+}
+
+class _Curtain extends CustomPainter {
+  _Curtain(this.c);
+  final Color c;
+  @override
+  void paint(Canvas canvas, Size s) {
+    final p = Paint()..color = c;
+    for (var i = 0; i < 6; i++) {
+      final x = s.width * (i + .5) / 6;
+      canvas.drawRect(Rect.fromLTWH(x - s.width * .03, 0, s.width * .06, s.height * .7), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Curtain old) => false;
+}
+
+/// 4 cards in a row.
+class StageGrid extends StatelessWidget {
+  const StageGrid({super.key, required this.tiles});
+  final List<Widget> tiles;
+  @override
+  Widget build(BuildContext context) => GridView.count(
+        crossAxisCount: 4,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 8,
+        childAspectRatio: .82,
+        children: tiles,
+      );
+}
+
+class StageGridScreen extends StatelessWidget {
+  const StageGridScreen({super.key, required this.title, required this.tiles});
+  final String title;
+  final List<Widget> tiles;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(title)),
+        body: ListView(padding: const EdgeInsets.all(14), children: [StageGrid(tiles: tiles)]),
+      );
 }
 
 /// Medal wall: every medal earned (1–3 stars); "More" opens the full medal page.
@@ -112,22 +244,27 @@ class _MedalWallCardState extends State<MedalWallCard> {
     if (d == null) return const SizedBox.shrink();
     final got = ((d['medals'] as List?) ?? const []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).where((m) => (m['stars'] as num? ?? 0) > 0).toList();
     if (got.isEmpty) return const SizedBox.shrink();
-    return Container(
-      margin: const EdgeInsets.only(top: 14),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.line)),
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Text('Medal · ${got.length}', style: const TextStyle(fontWeight: FontWeight.w800)),
+          Text('Medals · ${got.length}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           const Spacer(),
           GestureDetector(
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MedalsScreen(userId: widget.userId))),
-            child: const Text('More ›', style: TextStyle(color: C.gold, fontSize: 12, fontWeight: FontWeight.w700)),
+            child: const Text('See all ›', style: TextStyle(color: C.mute)),
           ),
         ]),
-        const SizedBox(height: 8),
-        Wrap(spacing: 10, runSpacing: 10, children: [
-          for (final m in got.take(8)) MedalView(medal: m, size: 64, level: (d['level'] as num? ?? 1).toInt()),
+        const SizedBox(height: 10),
+        StageGrid(tiles: [
+          for (final m in got.take(8))
+            StageCard(
+              blue: true,
+              label: '${m['name'] ?? ''}',
+              stars: (m['stars'] as num? ?? 0).toInt(),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MedalsScreen(userId: widget.userId))),
+              child: FittedBox(child: MedalView(medal: m, size: 64, label: false, level: (d['level'] as num? ?? 1).toInt())),
+            ),
         ]),
       ]),
     );

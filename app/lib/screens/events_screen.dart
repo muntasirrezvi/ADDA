@@ -11,7 +11,7 @@ import '../widgets/home_fx.dart' show PremiumCard, LightSweep, HighlightText, Id
 import '../widgets/svga_player.dart' show SvgaView;
 import 'family_screen.dart';
 import 'ranking_jackpot.dart';
-import 'games_kit.dart' show Sfx;
+import 'games_kit.dart' show Sfx, art, Floaty;
 import 'social_vip.dart' show PremiumScreen;
 import 'store_screen.dart';
 import 'wallet_screen.dart';
@@ -163,7 +163,8 @@ class TasksScreen extends StatefulWidget {
 }
 
 class _TasksScreenState extends State<TasksScreen> {
-  Map<String, dynamic>? _d;
+  Map<String, dynamic>? _d, _ci, _chests;
+  bool _busy = false;
 
   @override
   void initState() {
@@ -174,7 +175,13 @@ class _TasksScreenState extends State<TasksScreen> {
   Future<void> _load() async {
     try {
       final d = Map<String, dynamic>.from(await App.i.rpc('daily_tasks') as Map);
-      if (mounted) setState(() => _d = d);
+      final ci = Map<String, dynamic>.from(await App.i.rpc('checkin_status') as Map);
+      final ch = Map<String, dynamic>.from(await App.i.rpc('points_chests') as Map);
+      if (mounted) setState(() {
+        _d = d;
+        _ci = ci;
+        _chests = ch;
+      });
     } catch (_) {}
   }
 
@@ -185,6 +192,167 @@ class _TasksScreenState extends State<TasksScreen> {
     }
   }
 
+  Future<void> _checkin() async {
+    setState(() => _busy = true);
+    try {
+      final r = Map<String, dynamic>.from(await App.i.rpc('daily_checkin') as Map);
+      if (r['ok'] != true) throw Exception(r['error'] ?? 'Come back tomorrow');
+      Sfx.play('coin', always: true);
+      unawaited(App.i.refreshWallet());
+      if (mounted) toast(context, '+${grouped(r['reward'] as num)} coins');
+      await _load();
+    } catch (e) {
+      if (mounted) toast(context, errText(e), bad: true);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _openChest(int tier) async {
+    try {
+      final r = Map<String, dynamic>.from(await App.i.rpc('points_chest_open', {'p_tier': tier}) as Map);
+      App.i.coins.value = (r['coins'] as num).toInt();
+      Sfx.play('win', always: true);
+      if (mounted) toast(context, 'Chest opened: +${grouped(r['got'] as num)} coins 🎉');
+      await _load();
+    } catch (e) {
+      if (mounted) toast(context, errText(e), bad: true);
+    }
+  }
+
+  String _resetIn(String? at) {
+    final t = DateTime.tryParse(at ?? '')?.toLocal();
+    if (t == null) return '';
+    final d = t.difference(DateTime.now());
+    if (d.isNegative) return '00:00:00';
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(d.inHours)}:${two(d.inMinutes % 60)}:${two(d.inSeconds % 60)}';
+  }
+
+  Widget _card({required Widget child}) => Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: const Color(0xFF1E2A3A), borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white10)),
+        child: child,
+      );
+
+  Widget _checkinCard() {
+    final ci = _ci!;
+    final days = [for (final e in (ci['days'] as List)) Map<String, dynamic>.from(e as Map)];
+    final claimed = ci['claimed_today'] == true;
+    final streak = (ci['day'] as num?)?.toInt() ?? 1;
+    final vip = vipLevelOf(App.i.me.value);
+    return _card(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          ClipRRect(borderRadius: BorderRadius.circular(10), child: art('coins_pile', size: 48)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Daily check-in', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              Text('Streak $streak', style: const TextStyle(color: C.mute)),
+            ]),
+          ),
+          const Icon(Icons.timer_outlined, size: 16, color: C.mute),
+          const SizedBox(width: 4),
+          Text('Resets in ${_resetIn('${ci['next_at']}')}', style: const TextStyle(color: C.mute, fontSize: 12)),
+        ]),
+        if (vip > 0)
+          Container(
+            margin: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(color: C.gold.withValues(alpha: .12), borderRadius: BorderRadius.circular(20)),
+            child: const Text('👑 VIP check-in bonus +20%', style: TextStyle(color: C.gold, fontSize: 12, fontWeight: FontWeight.w700)),
+          ),
+        const SizedBox(height: 10),
+        Row(children: [
+          for (final d in days)
+            Expanded(
+              flex: d['day'] == days.length ? 13 : 10,
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 2),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0E5A5A).withValues(alpha: d['state'] == 'upcoming' ? .35 : .8),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: d['state'] == 'today' ? C.gold : Colors.transparent, width: 1.5),
+                ),
+                child: Column(children: [
+                  Text('Day ${d['day']}', style: const TextStyle(fontSize: 10.5)),
+                  const SizedBox(height: 4),
+                  Stack(alignment: Alignment.center, children: [
+                    art(d['day'] == days.length ? 'chest_5' : 'chest_1', size: d['day'] == days.length ? 34 : 26),
+                    if (d['state'] == 'claimed') const Icon(Icons.check_circle, size: 16, color: Color(0xFF3FD07A)),
+                  ]),
+                  const SizedBox(height: 4),
+                  Text(compact(d['amount'] as num), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                ]),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            onPressed: claimed || _busy ? null : _checkin,
+            child: Text(claimed ? 'Checked in today' : 'Check in · Day $streak'),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _chestCard() {
+    final c = _chests!;
+    final today = (c['today'] as num).toInt();
+    final chests = [for (final e in (c['chests'] as List)) Map<String, dynamic>.from(e as Map)];
+    final maxNeed = chests.isEmpty ? 1 : (chests.last['need'] as num).toInt();
+    return _card(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Text('⭐', style: TextStyle(fontSize: 26)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text("Today's points: $today", style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const Text('Open chests with points', style: TextStyle(color: C.mute, fontSize: 12)),
+            ]),
+          ),
+          const Icon(Icons.timer_outlined, size: 16, color: C.mute),
+          const SizedBox(width: 4),
+          Text('Resets in ${_resetIn('${c['resets_at']}')}', style: const TextStyle(color: C.mute, fontSize: 12)),
+        ]),
+        const SizedBox(height: 12),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: LinearProgressIndicator(value: (today / maxNeed).clamp(0.0, 1.0), minHeight: 6, backgroundColor: Colors.white10, color: C.gold),
+        ),
+        const SizedBox(height: 12),
+        Row(children: [
+          for (final ch in chests)
+            Expanded(
+              child: GestureDetector(
+                onTap: ch['claimed'] == true
+                    ? null
+                    : today >= (ch['need'] as num)
+                        ? () => _openChest((ch['tier'] as num).toInt())
+                        : () => toast(context, 'Earn ${ch['need']} points today to open it — it gives ${grouped(ch['coins'] as num)} coins'),
+                child: Column(children: [
+                  Opacity(
+                    opacity: ch['claimed'] == true ? .4 : 1,
+                    child: today >= (ch['need'] as num) && ch['claimed'] != true
+                        ? Floaty(amp: 4, child: art('chest_${(ch['tier'] as num).toInt() + 2}', size: 54))
+                        : art('chest_${(ch['tier'] as num).toInt() + 2}', size: 54),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(ch['claimed'] == true ? 'Opened' : '${ch['need']} point${ch['need'] == 1 ? '' : 's'}', style: const TextStyle(fontSize: 13)),
+                ]),
+              ),
+            ),
+        ]),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = _d;
@@ -192,12 +360,14 @@ class _TasksScreenState extends State<TasksScreen> {
     final pts = (d?['points'] as num?) ?? 0;
     final cost = (d?['wheel_cost'] as num?) ?? 100;
     return Scaffold(
-      appBar: AppBar(title: const Text('Daily tasks')),
+      appBar: AppBar(title: const Text('Tasks & rewards')),
       body: d == null
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(padding: const EdgeInsets.fromLTRB(14, 8, 14, 30), children: [
+                if (_ci != null) _checkinCard(),
+                if (_chests != null) _chestCard(),
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF1F8BFF), Color(0xFF00C2A8)]), borderRadius: BorderRadius.circular(18)),
@@ -221,6 +391,8 @@ class _TasksScreenState extends State<TasksScreen> {
                   ]),
                 ),
                 const SizedBox(height: 14),
+                const Text('Daily tasks', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
                 for (final t in tasks) _task(t),
                 const SizedBox(height: 10),
                 const Text('Tasks reset every day at 12 AM (Bangladesh time).', style: TextStyle(color: C.mute, fontSize: 12)),

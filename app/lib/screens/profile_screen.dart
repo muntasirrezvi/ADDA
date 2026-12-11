@@ -272,9 +272,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ])
                 else
                   const Text('You blocked this person.', style: TextStyle(color: C.ruby)),
+                MedalWallCard(key: ValueKey('mw${widget.userId}'), userId: widget.userId),
                 ShowcaseCard(key: ValueKey('sc${widget.userId}'), userId: widget.userId),
                 GiftWallCard(key: ValueKey('gw${widget.userId}'), userId: widget.userId),
-                MedalWallCard(key: ValueKey('mw${widget.userId}'), userId: widget.userId),
                 RelationsCard(key: ValueKey('rel${widget.userId}'), userId: widget.userId),
                 BadgeWallCard(key: ValueKey('badges${widget.userId}'), userId: widget.userId),
                 if (_mine) ...[
@@ -406,7 +406,7 @@ class _MyMenu extends StatelessWidget {
       ]),
       group('Rewards & fun', [
         tile(Icons.mic_external_on, const Color(0xFFB07CFF), 'Host salary', 'Weekly coins for gifts received and time on the mic', () => go(const HostSalaryScreen())),
-        tile(Icons.task_alt, const Color(0xFF00C2A8), 'Daily tasks & Lucky Wheel', 'Do easy tasks, earn points, spin the wheel for coins', () => go(const TasksScreen())),
+        tile(Icons.task_alt, const Color(0xFF00C2A8), 'Tasks & rewards', 'Daily check-in, easy tasks, point chests and the lucky wheel', () => go(const TasksScreen())),
         tile(Icons.card_giftcard, C.gold, 'Daily reward', 'Collect free coins every day — more each day for 7 days', () => showDailyRewards(context)),
         tile(Icons.shield_moon, const Color(0xFF7F8CFF), me['family_tag'] != null ? 'My family · ${me['family_tag']}' : 'Family', 'Team up, chat and climb the weekly family ranking', () => go(const FamilyScreen())),
         tile(Icons.emoji_events, const Color(0xFFFFB347), 'Leaderboard', 'Top gifters and most-loved people', () => go(const LeaderboardScreen())),
