@@ -595,7 +595,8 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
           _roundBtn(Icons.arrow_back_ios_new, () => Navigator.maybePop(context), 'Back'),
           const SizedBox(width: 6),
           // balance
-          Flexible(
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 160),
             child: Container(
               padding: const EdgeInsets.fromLTRB(4, 4, 14, 4),
               decoration: BoxDecoration(color: Colors.black.withValues(alpha: .4), borderRadius: BorderRadius.circular(99), border: Border.all(color: _gold2, width: 1.5)),
@@ -616,9 +617,8 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
               ]),
             ),
           ),
-          const Spacer(),
           // players this round
-          Container(
+          Expanded(child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(color: Colors.black.withValues(alpha: .4), borderRadius: BorderRadius.circular(99)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -633,8 +633,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
               const SizedBox(width: 5),
               Text('${grouped((_s?['players'] as num? ?? 0))} playing', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
             ]),
-          ),
-          const Spacer(),
+          )))),
           _roundBtn(Icons.help_outline, _help, 'How to play'),
           const SizedBox(width: 6),
           ValueListenableBuilder<bool>(
