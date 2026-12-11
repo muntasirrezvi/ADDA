@@ -300,8 +300,10 @@ Future<Map<String, dynamic>?> claimChest(BuildContext context, String game, int 
 
 /// Coin balance that counts up or down to the new value, so a win is seen being added.
 class LiveCoins extends StatelessWidget {
-  const LiveCoins({super.key, this.size = 16});
+  const LiveCoins({super.key, this.size = 16, this.short = false});
   final double size;
+  /// big balances as "1.08Q"-style short text so a long number never pushes the title off the bar
+  final bool short;
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<int>(
         valueListenable: App.i.coins,
@@ -309,7 +311,7 @@ class LiveCoins extends StatelessWidget {
           tween: Tween(end: c.toDouble()),
           duration: const Duration(milliseconds: 900),
           curve: Curves.easeOutCubic,
-          builder: (_, v, __) => CoinText(grouped(v.round()), size: size),
+          builder: (_, v, __) => CoinText(short && v >= 1e7 ? compact(v.round()) : grouped(v.round()), size: size),
         ),
       );
 }

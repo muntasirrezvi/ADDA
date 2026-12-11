@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'casino_fx.dart' show CoinBurst;
 import 'casino_kit.dart';
 import 'games_kit.dart';
 
@@ -50,7 +51,7 @@ const greedyCfg = WheelCfg(
   right: _groupPizza,
   leftLabel: 'Fruit',
   rightLabel: 'Pizza',
-  bg: [Color(0xFF6A3FA0), Color(0xFF3A1D5C), Color(0xFF1C0C2C)],
+  bg: [Color(0xFF9A1C24), Color(0xFF560C12), Color(0xFF240407)],
   help: 'Fruit pays x1.25 if any of the four x5 foods wins. Pizza pays x4.3 if fish, burger, pizza or chicken wins.',
 );
 
@@ -136,6 +137,16 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
   int _light = -1; // index of the lit food while the wheel runs
   bool _showPopup = false;
   final Map<String, int> _pending = {};
+  final _rnd = math.Random();
+  /// chips in the air: mine come up from the chip tray, other players' drop in from the top
+  final List<_Fly> _flies = [];
+  int _flyId = 0;
+
+  void _fly(int item, {required bool mine}) {
+    if (!mounted || widget.cfg.layout != WheelLayout.ring) return;
+    final c = mine ? _chip : casinoChips[_rnd.nextInt(6)];
+    setState(() => _flies.add(_Fly(_flyId++, item, mine, c, _rnd.nextDouble(), _rnd.nextDouble())));
+  }
   late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 700))..repeat(reverse: true);
 
   int get _now => DateTime.now().millisecondsSinceEpoch + _offset;
@@ -178,11 +189,33 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
       // during the show the balance already includes the win: hold it until the result is shown
       if (c != null && (s['phase'] != 'show' || _showPopup)) App.i.coins.value = c.toInt();
       final newRound = (s['round'] as num).toInt() != _round;
+      // other players' new chips since the last update fly onto the wheel
+      if (!newRound && s['phase'] == 'bet' && _s != null) {
+        final oldAll = (_s?['all_bets'] as Map?) ?? const {};
+        final newAll = (s['all_bets'] as Map?) ?? const {};
+        final oldMine = (_s?['my_bets'] as Map?) ?? const {};
+        final newMine = (s['my_bets'] as Map?) ?? const {};
+        var any = false;
+        for (var i = 0; i < widget.cfg.items.length; i++) {
+          final id = widget.cfg.items[i].id;
+          int v(Map m) => (m[id] as num? ?? 0).toInt();
+          final others = (v(newAll) - v(oldAll)) - (v(newMine) - v(oldMine));
+          if (others > 0) {
+            any = true;
+            final n = others >= 1000000 ? 3 : (others >= 50000 ? 2 : 1);
+            for (var k = 0; k < n; k++) {
+              Future.delayed(Duration(milliseconds: 120 * k + _rnd.nextInt(500)), () => _fly(i, mine: false));
+            }
+          }
+        }
+        if (any) Sfx.play('g_clink', volume: .25);
+      }
       setState(() {
         _s = s;
         if (newRound) {
           _showPopup = false;
           _light = -1;
+          _flies.clear();
         }
       });
       if (s['phase'] == 'show' && s['result'] != null && _spunRound != _round) _spin();
@@ -223,6 +256,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     // the light runs 3 laps and slows down onto the winner
     final steps = 8 * 3 + target;
     var delay = 60;
+    Sfx.play('whoosh', volume: .6);
     for (var i = 0; i <= steps; i++) {
       if (!mounted || _spunRound != _round) return;
       setState(() => _light = i % 8);
@@ -250,7 +284,9 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
       toast(context, 'Not enough coins', bad: true);
       return;
     }
-    Sfx.play('pop', volume: .6);
+    Sfx.play(widget.cfg.layout == WheelLayout.ring ? 'g_clink' : 'pop', volume: .6);
+    final idx = widget.cfg.items.indexWhere((f) => f.id == item);
+    if (idx >= 0) _fly(idx, mine: true);
     setState(() => _pending[item] = (_pending[item] ?? 0) + _chip);
     try {
       final r = Map<String, dynamic>.from(await App.i.rpc('wheel_bet', {'p_game': widget.cfg.game, 'p_item': item, 'p_amount': _chip}) as Map);
@@ -309,16 +345,19 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     final s = _s;
     final chests = s?['chests'] as Map<String, dynamic>?;
     final todayWin = (chests?['win'] as num? ?? 0).toInt();
+    final ring = widget.cfg.layout == WheelLayout.ring;
+    final panel = ring ? const Color(0xFF5A0D14) : const Color(0xFF5A2A3A);
+    final myWin = ((s?['me'] as Map?)?['win'] as num? ?? 0).toInt();
     return Scaffold(
-      backgroundColor: const Color(0xFF2A1238),
+      backgroundColor: widget.cfg.bg.last,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        title: Text(widget.cfg.title),
+        title: Text(widget.cfg.title, maxLines: 1, overflow: TextOverflow.visible, softWrap: false),
         actions: [
           IconButton(icon: const Icon(Icons.help_outline), onPressed: _help),
           Padding(
             padding: const EdgeInsets.only(right: 12),
-            child: const Center(child: LiveCoins()),
+            child: const Center(child: LiveCoins(short: true)),
           ),
         ],
       ),
@@ -329,9 +368,13 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
         child: s == null
             ? const Center(child: CircularProgressIndicator(color: C.gold))
             : Stack(children: [
+                if (ring) const Positioned.fill(child: CustomPaint(painter: _CurtainPainter())),
                 ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 16), children: [
                   _wheel(),
                   const SizedBox(height: 6),
+                  if (ring)
+                    _WinBar(today: todayWin, round: _roundTotal)
+                  else
                   Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 6, children: [
                     RoundBetPill(total: _roundTotal),
                     Container(
@@ -345,6 +388,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
                   ]),
                   const SizedBox(height: 10),
                   GoldPanel(
+                    color: panel,
                     padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
                     child: Column(children: [
                       Text(_phase == 'bet' ? 'Choose the amount  →  Choose ${widget.cfg.pick}' : 'Round closed, the next one starts soon',
@@ -372,15 +416,173 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
                     if (r != null && mounted) setState(() => _s = {...?_s, 'chests': r});
                   }),
                   const SizedBox(height: 10),
-                  _history(),
+                  _history(panel),
                 ]),
                 if (_showPopup && _phase == 'show') Positioned.fill(child: _resultPopup()),
+                if (_showPopup && _phase == 'show' && myWin > 0)
+                  Positioned.fill(child: IgnorePointer(child: CoinBurst(key: ValueKey('win$_round'), count: 40, origin: const Alignment(0, -.2), big: true))),
               ]),
       ),
     );
   }
 
+  /// Greedy: a gold ferris wheel on a red stage. Food medallions with the multiplier inside,
+  /// chips on every food that has bets, a "Me / total" tag on top, and chips flying in live.
+  Widget _ringWheel() {
+    final s = _s!;
+    final betUntil = (s['bet_until_ms'] as num).toInt();
+    final ends = (s['ends_ms'] as num).toInt();
+    final left = math.max(0, ((_phase == 'bet' ? betUntil : ends) - _now) / 1000).ceil();
+    final allBets = (s['all_bets'] as Map?) ?? const {};
+    final hot = _phase == 'bet' && left <= 3;
+    return AspectRatio(
+      aspectRatio: .8,
+      child: LayoutBuilder(builder: (context, box) {
+        final w = box.maxWidth;
+        final h = box.maxHeight;
+        final cx = w / 2;
+        final cy = w * .55;
+        final r = w * .35;
+        final item = w * .24;
+        final hub = w * .31;
+        Offset at(int i) => Offset(cx + r * math.cos(-math.pi / 2 + i * math.pi / 4), cy + r * math.sin(-math.pi / 2 + i * math.pi / 4));
+        return Stack(clipBehavior: Clip.none, children: [
+          Positioned.fill(
+            child: AnimatedBuilder(
+              animation: _pulse,
+              builder: (_, __) => CustomPaint(painter: _FerrisPainter(Offset(cx, cy), r, w, _pulse.value)),
+            ),
+          ),
+          for (var i = 0; i < 8; i++)
+            Positioned(
+              left: at(i).dx - item / 2,
+              top: at(i).dy - item / 2,
+              width: item,
+              height: item,
+              child: GestureDetector(
+                onLongPress: () => _withdraw(widget.cfg.items[i].id),
+                child: _RingItem(
+                  food: widget.cfg.items[i],
+                  mine: _mine(widget.cfg.items[i].id),
+                  total: math.max((allBets[widget.cfg.items[i].id] as num? ?? 0).toInt(), _mine(widget.cfg.items[i].id)),
+                  lit: _light == i,
+                  winner: _phase == 'show' && _showPopup && s['result'] == widget.cfg.items[i].id,
+                  dim: _phase == 'show' && _light != i && _light >= 0,
+                  onTap: () => _bet(widget.cfg.items[i].id),
+                ),
+              ),
+            ),
+          // centre hub: crown on a blue sky, orange band with the phase and the countdown
+          Positioned(
+            left: cx - hub / 2,
+            top: cy - hub / 2,
+            width: hub,
+            height: hub,
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: _pulse,
+                builder: (_, __) => Container(
+                  padding: EdgeInsets.all(hub * .055),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const SweepGradient(colors: [Color(0xFFFFF3C4), Color(0xFFE9A92A), Color(0xFF9A5A0A), Color(0xFFFFE07A), Color(0xFFB8741A), Color(0xFFFFF3C4)]),
+                    boxShadow: [
+                      BoxShadow(color: const Color(0xFFFFD54F).withValues(alpha: .3 + .3 * _pulse.value), blurRadius: 24, spreadRadius: 2),
+                      const BoxShadow(color: Colors.black54, blurRadius: 12, offset: Offset(0, 6)),
+                    ],
+                  ),
+                  child: ClipOval(
+                    child: Column(children: [
+                      Expanded(
+                        flex: 50,
+                        child: Container(
+                          width: double.infinity,
+                          decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2F8FE0), Color(0xFF8FD6FF)])),
+                          alignment: const Alignment(0, .6),
+                          child: art('crown', size: hub * .34),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 50,
+                        child: Container(
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: _phase == 'bet' ? const [Color(0xFFFFB13B), Color(0xFFE5700A)] : const [Color(0xFFFF6A4A), Color(0xFFB3170F)],
+                            ),
+                          ),
+                          child: Column(children: [
+                            SizedBox(height: hub * .04),
+                            Text(_phase == 'bet' ? 'Bet Time' : 'Show Time', style: TextStyle(color: const Color(0xFF5A1E00), fontWeight: FontWeight.w900, fontSize: hub * .11, height: 1)),
+                            Transform.scale(
+                              scale: hot ? 1 + .15 * _pulse.value : 1,
+                              child: Text(
+                                _phase == 'bet' ? '${left}s' : (_light >= 0 ? 'x${widget.cfg.items[_light].mult}' : '...'),
+                                style: TextStyle(
+                                  color: hot ? const Color(0xFFFFF176) : Colors.white,
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: hub * .2,
+                                  height: 1.1,
+                                  shadows: const [Shadow(color: Color(0xFF8A3A00), offset: Offset(0, 2), blurRadius: 1)],
+                                ),
+                              ),
+                            ),
+                          ]),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          // chips in the air
+          for (final f in _flies)
+            TweenAnimationBuilder<double>(
+              key: ValueKey('fly${f.id}'),
+              tween: Tween(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 420),
+              curve: Curves.easeOutCubic,
+              onEnd: () => setState(() => _flies.removeWhere((x) => x.id == f.id)),
+              builder: (_, t, __) {
+                final to = at(f.item) + Offset((f.jx - .5) * item * .5, (f.jy - .5) * item * .35);
+                final from = f.mine ? Offset(cx, h + w * .25) : Offset(w * (.1 + .8 * f.jx), -w * .05);
+                final p = Offset.lerp(from, to, t)!;
+                final sz = w * (f.mine ? .1 - .04 * t : .06);
+                return Positioned(
+                  left: p.dx - sz / 2,
+                  top: p.dy - sz / 2,
+                  child: IgnorePointer(child: Opacity(opacity: t > .92 ? (1 - t) * 12 : 1, child: PokerChip(value: f.value, size: sz))),
+                );
+              },
+            ),
+          // live players, top left
+          Positioned(
+            left: 0,
+            top: 0,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(12)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(width: 7, height: 7, decoration: const BoxDecoration(color: Color(0xFF3DDC6F), shape: BoxShape.circle)),
+                const SizedBox(width: 5),
+                Text('${s['players'] ?? 0} betting', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+              ]),
+            ),
+          ),
+          // group bets on the stage corners, top winners / sound bar between them
+          Positioned(left: 0, bottom: 0, width: w * .25, child: GestureDetector(onLongPress: () => _withdraw(widget.cfg.left.id), child: _GroupButton(food: widget.cfg.left, label: widget.cfg.leftLabel, mine: _mine(widget.cfg.left.id), onTap: () => _bet(widget.cfg.left.id)))),
+          Positioned(right: 0, bottom: 0, width: w * .25, child: GestureDetector(onLongPress: () => _withdraw(widget.cfg.right.id), child: _GroupButton(food: widget.cfg.right, label: widget.cfg.rightLabel, mine: _mine(widget.cfg.right.id), onTap: () => _bet(widget.cfg.right.id)))),
+          Positioned(left: w * .26, right: w * .26, bottom: w * .015, child: Center(child: GameHudBar(game: widget.cfg.game, maxText: w * .3))),
+        ]);
+      }),
+    );
+  }
+
   Widget _wheel() {
+    if (widget.cfg.layout == WheelLayout.ring) return _ringWheel();
     final s = _s!;
     final betUntil = (s['bet_until_ms'] as num).toInt();
     final ends = (s['ends_ms'] as num).toInt();
@@ -513,9 +715,10 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     );
   }
 
-  Widget _history() {
+  Widget _history(Color panel) {
     final h = (_s?['history'] as List? ?? const []).cast<dynamic>();
     return GoldPanel(
+      color: panel,
       padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
       child: Row(children: [
         const Text('Result', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w800, fontSize: 16)),
@@ -864,5 +1067,247 @@ class _GroupButton extends StatelessWidget {
               ),
             ),
         ]),
+      );
+}
+
+class _Fly {
+  _Fly(this.id, this.item, this.mine, this.value, this.jx, this.jy);
+  final int id, item;
+  final bool mine;
+  final int value;
+  final double jx, jy;
+}
+
+/// how big each food sits inside its medallion, so long or flat art (lemon, fish, pizza slice)
+/// looks the same size as round art (apple, burger)
+const _artScale = {'fruit_lemon': .86, 'food_fish': .9, 'food_pizza': 1.08, 'food_chicken': .96, 'food_mango': .94};
+
+/// One Greedy medallion: gold bevelled ring, cream inner disc, food on top, multiplier in a strip inside,
+/// chips sitting on it, and a "Me 10K | 1.2M" tag above it.
+class _RingItem extends StatelessWidget {
+  const _RingItem({required this.food, required this.mine, required this.total, required this.lit, required this.winner, required this.dim, required this.onTap});
+  final _Food food;
+  final int mine, total;
+  final bool lit, winner, dim;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: LayoutBuilder(builder: (context, box) {
+          final s = box.maxWidth;
+          final glow = lit || winner;
+          // a few chips per food, more when more coins are on it
+          final n = total <= 0 ? 0 : math.min(8, 1 + (math.log(total / 1000 + 1) / math.ln10 * 1.6).floor());
+          final rnd = math.Random(food.id.hashCode);
+          final chips = List.generate(n, (i) {
+            // around the upper rim and the sides, never over the multiplier strip
+            final a = -math.pi * 1.15 + rnd.nextDouble() * math.pi * 1.3;
+            final d = s * (.3 + rnd.nextDouble() * .12);
+            return (Offset(s / 2 + d * math.cos(a), s / 2 + d * math.sin(a)), casinoChips[rnd.nextInt(6)]);
+          });
+          return Stack(clipBehavior: Clip.none, children: [
+            // gold ring
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 90),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: SweepGradient(
+                  colors: glow
+                      ? const [Color(0xFFFFFFFF), Color(0xFFFFE07A), Color(0xFFFFFFFF), Color(0xFFFFE07A), Color(0xFFFFFFFF)]
+                      : const [Color(0xFFFFF0B0), Color(0xFFE9A92A), Color(0xFF8F5C0A), Color(0xFFF7C948), Color(0xFFB8741A), Color(0xFFFFF0B0)],
+                ),
+                boxShadow: [
+                  if (lit) BoxShadow(color: const Color(0xFFFF3B30).withValues(alpha: .95), blurRadius: s * .3, spreadRadius: s * .06),
+                  if (winner) BoxShadow(color: const Color(0xFFFFF59D).withValues(alpha: .95), blurRadius: s * .4, spreadRadius: s * .08),
+                  const BoxShadow(color: Colors.black54, blurRadius: 8, offset: Offset(0, 4)),
+                ],
+              ),
+              padding: EdgeInsets.all(s * .065),
+              // cream inner disc
+              child: Container(
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(center: Alignment(0, -.35), radius: .9, colors: [Color(0xFFFFFCEB), Color(0xFFFFE8A6), Color(0xFFF0BE4E)], stops: [0, .7, 1]),
+                  boxShadow: [BoxShadow(color: Color(0x668A5200), blurRadius: 4, spreadRadius: -1)],
+                ),
+              ),
+            ),
+            for (final c in chips) Positioned(left: c.$1.dx - s * .1, top: c.$1.dy - s * .1, child: IgnorePointer(child: PokerChip(value: c.$2, size: s * .2))),
+            // food
+            Positioned(
+              left: s * .17,
+              right: s * .17,
+              top: s * .1,
+              height: s * .5,
+              child: IgnorePointer(child: Transform.scale(scale: _artScale[food.art] ?? 1, child: art(food.art))),
+            ),
+            // multiplier strip inside the disc
+            Positioned(
+              left: s * .2,
+              right: s * .2,
+              top: s * .63,
+              height: s * .21,
+              child: IgnorePointer(
+                child: Container(
+                  decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0x88A0640A), width: 1.5))),
+                  alignment: Alignment.center,
+                  child: FittedBox(
+                    child: Text('x${food.mult}', style: const TextStyle(color: Color(0xFF6A2E00), fontWeight: FontWeight.w900, fontSize: 22, height: 1, shadows: [Shadow(color: Color(0xFFFFF6D0), offset: Offset(0, 1))])),
+                  ),
+                ),
+              ),
+            ),
+            if (dim) Positioned.fill(child: IgnorePointer(child: Container(decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x88000000))))),
+            // "Me | total" tag above the medallion
+            if (total > 0)
+              Positioned(
+                left: -s * .2,
+                right: -s * .2,
+                top: -s * .16,
+                child: IgnorePointer(
+                  child: Center(
+                    child: Container(
+                      decoration: BoxDecoration(color: const Color(0xE6280406), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFB8821C))),
+                      clipBehavior: Clip.antiAlias,
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (mine > 0)
+                          Container(
+                            color: const Color(0xFF1E9E45),
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                            child: Text('Me ${compact(mine)}', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+                          ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                          child: Text(compact(total), style: const TextStyle(color: Color(0xFFFFE08A), fontSize: 10, fontWeight: FontWeight.w900)),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+          ]);
+        }),
+      );
+}
+
+/// Ferris wheel frame: stand, spokes, outer rim and running bulbs.
+class _FerrisPainter extends CustomPainter {
+  _FerrisPainter(this.c, this.r, this.w, this.pulse);
+  final Offset c;
+  final double r, w, pulse;
+  @override
+  void paint(Canvas canvas, Size size) {
+    // spotlight
+    canvas.drawCircle(c, r * 1.35, Paint()..shader = RadialGradient(colors: [const Color(0xFFFF6A5A).withValues(alpha: .35), Colors.transparent]).createShader(Rect.fromCircle(center: c, radius: r * 1.35)));
+    // stand: two gold legs down to the stage
+    final leg = Paint()..shader = const LinearGradient(colors: [Color(0xFF8F5C0A), Color(0xFFFFE07A), Color(0xFFB8741A)]).createShader(Rect.fromLTWH(c.dx - r * .6, c.dy, r * 1.2, r));
+    for (final sgn in [-1.0, 1.0]) {
+      final p = Path()
+        ..moveTo(c.dx + sgn * r * .1, c.dy)
+        ..lineTo(c.dx + sgn * r * .2, c.dy)
+        ..lineTo(c.dx + sgn * r * .62, c.dy + r * 1.28)
+        ..lineTo(c.dx + sgn * r * .44, c.dy + r * 1.28)
+        ..close();
+      canvas.drawPath(p, leg);
+    }
+    // spokes
+    final spoke = Paint()
+      ..color = const Color(0xFFD9A030)
+      ..strokeWidth = w * .016
+      ..strokeCap = StrokeCap.round;
+    final shine = Paint()
+      ..color = const Color(0x99FFF3C4)
+      ..strokeWidth = w * .005;
+    for (var i = 0; i < 8; i++) {
+      final a = -math.pi / 2 + i * math.pi / 4 + math.pi / 8;
+      final e = c + Offset(math.cos(a), math.sin(a)) * r * 1.02;
+      canvas.drawLine(c, e, spoke);
+      canvas.drawLine(c, e, shine);
+    }
+    for (var i = 0; i < 8; i++) {
+      final a = -math.pi / 2 + i * math.pi / 4;
+      canvas.drawLine(c, c + Offset(math.cos(a), math.sin(a)) * r, spoke);
+    }
+    // outer rim (double gold line)
+    canvas.drawCircle(c, r * 1.02, Paint()..style = PaintingStyle.stroke..strokeWidth = w * .02..color = const Color(0xFFB8741A));
+    canvas.drawCircle(c, r * 1.02, Paint()..style = PaintingStyle.stroke..strokeWidth = w * .006..color = const Color(0xFFFFE9A8));
+    // bulbs chasing round the rim
+    const n = 32;
+    for (var i = 0; i < n; i++) {
+      final a = i * 2 * math.pi / n;
+      final p = c + Offset(math.cos(a), math.sin(a)) * r * 1.02;
+      final on = (i + (pulse * 4).floor()) % 2 == 0;
+      if (on) canvas.drawCircle(p, w * .014, Paint()..color = const Color(0x88FFF59D)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+      canvas.drawCircle(p, w * .006, Paint()..color = on ? const Color(0xFFFFFDE7) : const Color(0xFFB8741A));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FerrisPainter o) => o.pulse != pulse || o.c != c || o.r != r;
+}
+
+/// Red theatre curtain folds behind the Greedy wheel.
+class _CurtainPainter extends CustomPainter {
+  const _CurtainPainter();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final h = size.height * .55;
+    final fold = size.width / 14;
+    for (var i = 0; i < 15; i++) {
+      final x = i * fold;
+      final r = Rect.fromLTWH(x - fold / 2, 0, fold, h);
+      canvas.drawRect(
+        r,
+        Paint()
+          ..shader = LinearGradient(colors: [Colors.black.withValues(alpha: .28), Colors.white.withValues(alpha: .05), Colors.black.withValues(alpha: .22)]).createShader(r),
+      );
+    }
+    // fade the folds into the stage
+    final fade = Rect.fromLTWH(0, h * .45, size.width, h * .55);
+    canvas.drawRect(fade, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, const Color(0xFF560C12)]).createShader(fade));
+    // valance at the top
+    final top = Rect.fromLTWH(0, 0, size.width, 10);
+    canvas.drawRect(top, Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF3A0508), Color(0x00000000)]).createShader(top));
+  }
+
+  @override
+  bool shouldRepaint(_CurtainPainter o) => false;
+}
+
+/// "TODAY'S WIN" bar in a gold frame, with this round's bet on the left.
+class _WinBar extends StatelessWidget {
+  const _WinBar({required this.today, required this.round});
+  final int today, round;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFE9A8), Color(0xFFB8741A)]),
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 8, offset: Offset(0, 3))],
+        ),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF6A1018), Color(0xFF3A0509)]),
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: Row(children: [
+            Expanded(
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                const Text('THIS ROUND ', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w800, fontSize: 12)),
+                Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(compact(round), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)))),
+              ]),
+            ),
+            Container(width: 1, height: 20, color: Colors.white24),
+            Expanded(
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                const Text("TODAY'S WIN ", style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
+                Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(compact(today), style: const TextStyle(color: Color(0xFFFFD54F), fontWeight: FontWeight.w900, fontSize: 18)))),
+              ]),
+            ),
+          ]),
+        ),
       );
 }

@@ -254,6 +254,7 @@ String compact(num n) {
     return '$t$s';
   }
   final sign = n < 0 ? '-' : '';
+  if (v >= 1e15) return sign + f(v / 1e15, 'Q');
   if (v >= 1e12) return sign + f(v / 1e12, 'T');
   if (v >= 1e9) return sign + f(v / 1e9, 'B');
   if (v >= 1e6) return sign + f(v / 1e6, 'M');
