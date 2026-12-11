@@ -82,7 +82,7 @@ class _LevelWealthScreenState extends State<LevelWealthScreen> {
         ]),
         const SizedBox(height: 10),
         Text('Rewards ahead', style: serif(20)),
-        const Text('Given automatically the moment you reach the level.', style: TextStyle(color: C.mute, fontSize: 12)),
+        const Text('Given automatically the moment you reach the level. Lv 1 is your welcome gift.', style: TextStyle(color: C.mute, fontSize: 12)),
         const SizedBox(height: 10),
         Container(
           decoration: BoxDecoration(
@@ -98,6 +98,7 @@ class _LevelWealthScreenState extends State<LevelWealthScreen> {
                 chips: [
                   if ((r['coins'] as num) > 0) _chip(Icons.monetization_on, '${grouped(r['coins'] as num)} coins'),
                   if ((r['vip'] as num) > 0) _chip(Icons.workspace_premium, 'SVIP ${r['vip']} · ${r['vip_days']}d'),
+                  if (r['theme'] != null) _chip(Icons.palette, 'Room theme: ${'${r['theme']}'[0].toUpperCase()}${'${r['theme']}'.substring(1)} (forever)'),
                   for (final it in (r['items'] as List)) _chip(_itemKind('${it[0]}') == 'entrance' ? Icons.directions_car : Icons.circle_outlined, '${_itemName('${it[0]}')} · ${it[1]}d', asset: _itemKind('${it[0]}') == 'frame' ? 'assets/store/${it[0]}.webp' : null),
                 ],
                 claimed: r['claimed'] == true,
