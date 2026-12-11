@@ -96,8 +96,10 @@ class GoldPanel extends StatelessWidget {
 /// Game reward chests. They open by themselves: once today's bets reach a chest's target the coins are added
 /// on the server and the chest pops open here.
 class ChestBar extends StatefulWidget {
-  const ChestBar({super.key, required this.state, required this.onClaim});
+  const ChestBar({super.key, required this.state, required this.onClaim, this.brown = false});
   final Map<String, dynamic>? state;
+  /// Greedy's brown wooden panel instead of the gold-trimmed one
+  final bool brown;
   final void Function(int level) onClaim;
   @override
   State<ChestBar> createState() => _ChestBarState();
@@ -149,9 +151,19 @@ class _ChestBarState extends State<ChestBar> {
         break;
       }
     }
-    return GoldPanel(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
-      child: SizedBox(
+    final brown = widget.brown;
+    Widget panel(Widget child) => brown
+        ? Container(
+            padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFB67A2C), Color(0xFF6F4313)]),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: child,
+          )
+        : GoldPanel(padding: const EdgeInsets.fromLTRB(8, 8, 8, 6), child: child);
+    return panel(
+      SizedBox(
         height: 92,
         child: LayoutBuilder(builder: (context, box) {
           final w = box.maxWidth;
@@ -162,11 +174,11 @@ class _ChestBarState extends State<ChestBar> {
               top: 34,
               child: Container(
                 height: 10,
-                decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(6)),
+                decoration: BoxDecoration(color: brown ? const Color(0xFF3D2307) : Colors.black38, borderRadius: BorderRadius.circular(brown ? 9 : 6)),
                 alignment: Alignment.centerLeft,
                 child: FractionallySizedBox(
                   widthFactor: progress.clamp(0.0, 1.0),
-                  child: Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), gradient: const LinearGradient(colors: [Color(0xFFFFE07A), Color(0xFFE9A92A)]))),
+                  child: Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(brown ? 9 : 6), gradient: LinearGradient(colors: brown ? const [Color(0xFFFFD84A), Color(0xFFFF8A1A)] : const [Color(0xFFFFE07A), Color(0xFFE9A92A)]))),
                 ),
               ),
             ),
@@ -188,7 +200,7 @@ class _ChestBarState extends State<ChestBar> {
                   child: Column(children: [
                     _ChestIcon(level: i + 1, ready: bet >= levels[i] && !opened.contains(i + 1), opened: opened.contains(i + 1)),
                     const SizedBox(height: 4),
-                    Text(compact(levels[i]), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+                    Text(compact(levels[i]), style: TextStyle(color: Colors.white, fontWeight: brown ? FontWeight.w900 : FontWeight.w800, fontSize: 13)),
                   ]),
                 ),
               ),
