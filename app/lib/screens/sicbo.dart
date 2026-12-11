@@ -111,6 +111,7 @@ class _SicBoGameState extends State<SicBoGame> with LiveRound<SicBoGame> {
         ]),
         child: Stack(children: [
         ListView(padding: const EdgeInsets.fromLTRB(10, 0, 10, 16), children: [
+          Padding(padding: const EdgeInsets.only(bottom: 6), child: Align(alignment: Alignment.centerLeft, child: GameHudBar(game: 'sicbo', maxText: 230))),
           // dice bowl with shaking cup
           SizedBox(
             height: 150,

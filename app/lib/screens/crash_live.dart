@@ -265,6 +265,7 @@ class _CrashLiveState extends State<CrashLive> {
       body: s == null
           ? const Center(child: CircularProgressIndicator(color: C.gold))
           : ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 16), children: [
+              Padding(padding: const EdgeInsets.only(bottom: 6), child: Align(alignment: Alignment.centerLeft, child: GameHudBar(game: 'crash', maxText: 230))),
               _historyRow(),
               const SizedBox(height: 8),
               _sky(),

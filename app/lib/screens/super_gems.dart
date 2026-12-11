@@ -7,7 +7,7 @@ import '../services/api.dart';
 import '../widgets/common.dart';
 import 'casino_fx.dart';
 import 'casino_kit.dart';
-import 'games_kit.dart' show art, Sfx;
+import 'games_kit.dart' show art, Sfx, GameHudBar;
 
 /// Super Gems: 3x3 jewel slot with a win-multiplier reel, 5 lines, turbo and auto spin.
 class SuperGems extends StatefulWidget {
@@ -183,6 +183,7 @@ class _SuperGemsState extends State<SuperGems> with TickerProviderStateMixin {
                 _stoneBtn(Icons.help_outline, _help),
               ]),
             ),
+            Padding(padding: const EdgeInsets.only(bottom: 6), child: Align(alignment: Alignment.center, child: GameHudBar(game: 'supergems', maxText: 230))),
             // temple header
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),

@@ -157,6 +157,7 @@ class _MinesGameState extends State<MinesGame> {
         child: !_loaded
             ? const Center(child: CircularProgressIndicator(color: C.gold))
             : ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 16), children: [
+                Padding(padding: const EdgeInsets.only(bottom: 6), child: Align(alignment: Alignment.centerLeft, child: GameHudBar(game: 'mines', maxText: 230))),
                 // status bar
                 Row(children: [
                   Expanded(child: _Stat(label: 'Multiplier', value: '${mult.toStringAsFixed(2)}x', gold: true)),

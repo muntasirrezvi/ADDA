@@ -8,7 +8,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'casino_fx.dart';
 import 'casino_kit.dart';
-import 'games_kit.dart' show art, Sfx;
+import 'games_kit.dart' show art, Sfx, GameHudBar;
 import 'live_round.dart';
 
 /// Live fruit board: 9 boxes (Watermelon x2 · Mango x2 around the edge, 77 x8 in the middle).
@@ -112,6 +112,11 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
             ? const Center(child: CircularProgressIndicator(color: C.gold))
             : Stack(children: [
                 ListView(padding: const EdgeInsets.only(bottom: 20), children: [
+                  // sound, top-30 and today's winners: its own line above the board, never on it
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 2, 12, 2),
+                    child: Align(alignment: Alignment.centerLeft, child: GameHudBar(game: 'fruit777', maxText: w * .62)),
+                  ),
                   SizedBox(
                     height: w * .92,
                     child: Stack(alignment: Alignment.center, children: [
@@ -129,8 +134,11 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
                         border: Border.all(color: const Color(0xFFE9B949), width: 1.5),
                       ),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        const Text("TODAY'S WIN      ", style: TextStyle(fontWeight: FontWeight.w800, color: Colors.white)),
-                        Text(grouped(todayWin), style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFFFD54F), fontSize: 18)),
+                        const Text('YOUR BET  ', style: TextStyle(fontWeight: FontWeight.w800, color: Colors.white70, fontSize: 12)),
+                        Text(compact(myBetTotal), style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white, fontSize: 16)),
+                        Container(width: 1, height: 18, color: Colors.white24, margin: const EdgeInsets.symmetric(horizontal: 12)),
+                        const Text("TODAY'S WIN  ", style: TextStyle(fontWeight: FontWeight.w800, color: Colors.white70, fontSize: 12)),
+                        Text(compact(todayWin), style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFFFD54F), fontSize: 16)),
                       ]),
                     ),
                   ),
@@ -299,7 +307,7 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
                       margin: const EdgeInsets.only(top: 4),
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       decoration: const BoxDecoration(color: Color(0xFF1E5FC0), borderRadius: BorderRadius.vertical(bottom: Radius.circular(10))),
-                      child: Text(compact(mine(id)), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white70)),
+                      child: Text(mine(id) > 0 ? 'You ${compact(mine(id))}' : 'Tap to bet', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800, color: mine(id) > 0 ? Colors.white : Colors.white54)),
                     ),
                   ]),
                 ),

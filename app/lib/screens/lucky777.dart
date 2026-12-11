@@ -172,6 +172,8 @@ class _Lucky777State extends State<Lucky777> with TickerProviderStateMixin {
           child: Stack(children: [
             ListView(padding: const EdgeInsets.fromLTRB(10, 6, 10, 16), children: [
               _topBar(),
+              const SizedBox(height: 6),
+              Padding(padding: const EdgeInsets.only(bottom: 6), child: Align(alignment: Alignment.centerLeft, child: GameHudBar(game: 'slots777', maxText: 230))),
               const SizedBox(height: 8),
               _bigWins(),
               const SizedBox(height: 8),

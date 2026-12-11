@@ -394,7 +394,7 @@ class GroundShadow extends StatelessWidget {
 
 
 /// Games that place the sound / top-winners bar themselves in an empty spot (so it never covers a slot).
-const hudPlacedByGame = {'greedy'};
+const hudPlacedByGame = {'greedy', 'carwheel', 'fruit', 'fruit777', 'slots777', 'crash', 'mines', 'sicbo', 'superace', 'supergems'};
 
 /// Sound switch and today's top 3 winners, floating at the top of every game
 /// (games in [hudPlacedByGame] put a [GameHudBar] where they have room instead).
@@ -434,7 +434,7 @@ class _GameHudBarState extends State<GameHudBar> {
     _load();
     _t = Timer.periodic(const Duration(seconds: 3), (n) {
       if (!mounted) return;
-      if (n.tick % 20 == 0) _load();
+      if (n.tick % 5 == 0) _load(); // fresh winners every 15s
       if (_top.length > 1) setState(() => _i = (_i + 1) % _top.length);
     });
   }

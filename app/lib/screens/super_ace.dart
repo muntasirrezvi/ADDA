@@ -7,7 +7,7 @@ import '../services/api.dart';
 import '../widgets/common.dart';
 import 'casino_fx.dart';
 import 'casino_kit.dart';
-import 'games_kit.dart' show art, Sfx;
+import 'games_kit.dart' show art, Sfx, GameHudBar;
 
 /// Super Ace: 5 reels x 4 rows of cards, 1024 ways. Winning cards vanish and new ones drop;
 /// every cascade raises the multiplier x1 → x2 → x3 → x5.
@@ -170,6 +170,7 @@ class _SuperAceState extends State<SuperAce> with TickerProviderStateMixin {
               const Spacer(),
               IconButton(onPressed: _help, icon: const Icon(Icons.help_outline, color: Colors.white)),
             ]),
+            Padding(padding: const EdgeInsets.only(bottom: 6), child: Align(alignment: Alignment.center, child: GameHudBar(game: 'superace', maxText: 230))),
             const GoldTitle('SUPER ACE', size: 38),
             const SizedBox(height: 6),
             // multiplier bar
