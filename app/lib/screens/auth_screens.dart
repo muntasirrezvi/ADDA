@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../services/phone_rules.dart';
 import 'legal_screen.dart';
 import 'terms_consent.dart';
 
@@ -68,6 +69,15 @@ class _LoginScreenState extends State<LoginScreen> {
         await db.auth.signInWithPassword(email: id, password: _pw.text);
       }
     } catch (e) {
+      // right password, but the email was never confirmed: explain and offer a fresh link
+      String? unconfirmed;
+      if (e is AuthException && (e.code == 'email_not_confirmed' || e.message.toLowerCase().contains('not confirmed'))) unconfirmed = id;
+      if (e is FunctionException && e.details is Map && (e.details as Map)['unconfirmed'] == true) unconfirmed = (e.details as Map)['email']?.toString();
+      if (unconfirmed != null) {
+        if (mounted) setState(() => _busy = false);
+        if (mounted) await confirmEmailDialog(context, unconfirmed);
+        return;
+      }
       if (mounted) toast(context, e is FunctionException ? 'Wrong phone number or password' : errText(e), bad: true);
     }
     if (mounted) setState(() => _busy = false);
@@ -209,13 +219,17 @@ class _SignupScreenState extends State<SignupScreen> {
     if (name.length < 3 || name.length > 20) return toast(context, 'Username must be 3 to 20 characters', bad: true);
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) return toast(context, 'Enter a valid email', bad: true);
     if (phone.length < 6) return toast(context, 'Enter your phone number', bad: true);
-    if (!phone.startsWith('+')) phone = _country.$3 + phone.replaceFirst(RegExp(r'^0+'), '');
+    final (okPhone, why) = checkPhone(phone, _country.$3);
+    if (okPhone == null) return toast(context, why!, bad: true);
+    phone = okPhone;
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[a-zA-Z]{2,}$').hasMatch(email)) return toast(context, 'Enter a real email address', bad: true);
+    if (disposableDomains.contains(email.split('@').last.toLowerCase())) return toast(context, 'Throw-away emails are not allowed. Use your real email.', bad: true);
     if (_pw.text.length < 8) return toast(context, 'Password must be at least 8 characters', bad: true);
     if (!_agree) return toast(context, 'Please accept the Terms of Service to continue', bad: true);
     if (!_adult) return toast(context, 'You must be 18 or older to join Adda', bad: true);
     setState(() => _busy = true);
     try {
-      final r = await db.auth.signUp(email: email, password: _pw.text, data: {'username': name, 'phone': phone, 'country': _country.$2, 'terms_v': '$termsVersion', 'adult': 'true', if (_ref.text.trim().isNotEmpty) 'ref': _ref.text.trim()});
+      final r = await db.auth.signUp(email: email, password: _pw.text, emailRedirectTo: confirmLanding, data: {'username': name, 'phone': phone, 'country': _country.$2, 'terms_v': '$termsVersion', 'adult': 'true', if (_ref.text.trim().isNotEmpty) 'ref': _ref.text.trim()});
       if (!mounted) return;
       if (r.session == null) {
         await showDialog<void>(
@@ -233,7 +247,7 @@ class _SignupScreenState extends State<SignupScreen> {
     } catch (e) {
       final msg = errText(e);
       if (mounted) {
-        toast(context, msg.contains('profile_private_phone_key') || msg.toLowerCase().contains('duplicate') ? 'This phone number already has an account' : msg, bad: true);
+        toast(context, msg.contains('profile_private_phone_key') || msg.toLowerCase().contains('duplicate') ? 'This phone number already has an account' : msg.toLowerCase().contains('database error') ? 'Use a real mobile number for your country and a real email' : msg, bad: true);
       }
     }
     if (mounted) setState(() => _busy = false);
@@ -259,7 +273,7 @@ class _SignupScreenState extends State<SignupScreen> {
         TextField(
           controller: _phone,
           keyboardType: TextInputType.phone,
-          decoration: InputDecoration(labelText: 'Phone number', prefixText: '${_country.$3} ', prefixIcon: const Icon(Icons.phone)),
+          decoration: InputDecoration(labelText: 'Phone number', prefixText: '${_country.$3} ', helperText: phoneRules[_country.$3] == null ? 'Full number with country code' : 'Mobile number: ${phoneRules[_country.$3]!.$2}', prefixIcon: const Icon(Icons.phone)),
         ),
         const SizedBox(height: 12),
         TextField(controller: _pw, obscureText: true, decoration: const InputDecoration(labelText: 'Password (8+ characters)', prefixIcon: Icon(Icons.lock_outline))),
@@ -296,4 +310,43 @@ class LegalLinks extends StatelessWidget {
         const Text('·', style: TextStyle(color: C.mute)),
         TextButton(onPressed: () => LegalScreen.open(context, terms: true), child: const Text('Terms of Service', style: TextStyle(color: C.mute, fontSize: 12))),
       ]);
+}
+
+
+/// Where the link in the confirmation email lands (a small "you're verified" page).
+const confirmLanding = 'https://muntasirrezvi.github.io/ADDA/verified.html';
+
+/// "Confirm your email first" with a button to send the link again.
+Future<void> confirmEmailDialog(BuildContext context, String email) async {
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) {
+      var sending = false;
+      return StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: Text('Confirm your email', style: serif(20)),
+          content: Text('Your account is not active yet. Open the link we sent to $email, then sign in again.\n\nNo email? Check spam, or send a new link.'),
+          actions: [
+            TextButton(
+              onPressed: sending
+                  ? null
+                  : () async {
+                      set(() => sending = true);
+                      try {
+                        await db.auth.resend(type: OtpType.signup, email: email, emailRedirectTo: confirmLanding);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (context.mounted) toast(context, 'New link sent to $email');
+                      } catch (e) {
+                        set(() => sending = false);
+                        if (context.mounted) toast(context, errText(e), bad: true);
+                      }
+                    },
+              child: const Text('Send new link'),
+            ),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK', style: TextStyle(color: C.gold))),
+          ],
+        ),
+      );
+    },
+  );
 }

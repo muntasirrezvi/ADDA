@@ -3,6 +3,7 @@
 set client_min_messages = notice;
 -- salaries can be paused live; the tests check them switched on
 update app_settings set value = 'true'::jsonb where key in ('host_salary_enabled', 'referral_salary_enabled');
+update app_settings set value = 'false'::jsonb where key = 'phone_strict'; -- test phones are short on purpose
 insert into auth.users(id,email,phone,raw_user_meta_data) values
  ('00000000-0000-0000-0000-00000000000a','admin@x.com','+8801','{"username":"rezvi"}'),
  ('00000000-0000-0000-0000-00000000000b','b@x.com','+8802','{"username":"bob"}'),
@@ -877,3 +878,9 @@ select owner_id as tuser from rooms where id = 200 \gset
 select pg_temp.as_user(:'tuser');
 insert into reels(user_id, media_type, video_url, caption, bg, topic) values (:'tuser', 'text', '', 'Happy!', 'gold', 'happy_times') returning topic;
 reset role;
+
+-- sign-up checks: real mobile numbers per country, no throw-away email
+update app_settings set value = 'true'::jsonb where key = 'phone_strict';
+select _phone_valid('+8801712345678') as bd_ok, not _phone_valid('+88017007792') as bd_short_rejected, not _phone_valid('+8801212345678') as bd_bad_prefix_rejected,
+       _phone_valid('+966512345678') as sa_ok, not _phone_valid('+96651234567') as sa_short_rejected, _phone_valid('+60123456789') as my_ok,
+       not _email_ok('a@mailinator.com') as temp_mail_rejected, _email_ok('a@gmail.com') as gmail_ok;
