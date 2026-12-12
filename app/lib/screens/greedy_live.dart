@@ -11,6 +11,7 @@ import '../widgets/common.dart';
 import 'casino_fx.dart' show CoinBurst;
 import 'casino_kit.dart';
 import 'games_kit.dart';
+import 'greedy_invoice.dart';
 
 /// Greedy / Fruit Party / Car Wheel: one live round for everyone. 25 s to place chips, then the light runs
 /// around the wheel and stops on the winner. Played with coins only.
@@ -56,7 +57,7 @@ const greedyCfg = WheelCfg(
   leftLabel: 'Fruit',
   rightLabel: 'Pizza',
   bg: [Color(0xFF9A1C24), Color(0xFF560C12), Color(0xFF240407)],
-  help: 'Fruit pays x1.25 if any of the four x5 foods wins. Pizza pays x4.3 if fish, burger, pizza or chicken wins.',
+  help: 'Pick a chip and tap up to 6 foods, then tap Confirm Bet: nothing is bet until you confirm, and confirmed bets are final. Fruit pays x1.25 if apple, lemon, strawberry or orange wins. Pizza pays x4.3 if fish, burger, pizza or chicken wins. Only you can see your bets and wins; tap the invoice icon for every round you played, day by day.',
 );
 
 const fruitCfg = WheelCfg(
@@ -115,16 +116,28 @@ class _Food {
 }
 
 // clockwise from the top, same order as the server
+// each food is a full gold medallion picture (greedy_*.webp); the server's "mango" is shown as an orange
 const _foods = [
-  _Food('apple', 'fruit_apple', 5),
-  _Food('lemon', 'fruit_lemon', 5),
-  _Food('strawberry', 'fruit_strawberry', 5),
-  _Food('mango', 'food_mango', 5),
-  _Food('fish', 'food_fish', 10),
-  _Food('burger', 'food_burger', 15),
-  _Food('pizza', 'food_pizza', 25),
-  _Food('chicken', 'food_chicken', 45),
+  _Food('apple', 'greedy_apple', 5),
+  _Food('lemon', 'greedy_lemon', 5),
+  _Food('strawberry', 'greedy_strawberry', 5),
+  _Food('mango', 'greedy_mango', 5),
+  _Food('fish', 'greedy_fish', 10),
+  _Food('burger', 'greedy_burger', 15),
+  _Food('pizza', 'greedy_pizza', 25),
+  _Food('chicken', 'greedy_chicken', 45),
 ];
+
+/// how a food is called on screen
+String greedyName(String id) => switch (id) {
+      'mango' => 'Orange',
+      'g_fruit' => 'Fruit',
+      'g_pizza' => 'Pizza',
+      _ => id.isEmpty ? id : '${id[0].toUpperCase()}${id.substring(1)}',
+    };
+
+/// Greedy: up to 6 foods a round
+const greedyMaxFoods = 6;
 const _groupFruit = _Food('g_fruit', 'group_fruit', 1.25);
 const _groupPizza = _Food('g_pizza', 'group_pizza', 4.3);
 
@@ -141,6 +154,12 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
   int _light = -1; // index of the lit food while the wheel runs
   bool _showPopup = false;
   final Map<String, int> _pending = {};
+  /// Greedy: chips picked but not confirmed yet (nothing is sent until Confirm Bet)
+  final Map<String, int> _staged = {};
+  final List<(String, int)> _stagedLog = [];
+  bool _confirming = false;
+  /// today's totals for the Daily Summary card (my own rounds only)
+  Map<String, dynamic>? _today;
   final _rnd = math.Random();
   /// chips in the air: mine come up from the chip tray, other players' drop in from the top
   final List<_Fly> _flies = [];
@@ -178,6 +197,84 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
   late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 700))..repeat(reverse: true);
 
   int get _now => DateTime.now().millisecondsSinceEpoch + _offset;
+
+  /// Greedy works with pick → Confirm Bet, and shows only my own bets and wins
+  bool get _confirmMode => widget.cfg.game == 'greedy';
+  int get _stagedTotal => _staged.values.fold<int>(0, (a, v) => a + v);
+
+  /// round number within today (round 1 starts at midnight Bangladesh time)
+  int get _roundNo {
+    final sec = _now ~/ 1000;
+    final dayStart = ((sec + 21600) ~/ 86400) * 86400 - 21600;
+    return _round - dayStart ~/ 35 + 1;
+  }
+
+  /// foods (not Fruit / Pizza groups) I have confirmed or picked this round
+  Set<String> get _foodsPicked => {
+        for (final e in ((_s?['my_bets'] as Map?) ?? const {}).entries)
+          if ((e.value as num) > 0 && !'${e.key}'.startsWith('g_')) '${e.key}',
+        for (final k in _staged.keys)
+          if (!k.startsWith('g_')) k,
+      };
+
+  Future<void> _loadToday() async {
+    if (!_confirmMode || widget.preview != null) return;
+    try {
+      final r = Map<String, dynamic>.from(await App.i.rpc('greedy_invoice', {'p_day': null}) as Map);
+      if (mounted) setState(() => _today = Map<String, dynamic>.from(r['summary'] as Map));
+    } catch (_) {}
+  }
+
+  /// Confirm Bet: every picked chip goes to the server in one go (all or nothing)
+  Future<void> _confirm() async {
+    if (_staged.isEmpty || _confirming) return;
+    if (_phase != 'bet') {
+      _clearStaged();
+      return toast(context, 'Betting is closed for this round');
+    }
+    setState(() => _confirming = true);
+    final bets = Map<String, int>.from(_staged);
+    try {
+      final r = Map<String, dynamic>.from(await App.i.rpc('wheel_bet_many', {'p_game': widget.cfg.game, 'p_bets': bets}) as Map);
+      App.i.coins.value = (r['coins'] as num).toInt();
+      Sfx.play('coin');
+      if (!mounted) return;
+      setState(() {
+        _s = {...?_s, 'my_bets': r['my_bets'], 'chests': r['chests']};
+        _staged.clear();
+        _stagedLog.clear();
+      });
+      toast(context, 'Bet confirmed: ${grouped(bets.values.fold<int>(0, (a, v) => a + v))} coins');
+      _loadToday();
+    } catch (e) {
+      if (mounted) toast(context, errText(e), bad: true);
+    } finally {
+      if (mounted) setState(() => _confirming = false);
+    }
+  }
+
+  void _clearStaged({String? toastText}) {
+    if (_staged.isEmpty) return;
+    setState(() {
+      _staged.clear();
+      _stagedLog.clear();
+    });
+    if (toastText != null && mounted) toast(context, toastText);
+  }
+
+  void _unstageLast() {
+    if (_stagedLog.isEmpty) return;
+    final (item, v) = _stagedLog.removeLast();
+    Sfx.play('pop', volume: .5);
+    setState(() {
+      final left = (_staged[item] ?? 0) - v;
+      if (left > 0) {
+        _staged[item] = left;
+      } else {
+        _staged.remove(item);
+      }
+    });
+  }
   String get _phase => '${_s?['phase'] ?? 'bet'}';
   int get _round => (_s?['round'] as num? ?? 0).toInt();
 
@@ -189,16 +286,23 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
       _s = widget.preview;
       _showPopup = widget.preview!['_popup'] == true;
       _light = (widget.preview!['_light'] as num? ?? -1).toInt();
-      _winners = [
-        {'username': 'alvi', 'win': 100000000000},
-      ];
+      if (!_confirmMode) {
+        _winners = [
+          {'username': 'alvi', 'win': 100000000000},
+        ];
+      }
+      final st = widget.preview!['_staged'];
+      if (st is Map) _staged.addAll({for (final e in st.entries) '${e.key}': (e.value as num).toInt()});
+      final td = widget.preview!['_today'];
+      if (td is Map) _today = Map<String, dynamic>.from(td);
       return;
     }
     App.i.holdCoins(true);
-    _loadWinners();
+    if (!_confirmMode) _loadWinners();
+    _loadToday();
     _wt = Timer.periodic(const Duration(seconds: 3), (n) {
       if (!mounted) return;
-      if (n.tick % 5 == 0) _loadWinners();
+      if (n.tick % 5 == 0 && !_confirmMode) _loadWinners();
       setState(() {
         if (_tickNow != null && n.tick % 2 == 0) {
           _tickNow = null;
@@ -264,6 +368,9 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
       if (newRound && _s != null) {
         final mine = (_s?['my_bets'] as Map?) ?? const {};
         if (mine.values.any((v) => (v as num) > 0)) _last = {for (final e in mine.entries) '${e.key}': (e.value as num).toInt()};
+      }
+      if (_confirmMode && _staged.isNotEmpty && (newRound || s['phase'] != 'bet')) {
+        _clearStaged(toastText: 'Time is up: your picks were not confirmed, so no coins were taken');
       }
       setState(() {
         _s = s;
@@ -331,6 +438,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     setState(() => _showPopup = true);
     final c = s['coins'] as num?;
     if (c != null) coinsAfterReveal(c.toInt(), delayMs: 900);
+    if (me != null) _loadToday();
   }
 
   Future<void> _bet(String item) async {
@@ -338,6 +446,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
       toast(context, 'Wait for the next round');
       return;
     }
+    if (_confirmMode) return _stage(item);
     if (App.i.coins.value < _chip) {
       toast(context, 'Not enough coins', bad: true);
       return;
@@ -360,9 +469,41 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     }
   }
 
+  /// Greedy: a tap only picks (the chip sits on the food, marked "picked") until Confirm Bet
+  void _stage(String item) {
+    if (App.i.coins.value < _stagedTotal + _chip) {
+      toast(context, 'Not enough coins', bad: true);
+      return;
+    }
+    if (!item.startsWith('g_') && !_foodsPicked.contains(item) && _foodsPicked.length >= greedyMaxFoods) {
+      toast(context, 'You can pick up to $greedyMaxFoods foods in one round');
+      return;
+    }
+    Sfx.play('g_clink', volume: .6);
+    final idx = widget.cfg.items.indexWhere((f) => f.id == item);
+    if (idx >= 0) _fly(idx, mine: true);
+    setState(() {
+      _staged[item] = (_staged[item] ?? 0) + _chip;
+      _stagedLog.add((item, _chip));
+    });
+  }
+
   int get _myOpen => ((_s?['my_bets'] as Map?)?.values ?? const []).fold<int>(0, (a, v) => a + (v as num).toInt());
 
   Future<void> _withdraw([String? item]) async {
+    if (_confirmMode) {
+      if (item == null) return _clearStaged();
+      if (_staged.containsKey(item)) {
+        Sfx.play('pop', volume: .5);
+        setState(() {
+          _staged.remove(item);
+          _stagedLog.removeWhere((e) => e.$1 == item);
+        });
+      } else if (_mine(item) > 0) {
+        toast(context, 'Confirmed bets are final');
+      }
+      return;
+    }
     if (_phase != 'bet') return toast(context, 'Betting is closed — bets can only be taken back before the timer ends');
     final total = item == null ? _myOpen : ((_s?['my_bets'] as Map?)?[item] as num? ?? 0).toInt();
     if (total <= 0) return toast(context, 'You have no bets here');
@@ -381,7 +522,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
   }
 
   /// coins on the table this round, including taps still on their way to the server
-  int get _roundTotal => _myOpen + _pending.values.fold<int>(0, (a, v) => a + v);
+  int get _roundTotal => _myOpen + _pending.values.fold<int>(0, (a, v) => a + v) + _stagedTotal;
 
   Future<void> _undo() async {
     if (_phase != 'bet') return toast(context, 'Betting is closed — bets can only be taken back before the timer ends');
@@ -396,6 +537,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     }
   }
 
+  /// confirmed + on the way (not counting picks waiting for Confirm Bet)
   int _mine(String id) => ((_s?['my_bets'] as Map?)?[id] as num? ?? 0).toInt() + (_pending[id] ?? 0);
 
   @override
@@ -498,6 +640,20 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     if (last == null || _phase != 'bet') return;
     final need = last.values.fold<int>(0, (a, v) => a + v);
     if (App.i.coins.value < need) return toast(context, 'Not enough coins to repeat ${compact(need)}', bad: true);
+    if (_confirmMode) {
+      Sfx.play('g_clink', volume: .6);
+      setState(() {
+        for (final e in last.entries) {
+          _staged[e.key] = (_staged[e.key] ?? 0) + e.value;
+          _stagedLog.add((e.key, e.value));
+        }
+      });
+      for (final e in last.entries) {
+        final idx = widget.cfg.items.indexWhere((f) => f.id == e.key);
+        if (idx >= 0) _fly(idx, mine: true, value: e.value);
+      }
+      return toast(context, 'Last round\'s bets picked. Tap Confirm Bet');
+    }
     var k = 0;
     for (final e in last.entries) {
       final idx = widget.cfg.items.indexWhere((f) => f.id == e.key);
@@ -549,6 +705,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
                         _todayBar(),
                         _msgLine(),
                         _chipTray(),
+                        if (_confirmMode) _confirmBar(),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
                           child: ChestBar(
@@ -561,6 +718,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
                           ),
                         ),
                         _resultRow(),
+                        if (_confirmMode) _dailySummary(),
                       ]),
               ),
             ),
@@ -631,9 +789,23 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
                 ),
               ),
               const SizedBox(width: 5),
-              Text('${grouped((_s?['players'] as num? ?? 0))} playing', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
+              if (_confirmMode)
+                Text.rich(
+                  TextSpan(children: [
+                    const TextSpan(text: 'Round '),
+                    TextSpan(text: grouped(_roundNo), style: const TextStyle(color: _gold)),
+                    TextSpan(text: '  ·  ${grouped(math.max(0, _roundNo - 1))} done today', style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                  ]),
+                  style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800),
+                )
+              else
+                Text('${grouped((_s?['players'] as num? ?? 0))} playing', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
             ]),
           )))),
+          if (_confirmMode) ...[
+            _roundBtn(Icons.receipt_long, _openInvoice, 'My daily invoice'),
+            const SizedBox(width: 6),
+          ],
           _roundBtn(Icons.help_outline, _help, 'How to play'),
           const SizedBox(width: 6),
           ValueListenableBuilder<bool>(
@@ -660,7 +832,21 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
   Widget _tickerBar() {
     InlineSpan line;
     final now = _tickNow;
-    if (now != null) {
+    if (_confirmMode) {
+      // only my own results here: other players' bets and wins are private
+      final t = _today;
+      final net = ((t?['win'] as num?) ?? 0) - ((t?['bet'] as num?) ?? 0);
+      line = t == null || (t['rounds'] as num? ?? 0) == 0
+          ? const TextSpan(text: '🍀 Pick up to 6 foods, then tap Confirm Bet')
+          : TextSpan(children: [
+              const TextSpan(text: '🧾 Today: '),
+              TextSpan(text: '${t['rounds']} rounds', style: const TextStyle(color: _gold)),
+              const TextSpan(text: '  ·  won '),
+              TextSpan(text: compact((t['win'] as num?) ?? 0), style: const TextStyle(color: _gold)),
+              const TextSpan(text: '  ·  '),
+              TextSpan(text: '${net >= 0 ? '+' : '-'}${compact(net.abs())}', style: TextStyle(color: net >= 0 ? const Color(0xFF7CF5A0) : const Color(0xFFFF9A8A))),
+            ]);
+    } else if (now != null) {
       final p = now.split('|');
       final food = widget.cfg.items.firstWhere((f) => f.id == p[2], orElse: () => widget.cfg.items.first);
       line = TextSpan(children: [
@@ -683,7 +869,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
       line = const TextSpan(text: 'Welcome! Place your bets on your favourite food');
     }
     return GestureDetector(
-      onTap: () => showGameTop30(context, widget.cfg.game),
+      onTap: () => _confirmMode ? _openInvoice() : showGameTop30(context, widget.cfg.game),
       child: Container(
         margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
         height: 30,
@@ -741,6 +927,8 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
                     builder: (_, __) => _Medallion(
                       food: widget.cfg.items[i],
                       mine: _mine(widget.cfg.items[i].id),
+                      staged: _staged[widget.cfg.items[i].id] ?? 0,
+                      private: _confirmMode,
                       total: math.max((allBets[widget.cfg.items[i].id] as num? ?? 0).toInt(), _mine(widget.cfg.items[i].id)),
                       lit: _light == i && !(_showPopup && _phase == 'show'),
                       winner: _phase == 'show' && _showPopup && s['result'] == widget.cfg.items[i].id,
@@ -829,6 +1017,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
 
   Widget _groupBtn(_Food f, String label) {
     final mine = _mine(f.id);
+    final picked = _staged[f.id] ?? 0;
     final win = _phase == 'show' && _showPopup && _groupWins(f);
     return GestureDetector(
       onTap: () => _bet(f.id),
@@ -850,6 +1039,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
           ]),
         ),
         if (mine > 0) Positioned(right: -4, top: -8, child: _MeTag(mine)),
+        if (picked > 0) Positioned(left: -4, top: -8, child: _PickTag(picked)),
       ]),
     );
   }
@@ -892,9 +1082,16 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
 
   Widget _msgLine() {
     final mine = _roundTotal;
-    final text = _phase == 'bet'
-        ? (mine > 0 ? 'Your bet this round: ${grouped(mine)}' : 'Pick a chip, then tap food to bet')
-        : (_showPopup ? 'New round starts soon' : 'No more bets. Good luck!');
+    final picked = _foodsPicked.length;
+    final text = _confirmMode
+        ? (_phase == 'bet'
+            ? (_staged.isNotEmpty
+                ? '$picked of $greedyMaxFoods foods picked · ${grouped(_stagedTotal)} waiting · tap Confirm Bet'
+                : (_myOpen > 0 ? 'Confirmed this round: ${grouped(_myOpen)}  ·  $picked of $greedyMaxFoods foods' : 'Pick a chip, tap up to $greedyMaxFoods foods, then Confirm Bet'))
+            : (_showPopup ? 'New round starts soon' : 'No more bets. Good luck!'))
+        : _phase == 'bet'
+            ? (mine > 0 ? 'Your bet this round: ${grouped(mine)}' : 'Pick a chip, then tap food to bet')
+            : (_showPopup ? 'New round starts soon' : 'No more bets. Good luck!');
     return Container(
       constraints: const BoxConstraints(minHeight: 22),
       margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
@@ -904,8 +1101,8 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
   }
 
   Widget _chipTray() {
-    final canUndo = _phase == 'bet' && _myOpen > 0;
-    final canRepeat = _phase == 'bet' && !canUndo && (_last?.isNotEmpty ?? false);
+    final canUndo = _phase == 'bet' && (_confirmMode ? _staged.isNotEmpty : _myOpen > 0);
+    final canRepeat = _phase == 'bet' && !canUndo && (_last?.isNotEmpty ?? false) && !(_confirmMode && _myOpen > 0);
     return Container(
       margin: const EdgeInsets.fromLTRB(10, 6, 10, 0),
       padding: const EdgeInsets.all(8),
@@ -936,7 +1133,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
         ),
         const SizedBox(width: 8),
         GestureDetector(
-          onTap: canUndo ? _undo : (canRepeat ? _repeat : null),
+          onTap: canUndo ? (_confirmMode ? _unstageLast : _undo) : (canRepeat ? _repeat : null),
           onLongPress: canUndo ? () => _withdraw() : null,
           child: Opacity(
             opacity: canUndo || canRepeat ? 1 : .55,
@@ -953,11 +1150,112 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: canUndo || canRepeat ? const Color(0xFFFFE08A) : const Color(0xFFBDBDBD), width: 2),
               ),
-              child: Text(canUndo ? 'Undo\nbet' : 'Repeat\nbet', textAlign: TextAlign.center, style: _lil(16, const Color(0xFF5A2A00), height: 1.05)),
+              child: Text(canUndo ? (_confirmMode ? 'Undo\npick' : 'Undo\nbet') : 'Repeat\nbet', textAlign: TextAlign.center, style: _lil(16, const Color(0xFF5A2A00), height: 1.05)),
             ),
           ),
         ),
       ]),
+    );
+  }
+
+  void _openInvoice() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GreedyInvoiceScreen()));
+
+  /// Greedy: the big Confirm Bet button (nothing is bet until it is tapped)
+  Widget _confirmBar() {
+    final ready = _phase == 'bet' && _staged.isNotEmpty && !_confirming;
+    final done = _staged.isEmpty && _myOpen > 0;
+    final label = _confirming
+        ? 'Confirming…'
+        : _staged.isNotEmpty
+            ? 'CONFIRM BET  ·  ${compact(_stagedTotal)}'
+            : done
+                ? '✓  BET CONFIRMED  ·  ${compact(_myOpen)}'
+                : (_phase == 'bet' ? 'CONFIRM BET' : 'WAIT FOR THE NEXT ROUND');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
+      child: Semantics(
+        button: true,
+        enabled: ready,
+        label: label,
+        child: GestureDetector(
+          onTap: ready ? _confirm : null,
+          child: AnimatedBuilder(
+            animation: _pulse,
+            builder: (_, child) => Container(
+              height: 54,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: ready
+                      ? const [Color(0xFF5BE38A), Color(0xFF16924A)]
+                      : done
+                          ? const [Color(0xFF2F6A45), Color(0xFF1B4A2E)]
+                          : const [Color(0xFF8A8A8A), Color(0xFF5A5A5A)],
+                ),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: ready ? const Color(0xFFD8FFE6) : const Color(0x55FFFFFF), width: 2),
+                boxShadow: [
+                  if (ready) BoxShadow(color: const Color(0xFF3DDC6F).withValues(alpha: .35 + .35 * _pulse.value), blurRadius: 14 + 8 * _pulse.value, spreadRadius: 1),
+                  const BoxShadow(color: Color(0x80000000), blurRadius: 6, offset: Offset(0, 3)),
+                ],
+              ),
+              child: child,
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Text(label, style: _lil(21, Colors.white, shadows: const [Shadow(color: Color(0x80000000), offset: Offset(0, 2))])),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Greedy: my totals for today (rounds, bet, won, profit) — opens the full invoice
+  Widget _dailySummary() {
+    final t = _today ?? const {};
+    final bet = (t['bet'] as num? ?? 0).toInt();
+    final win = (t['win'] as num? ?? 0).toInt();
+    final net = win - bet;
+    Widget cell(String label, String value, Color color) => Expanded(
+          child: Column(children: [
+            Text(label, style: const TextStyle(color: Colors.white60, fontSize: 11, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 2),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: _lil(18, color))),
+          ]),
+        );
+    return GestureDetector(
+      onTap: _openInvoice,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF4A2A0C), Color(0xFF2E1806)]),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0x99F7C948), width: 1.5),
+        ),
+        child: Column(children: [
+          Row(children: [
+            const Icon(Icons.receipt_long, color: _gold, size: 18),
+            const SizedBox(width: 6),
+            Text('Daily Summary', style: _lil(18, Colors.white)),
+            const Spacer(),
+            const Text('Invoice ›', style: TextStyle(color: _gold, fontWeight: FontWeight.w800, fontSize: 13)),
+          ]),
+          const SizedBox(height: 8),
+          Row(children: [
+            cell('ROUNDS', grouped((t['rounds'] as num? ?? 0)), Colors.white),
+            cell('BET', compact(bet), Colors.white),
+            cell('WON', compact(win), _gold),
+            cell('PROFIT', '${net > 0 ? '+' : net < 0 ? '-' : ''}${compact(net.abs())}', net >= 0 ? const Color(0xFF7CF5A0) : const Color(0xFFFF9A8A)),
+          ]),
+        ]),
+      ),
     );
   }
 
@@ -1005,8 +1303,9 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     final me = s['me'] as Map?;
     final win = (me?['win'] as num? ?? 0).toInt();
     final food = widget.cfg.items.firstWhere((f) => f.id == s['result'], orElse: () => widget.cfg.items.first);
-    final rows = (s['top'] as List? ?? const []).cast<Map>().take(3).toList();
-    final name = '${food.id[0].toUpperCase()}${food.id.substring(1)}';
+    final rows = _confirmMode ? <Map>[] : (s['top'] as List? ?? const []).cast<Map>().take(3).toList();
+    final name = greedyName(food.id);
+    final bet = (me?['bet'] as num? ?? 0).toInt();
     final myName = '${App.i.me.value?['username'] ?? ''}';
     final meInTop = rows.any((r) => '${r['username']}' == myName && myName.isNotEmpty);
     return GestureDetector(
@@ -1039,10 +1338,23 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18),
               ),
               const SizedBox(height: 12),
-              if (rows.isEmpty && win <= 0) _lbRow('-', 'No winners this round', '', false),
+              if (_confirmMode) ...[
+                // my own round only: what I bet, what came back, the result
+                if (me != null) ...[
+                  _lbRow('', 'Your bet', compact(bet), false),
+                  _lbRow('', 'You won', win > 0 ? '+${compact(win)}' : '0', win > 0),
+                  _lbRow('', 'This round', '${win - bet >= 0 ? '+' : '-'}${compact((win - bet).abs())}', win - bet > 0),
+                ],
+                const SizedBox(height: 4),
+                GestureDetector(
+                  onTap: _openInvoice,
+                  child: const Text('See the full round in your invoice ›', style: TextStyle(color: _gold, fontWeight: FontWeight.w800)),
+                ),
+              ] else if (rows.isEmpty && win <= 0)
+                _lbRow('-', 'No winners this round', '', false),
               for (var i = 0; i < rows.length; i++)
                 _lbRow('${i + 1}', '${rows[i]['username'] ?? ''}', '+${compact(rows[i]['win'] as num? ?? 0)}', '${rows[i]['username']}' == myName && myName.isNotEmpty),
-              if (win > 0 && !meInTop) _lbRow('-', 'You', '+${compact(win)}', true),
+              if (!_confirmMode && win > 0 && !meInTop) _lbRow('-', 'You', '+${compact(win)}', true),
             ]),
           ),
         ),
@@ -1606,6 +1918,22 @@ class _CoinDot extends StatelessWidget {
       );
 }
 
+/// "Picked 10K": chips waiting for Confirm Bet
+class _PickTag extends StatelessWidget {
+  const _PickTag(this.v);
+  final int v;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFB13B), Color(0xFFD9700B)]),
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(color: const Color(0xFFFFEBC4), width: 1.5),
+        ),
+        child: Text('Picked ${compact(v)}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900, height: 1.2)),
+      );
+}
+
 class _MeTag extends StatelessWidget {
   const _MeTag(this.v);
   final int v;
@@ -1684,14 +2012,103 @@ class _DashRingPainter extends CustomPainter {
 
 /// One food medallion: gold disc, cream face, food, multiplier strip, chips, total on top and "Me" below.
 class _Medallion extends StatelessWidget {
-  const _Medallion({required this.food, required this.mine, required this.total, required this.lit, required this.winner, required this.dim, required this.pulse});
+  const _Medallion({required this.food, required this.mine, required this.total, required this.lit, required this.winner, required this.dim, required this.pulse, this.staged = 0, this.private = false});
   final _Food food;
   final int mine, total;
+  /// picked but not confirmed yet
+  final int staged;
+  /// Greedy: other players' totals are not shown
+  final bool private;
   final bool lit, winner, dim;
   final double pulse;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+  Widget build(BuildContext context) => food.art.startsWith('greedy_') ? _coin() : _classic();
+
+  /// the food's own gold medallion picture, with the multiplier on a ribbon
+  Widget _coin() => LayoutBuilder(builder: (context, box) {
+        final s = box.maxWidth;
+        return Stack(clipBehavior: Clip.none, children: [
+          Positioned.fill(
+            child: AnimatedScale(
+              scale: lit ? 1.08 : (winner ? 1 + .05 * pulse : 1),
+              duration: const Duration(milliseconds: 120),
+              child: Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    if (lit) const BoxShadow(color: Color(0xFFFF3B3B), spreadRadius: 4),
+                    if (lit) const BoxShadow(color: Color(0xD9FF503C), blurRadius: 26, spreadRadius: 8),
+                    if (winner) BoxShadow(color: Colors.white.withValues(alpha: pulse), spreadRadius: 5 * pulse),
+                    if (winner) BoxShadow(color: const Color(0xFFFFD84A).withValues(alpha: .6 + .4 * pulse), blurRadius: 26 + 14 * pulse, spreadRadius: 6 + 8 * pulse),
+                    if (staged > 0 && !lit && !winner) const BoxShadow(color: Color(0xCCFF9A1E), spreadRadius: 3, blurRadius: 10),
+                    const BoxShadow(color: Color(0x80000000), blurRadius: 12, offset: Offset(0, 6)),
+                  ],
+                ),
+                child: ClipOval(child: art(food.art, fit: BoxFit.cover)),
+              ),
+            ),
+          ),
+          // a few of my chips on the medallion (picked = orange ring, confirmed = normal)
+          if (mine + staged > 0)
+            for (final (i, v) in _chipsFor(mine + staged).indexed)
+              Positioned(
+                left: s * (.62 + (i % 2) * .1),
+                top: s * (.5 - i * .07),
+                child: IgnorePointer(child: _ProtoChip(value: v, size: s * .24, label: false)),
+              ),
+          // multiplier ribbon
+          Positioned(
+            left: s * .2,
+            right: s * .2,
+            bottom: -s * .02,
+            child: IgnorePointer(
+              child: Container(
+                padding: EdgeInsets.symmetric(vertical: s * .01),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFC81E2A), Color(0xFF7A0A12)]),
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: const Color(0xFFFFE08A), width: 1.5),
+                  boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 4, offset: Offset(0, 2))],
+                ),
+                child: Text('x${food.mult}', textAlign: TextAlign.center, style: _lil(s * .17, const Color(0xFFFFE9A8), height: 1.1, shadows: const [Shadow(color: Color(0xFF4A0006), offset: Offset(0, 1.5))])),
+              ),
+            ),
+          ),
+          if (dim) Positioned.fill(child: IgnorePointer(child: Container(decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x80000000))))),
+          // other players' total only where it is not private
+          if (!private)
+            Positioned(
+              left: -s * .3,
+              right: -s * .3,
+              top: -s * .09,
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                  decoration: BoxDecoration(color: const Color(0xD9280408), borderRadius: BorderRadius.circular(99), border: Border.all(color: _gold2)),
+                  child: Text(compact(total), style: const TextStyle(color: Color(0xFFFFE08A), fontSize: 11, fontWeight: FontWeight.w900, height: 1.2)),
+                ),
+              ),
+            ),
+          if (staged > 0) Positioned(left: -s * .3, right: -s * .3, top: -s * .1, child: Center(child: _PickTag(staged))),
+          if (mine > 0) Positioned(left: -s * .3, right: -s * .3, bottom: -s * .2, child: Center(child: _MeTag(mine))),
+        ]);
+      });
+
+  /// up to 3 chip colours that add up roughly to the amount (just for looks)
+  static List<int> _chipsFor(int v) {
+    final out = <int>[];
+    for (final c in _protoChips.reversed) {
+      while (v >= c && out.length < 3) {
+        out.add(c);
+        v -= c;
+      }
+    }
+    if (out.isEmpty) out.add(_protoChips.first);
+    return out;
+  }
+
+  Widget _classic() => LayoutBuilder(builder: (context, box) {
         final s = box.maxWidth;
         final n = total <= 0 ? 0 : math.min(10, 1 + (math.log(total / 1000 + 1) / math.ln10 * 2).floor());
         final rnd = math.Random(food.id.hashCode);

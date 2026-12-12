@@ -1,5 +1,5 @@
 name: greedy-preview
-# Renders the Greedy screen to PNG with a widget test (no emulator) and keeps it on the ci-preview-greedy branch.
+# Renders the Greedy screen to PNG with a widget test (no emulator) and keeps it on the ci-preview-greedy-confirm branch.
 on:
   workflow_dispatch:
   push:
@@ -25,15 +25,15 @@ jobs:
           (cd /tmp/gf && git sparse-checkout set ofl/lilitaone)
           cp /tmp/gf/ofl/lilitaone/LilitaOne-Regular.ttf test/fonts/
       - name: Analyze
-        run: flutter analyze lib/screens/greedy_live.dart lib/screens/casino_kit.dart --no-fatal-infos --no-fatal-warnings
+        run: flutter analyze lib/screens/greedy_live.dart lib/screens/greedy_invoice.dart lib/screens/casino_kit.dart --no-fatal-infos --no-fatal-warnings
       - name: Render
         run: flutter test --update-goldens test/greedy_preview_test.dart
-      - name: Save to the ci-preview-greedy branch
+      - name: Save to the ci-preview-greedy-confirm branch
         if: always()
         run: |
           ls -la test/preview || exit 0
           mkdir -p /tmp/pv && cp test/preview/*.png /tmp/pv/ && cd /tmp/pv
-          git init -q && git checkout -q -b ci-preview-greedy
+          git init -q && git checkout -q -b ci-preview-greedy-confirm
           git config user.name "adda-bot"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A && git commit -qm "Greedy preview from ${GITHUB_SHA::7}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-preview-greedy
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-preview-greedy-confirm

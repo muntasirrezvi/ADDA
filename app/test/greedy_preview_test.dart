@@ -6,6 +6,7 @@ library;
 
 import 'dart:io';
 
+import 'package:adda/screens/greedy_invoice.dart';
 import 'package:adda/screens/greedy_live.dart';
 import 'package:adda/services/api.dart';
 import 'package:flutter/material.dart';
@@ -42,12 +43,14 @@ void main() {
           'bet_until_ms': phase == 'bet' ? now + 12400 : now - 1000,
           'ends_ms': now + 6000,
           'players': 23,
-          'all_bets': {'apple': 1140000, 'lemon': 1130000, 'strawberry': 111000, 'mango': 104000, 'fish': 152000, 'burger': 2010000, 'pizza': 561000, 'chicken': 12000},
-          'my_bets': {'apple': 10000, 'chicken': 10000, 'lemon': 10000, 'pizza': 10000},
+          'all_bets': <String, dynamic>{},
+          'my_bets': {'apple': 10000, 'pizza': 50000},
+          if (phase == 'bet') '_staged': {'chicken': 10000, 'mango': 5000, 'g_pizza': 1000},
+          '_today': {'rounds': 12, 'bet': 1250000, 'win': 1690000, 'wins': 5},
           'history': ['apple', 'fish', 'lemon', 'strawberry', 'mango', 'burger', 'apple', 'pizza', 'lemon'],
           'chests': {'bet': 60000000, 'win': 450000, 'levels': [5000000, 50000000, 250000000, 500000000, 2500000000], 'opened': [1]},
           if (phase == 'show') 'result': 'apple',
-          if (phase == 'show') 'me': {'win': 50000},
+          if (phase == 'show') 'me': {'bet': 60000, 'win': 50000},
           if (phase == 'show') 'top': [
             {'username': 'Layla', 'win': 260000},
             {'username': 'Sakib', 'win': 250000},
@@ -67,6 +70,37 @@ void main() {
       await t.pump(const Duration(milliseconds: 600));
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('preview/greedy_$phase.png'));
     }
+    // the daily invoice
+    final day = DateTime.now().toUtc().add(const Duration(hours: 6));
+    final dayStr = '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+    final invoice = <String, dynamic>{
+      'day': dayStr,
+      'summary': {'rounds': 3, 'bet': 135000, 'win': 337900, 'wins': 2},
+      'groups': {'g_fruit': 1.25, 'g_pizza': 4.3},
+      'rounds': [
+        {'round_no': 1383, 'at_ms': now - 60000, 'settled': true, 'result': 'pizza', 'mult': 25, 'group': 'g_pizza',
+         'bets': {'apple': 1000, 'lemon': 1000, 'strawberry': 2000, 'mango': 1000, 'fish': 1000, 'pizza': 5000, 'g_pizza': 3000}, 'bet': 14000, 'win': 137900},
+        {'round_no': 1381, 'at_ms': now - 140000, 'settled': true, 'result': 'apple', 'mult': 5, 'group': 'g_fruit',
+         'bets': {'apple': 40000, 'chicken': 10000}, 'bet': 50000, 'win': 200000},
+        {'round_no': 1377, 'at_ms': now - 300000, 'settled': true, 'result': 'burger', 'mult': 15, 'group': 'g_pizza',
+         'bets': {'mango': 50000, 'lemon': 21000}, 'bet': 71000, 'win': 0},
+      ],
+    };
+    await t.runAsync(() async {
+      await t.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: theme,
+        home: GreedyInvoiceScreen(preview: (days: [
+          {'day': dayStr, 'rounds': 3, 'bet': 135000, 'win': 337900},
+          {'day': '2026-12-11', 'rounds': 41, 'bet': 4100000, 'win': 3900000},
+        ], invoice: invoice)),
+      ));
+      for (final e in find.byType(Image).evaluate()) {
+        await precacheImage((e.widget as Image).image, e);
+      }
+    });
+    await t.pump(const Duration(milliseconds: 600));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('preview/greedy_invoice.png'));
     await t.pumpWidget(const SizedBox());
   });
 }
