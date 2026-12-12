@@ -937,3 +937,36 @@ reset role;
 update app_settings set value = 'true'::jsonb where key = 'luxcar_enabled';
 -- payout maths: x100 car pays 100x
 select mult = 100 as aurion_x100 from _wheel_items('luxcar') where item = 'aurion';
+
+-- ===== Greedy: Confirm Bet (up to 6 foods), private bets, daily invoice
+reset role;
+update profiles set games_ok_at = now() where id in ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000c');
+update wallets set coins = coins + 1000000 where user_id in ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000c');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select (wheel_state('greedy'))->>'round' as grnd \gset
+reset role;
+update greedy_rounds set bet_until = now() + interval '20 seconds', ends_at = now() + interval '30 seconds', settled = false where id = :grnd;
+update greedy_secret set result = 'pizza' where round_id = :grnd;
+delete from greedy_results where round_id = :grnd;
+delete from greedy_bets where round_id = :grnd;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select jsonb_typeof((wheel_bet_many('greedy', '{"apple":1000,"lemon":1000,"strawberry":2000,"mango":1000,"fish":1000,"pizza":5000,"g_pizza":3000}'))->'my_bets') = 'object' as greedy_confirm6;
+\set ON_ERROR_STOP 0
+select wheel_bet_many('greedy', '{"chicken":1000}');       -- 7th food: blocked
+select wheel_bet_many('greedy', '{"burger":1000,"apple":-5}'); -- bad amount: nothing placed
+\set ON_ERROR_STOP 1
+select not ((wheel_state('greedy'))->'my_bets') ? 'burger' as greedy_all_or_nothing;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select (wheel_bet_many('greedy', '{"chicken":1000}')) is not null as greedy_other_player_bet;
+select (wheel_state('greedy'))->'all_bets' = '{}'::jsonb as greedy_others_hidden;
+reset role;
+update greedy_rounds set bet_until = now() - interval '1 second' where id = :grnd;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select coalesce((wheel_state('greedy'))->'top', 'null'::jsonb) = 'null'::jsonb as greedy_no_winners_list;
+select game_top_winners('greedy') = '[]'::jsonb as greedy_no_ticker, (game_top30('greedy'))->'top' = '[]'::jsonb as greedy_no_ranking;
+select (greedy_invoice()->'rounds'->0->>'win')::bigint = 137900 as greedy_invoice_win_right,
+       (greedy_invoice()->'rounds'->0->>'bet')::bigint = 14000 as greedy_invoice_bet_right,
+       jsonb_array_length(greedy_invoice()->'rounds'->0->'bets'->'chicken') is null as greedy_invoice_only_mine;
+select jsonb_array_length(greedy_invoice_days()) >= 1 as greedy_days_ok, (greedy_today()->>'round_no')::int >= 1 as greedy_counter_ok;
+reset role;

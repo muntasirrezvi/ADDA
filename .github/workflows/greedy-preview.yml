@@ -25,7 +25,7 @@ jobs:
           (cd /tmp/gf && git sparse-checkout set ofl/lilitaone)
           cp /tmp/gf/ofl/lilitaone/LilitaOne-Regular.ttf test/fonts/
       - name: Analyze
-        run: flutter analyze lib/screens/greedy_live.dart lib/screens/casino_kit.dart --no-fatal-infos --no-fatal-warnings
+        run: flutter analyze lib/screens/greedy_live.dart lib/screens/greedy_invoice.dart lib/screens/casino_kit.dart --no-fatal-infos --no-fatal-warnings
       - name: Render
         run: flutter test --update-goldens test/greedy_preview_test.dart
       - name: Save to the ci-preview-greedy branch
