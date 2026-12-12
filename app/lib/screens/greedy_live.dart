@@ -131,8 +131,8 @@ const _foods = [
 /// how a food is called on screen
 String greedyName(String id) => switch (id) {
       'mango' => 'Orange',
-      'g_fruit' => 'Fruit',
-      'g_pizza' => 'Pizza',
+      'g_fruit' => 'Fruit group',
+      'g_pizza' => 'Pizza group',
       _ => id.isEmpty ? id : '${id[0].toUpperCase()}${id.substring(1)}',
     };
 
@@ -790,14 +790,16 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
               ),
               const SizedBox(width: 5),
               if (_confirmMode)
-                Text.rich(
-                  TextSpan(children: [
-                    const TextSpan(text: 'Round '),
-                    TextSpan(text: grouped(_roundNo), style: const TextStyle(color: _gold)),
-                    TextSpan(text: '  ·  ${grouped(math.max(0, _roundNo - 1))} done today', style: const TextStyle(color: Colors.white70, fontSize: 11)),
-                  ]),
-                  style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800),
-                )
+                Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text.rich(
+                    TextSpan(children: [
+                      const TextSpan(text: 'Round '),
+                      TextSpan(text: grouped(_roundNo), style: const TextStyle(color: _gold)),
+                    ]),
+                    style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900, height: 1.1),
+                  ),
+                  Text('${grouped(math.max(0, _roundNo - 1))} done today', style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w700, height: 1.1)),
+                ])
               else
                 Text('${grouped((_s?['players'] as num? ?? 0))} playing', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
             ]),
@@ -1086,7 +1088,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     final text = _confirmMode
         ? (_phase == 'bet'
             ? (_staged.isNotEmpty
-                ? '$picked of $greedyMaxFoods foods picked · ${grouped(_stagedTotal)} waiting · tap Confirm Bet'
+                ? '$picked/$greedyMaxFoods foods · ${compact(_stagedTotal)} picked · tap Confirm Bet'
                 : (_myOpen > 0 ? 'Confirmed this round: ${grouped(_myOpen)}  ·  $picked of $greedyMaxFoods foods' : 'Pick a chip, tap up to $greedyMaxFoods foods, then Confirm Bet'))
             : (_showPopup ? 'New round starts soon' : 'No more bets. Good luck!'))
         : _phase == 'bet'

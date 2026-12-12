@@ -38,7 +38,7 @@ void main() {
     final now = DateTime.now().millisecondsSinceEpoch;
     Map<String, dynamic> state(String phase) => {
           'phase': phase,
-          'round': 1,
+          'round': now ~/ 35000,
           'now_ms': now,
           'bet_until_ms': phase == 'bet' ? now + 12400 : now - 1000,
           'ends_ms': now + 6000,
