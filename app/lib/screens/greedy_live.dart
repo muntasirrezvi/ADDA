@@ -220,6 +220,9 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     } catch (_) {}
   }
 
+  String get _phase => '${_s?['phase'] ?? 'bet'}';
+  int get _round => (_s?['round'] as num? ?? 0).toInt();
+
   @override
   void initState() {
     super.initState();
