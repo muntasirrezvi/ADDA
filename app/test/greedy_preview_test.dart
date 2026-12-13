@@ -45,7 +45,6 @@ void main() {
           'players': 23,
           'all_bets': <String, dynamic>{},
           'my_bets': {'apple': 10000, 'pizza': 50000},
-          if (phase == 'bet') '_staged': {'chicken': 10000, 'mango': 5000, 'g_pizza': 1000},
           '_today': {'rounds': 12, 'bet': 1250000, 'win': 1690000, 'wins': 5},
           'history': ['apple', 'fish', 'lemon', 'strawberry', 'mango', 'burger', 'apple', 'pizza', 'lemon'],
           'chests': {'bet': 60000000, 'win': 450000, 'levels': [5000000, 50000000, 250000000, 500000000, 2500000000], 'opened': [1]},

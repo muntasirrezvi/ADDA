@@ -7,8 +7,8 @@ import { Field, Loading, Page, useAsync } from "@/components/ui";
 const KNOWN: [string, string, string][] = [
   ["pay_agent_enabled", "Agent top-ups (bKash, Nagad, Rocket)", "true or false"],
   ["luxcar_enabled", "Luxury Car game on", "true or false. false closes betting in Luxury Car for everyone."],
-  ["luxcar_min_bet", "Luxury Car: minimum bet (coins)", "Default 10."],
-  ["luxcar_chips", "Luxury Car: chip amounts", "JSON list, e.g. [10, 100, 1000, 5000]. The app shows these chips."],
+  ["luxcar_min_bet", "Luxury Car: minimum bet (coins)", "Default 1000."],
+  ["luxcar_chips", "Luxury Car: chip amounts", "JSON list, e.g. [1000, 10000, 100000, 1000000, 5000000, 10000000, 50000000]. The app shows these coins."],
   ["pay_sslcommerz_enabled", "SSLCommerz card/bKash checkout", "true once your SSLCommerz merchant account is live"],
   ["pay_play_enabled", "Google Play in-app purchase", "true once products exist in Play Console"],
   ["topup_order_minutes", "Minutes a user has to pay an agent", ""],

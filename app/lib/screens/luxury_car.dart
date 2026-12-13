@@ -43,14 +43,14 @@ const _ring = [
   'regent', 'velora', 'rangemont', 'taurex', 'velora', 'kaiser', 'stellan', 'velora', 'lionhart', 'rangemont', 'velora', 'mayfair',
 ];
 
-const _defaultChips = [10, 100, 1000, 5000];
+const _defaultChips = [1000, 10000, 100000, 1000000, 5000000, 10000000, 50000000];
 
-/// chip amounts (set by the admin in settings: luxcar_chips), else 10 / 100 / 1K / 5K
+/// coin amounts (set by the admin in settings: luxcar_chips), else 1K / 10K / 100K / 1M / 5M / 10M / 50M
 List<int> get _chips {
   final v = App.i.settings['luxcar_chips'];
   if (v is List && v.isNotEmpty) {
     final l = [for (final x in v) if (x is num && x > 0) x.toInt()];
-    if (l.isNotEmpty) return l.take(6).toList();
+    if (l.isNotEmpty) return l.take(8).toList();
   }
   return _defaultChips;
 }
@@ -59,7 +59,7 @@ class _LuxuryCarState extends State<LuxuryCar> with TickerProviderStateMixin, Li
   @override
   String get liveGame => 'luxcar';
   @override
-  int get minBet => 10;
+  int get minBet => 1000;
 
   late final _spin = AnimationController(vsync: this, duration: const Duration(milliseconds: 5600), animationBehavior: AnimationBehavior.preserve);
   late final _glow = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400), animationBehavior: AnimationBehavior.preserve)..repeat(reverse: true);
@@ -379,8 +379,14 @@ class _LuxuryCarState extends State<LuxuryCar> with TickerProviderStateMixin, Li
     final m = mine(c.id);
     final win = _winner == c.id && revealed;
     final bet = phase == 'bet';
-    final badge = CarBadge(c, size: 30);
-    final mult = Text('X${c.mult}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFFEFFFF2), shadows: [Shadow(color: Colors.black45, blurRadius: 3)]));
+    final badge = CarBadge(c, size: 26);
+    // the car itself, facing into the board
+    final car = Transform(
+      alignment: Alignment.center,
+      transform: Matrix4.diagonal3Values(left ? -1 : 1, 1, 1),
+      child: CarPicture(c, width: 50, height: 32),
+    );
+    final mult = Text('X${c.mult}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFFEFFFF2), shadows: [Shadow(color: Colors.black54, blurRadius: 3)]));
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => placeBet(c.id),
@@ -398,11 +404,14 @@ class _LuxuryCarState extends State<LuxuryCar> with TickerProviderStateMixin, Li
           child: child,
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: Row(mainAxisAlignment: left ? MainAxisAlignment.start : MainAxisAlignment.end, children: [
-            if (left) ...[Opacity(opacity: bet || win ? 1.0 : .8, child: badge), const Spacer(), mult]
-            else ...[mult, const Spacer(), Opacity(opacity: bet || win ? 1.0 : .8, child: badge)],
-          ]),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Opacity(
+            opacity: bet || win ? 1.0 : .85,
+            child: Row(mainAxisAlignment: left ? MainAxisAlignment.start : MainAxisAlignment.end, children: [
+              if (left) ...[badge, const SizedBox(width: 2), Expanded(child: car), mult]
+              else ...[mult, Expanded(child: car), const SizedBox(width: 2), badge],
+            ]),
+          ),
         ),
       ),
     ).withBetTag(m, left: left);
@@ -459,16 +468,22 @@ class _LuxuryCarState extends State<LuxuryCar> with TickerProviderStateMixin, Li
         child: Row(children: [
           if (phase == 'bet' && myOpenBets > 0) UndoBetChip(onUndo: undoBet, onAll: withdrawBets),
           Expanded(
-            child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-              for (final c in _chips)
-                GestureDetector(
-                  onTap: () {
-                    Sfx.play('pop', volume: .5);
-                    setState(() => chip = c);
-                  },
-                  child: PokerChip(value: c, size: c == chip ? 60 : 52, selected: c == chip),
-                ),
-            ]),
+            child: SizedBox(
+              height: 70,
+              child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 2), children: [
+                for (final c in _chips)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: GestureDetector(
+                      onTap: () {
+                        Sfx.play('pop', volume: .5);
+                        setState(() => chip = c);
+                      },
+                      child: Center(child: LuxCoin(value: c, selected: c == chip)),
+                    ),
+                  ),
+              ]),
+            ),
           ),
         ]),
       );
@@ -574,9 +589,10 @@ class _LuxuryCarState extends State<LuxuryCar> with TickerProviderStateMixin, Li
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text('ROUND $_roundOfDay RESULT', style: const TextStyle(fontSize: 12, letterSpacing: 2, fontWeight: FontWeight.w800, color: Color(0xFFFFE9A8))),
               const SizedBox(height: 10),
-              Stack(alignment: Alignment.center, children: [
-                const SizedBox(width: 120, height: 92, child: Rays(color: Color(0xFFFFE08A), opacity: .5, count: 14)),
-                CarBadge(c, size: 78),
+              Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+                const SizedBox(width: 220, height: 120, child: Rays(color: Color(0xFFFFE08A), opacity: .5, count: 14)),
+                CarPicture(c, width: 210, height: 120),
+                Positioned(right: -6, top: -8, child: CarBadge(c, size: 52)),
               ]),
               const SizedBox(height: 6),
               Text('${c.name}  X${c.mult}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white)),
@@ -628,7 +644,7 @@ class _LuxuryCarState extends State<LuxuryCar> with TickerProviderStateMixin, Li
           title: const Text('Luxury Car'),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('1. Pick a chip (10, 100, 1K or 5K).\n'
+              const Text('1. Pick a coin (1K, 10K, 100K, 1M, 5M, 10M or 50M).\n'
                   '2. Tap a car in the middle of the board to bet on it. Tap again to add more. Hold a car to take that bet back, or tap Undo.\n'
                   '3. When the clock reaches 0, the light runs round the outer ring and stops on a car.\n'
                   '4. Bets on that car pay its multiplier. A new round starts by itself every 35 seconds.\n'
@@ -776,7 +792,17 @@ class CarBadge extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Image.asset(
+        'assets/games/lux_logo_${car.id}.webp',
+        width: size * 1.1,
+        height: size * 1.1,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+        gaplessPlayback: true,
+        errorBuilder: (_, __, ___) => _drawn(),
+      );
+
+  Widget _drawn() {
     final w = car.shape == _Shape.oval || car.shape == _Shape.plate || car.shape == _Shape.wings ? size * 1.0 : size;
     final h = switch (car.shape) { _Shape.oval => size * .66, _Shape.plate => size * .78, _Shape.wings => size * .62, _ => size };
     final ink = car.glyphDark ? const Color(0xFF2A1A02) : (car.metal == _Metal.gold ? const Color(0xFFFFE9A0) : const Color(0xFFF2F4F8));
@@ -872,4 +898,115 @@ class _BadgePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BadgePainter o) => o.car != car;
+}
+
+
+/// The car picture of an option (AI-drawn 3D render), or the badge if the picture is missing.
+class CarPicture extends StatelessWidget {
+  const CarPicture(this.car, {super.key, required this.width, required this.height});
+  final LuxCar car;
+  final double width, height;
+  @override
+  Widget build(BuildContext context) => Image.asset(
+        'assets/games/lux_car_${car.id}.webp',
+        width: width,
+        height: height,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+        gaplessPlayback: true,
+        errorBuilder: (_, __, ___) => SizedBox(width: width, height: height, child: Center(child: CarBadge(car, size: height * .8))),
+      );
+}
+
+/// A premium 3D gold coin for choosing the bet amount: ridged gold rim, coloured enamel face, clear amount.
+/// The picked coin lifts up and glows.
+class LuxCoin extends StatelessWidget {
+  const LuxCoin({super.key, required this.value, this.selected = false, this.size = 52});
+  final int value;
+  final bool selected;
+  final double size;
+
+  static Color faceFor(int v) => v >= 50000000
+      ? const Color(0xFF1A1A1A)
+      : v >= 10000000
+          ? const Color(0xFF6A1FB8)
+          : v >= 5000000
+              ? const Color(0xFFC2185B)
+              : v >= 1000000
+                  ? const Color(0xFFD84315)
+                  : v >= 100000
+                      ? const Color(0xFF1565C0)
+                      : v >= 10000
+                          ? const Color(0xFF00897B)
+                          : const Color(0xFF2E7D32);
+
+  @override
+  Widget build(BuildContext context) {
+    final s = selected ? size * 1.14 : size;
+    final face = faceFor(value);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
+      width: s,
+      height: s,
+      transform: Matrix4.translationValues(0, selected ? -4 : 0, 0),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        boxShadow: [
+          if (selected) const BoxShadow(color: Color(0xDDFFE07A), blurRadius: 16, spreadRadius: 3),
+          const BoxShadow(color: Colors.black87, blurRadius: 5, offset: Offset(0, 4)),
+        ],
+      ),
+      child: CustomPaint(
+        painter: _CoinPainter(face, selected),
+        child: Center(
+          child: Padding(
+            padding: EdgeInsets.all(s * .24),
+            child: FittedBox(
+              child: Text(
+                compact(value),
+                style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: -.3, shadows: [
+                  Shadow(color: Colors.black87, blurRadius: 2, offset: Offset(0, 1.2)),
+                  Shadow(color: Color(0x66FFE9A0), blurRadius: 6),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CoinPainter extends CustomPainter {
+  _CoinPainter(this.face, this.selected);
+  final Color face;
+  final bool selected;
+  @override
+  void paint(Canvas canvas, Size sz) {
+    final c = sz.center(Offset.zero);
+    final r = sz.width / 2;
+    final rect = Rect.fromCircle(center: c, radius: r);
+    // thick gold rim: light at the top, dark at the bottom (3D)
+    canvas.drawCircle(c, r, Paint()..shader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFF4C2), Color(0xFFF2C230), Color(0xFF9A6A08), Color(0xFFE8B830)], stops: [0, .35, .75, 1]).createShader(rect));
+    // ridges round the rim
+    final ridge = Paint()..color = const Color(0x66704A00)..strokeWidth = math.max(1, r * .045);
+    for (var i = 0; i < 36; i++) {
+      final a = i * math.pi * 2 / 36;
+      canvas.drawLine(c + Offset(math.cos(a), math.sin(a)) * (r * .86), c + Offset(math.cos(a), math.sin(a)) * (r * .98), ridge);
+    }
+    // inner bevel
+    canvas.drawCircle(c, r * .8, Paint()..shader = const LinearGradient(begin: Alignment.bottomRight, end: Alignment.topLeft, colors: [Color(0xFFFFF0B0), Color(0xFFB8860B)]).createShader(rect));
+    // enamel face
+    final fr = Rect.fromCircle(center: c, radius: r * .72);
+    canvas.drawCircle(c, r * .72, Paint()..shader = RadialGradient(center: const Alignment(-.35, -.45), radius: 1.1, colors: [Color.lerp(face, Colors.white, .35)!, face, Color.lerp(face, Colors.black, .45)!], stops: const [0, .5, 1]).createShader(fr));
+    // gloss
+    canvas.save();
+    canvas.clipPath(Path()..addOval(fr));
+    canvas.drawOval(Rect.fromLTWH(fr.left - fr.width * .1, fr.top - fr.height * .45, fr.width * 1.2, fr.height * .8), Paint()..color = Colors.white.withValues(alpha: .18));
+    canvas.restore();
+    if (selected) canvas.drawCircle(c, r * .98, Paint()..color = const Color(0xFFFFF6D0)..style = PaintingStyle.stroke..strokeWidth = r * .07);
+  }
+
+  @override
+  bool shouldRepaint(_CoinPainter o) => o.face != face || o.selected != selected;
 }
