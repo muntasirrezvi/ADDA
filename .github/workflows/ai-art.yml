@@ -1,5 +1,5 @@
 name: ai-art
-# Draws store / gift art with free AI (media/ai-art) and keeps the results on the ci-ai-art branch for review.
+# Draws store / gift art with free AI (media/ai-art) and keeps the results on the ci-ai-art-lux branch for review.
 on:
   workflow_dispatch:
     inputs:
@@ -18,6 +18,6 @@ jobs:
       - name: Save
         if: always()
         run: |
-          cd /tmp/out && git init -q && git checkout -q -b ci-ai-art
+          cd /tmp/out && git init -q && git checkout -q -b ci-ai-art-lux
           git config user.name "adda-bot"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A && git commit -qm art && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-ai-art
+          git add -A && git commit -qm art && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-ai-art-lux
