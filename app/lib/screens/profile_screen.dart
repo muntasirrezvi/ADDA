@@ -391,7 +391,7 @@ class _MyMenu extends StatelessWidget {
         tile(Icons.diamond, const Color(0xFFFFB347), 'Store', 'Photo frames, crowns and premium room themes', () => go(const StoreScreen())),
         tile(Icons.diamond_outlined, const Color(0xFF8FD3FF), 'Earn diamonds', 'Premium currency — share reels, perfect weeks and more', () => go(const DiamondTasksScreen())),
         tile(Icons.visibility, const Color(0xFF7FB0FF), 'Profile visitors', 'See who checked out your profile (VIP)', () => go(const VisitorsScreen())),
-        tile(Icons.group_add, const Color(0xFF3DDC84), 'Invite & earn', 'Get 10% in taka of everything your friends buy', () => go(const ReferralScreen())),
+        tile(Icons.group_add, const Color(0xFF3DDC84), 'Invite & earn', '10% of every friend\'s purchase + 3% monthly bonus', () => go(const ReferralScreen())),
       ]),
       group('Rewards & fun', [
         tile(Icons.mic_external_on, const Color(0xFFB07CFF), 'Host salary', 'Weekly coins for gifts received and time on the mic', () => go(const HostSalaryScreen())),

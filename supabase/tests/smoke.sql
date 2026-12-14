@@ -316,7 +316,7 @@ select user_transfer((select public_id from profiles where id = '00000000-0000-0
 reset role;
 update profiles set role = 'moderator' where id = '00000000-0000-0000-0000-00000000000d';
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
-select user_transfer((select public_id from profiles where id = '00000000-0000-0000-0000-00000000000b'), 50000, 3, 'hi');
+select user_transfer((select public_id from profiles where id = '00000000-0000-0000-0000-00000000000b'), 50000, 3, 'event');
 \set ON_ERROR_STOP 0
 select user_transfer((select public_id from profiles where id = '00000000-0000-0000-0000-00000000000d'), 50000, 0);
 \set ON_ERROR_STOP 1
@@ -1082,3 +1082,36 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000a2');
 do $$ begin if jsonb_array_length(bd_report(30)) <> 2 then raise exception 'manager should see all BDs'; end if; end $$;
 reset role;
 \echo -- staff ranks OK
+
+-- staff coin sending needs a note and has a monthly limit; withdrawals are off
+\set ON_ERROR_STOP 1
+reset role;
+update wallets set coins = 500000000 where user_id = '00000000-0000-0000-0000-0000000000a5';
+insert into app_settings(key, value) values ('staff_transfer_monthly_max_coins', '2000000'::jsonb) on conflict (key) do update set value = excluded.value;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a5');
+select pg_temp.must_fail($q$select user_transfer((select public_id from profiles where username='plain2'), 5000, 0, '')$q$, 'reason');
+select user_transfer((select public_id from profiles where username='plain2'), 1500000, 0, 'event prize');
+select pg_temp.must_fail($q$select user_transfer((select public_id from profiles where username='plain2'), 600000, 0, 'event prize')$q$, 'monthly staff limit');
+select pg_temp.must_fail($q$select host_withdraw(1000)$q$, 'Withdrawals are not available');
+reset role;
+\echo -- staff limit + no withdraw OK
+
+-- monthly referral bonus: 3% of what invited people bought in a finished month, marked paid by finance
+\set ON_ERROR_STOP 1
+reset role;
+insert into referral_earnings(referrer_id, buyer_id, coins, paid_bdt, bdt, created_at) values
+ ('00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000000a7', 1000000, 1000, 100, (_dhaka_month(now()) - interval '10 days')::timestamptz),
+ ('00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000000a6', 1000000, 500, 50, now());
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a3');
+do $$ declare m jsonb := my_referrals()->'months'; begin
+  if (m->0->>'purchases_bdt')::numeric <> 500 or (m->1->>'bonus_bdt')::numeric <> 30 or (m->1->>'bonus_paid')::boolean then raise exception 'months wrong: %', m; end if; end $$;
+select pg_temp.must_fail($q$select admin_referral_bonus_pay('00000000-0000-0000-0000-0000000000a3', (_dhaka_month(now()) - interval '1 month')::date)$q$, 'admin or manager');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a2');
+select pg_temp.must_fail($q$select admin_referral_bonus_pay('00000000-0000-0000-0000-0000000000a3', _dhaka_month(now()))$q$, 'not over');
+select admin_referral_bonus_pay('00000000-0000-0000-0000-0000000000a3', (_dhaka_month(now()) - interval '1 month')::date, 'bKash TRX1');
+select pg_temp.must_fail($q$select admin_referral_bonus_pay('00000000-0000-0000-0000-0000000000a3', (_dhaka_month(now()) - interval '1 month')::date)$q$, 'already');
+do $$ begin if jsonb_array_length(admin_referral_bonuses(null)->'rows') <> 1 then raise exception 'bonus list wrong'; end if; end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a3');
+do $$ begin if not (my_referrals()->'months'->1->>'bonus_paid')::boolean then raise exception 'not marked paid'; end if; end $$;
+reset role;
+\echo -- monthly bonus OK

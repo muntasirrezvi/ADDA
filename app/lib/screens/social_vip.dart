@@ -1148,6 +1148,9 @@ class _ReferralScreenState extends State<ReferralScreen> {
     final people = List<Map<String, dynamic>>.from(d?['people'] as List? ?? const []);
     final history = List<Map<String, dynamic>>.from(d?['history'] as List? ?? const []);
     final pct = (((d?['pct'] as num?) ?? 0.1) * 100).round();
+    final mpct = (((d?['monthly_pct'] as num?) ?? 0.03) * 100).round();
+    final months = List<Map<String, dynamic>>.from(d?['months'] as List? ?? const []);
+    final bonusDue = months.where((m) => m['finished'] == true && m['bonus_paid'] != true).fold<num>(0, (a, m) => a + ((m['bonus_bdt'] as num?) ?? 0));
     return Scaffold(
       appBar: AppBar(title: const Text('Invite & earn')),
       body: d == null
@@ -1165,9 +1168,11 @@ class _ReferralScreenState extends State<ReferralScreen> {
                   ),
                   child: Column(children: [
                     Text('Earn $pct% of every purchase', style: serif(22), textAlign: TextAlign.center),
+                    Text('+ $mpct% monthly bonus', style: serif(16, color: C.gold), textAlign: TextAlign.center),
                     const SizedBox(height: 6),
-                    const Text('Friends who join with your code and buy coins earn you a commission in taka. The Adda team pays it to you.',
-                        textAlign: TextAlign.center, style: TextStyle(color: C.text)),
+                    Text('Friends who join with your code and buy coins earn you $pct% of each purchase, plus $mpct% of everything they buy in the whole month. '
+                        'The Adda team sends it to you by hand every week or month. There is no withdrawal in the app.',
+                        textAlign: TextAlign.center, style: const TextStyle(color: C.text)),
                     const SizedBox(height: 14),
                     const Text('YOUR REFERRAL CODE', style: TextStyle(color: C.mute, fontSize: 11, letterSpacing: 2)),
                     const SizedBox(height: 4),
@@ -1196,10 +1201,35 @@ class _ReferralScreenState extends State<ReferralScreen> {
                 const SizedBox(height: 12),
                 Row(children: [
                   _stat('${d['joined']}', 'Friends joined'),
-                  _stat(_tk(d['pending'] as num), 'To be paid'),
+                  _stat(_tk((d['pending'] as num) + bonusDue), 'To be paid'),
                   _stat(_tk(d['paid'] as num), 'Paid to you'),
                 ]),
-                const WeeklySalaryCard(),
+                if (months.isNotEmpty) ...[
+                  const Section('Month by month'),
+                  for (final m in months)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
+                      child: Row(children: [
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(_month('${m['month']}'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                            const SizedBox(height: 2),
+                            Text('Friends bought ${_tk(m['purchases_bdt'] as num)} · $pct% = ${_tk(m['commission_bdt'] as num)}',
+                                style: const TextStyle(color: C.mute, fontSize: 12)),
+                          ]),
+                        ),
+                        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                          Text('+${_tk(m['bonus_bdt'] as num)}', style: const TextStyle(color: C.emerald, fontWeight: FontWeight.w800)),
+                          Text(
+                            m['bonus_paid'] == true ? '$mpct% bonus · paid' : m['finished'] == true ? '$mpct% bonus · to be paid' : '$mpct% bonus · this month',
+                            style: TextStyle(fontSize: 11, color: m['bonus_paid'] == true ? C.emerald : C.gold),
+                          ),
+                        ]),
+                      ]),
+                    ),
+                ],
                 if (d['referred_by'] != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
@@ -1246,6 +1276,13 @@ class _ReferralScreenState extends State<ReferralScreen> {
               ]),
             ),
     );
+  }
+
+  static const _monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  String _month(String ymd) {
+    final p = ymd.split('-');
+    if (p.length < 2) return ymd;
+    return '${_monthNames[(int.tryParse(p[1]) ?? 1) - 1]} ${p[0]}';
   }
 
   Widget _stat(String v, String l) => Expanded(
