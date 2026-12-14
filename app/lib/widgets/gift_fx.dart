@@ -38,6 +38,7 @@ const giftLook = <String, (IconData, List<Color>)>{
   'teddy': (Icons.toys, [Color(0xFFD9A066), Color(0xFF8A5A2B)]),
   'ring': (Icons.diamond, [Color(0xFFBFEFFF), Color(0xFF3D8BD9)]),
   'crown': (Icons.workspace_premium, [Color(0xFFF0D9A6), Color(0xFFB8924F)]),
+  'royal_carriage': (Icons.workspace_premium, [Color(0xFFFFD86B), Color(0xFFB8860B)]),
   'car': (Icons.directions_car, [Color(0xFFFF5E5E), Color(0xFF8A0F0F)]),
   'falcon': (Icons.flutter_dash, [Color(0xFFF0D9A6), Color(0xFF8A6A2B)]),
   'yacht': (Icons.sailing, [Color(0xFFBFEFFF), Color(0xFF1F5FA8)]),
@@ -52,6 +53,7 @@ const giftLook = <String, (IconData, List<Color>)>{
 
 /// Gifts with bundled 3D art (assets/gifts/<id>.webp) and full-screen animations (anim_<id>.webp).
 const _bundledGifts = {
+  'royal_carriage',
   'crown_shower', 'crystal_rose', 'heart_balloons', 'celestial_angel', 'dolphin3d', 'whale3d', 'horse3d', 'trex3d',
   'rose', 'coffee', 'kiss', 'perfume', 'teddy', 'snowflake', 'moon', 'firework', 'ring', 'crown', 'car', 'falcon', 'yacht', 'jet', 'palace', 'dragon', 'phoenix',
   'lipstick', 'chocolate', 'cake', 'champagne', 'handbag', 'watch', 'briefcase', 'gold_bars', 'diamond', 'ferris', 'treasure', 'throne', 'helicopter',
@@ -235,7 +237,7 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
     final box = context.findRenderObject() as RenderBox?;
     final pos = g.toId == null ? null : widget.controller.seatPos?.call(g.toId!);
     if (box != null && box.attached && box.hasSize && pos != null) _target = box.globalToLocal(pos);
-    _a.duration = Duration(milliseconds: svgaSourceOf(g.gift) != null ? (_svgaLength[id] ?? 6000) : models3d.containsKey(id) ? 6500 : big ? (_animatedGifts.contains(id) || _seqGifts.containsKey(id) ? 4400 : 3600) : 1900);
+    _a.duration = Duration(milliseconds: id == 'royal_carriage' ? 6600 : svgaSourceOf(g.gift) != null ? (_svgaLength[id] ?? 6000) : models3d.containsKey(id) ? 6500 : big ? (_animatedGifts.contains(id) || _seqGifts.containsKey(id) ? 4400 : 3600) : 1900);
     if (g.qty >= 777 && _a.duration!.inMilliseconds < 4200) _a.duration = const Duration(milliseconds: 4200); // room for the 777 show
     Sfx.play(giftSound(id, price), volume: big ? 1 : .8, always: true);
     setState(() => _now = g);
@@ -373,6 +375,8 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
           GiftIcon(gift: g.gift, size: 250),
         ]),
       );
+    } else if (id == 'royal_carriage') {
+      hero = RoyalCarriage(key: ValueKey('carriage$_playId'), t: t, width: size.width);
     } else if (models3d.containsKey(id)) {
       // live 3D model (flutter_3d_controller)
       hero = Gift3D(key: ValueKey('3d$_playId'), giftId: id);
@@ -402,7 +406,9 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
         CustomPaint(painter: _Burst(_ps, t, colors, _theme)),
         // real filmed effects behind the gift (fireworks, flames, light bursts)
         for (final fx in giftRealFx[id]?.$1 ?? const <String>[]) giftFxLayer(fx, size, ValueKey('fx$_playId$fx')),
-        if ((_seqGifts[id]?.$3 ?? false) && (anim == null || anim.isEmpty))
+        if (id == 'royal_carriage' && (anim == null || anim.isEmpty))
+          Positioned.fill(child: hero)
+        else if ((_seqGifts[id]?.$3 ?? false) && (anim == null || anim.isEmpty))
           Align(alignment: const Alignment(0, -.2), child: SizedBox(width: size.width, height: size.width * 16 / 9, child: hero))
         else
         Align(
@@ -649,7 +655,7 @@ const _giftSounds = {
   'crown': 'g_fanfare', 'vip_crown': 'g_fanfare', 'throne': 'g_fanfare', 'vip_sceptre': 'g_fanfare', 'celestial_angel': 'g_fanfare', 'palace': 'g_fanfare', 'vip_palace': 'g_fanfare', 'castle': 'g_musicbox',
   'briefcase': 'g_coins', 'gold_bars': 'g_coins', 'treasure': 'g_coins', 'firework': 'g_firework', 'ferris': 'g_musicbox',
   'car': 'g_engine', 'vip_car': 'g_engine', 'yacht': 'g_boat', 'cruise': 'g_boat', 'helicopter': 'g_heli', 'jet': 'g_jet',
-  'galaxy_rocket': 'g_rocket', 'dragon': 'g_roar', 'phoenix': 'g_phoenix', 'falcon': 'g_phoenix',
+  'royal_carriage': 'g_carriage', 'galaxy_rocket': 'g_rocket', 'dragon': 'g_roar', 'phoenix': 'g_phoenix', 'falcon': 'g_phoenix',
 };
 
 String giftSound(String id, int price) => _giftSounds[id] ?? (price >= 10000000 ? 'g_fanfare' : price >= 1000000 ? 'g_sparkle' : 'g_chime');
@@ -763,4 +769,122 @@ class _Rays777 extends CustomPainter {
 
   @override
   bool shouldRepaint(_Rays777 old) => old.t != t;
+}
+
+
+/// Golden Royal Horse Carriage: the 8 frames of the original animation play at their own speed as the
+/// carriage drives in, then it stops in the middle with golden light and sparkles, and finally drives off.
+/// [t] runs 0 → 1 over the whole show (6.6 s).
+class RoyalCarriage extends StatefulWidget {
+  const RoyalCarriage({super.key, required this.t, required this.width});
+  final double t;
+  final double width;
+  @override
+  State<RoyalCarriage> createState() => _RoyalCarriageState();
+}
+
+class _RoyalCarriageState extends State<RoyalCarriage> {
+  static const _n = 8;
+  static const _frameMs = 179; // as in the original video
+  static const _total = 6600;
+  late final List<ImageProvider> _f = [for (var i = 1; i <= _n; i++) AssetImage('assets/gifts/seq_royal_carriage/f_${i.toString().padLeft(2, '0')}.webp')];
+  bool _ready = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_ready) return;
+    _ready = true;
+    for (final f in _f) {
+      precacheImage(f, context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ms = widget.t * _total;
+    final w = widget.width;
+    // 1) drive in: the original frames, one after another
+    final frame = (ms / _frameMs).floor().clamp(0, _n - 1);
+    final inEnd = _n * _frameMs; // ~1.4 s
+    // 3) drive off to the right after 5.4 s
+    final out = Curves.easeInCubic.transform(((ms - 5400) / 1000).clamp(0.0, 1.0));
+    // 2) while it waits: a gentle trot (bob) and the light breathing
+    final waiting = ms > inEnd && out == 0;
+    final bob = waiting ? sin(ms / 1000 * 2 * pi * 2.2) * 5 : 0.0;
+    final glow = (ms / inEnd).clamp(0.0, 1.0) * (1 - out) * (0.75 + .25 * sin(ms / 1000 * 2 * pi * 1.3));
+    final carW = w * .92;
+    return Stack(clipBehavior: Clip.none, children: [
+      // golden light behind the carriage
+      Align(
+        alignment: const Alignment(0, -.12),
+        child: Container(
+          width: w * 1.2,
+          height: w * 1.2,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: RadialGradient(colors: [
+              const Color(0xFFFFE9A0).withValues(alpha: .55 * glow),
+              const Color(0xFFFFC233).withValues(alpha: .25 * glow),
+              const Color(0x00FFC233),
+            ], stops: const [0, .45, 1]),
+          ),
+        ),
+      ),
+      // sparkles round the carriage
+      Positioned.fill(child: CustomPaint(painter: _RoyalSparkles(ms, glow))),
+      Align(
+        alignment: const Alignment(0, -.12),
+        child: Transform.translate(
+          offset: Offset(out * w * 1.3, bob - out * 30),
+          child: Transform.scale(
+            scale: 1 + out * .25,
+            child: SizedBox(
+              width: carW,
+              height: carW * 480 / 403,
+              child: Image(image: _f[frame], fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium),
+            ),
+          ),
+        ),
+      ),
+    ]);
+  }
+}
+
+class _RoyalSparkles extends CustomPainter {
+  _RoyalSparkles(this.ms, this.k);
+  final double ms, k;
+  @override
+  void paint(Canvas canvas, Size s) {
+    if (k <= 0) return;
+    final r = Random(7);
+    final p = Paint();
+    for (var i = 0; i < 46; i++) {
+      final x = r.nextDouble() * s.width;
+      final y0 = r.nextDouble() * s.height * .8;
+      final sp = 20 + r.nextDouble() * 50;
+      final y = (y0 + ms / 1000 * sp) % (s.height * .85);
+      final tw = .5 + .5 * sin(ms / 1000 * (3 + r.nextDouble() * 5) + i);
+      final rad = 1.2 + r.nextDouble() * 2.6;
+      p.color = Color.lerp(const Color(0xFFFFF6D0), const Color(0xFFFFC233), r.nextDouble())!.withValues(alpha: (k * tw).clamp(0.0, 1.0));
+      // four-point star
+      final c = Offset(x, y);
+      canvas.drawCircle(c, rad * .7, p);
+      final path = Path()
+        ..moveTo(c.dx, c.dy - rad * 3)
+        ..lineTo(c.dx + rad * .5, c.dy)
+        ..lineTo(c.dx, c.dy + rad * 3)
+        ..lineTo(c.dx - rad * .5, c.dy)
+        ..close()
+        ..moveTo(c.dx - rad * 3, c.dy)
+        ..lineTo(c.dx, c.dy + rad * .5)
+        ..lineTo(c.dx + rad * 3, c.dy)
+        ..lineTo(c.dx, c.dy - rad * .5)
+        ..close();
+      canvas.drawPath(path, p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RoyalSparkles o) => o.ms != ms || o.k != k;
 }

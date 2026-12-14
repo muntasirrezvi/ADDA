@@ -147,18 +147,17 @@ class _LuxuryCarState extends State<LuxuryCar> with TickerProviderStateMixin, Li
       setState(() => _auto = false);
       return toast(context, 'Auto play stopped: not enough coins', bad: true);
     }
-    for (final e in _lastBets.entries) {
-      try {
-        final r = Map<String, dynamic>.from(await App.i.rpc('wheel_bet', {'p_game': liveGame, 'p_item': e.key, 'p_amount': e.value}) as Map);
-        App.i.coins.value = (r['coins'] as num).toInt();
-        if (mounted) setState(() => live = {...?live, 'my_bets': r['my_bets'], 'chests': r['chests']});
-      } catch (err) {
-        if (mounted) {
-          setState(() => _auto = false);
-          toast(context, 'Auto play stopped: ${errText(err)}', bad: true);
-        }
-        return;
+    // all of last round's bets in one request
+    try {
+      final r = Map<String, dynamic>.from(await App.i.rpc('wheel_bet_many', {'p_game': liveGame, 'p_bets': _lastBets}) as Map);
+      App.i.coins.value = (r['coins'] as num).toInt();
+      if (mounted) setState(() => live = {...?live, 'my_bets': r['my_bets'], 'chests': r['chests']});
+    } catch (err) {
+      if (mounted) {
+        setState(() => _auto = false);
+        toast(context, 'Auto play stopped: ${errText(err)}', bad: true);
       }
+      return;
     }
     Sfx.play('coin', volume: .5);
   }
