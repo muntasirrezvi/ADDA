@@ -243,7 +243,7 @@ class ActiveRoom extends ChangeNotifier {
     await _syncSuperMic();
     final m = await db.from('room_members').select('role').eq('room_id', id).eq('user_id', myId!).maybeSingle();
     final role = App.i.me.value?['role'];
-    isAdmin = isOwner || m?['role'] == 'admin' || role == 'admin' || role == 'moderator';
+    isAdmin = isOwner || m?['role'] == 'admin' || const {'admin', 'superintendent', 'bd', 'moderator'}.contains(role);
     // the host or one of this room's own admins (they can rename the room and change its picture)
     isRoomManager = isOwner || m?['role'] == 'admin';
   }

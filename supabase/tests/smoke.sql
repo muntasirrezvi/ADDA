@@ -62,9 +62,11 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select featured, cover_url from admin_update_room(200, '{"featured":true,"cover_url":"https://x.supabase.co/storage/v1/object/public/room-covers/admin/hero.jpg","cover_template":"neon"}');
 select admin_stats(7)->>'revenue_usd' rev, admin_stats(7)->>'total_users' users;
 select username, coins from admin_find_users('cara');
+reset role; update profiles set is_owner = true where id = '00000000-0000-0000-0000-00000000000a'; select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select admin_adjust_coins('00000000-0000-0000-0000-00000000000c', 5000, 'test');
 update room_cover_templates set image_url='https://x/storage/v1/object/public/room-covers/admin/lantern.jpg' where id='lantern';
 select admin_set_role('00000000-0000-0000-0000-00000000000b','agent'); select admin_add_agent_stock('00000000-0000-0000-0000-00000000000b', 10000000);
+reset role; update profiles set is_owner = false where id = '00000000-0000-0000-0000-00000000000a';
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select agent_sell((select public_id from profiles where username='cara'), 2000000, 'bkash', 500);
 reset role;
@@ -78,7 +80,9 @@ create or replace function pg_temp.as_user(u text) returns void language plpgsql
 insert into auth.users(id,email,phone,raw_user_meta_data) values ('00000000-0000-0000-0000-00000000000d','d@x.com','+8804','{"username":"dina","phone":"+8804"}');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select admin_set_role('00000000-0000-0000-0000-00000000000d','agent');
+reset role; update profiles set is_owner = true where id = '00000000-0000-0000-0000-00000000000a'; select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select admin_add_agent_stock('00000000-0000-0000-0000-00000000000d', 100000000);
+reset role; update profiles set is_owner = false where id = '00000000-0000-0000-0000-00000000000a'; select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select admin_set_topup_agent('00000000-0000-0000-0000-00000000000b', true, 'Agent Bob');
 select admin_set_topup_agent('00000000-0000-0000-0000-00000000000d', true, 'Agent Dina');
 insert into agent_pay_accounts(agent_id, method, account_number, account_name, instructions) values
@@ -290,7 +294,9 @@ select leave_room(:rid);
 select jsonb_array_length(room_people(:rid)->'left') as left_n;
 -- admin grants unlimited coins + diamonds, makes c an agent and fills the store
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+reset role; update profiles set is_owner = true where id = '00000000-0000-0000-0000-00000000000a'; select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select admin_grant('00000000-0000-0000-0000-00000000000d', 999000000000, 5000, 'test');
+reset role; update profiles set is_owner = false where id = '00000000-0000-0000-0000-00000000000a'; select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select admin_set_role('00000000-0000-0000-0000-00000000000c', 'agent');
 select admin_stock('00000000-0000-0000-0000-00000000000c', 50000000, 1000, 'load');
 select (find_user((select public_id from profiles where id = '00000000-0000-0000-0000-00000000000b')))->>'username' as found;
@@ -1011,3 +1017,68 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 do $$ begin if (select count(*) from wallet_pings) <> 0 then raise exception 'lane test failed'; end if; end $$;
 reset role;
 select public.ops_watch();
+
+-- ===== staff ranks: owner > admin > superintendent > bd > moderator > agent > host > user =====
+\set ON_ERROR_STOP 1
+reset role;
+insert into auth.users(id,email,phone,raw_user_meta_data) values
+ ('00000000-0000-0000-0000-0000000000a1','ad2@x.com','+8801711000001','{"username":"ad2"}'),
+ ('00000000-0000-0000-0000-0000000000a2','sup@x.com','+8801711000002','{"username":"sup"}'),
+ ('00000000-0000-0000-0000-0000000000a3','bd1@x.com','+8801711000003','{"username":"bd1"}'),
+ ('00000000-0000-0000-0000-0000000000a4','bd2@x.com','+8801711000004','{"username":"bd2"}'),
+ ('00000000-0000-0000-0000-0000000000a5','mod@x.com','+8801711000005','{"username":"mod1"}'),
+ ('00000000-0000-0000-0000-0000000000a6','u1@x.com','+8801711000006','{"username":"plain1"}'),
+ ('00000000-0000-0000-0000-0000000000a7','u2@x.com','+8801711000007','{"username":"plain2"}');
+update profiles set is_owner = false;
+update profiles set is_owner = true, role = 'admin' where id = '00000000-0000-0000-0000-00000000000a';
+update profiles set referred_by = '00000000-0000-0000-0000-0000000000a3' where id in ('00000000-0000-0000-0000-0000000000a6','00000000-0000-0000-0000-0000000000a7');
+create or replace function pg_temp.must_fail(q text, why text) returns void language plpgsql as $$
+begin
+  begin execute q; exception when others then
+    if sqlerrm not ilike '%' || why || '%' then raise exception 'wrong error for %: %', q, sqlerrm; end if; return; end;
+  raise exception 'should have failed: %', q;
+end $$;
+-- owner builds the team
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_set_role('00000000-0000-0000-0000-0000000000a1', 'admin');
+select admin_set_role('00000000-0000-0000-0000-0000000000a2', 'superintendent');
+-- admin (not owner)
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
+select pg_temp.must_fail($q$select admin_set_role('00000000-0000-0000-0000-0000000000a6', 'admin')$q$, 'only the owner');
+select pg_temp.must_fail($q$select admin_adjust_coins('00000000-0000-0000-0000-0000000000a6', 100, 'x')$q$, 'only the owner');
+select pg_temp.must_fail($q$select admin_grant('00000000-0000-0000-0000-0000000000a6', 100, 0, 'x')$q$, 'only the owner');
+select pg_temp.must_fail($q$select admin_ban('00000000-0000-0000-0000-00000000000a', 1, 'x')$q$, 'owner');
+select pg_temp.must_fail($q$select admin_official_give('00000000-0000-0000-0000-0000000000a6', 'frame_super_admin', 30, false)$q$, 'Super Admin');
+-- superintendent makes BDs and a moderator, cannot make a superintendent
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a2');
+select admin_set_role('00000000-0000-0000-0000-0000000000a3', 'bd');
+select admin_set_role('00000000-0000-0000-0000-0000000000a4', 'bd');
+select admin_set_role('00000000-0000-0000-0000-0000000000a5', 'moderator');
+select pg_temp.must_fail($q$select admin_set_role('00000000-0000-0000-0000-0000000000a6', 'superintendent')$q$, 'below your own level');
+select pg_temp.must_fail($q$select admin_ban('00000000-0000-0000-0000-0000000000a1', 1, 'x')$q$, 'below your level');
+-- BD: makes hosts only, moderator powers on lower ranks, sees own people
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a3');
+select admin_set_role('00000000-0000-0000-0000-0000000000a6', 'host');
+select pg_temp.must_fail($q$select admin_set_role('00000000-0000-0000-0000-0000000000a7', 'agent')$q$, 'only make a user a host');
+select pg_temp.must_fail($q$select admin_set_role('00000000-0000-0000-0000-0000000000a6', 'user')$q$, 'only make a user a host');
+select pg_temp.must_fail($q$select admin_ban('00000000-0000-0000-0000-0000000000a4', 1, 'x')$q$, 'below your level');
+select admin_ban('00000000-0000-0000-0000-0000000000a5', 1, 'test'); select admin_ban('00000000-0000-0000-0000-0000000000a5', 0, 'test');
+do $$ begin if (select (r->>'people')::int from jsonb_array_elements(bd_report(30)) r where r->>'username' = 'bd1') <> 2 then raise exception 'bd_report wrong'; end if;
+  if jsonb_array_length(bd_report(30)) <> 1 then raise exception 'BD sees other BDs'; end if;
+  if jsonb_array_length(bd_people(null, 30)) <> 2 then raise exception 'bd_people wrong'; end if; end $$;
+select pg_temp.must_fail($q$select bd_people('00000000-0000-0000-0000-0000000000a4', 30)$q$, 'your own people');
+select pg_temp.must_fail($q$select admin_host_salaries(null)$q$, 'admin or superintendent');
+do $$ begin if exists (select 1 from profile_private where user_id <> auth.uid()) then raise exception 'BD can read phones'; end if;
+  if exists (select 1 from admin_find_users('plain2') where phone = '+8801711000007') then raise exception 'phone not masked'; end if; end $$;
+-- moderator: no roles, cannot touch BD, no money
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a5');
+select pg_temp.must_fail($q$select admin_set_role('00000000-0000-0000-0000-0000000000a7', 'host')$q$, 'only the owner, an admin or a superintendent');
+select pg_temp.must_fail($q$select admin_ban('00000000-0000-0000-0000-0000000000a3', 1, 'x')$q$, 'below your level');
+select pg_temp.must_fail($q$select bd_report(30)$q$, 'BD, superintendent or admin');
+select pg_temp.must_fail($q$select admin_level_reward_set('level', 3, 999999, 0, 0, '[]', null)$q$, 'only the owner');
+select admin_ban('00000000-0000-0000-0000-0000000000a7', 1, 'test');
+-- superintendent sees every BD
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a2');
+do $$ begin if jsonb_array_length(bd_report(30)) <> 2 then raise exception 'manager should see all BDs'; end if; end $$;
+reset role;
+\echo -- staff ranks OK

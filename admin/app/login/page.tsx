@@ -28,10 +28,10 @@ export default function Login() {
       userId = data.user.id;
     }
     const { data: p } = await supabase.from("profiles").select("role").eq("id", userId).single();
-    if (!p || !["admin", "moderator", "agent"].includes(p.role)) {
+    if (!p || !["admin", "superintendent", "bd", "moderator", "agent"].includes(p.role)) {
       await supabase.auth.signOut();
       setBusy(false);
-      return toast("This account is not an admin, moderator or coin agent", true);
+      return toast("This account is not staff (admin, manager, BD, moderator or coin agent)", true);
     }
     router.replace("/");
   };
@@ -43,7 +43,7 @@ export default function Login() {
         <label className="field"><span className="lbl">Email or phone</span><input value={id} onChange={(e) => setId(e.target.value)} autoComplete="username" required /></label>
         <label className="field"><span className="lbl">Password</span><input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" required /></label>
         <button className="gold" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
-        <p className="muted sm" style={{ margin: 0 }}>For the owner, moderators and coin agents.</p>
+        <p className="muted sm" style={{ margin: 0 }}>For the owner and staff: admins, managers, BD, moderators and coin agents.</p>
       </form>
     </div>
   );

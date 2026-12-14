@@ -449,9 +449,34 @@ class _PictureBadgeState extends State<_PictureBadge> with SingleTickerProviderS
 
 /// Official staff badge shown right before the name of Adda admins (role admin = ADMIN, superintendent = OFFICIAL).
 /// Staff and people the Super Admin or a moderator made Official: admins, superintendents, and anyone marked official.
-bool isStaff(Map<String, dynamic>? p) => p?['role'] == 'admin' || p?['role'] == 'superintendent' || p?['official'] == true;
+/// The role badge a person shows (null = no badge). Role decides it; the Official frame alone gives "Official Admin".
+/// Owner = Super Admin · admin = Official Admin · superintendent = Official Manager · bd = Official BD
+/// moderator = Official Moderator · agent = Official Agent · host = Verified Host
+String? roleBadge(Map<String, dynamic>? p) {
+  if (p == null) return null;
+  // seat/queue rows may not carry is_owner: use the cached full profile
+  final full = p.containsKey('is_owner') ? p : (Profiles.get(p['id'] as String?) ?? p);
+  final role = '${full['role'] ?? p['role'] ?? ''}';
+  if (role == 'admin') return full['is_owner'] == true ? 'super_admin' : 'official';
+  const byRole = {'superintendent': 'manager', 'bd': 'bd', 'moderator': 'moderator', 'agent': 'agent', 'host': 'host'};
+  if (byRole.containsKey(role)) return byRole[role];
+  if (full['official'] == true || p['official'] == true) return 'official';
+  return null;
+}
 
-/// The animated badge before an official name: "Super Admin" for admins, "Official Admin" for everyone else made official.
+bool isStaff(Map<String, dynamic>? p) => roleBadge(p) != null;
+
+const _badgeNames = {
+  'super_admin': 'Super Admin',
+  'official': 'Official Admin',
+  'manager': 'Official Manager',
+  'bd': 'Official BD',
+  'moderator': 'Official Moderator',
+  'agent': 'Official Agent',
+  'host': 'Verified Host',
+};
+
+/// The role badge picture (animated), shown in front of names and on the profile.
 class StaffBadge extends StatelessWidget {
   const StaffBadge(this.profile, {super.key, this.height = 16, this.iconOnly = false});
   final Map<String, dynamic>? profile;
@@ -462,16 +487,16 @@ class StaffBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!isStaff(profile)) return const SizedBox.shrink();
-    final admin = profile?['role'] == 'admin';
+    final b = roleBadge(profile);
+    if (b == null) return const SizedBox.shrink();
     final h = height * (iconOnly ? 1.5 : 1.75);
     return Image.asset(
-      admin ? 'assets/store/badge_super_admin.webp' : 'assets/store/badge_official.webp',
+      'assets/store/badge_$b.webp',
       height: h,
       fit: BoxFit.fitHeight,
       filterQuality: FilterQuality.medium,
       gaplessPlayback: true,
-      semanticLabel: admin ? 'Super Admin' : 'Official Admin',
+      semanticLabel: _badgeNames[b],
     );
   }
 }

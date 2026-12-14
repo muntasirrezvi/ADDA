@@ -1133,7 +1133,7 @@ class _RoomScreenState extends State<RoomScreen> {
         Clipboard.setData(ClipboardData(text: '$_id'));
         toast(context, 'Room ID copied');
       }),
-      if (_isOwner || _isAdmin || const {'admin', 'superintendent', 'moderator'}.contains(App.i.me.value?['role'])) ('Change room theme', Icons.wallpaper, _themeSheet),
+      if (_isOwner || _isAdmin || const {'admin', 'superintendent', 'bd', 'moderator'}.contains(App.i.me.value?['role'])) ('Change room theme', Icons.wallpaper, _themeSheet),
       (_following ? 'Unfollow room' : 'Follow room', _following ? Icons.favorite : Icons.favorite_border, () => attempt(context, () async {
             if (_following) {
               await db.from('room_follows').delete().eq('room_id', _id).eq('user_id', myId!);
@@ -1217,7 +1217,7 @@ class _RoomScreenState extends State<RoomScreen> {
           final ok = await attempt(context, () => App.i.rpc('close_room', {'p_room': _id}));
           if (ok) await _leave();
         }),
-      if (_isOwner || const {'admin', 'superintendent', 'moderator'}.contains(App.i.me.value?['role']))
+      if (_isOwner || const {'admin', 'superintendent', 'bd', 'moderator'}.contains(App.i.me.value?['role']))
         ('Delete room', Icons.delete_forever, _deleteRoom),
     ]);
   }
