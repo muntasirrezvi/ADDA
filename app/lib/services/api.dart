@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -118,8 +119,25 @@ class App {
     final id = myId;
     if (id == null) return;
     final w = await db.from('wallets').select('coins, diamonds').eq('user_id', id).single();
-    coins.value = (w['coins'] as num).toInt();
+    _setCoins((w['coins'] as num).toInt());
     diamonds.value = (w['diamonds'] as num).toInt();
+  }
+
+  // while a game is on screen it shows the win first and then sets the balance itself
+  void _setCoins(int c) {
+    if (_coinHold > 0) {
+      _heldCoins = c;
+    } else {
+      coins.value = c;
+    }
+  }
+
+  Timer? _walletTimer;
+
+  /// Fetch the balance shortly (many changes close together become one small request).
+  void walletSoon([Duration wait = const Duration(milliseconds: 400)]) {
+    _walletTimer?.cancel();
+    _walletTimer = Timer(wait, () => refreshWallet().catchError((_) {}));
   }
 
   Future<void> refreshUnread() async {
@@ -141,10 +159,29 @@ class App {
     }
   }
 
+  bool _watching = false;
+
   void _listen(String id) {
+    if (!_watching) {
+      _watching = true;
+      // back in the app after a while: balance may have changed while away
+      AppLifecycleListener(onResume: () {
+        if (myId != null) walletSoon(const Duration(milliseconds: 200));
+      });
+    }
     if (_ch != null) db.removeChannel(_ch!);
     _ch = db
         .channel('me:$id')
+        // someone else changed my coins (a gift to me, a top-up, a win, an admin): fetch the balance.
+        // (The server no longer streams every wallet change; that was ~40% of the database's work.)
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'wallet_pings',
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'user_id', value: id),
+          callback: (_) => walletSoon(),
+        )
+        // old servers still stream the wallet itself: use it when it comes
         .onPostgresChanges(
           event: PostgresChangeEvent.update,
           schema: 'public',
@@ -152,14 +189,7 @@ class App {
           filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'user_id', value: id),
           callback: (p) {
             final c = (p.newRecord['coins'] as num?)?.toInt();
-            // while a game is on screen it shows the win first and then sets the balance itself
-            if (c != null) {
-              if (_coinHold > 0) {
-                _heldCoins = c;
-              } else {
-                coins.value = c;
-              }
-            }
+            if (c != null) _setCoins(c);
             diamonds.value = (p.newRecord['diamonds'] as num?)?.toInt() ?? diamonds.value;
           },
         )
@@ -192,7 +222,40 @@ class App {
     await db.auth.signOut();
   }
 
-  Future<dynamic> rpc(String fn, [Map<String, dynamic>? params]) => db.rpc(fn, params: params);
+  /// Every server call goes through here.
+  /// - Game calls (bets, spins) go in a slow lane: at most 2 at a time per person, so fast tapping can
+  ///   never crowd out rooms, seats, voice, gifts or chat (those never wait).
+  /// - If the server says "busy" (my previous bet is still being written; nothing was done), try again shortly.
+  /// - Calls that change my coins fetch the balance afterwards (one small request for a burst of calls).
+  Future<dynamic> rpc(String fn, [Map<String, dynamic>? params]) async {
+    final game = _gameLane.hasMatch(fn);
+    if (game) await _lane.enter();
+    try {
+      for (var attempt = 0;; attempt++) {
+        try {
+          final r = await db.rpc(fn, params: params);
+          if (_coinCalls.hasMatch(fn)) walletSoon();
+          return r;
+        } on PostgrestException catch (e) {
+          if (attempt < 5 && e.message.contains('busy, try again')) {
+            await Future.delayed(Duration(milliseconds: 200 + 200 * attempt));
+            continue;
+          }
+          rethrow;
+        }
+      }
+    } finally {
+      if (game) _lane.leave();
+    }
+  }
+
+  final _lane = _Lane(2);
+  // bets and spins (not the game screens' read-only status calls)
+  static final _gameLane = RegExp(
+      r'^(wheel_bet_many|wheel_bet|wheel_undo|wheel_withdraw|wheel_spin|bigsix_spin|crash_bet|crash_cashout|fish_shoot|mines_start|mines_pick|mines_cashout|play_game|slot_spin|slot_ace_spin|slot_gems_spin|sicbo_roll|carrom_move)$');
+  // calls that change my coins or diamonds
+  static final _coinCalls = RegExp(
+      r'^(wheel_bet_many|wheel_bet|wheel_undo|wheel_withdraw|wheel_spin|bigsix_spin|crash_bet|crash_cashout|fish_shoot|mines_start|mines_cashout|play_game|slot_spin|slot_ace_spin|slot_gems_spin|sicbo_roll|send_gift|store_purchase|store_send|buy_theme|fancy_buy|daily_checkin|diamond_claim|donate_reel|event_bag_create|family_create|party_move|points_chest_open|recharge_claim|reel_shared|room_box_claim|room_support_claim|luckybag_grab|host_salary_claim|host_withdraw|game_chest_claim|game_jackpot_claim|task_claim|approve_topup|create_room_mics|room_set_mics|room_set_theme|rel_request|rel_answer|start_call|dm_request)$');
 
   Future<dynamic> fn(String name, Map<String, dynamic> body) async {
     final r = await db.functions.invoke(name, body: body);
@@ -270,4 +333,31 @@ String grouped(num n) {
     b.write(s[i]);
   }
   return b.toString();
+}
+
+
+/// A simple waiting line: at most [max] calls run at once, the rest wait their turn.
+class _Lane {
+  _Lane(this.max);
+  final int max;
+  int _running = 0;
+  final _waiting = <Completer<void>>[];
+
+  Future<void> enter() async {
+    if (_running < max) {
+      _running++;
+      return;
+    }
+    final c = Completer<void>();
+    _waiting.add(c);
+    await c.future; // the slot is handed over by leave()
+  }
+
+  void leave() {
+    if (_waiting.isNotEmpty) {
+      _waiting.removeAt(0).complete();
+    } else {
+      _running--;
+    }
+  }
 }
