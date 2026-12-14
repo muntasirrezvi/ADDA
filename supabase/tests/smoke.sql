@@ -1115,3 +1115,19 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000a3');
 do $$ begin if not (my_referrals()->'months'->1->>'bonus_paid')::boolean then raise exception 'not marked paid'; end if; end $$;
 reset role;
 \echo -- monthly bonus OK
+
+-- badges on their own: owner and admins (admins only below them)
+\set ON_ERROR_STOP 1
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
+select admin_set_badge('00000000-0000-0000-0000-0000000000a7', 'official');
+select admin_set_badge('00000000-0000-0000-0000-0000000000a6', 'moderator');
+select pg_temp.must_fail($q$select admin_set_badge('00000000-0000-0000-0000-00000000000a', 'none')$q$, 'below your level');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a2');
+select pg_temp.must_fail($q$select admin_set_badge('00000000-0000-0000-0000-0000000000a7', 'none')$q$, 'owner or an admin');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_set_badge('00000000-0000-0000-0000-0000000000a1', 'manager');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a7');
+select pg_temp.must_fail($q$update profiles set badge = 'official' where id = auth.uid()$q$, 'permission');
+reset role;
+do $$ begin if (select badge from profiles where id = '00000000-0000-0000-0000-0000000000a7') <> 'official' then raise exception 'badge not set'; end if; end $$;
+\echo -- badges OK

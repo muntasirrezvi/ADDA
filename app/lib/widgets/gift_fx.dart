@@ -403,7 +403,8 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
       child: Stack(fit: StackFit.expand, children: [
         Container(decoration: BoxDecoration(gradient: RadialGradient(colors: [colors.first.withValues(alpha: .38), Colors.black.withValues(alpha: .7)], radius: .95))),
         CustomPaint(painter: _Rays(t, colors.first)),
-        CustomPaint(painter: _Burst(_ps, t, colors, _theme)),
+        // no colored bits flying/falling over the screen; only rising embers for fire gifts
+        if (_theme == 'fire') CustomPaint(painter: _Burst(_ps, t, colors, _theme)),
         // real filmed effects behind the gift (fireworks, flames, light bursts)
         for (final fx in giftRealFx[id]?.$1 ?? const <String>[]) giftFxLayer(fx, size, ValueKey('fx$_playId$fx')),
         if (id == 'royal_carriage' && (anim == null || anim.isEmpty))
@@ -421,7 +422,8 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
           ),
         ),
         // real filmed effects in front of the gift (petals, hearts, gold confetti, embers)
-        for (final fx in giftRealFx[id]?.$2 ?? const <String>[]) giftFxLayer(fx, size, ValueKey('fx$_playId$fx')),
+        for (final fx in giftRealFx[id]?.$2 ?? const <String>[])
+          if (!fallingFx.contains(fx)) giftFxLayer(fx, size, ValueKey('fx$_playId$fx')),
         // gift name in metallic letters
         Align(
           alignment: const Alignment(0, .5),
@@ -832,7 +834,6 @@ class _RoyalCarriageState extends State<RoyalCarriage> {
         ),
       ),
       // sparkles round the carriage
-      Positioned.fill(child: CustomPaint(painter: _RoyalSparkles(ms, glow))),
       Align(
         alignment: const Alignment(0, -.12),
         child: Transform.translate(
@@ -851,40 +852,3 @@ class _RoyalCarriageState extends State<RoyalCarriage> {
   }
 }
 
-class _RoyalSparkles extends CustomPainter {
-  _RoyalSparkles(this.ms, this.k);
-  final double ms, k;
-  @override
-  void paint(Canvas canvas, Size s) {
-    if (k <= 0) return;
-    final r = Random(7);
-    final p = Paint();
-    for (var i = 0; i < 46; i++) {
-      final x = r.nextDouble() * s.width;
-      final y0 = r.nextDouble() * s.height * .8;
-      final sp = 20 + r.nextDouble() * 50;
-      final y = (y0 + ms / 1000 * sp) % (s.height * .85);
-      final tw = .5 + .5 * sin(ms / 1000 * (3 + r.nextDouble() * 5) + i);
-      final rad = 1.2 + r.nextDouble() * 2.6;
-      p.color = Color.lerp(const Color(0xFFFFF6D0), const Color(0xFFFFC233), r.nextDouble())!.withValues(alpha: (k * tw).clamp(0.0, 1.0));
-      // four-point star
-      final c = Offset(x, y);
-      canvas.drawCircle(c, rad * .7, p);
-      final path = Path()
-        ..moveTo(c.dx, c.dy - rad * 3)
-        ..lineTo(c.dx + rad * .5, c.dy)
-        ..lineTo(c.dx, c.dy + rad * 3)
-        ..lineTo(c.dx - rad * .5, c.dy)
-        ..close()
-        ..moveTo(c.dx - rad * 3, c.dy)
-        ..lineTo(c.dx, c.dy + rad * .5)
-        ..lineTo(c.dx + rad * 3, c.dy)
-        ..lineTo(c.dx, c.dy - rad * .5)
-        ..close();
-      canvas.drawPath(path, p);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_RoyalSparkles o) => o.ms != ms || o.k != k;
-}
