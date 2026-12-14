@@ -996,3 +996,18 @@ reset role;
 select not official and frame_id is null as official_off from profiles where id = '00000000-0000-0000-0000-00000000000c';
 select price = 10000000 as carriage_10m from gifts where id = 'royal_carriage';
 update profiles set role = 'user' where id = '00000000-0000-0000-0000-00000000000a';
+
+-- per-user lanes: a coin change by someone else pings the owner; own change does not
+\set ON_ERROR_STOP 1
+reset role;
+delete from wallet_pings;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+update wallets set coins = coins + 1 where user_id = '00000000-0000-0000-0000-00000000000a';
+do $$ begin if exists (select 1 from wallet_pings where user_id = '00000000-0000-0000-0000-00000000000a') then raise exception 'lane test failed'; end if; end $$;
+update wallets set coins = coins + 1 where user_id = '00000000-0000-0000-0000-00000000000b';
+do $$ begin if not exists (select 1 from wallet_pings where user_id = '00000000-0000-0000-0000-00000000000b') then raise exception 'lane test failed'; end if; end $$;
+-- a person only sees their own ping
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin if (select count(*) from wallet_pings) <> 0 then raise exception 'lane test failed'; end if; end $$;
+reset role;
+select public.ops_watch();
