@@ -32,7 +32,6 @@ import '../widgets/medals.dart';
 import 'showcase.dart';
 import '../widgets/styles.dart';
 import 'gift_wall.dart';
-import '../widgets/svga_player.dart' show SvgaView;
 import 'agent_desk.dart';
 import 'mod_panel.dart';
 import 'diamond_tasks.dart';
@@ -219,12 +218,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           if (isPremium(p)) VipBadge(p, big: true),
                           ...honorBadges(p, max: 5),
                           if (p['family_tag'] != null) FamilyTag('${p['family_tag']}', size: 11),
-                          if (p['role'] == 'agent')
-                            // animated agent plate (svgastore.com free pack)
-                            const SizedBox(width: 93, height: 33, child: SvgaView(source: 'assets/svga/agent_plate.svga', loops: 0, sound: false, fit: BoxFit.contain)),
-                          if (p['role'] == 'moderator') _tag('MODERATOR', const Color(0xFF7FB0FF)),
-                          if (p['role'] == 'superintendent') _tag('SUPERINTENDENT', const Color(0xFFB36BFF)),
-                          if (p['role'] == 'admin') const AdminIcon(size: 22),
+                          // the role badge (Official Manager, BD, Agent…) is shown in front of the name above
                           IdLabel(p),
                           if (p['country'] != null) Text('· ${p['country']}', style: const TextStyle(color: C.mute, fontSize: 12)),
                         ]),
@@ -308,12 +302,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
-
-  Widget _tag(String t, Color c) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        decoration: BoxDecoration(color: c.withValues(alpha: .2), borderRadius: BorderRadius.circular(6), border: Border.all(color: c.withValues(alpha: .6))),
-        child: Text(t, style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: c)),
-      );
 
   Widget _stat(String v, String l) => Expanded(
         child: Column(children: [Text(v, style: serif(20)), Text(l, style: const TextStyle(color: C.mute, fontSize: 12))]),

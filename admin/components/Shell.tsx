@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 
-export type Role = "admin" | "superintendent" | "moderator" | "agent";
+export type Role = "admin" | "superintendent" | "bd" | "moderator" | "agent";
 type Me = { id: string; username: string; role: Role; is_owner?: boolean };
 const MeCtx = createContext<Me | null>(null);
 export const useMe = () => useContext(MeCtx);
@@ -43,15 +43,20 @@ const NAV: [string, string, string][] = [
   ["/money/", "Money check", "M4 19V9M10 19V5M16 19v-7M22 19H2"],
   ["/levels/", "Levels & XP", "M12 2l3 6 6 .9-4.5 4.3 1 6.3L12 16.6 6.5 19.5l1-6.3L3 8.9 9 8z"],
   ["/game-income/", "Game income", "M6 12h4M8 10v4M15 13h.01M18 11h.01M17 4H7a5 5 0 0 0-5 5v6a5 5 0 0 0 5 5h10a5 5 0 0 0 5-5V9a5 5 0 0 0-5-5z"],
+  ["/bd/", "BD team", "M3 17l6-6 4 4 8-8M15 7h6v6"],
   ["/staff/", "Staff & roles", "M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"],
   ["/audit/", "Audit log", "M12 8v4l3 2M21 12a9 9 0 1 1-9-9"],
 ];
 
 /** What each role may open. Admin sees everything. */
+const MOD_PAGES = ["/", "/rooms/", "/homepage/", "/templates/", "/users/", "/gifts/", "/reports/", "/reels/", "/music/", "/broadcast/", "/staff/"];
 const ROLE_PAGES: Record<Role, string[] | null> = {
   admin: null,
-  superintendent: NAV.map(([h]) => h),
-  moderator: ["/", "/rooms/", "/homepage/", "/templates/", "/users/", "/gifts/", "/reports/", "/verifications/", "/reels/", "/music/", "/broadcast/", "/staff/"],
+  // everything except the owner's settings and level rewards
+  superintendent: NAV.map(([h]) => h).filter((h) => !["/settings/", "/levels/"].includes(h)),
+  // BD = moderator powers + their own team page
+  bd: [...MOD_PAGES, "/bd/"],
+  moderator: MOD_PAGES,
   agent: ["/topups/", "/agents/", "/transfers/"],
 };
 export const canOpen = (role: Role, path: string) => {
@@ -61,6 +66,20 @@ export const canOpen = (role: Role, path: string) => {
   return list.includes(path);
 };
 export const isFinance = (role?: Role) => role === "admin" || role === "superintendent";
+
+/** Names shown for each role. */
+export const ROLE_LABEL: Record<string, string> = {
+  owner: "Super Admin", admin: "Admin", superintendent: "Manager (superintendent)", bd: "BD", moderator: "Moderator", agent: "Agent", host: "Host", user: "User",
+};
+/** Roles this staff member may give to someone who now has [target] (same rules as the server). */
+export function giveableRoles(me: { role: string; is_owner?: boolean } | null | undefined, target: string): string[] {
+  if (!me) return [];
+  if (me.is_owner && me.role === "admin") return ["user", "host", "agent", "moderator", "bd", "superintendent", "admin"];
+  if (me.role === "admin") return target === "admin" ? [] : ["user", "host", "agent", "moderator", "bd", "superintendent"];
+  if (me.role === "superintendent") return ["admin", "superintendent"].includes(target) ? [] : ["user", "host", "agent", "moderator", "bd"];
+  if (me.role === "bd") return target === "user" ? ["user", "host"] : [];
+  return [];
+}
 
 const PUBLIC = ["/login/", "/privacy/", "/terms/", "/reset/"];
 
@@ -90,7 +109,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       const { data } = await supabase.auth.getUser();
       if (!data.user) return setMe(null);
       const { data: p } = await supabase.from("profiles").select("id, username, role, is_owner").eq("id", data.user.id).single();
-      setMe(p && ["admin", "superintendent", "moderator", "agent"].includes(p.role) ? (p as Me) : null);
+      setMe(p && ["admin", "superintendent", "bd", "moderator", "agent"].includes(p.role) ? (p as Me) : null);
     };
     check();
     const { data: sub } = supabase.auth.onAuthStateChange(() => check());

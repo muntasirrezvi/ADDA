@@ -6,7 +6,7 @@ import '../widgets/common.dart';
 import 'inbox_screen.dart' show shortTime;
 import 'profile_screen.dart';
 
-bool isModRole(Object? role) => const {'admin', 'superintendent', 'moderator'}.contains(role);
+bool isModRole(Object? role) => const {'admin', 'superintendent', 'bd', 'moderator'}.contains(role);
 
 /// Moderators work from the app: reports come in here, one tap to act.
 class ModPanelScreen extends StatefulWidget {

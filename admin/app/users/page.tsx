@@ -2,16 +2,14 @@
 import Link from "next/link";
 import { useState } from "react";
 import { amount, fmt, money, rpc, supabase, when } from "@/lib/supabase";
-import { useMe, useRun } from "@/components/Shell";
+import { giveableRoles, ROLE_LABEL, useMe, useRun } from "@/components/Shell";
 import { Badge, Empty, Field, Loading, Modal, Page, useAsync } from "@/components/ui";
 
 type U = {
   id: string; public_id: number; username: string; email: string | null; phone: string | null; role: string; coins: number; diamonds: number;
-  lifetime_usd: number; wealth_level: number; verified: boolean; banned_until: string | null; deleted_at: string | null; created_at: string; archived_at: string | null;
+  lifetime_usd: number; wealth_level: number; verified: boolean; banned_until: string | null; deleted_at: string | null; created_at: string; archived_at: string | null; is_owner?: boolean;
 };
 type List = { total: number; rows: U[]; active: number; archived: number };
-const ROLES = ["user", "host", "agent", "moderator", "superintendent", "admin"];
-const SUPER_ROLES = ["user", "host", "agent", "moderator"];
 const PER = 50;
 
 export default function Users() {
@@ -193,15 +191,15 @@ function UserModal({ u, onClose }: { u: U; onClose: () => void }) {
               </div>
             </Field>
           )}
-          {(sup || (me?.role === "superintendent" && SUPER_ROLES.includes(u.role))) && (
-            <Field label="Role" hint="user: normal member · host: verified host · agent: coin store, top-ups and transfers (finance only) · moderator: people, rooms, reports and reels (no money) · superintendent: manages moderators and agents, sees finance · admin: everything.">
+          {u.id !== me?.id && !u.is_owner && giveableRoles(me, u.role).length > 1 && (
+            <Field label="Role" hint="Super Admin (owner) > Admin > Manager > BD > Moderator > Agent > Host > User. You can only give roles below your own. Each role shows its own badge on the person's profile.">
               <div className="row">
-                <select value={role} onChange={(e) => setRole(e.target.value)} style={{ flex: 1 }}>{(sup ? ROLES.filter((r) => r !== "admin" || me?.is_owner || u.role === "admin") : SUPER_ROLES).map((r) => <option key={r}>{r}</option>)}</select>
+                <select value={role} onChange={(e) => setRole(e.target.value)} style={{ flex: 1 }}>{Array.from(new Set([u.role, ...giveableRoles(me, u.role)])).map((r) => <option key={r} value={r}>{ROLE_LABEL[r] ?? r}</option>)}</select>
                 <button className="sm" onClick={() => run(() => rpc("admin_set_role", { p_user: u.id, p_role: role }), "Role changed")}>Save role</button>
               </div>
             </Field>
           )}
-          {["admin", "superintendent", "moderator"].includes(me?.role ?? "") && <OfficialCard u={u} sup={sup} />}
+          {["admin", "superintendent", "bd", "moderator"].includes(me?.role ?? "") && !u.is_owner && <OfficialCard u={u} sup={!!me?.is_owner} />}
         </div>
         <div>
           <h3 className="mb">Recent coin activity</h3>
@@ -223,8 +221,8 @@ function UserModal({ u, onClose }: { u: U; onClose: () => void }) {
 }
 
 
-/** Official frames & badge: only the Super Admin or a moderator can give them; people can't buy or take them. */
-const OFFICIAL_FRAMES: [string, string][] = [["frame_official", "Official frame (+ Official Admin badge)"], ["frame_high_roller", "High Roller frame"], ["frame_super_admin", "Super Admin frame (Super Admin only)"]];
+/** Official frames: staff can give them to people below their own level; only the owner gives the Super Admin frame. People can't buy or take them. */
+const OFFICIAL_FRAMES: [string, string][] = [["frame_official", "Official frame (+ Official Admin badge)"], ["frame_high_roller", "High Roller frame"], ["frame_super_admin", "Super Admin frame (owner only)"]];
 
 function OfficialCard({ u, sup }: { u: U; sup: boolean }) {
   const run = useRun();

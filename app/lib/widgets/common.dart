@@ -354,7 +354,7 @@ class VipBadge extends StatelessWidget {
 }
 
 /// Staff who may send coins or diamonds to other people.
-bool isStaffRole(Object? role) => const {'agent', 'moderator', 'superintendent', 'admin'}.contains(role);
+bool isStaffRole(Object? role) => const {'agent', 'moderator', 'bd', 'superintendent', 'admin'}.contains(role);
 
 /// Slowly turning light ring behind premium (diamond) frames and crowns, so they stand out at a glance.
 class PremiumAura extends StatefulWidget {
