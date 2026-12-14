@@ -88,7 +88,7 @@ const KNOWN: [string, string, string][] = [
   ["big_topup_bdt", "Big top-up alert (taka)", "The owner gets a notification when a top-up of this many taka or more is approved by someone else."],
   ["agent_bdt_per_million", "Agent price check (taka per 1M coins)", "Used by Money check: an agent who takes much less taka than this for the coins they sell is marked 'selling cheap'."],
   ["salary_levels", "Weekly salary levels", "List of {lv, payers, sales, bonus}: in a week (Sat–Fri) with at least `payers` paying friends and `sales` taka of their purchases, the inviter gets `bonus` taka on top of the commission."],
-  ["coin_bdt_rate", "Taka per coin", "Used for referral commission when a purchase has no taka price. 0.00004 = 15M coins for 600 taka."],
+  ["coin_bdt_rate", "Taka per coin", "Used for referral commission when a purchase has no taka price (e.g. coins bought from an agent). 0.000244 = 500,000 coins for 122 taka (the app pack price)."],
   ["blocked_words", "Blocked chat words", 'JSON list, e.g. ["word1","word2"]. Matching words are masked with ***.'],
   ["support_contact", "Support contact", 'JSON text, e.g. "support@adda.app"'],
   ["maintenance", "Maintenance mode", "true shows a maintenance screen in the app."],
