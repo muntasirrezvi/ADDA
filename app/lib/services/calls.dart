@@ -103,15 +103,26 @@ class _CallScreenState extends State<CallScreen> {
     _ringTimeout = Timer(const Duration(seconds: 40), () {
       if (_status == 'ringing') _hangUp();
     });
-    if (widget.outgoing) _join(); // caller joins the channel straight away and waits
+    if (widget.outgoing) {
+      _join(); // caller joins the channel straight away and waits
+    } else {
+      // while it rings, get the voice token ready so "Accept" connects at once
+      _early = RtcSession(kind: 'call', id: _id, video: _video)..prefetch();
+    }
   }
+
+  RtcSession? _early;
 
   Future<void> _join() async {
     if (_rtc != null) return;
     // a phone can only run one voice session: leave any room first
     await ActiveRoom.current.value?.leave();
-    final s = RtcSession(kind: 'call', id: _id, video: _video);
+    final s = _early ?? RtcSession(kind: 'call', id: _id, video: _video);
+    _early = null;
     _rtc = s;
+    s.remotes.addListener(() {
+      if (mounted) setState(() {});
+    });
     try {
       await s.start();
       if (mounted) setState(() {});
@@ -136,9 +147,11 @@ class _CallScreenState extends State<CallScreen> {
 
   Future<void> _accept() async {
     try {
+      // mark the call active and join the voice channel at the same time
+      final join = _join();
       await App.i.rpc('update_call', {'p_call': _id, 'p_status': 'active'});
-      await _join();
       _onStatus('active');
+      await join;
     } catch (e) {
       if (mounted) toast(context, errText(e), bad: true);
       _close();
@@ -181,8 +194,11 @@ class _CallScreenState extends State<CallScreen> {
     final p = Profiles.get(_otherId);
     final engine = _rtc?.engine;
     final ringingIn = !widget.outgoing && _status == 'ringing';
+    // the other person's voice has arrived only when they are in the channel
+    final theyAreIn = (_rtc?.remotes.value.isNotEmpty ?? false);
     final label = switch (_status) {
       'ringing' => widget.outgoing ? 'Calling…' : (_video ? 'Incoming video call' : 'Incoming voice call'),
+      'active' when !theyAreIn => 'Connecting…',
       'active' => '${(_secs ~/ 60).toString().padLeft(2, '0')}:${(_secs % 60).toString().padLeft(2, '0')}',
       _ => 'Call ended',
     };

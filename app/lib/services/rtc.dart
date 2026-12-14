@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import 'api.dart';
+import 'errors.dart';
 
 /// One Agora session (a voice room or a 1-to-1 call).
 /// Tokens come from the `agora-token` server function; the uid is the user's public ID.
@@ -43,16 +44,68 @@ class RtcSession {
     return Map<String, dynamic>.from(r as Map);
   }
 
-  Future<void> start() async {
+  /// The phone has one voice engine. Starting and stopping sessions go one after another, so leaving a
+  /// call or room can never switch off the engine that the next room or call just started.
+  static Future<void> _queue = Future.value();
+  static Future<T> _inQueue<T>(Future<T> Function() job) {
+    final done = Completer<T>();
+    _queue = _queue.then((_) async {
+      try {
+        done.complete(await job());
+      } catch (e, st) {
+        done.completeError(e, st);
+      }
+    });
+    return done.future;
+  }
+
+  bool _stopped = false;
+  Timer? _watch;
+  DateTime? _downSince;
+  bool _rejoining = false;
+  Map<String, dynamic>? _prefetched;
+
+  /// Get the token early (e.g. while a call is ringing) so joining after "Accept" is instant.
+  Future<void> prefetch() async {
+    try {
+      _prefetched ??= await _token();
+    } catch (_) {}
+  }
+
+  /// Token with a few quick retries (a weak network or a busy server should not mean no voice).
+  Future<Map<String, dynamic>> _tokenRetry() async {
+    Object? last;
+    for (var i = 0; i < 4 && !_stopped; i++) {
+      try {
+        return await _token();
+      } catch (e) {
+        last = e;
+        // no point retrying when the server said no (ended call, banned, not in the room)
+        final m = '$e'.toLowerCase();
+        if (m.contains('ended') || m.contains('restricted') || m.contains('join the room') || m.contains('not available') || m.contains('not found')) rethrow;
+        await Future.delayed(Duration(milliseconds: 600 * (i + 1)));
+      }
+    }
+    throw last ?? Exception('Voice is not available right now');
+  }
+
+  void _log(String what) => ErrorReporter.report(Exception('voice $kind: $what'), null, where: 'rtc');
+
+  Future<void> start() => _inQueue(_start);
+
+  Future<void> _start() async {
+    if (_stopped) return;
     // rooms: listeners need no microphone; the room asks again before taking a seat
     if (kind == 'call') {
       final res = await [Permission.microphone, if (video) Permission.camera].request();
       if (res[Permission.microphone] != PermissionStatus.granted) throw Exception('Allow microphone access to make calls');
     }
-    final t = await _token();
+    final t = _prefetched ?? await _tokenRetry();
+    _prefetched = null;
     channel = t['channel'] as String;
     uid = (t['uid'] as num).toInt();
     speaker = t['role'] == 'speaker';
+    if (_stopped) return;
 
     final e = createAgoraRtcEngine();
     await e.initialize(RtcEngineContext(appId: t['appId'] as String, channelProfile: ChannelProfileType.channelProfileLiveBroadcasting));
@@ -71,8 +124,40 @@ class RtcSession {
         final set = _lastHeard.keys.toSet();
         if (!setEquals(set, talking.value)) talking.value = set;
       },
-      onTokenPrivilegeWillExpire: (connection, token) => refresh(),
-      onConnectionStateChanged: (connection, state, reason) => connected.value = state == ConnectionStateType.connectionStateConnected,
+      onTokenPrivilegeWillExpire: (connection, token) => _renew(),
+      // the token ran out (renewing failed earlier): join again with a fresh one
+      onRequestToken: (connection) => _rejoin('token expired'),
+      onConnectionStateChanged: (connection, state, reason) {
+        connected.value = state == ConnectionStateType.connectionStateConnected;
+        if (connected.value) {
+          _downSince = null;
+        } else {
+          _downSince ??= DateTime.now();
+        }
+        // these never fix themselves: rejoin now
+        if (state == ConnectionStateType.connectionStateFailed ||
+            reason == ConnectionChangedReasonType.connectionChangedTokenExpired ||
+            reason == ConnectionChangedReasonType.connectionChangedInvalidToken ||
+            reason == ConnectionChangedReasonType.connectionChangedRejectedByServer) {
+          _rejoin('connection ${state.name} ${reason.name}');
+        }
+      },
+      // the microphone stopped (another app or a phone call took it): open it again
+      onLocalAudioStateChanged: (connection, state, reason) {
+        if (state == LocalAudioStreamState.localAudioStreamStateFailed && speaker && !_stopped) {
+          _log('mic failed ${reason.name}');
+          Future.delayed(const Duration(seconds: 1), () async {
+            if (_stopped || engine == null) return;
+            try {
+              await engine!.enableLocalAudio(false);
+              await engine!.enableLocalAudio(true);
+            } catch (_) {}
+          });
+        }
+      },
+      onError: (err, msg) {
+        if (err != ErrorCodeType.errOk) _log('error ${err.name} $msg');
+      },
     ));
     await e.enableAudio();
     await e.setAudioProfile(profile: AudioProfileType.audioProfileMusicStandard, scenario: AudioScenarioType.audioScenarioChatroom);
@@ -99,6 +184,20 @@ class RtcSession {
       ),
     );
     engine = e;
+    if (_stopped) {
+      // left while we were joining: close it again
+      engine = null;
+      try {
+        await e.leaveChannel();
+        await e.release();
+      } catch (_) {}
+      return;
+    }
+    // watchdog: if the voice connection stays down for 12 s (network change, server hiccup), join again
+    _watch = Timer.periodic(const Duration(seconds: 4), (_) {
+      final d = _downSince;
+      if (!_stopped && d != null && DateTime.now().difference(d).inSeconds >= 12) _rejoin('down ${DateTime.now().difference(d).inSeconds}s');
+    });
     _prune = Timer.periodic(const Duration(milliseconds: 300), (_) {
       final now = DateTime.now();
       _lastHeard.removeWhere((_, t) => now.difference(t).inMilliseconds > 700);
@@ -107,11 +206,68 @@ class RtcSession {
     });
   }
 
+  /// Renew before the token runs out; keep trying (every 15 s) until it works.
+  Future<void> _renew() async {
+    for (var i = 0; i < 20 && !_stopped && engine != null; i++) {
+      try {
+        await refresh();
+        return;
+      } catch (e) {
+        if (i == 0) _log('renew failed: $e');
+        await Future.delayed(const Duration(seconds: 15));
+      }
+    }
+  }
+
+  /// Leave and join the channel again with a fresh token (keeps mic and mute settings).
+  Future<void> _rejoin(String why) async {
+    if (_rejoining || _stopped) return;
+    _rejoining = true;
+    _log('rejoin: $why');
+    try {
+      await _inQueue(() async {
+        final e = engine;
+        if (e == null || _stopped) return;
+        final t = await _tokenRetry();
+        speaker = t['role'] == 'speaker';
+        try {
+          await e.leaveChannel();
+        } catch (_) {}
+        await e.enableLocalAudio(speaker);
+        await e.joinChannel(
+          token: t['token'] as String,
+          channelId: channel,
+          uid: uid,
+          options: ChannelMediaOptions(
+            clientRoleType: speaker ? ClientRoleType.clientRoleBroadcaster : ClientRoleType.clientRoleAudience,
+            channelProfile: ChannelProfileType.channelProfileLiveBroadcasting,
+            publishMicrophoneTrack: speaker && (micOn.value || mixing),
+            publishCameraTrack: video,
+            autoSubscribeAudio: true,
+            autoSubscribeVideo: video,
+          ),
+        );
+        _downSince = DateTime.now(); // give the new join 12 s before the watchdog tries again
+        if (speaker) await setMic(micOn.value);
+        if (mutedForMe.value.isNotEmpty) {
+          for (final u in mutedForMe.value) {
+            await e.muteRemoteAudioStream(uid: u, mute: true);
+          }
+        }
+      });
+    } catch (e) {
+      _log('rejoin failed: $e');
+    } finally {
+      _rejoining = false;
+    }
+  }
+
   /// Ask for a fresh token (after taking or leaving a seat, or before expiry) and switch role.
   Future<void> refresh() async {
     final e = engine;
     if (e == null) return;
-    final t = await _token();
+    final t = await _tokenRetry();
+    if (_stopped || engine != e) return;
     final nowSpeaker = t['role'] == 'speaker';
     await e.renewToken(t['token'] as String);
     if (nowSpeaker != speaker) {
@@ -151,14 +307,19 @@ class RtcSession {
   Future<void> switchCamera() async => engine?.switchCamera();
   Future<void> setCamera(bool on) async => engine?.muteLocalVideoStream(!on);
 
-  Future<void> stop() async {
+  Future<void> stop() {
+    _stopped = true;
     _prune?.cancel();
-    final e = engine;
-    engine = null;
-    if (e == null) return;
-    try {
-      await e.leaveChannel();
-      await e.release();
-    } catch (_) {}
+    _watch?.cancel();
+    return _inQueue(() async {
+      final e = engine;
+      engine = null;
+      connected.value = false;
+      if (e == null) return;
+      try {
+        await e.leaveChannel();
+        await e.release();
+      } catch (_) {}
+    });
   }
 }
