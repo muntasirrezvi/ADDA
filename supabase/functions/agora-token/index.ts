@@ -3,52 +3,99 @@
 // Rooms: users on a seat get a speaker token, everyone else a listener token.
 //        The app asks again after taking or leaving a seat and calls renewToken().
 // Calls: only the caller and callee, while the call is ringing or active.
-import agora from "npm:agora-token@2.0.7";
-import { adminClient, env, HttpError, json, requireUser, serve } from "../_shared/util.ts";
+//
+// Kept small on purpose so it starts fast (no npm packages): one database call (agora_access, which
+// also checks the user's login through PostgREST) and the token built with Web Crypto.
+// Before: 2-6 s per token (cold start of npm packages + 4 queries); a call stayed silent that long.
 
-const { RtcTokenBuilder, RtcRole } = agora;
-const TTL = 3600; // seconds
+const TTL = 86400; // 24 hours, the longest Agora allows; the app renews before it runs out
 
-serve(async (req) => {
-  const user = await requireUser(req);
-  const { kind, id } = await req.json().catch(() => ({}));
-  const db = adminClient();
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-  const { data: me } = await db.from("profiles").select("public_id, banned_until, deleted_at").eq("id", user.id).single();
-  if (!me || me.deleted_at || (me.banned_until && new Date(me.banned_until) > new Date())) throw new HttpError(403, "Account restricted");
-
-  let channel: string;
-  let role = RtcRole.SUBSCRIBER;
-
-  if (kind === "room") {
-    const roomId = Number(id);
-    const { data: room } = await db.from("rooms").select("id, status, owner_id, super_mic_id, super_mic_muted").eq("id", roomId).single();
-    if (!room || room.status !== "open") throw new HttpError(404, "Room is not available");
-    const { data: member } = await db.from("room_members").select("role").eq("room_id", roomId).eq("user_id", user.id).maybeSingle();
-    if (!member || member.role === "banned") throw new HttpError(403, "Join the room first");
-    const { data: seat } = await db.from("room_seats").select("seat, muted").eq("room_id", roomId).eq("user_id", user.id).maybeSingle();
-    if (seat && !seat.muted) role = RtcRole.PUBLISHER;
-    // the Super Mic (an extra seat next to the host) is kept on the room row
-    if (room.super_mic_id === user.id && !room.super_mic_muted) role = RtcRole.PUBLISHER;
-    channel = `room_${roomId}`;
-  } else if (kind === "call") {
-    const { data: call } = await db.from("calls").select("channel, status, caller_id, callee_id").eq("id", String(id)).single();
-    if (!call || ![call.caller_id, call.callee_id].includes(user.id)) throw new HttpError(404, "Call not found");
-    if (!["ringing", "active"].includes(call.status)) throw new HttpError(410, "Call has ended");
-    channel = call.channel;
-    role = RtcRole.PUBLISHER;
-  } else {
-    throw new HttpError(400, "kind must be room or call");
+// ---- Agora AccessToken2 ("007"), RTC service only; checked byte-for-byte against agora-token@2.0.7 ----
+const enc = new TextEncoder();
+class Buf {
+  parts: Uint8Array[] = [];
+  u16(v: number) { const b = new Uint8Array(2); new DataView(b.buffer).setUint16(0, v, true); this.parts.push(b); return this; }
+  u32(v: number) { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, v >>> 0, true); this.parts.push(b); return this; }
+  bytes(a: Uint8Array) { this.u16(a.length); this.parts.push(a); return this; }
+  str(s: string) { return this.bytes(enc.encode(s)); }
+  raw(a: Uint8Array) { this.parts.push(a); return this; }
+  pack() {
+    const out = new Uint8Array(this.parts.reduce((n, p) => n + p.length, 0));
+    let i = 0;
+    for (const p of this.parts) { out.set(p, i); i += p.length; }
+    return out;
   }
+}
+async function hmac(key: Uint8Array, msg: Uint8Array) {
+  const k = await crypto.subtle.importKey("raw", key as BufferSource, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", k, msg as BufferSource));
+}
+async function deflate(data: Uint8Array) {
+  const cs = new CompressionStream("deflate");
+  const w = cs.writable.getWriter();
+  w.write(data as BufferSource);
+  w.close();
+  return new Uint8Array(await new Response(cs.readable).arrayBuffer());
+}
+function b64(a: Uint8Array) {
+  let s = "";
+  for (const x of a) s += String.fromCharCode(x);
+  return btoa(s);
+}
+async function rtcToken(appId: string, cert: string, channel: string, uid: number, publisher: boolean, expire: number) {
+  const issueTs = Math.floor(Date.now() / 1000);
+  const salt = Math.floor(Math.random() * 99999999) + 1;
+  const privs = publisher ? [1, 2, 3, 4] : [1]; // join, publish audio, video, data
+  const svc = new Buf().u16(1).u16(privs.length);
+  for (const p of privs) svc.u16(p).u32(expire);
+  svc.str(channel).str(uid === 0 ? "" : String(uid));
+  const info = new Buf().str(appId).u32(issueTs).u32(expire).u32(salt).u16(1).raw(svc.pack()).pack();
+  let signing = await hmac(new Buf().u32(issueTs).pack(), enc.encode(cert));
+  signing = await hmac(new Buf().u32(salt).pack(), signing);
+  const sig = await hmac(signing, info);
+  return "007" + b64(await deflate(new Buf().bytes(sig).raw(info).pack()));
+}
 
-  const uid = Number(me.public_id);
-  const token = RtcTokenBuilder.buildTokenWithUid(env("AGORA_APP_ID"), env("AGORA_APP_CERTIFICATE"), channel, uid, role, TTL, TTL);
-  return json({
-    appId: env("AGORA_APP_ID"),
-    channel,
-    uid,
-    token,
-    role: role === RtcRole.PUBLISHER ? "speaker" : "listener",
-    expiresAt: Math.floor(Date.now() / 1000) + TTL,
-  });
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  try {
+    const auth = req.headers.get("Authorization") ?? "";
+    if (!auth) return json({ error: "Sign in first" }, 401);
+    const { kind, id } = await req.json().catch(() => ({}));
+    const url = Deno.env.get("SUPABASE_URL")!;
+    const r = await fetch(`${url}/rest/v1/rpc/agora_access`, {
+      method: "POST",
+      headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY")!, Authorization: auth, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_kind: String(kind ?? ""), p_id: String(id ?? "") }),
+    });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const msg = String(body?.message ?? "Voice is not available right now");
+      const code = String(body?.code ?? "");
+      const status = r.status === 401 ? 401 : code === "P0403" ? 403 : code === "P0404" ? 404 : code === "P0410" ? 410 : code === "P0400" ? 400 : 503;
+      return json({ error: status === 401 ? "Session expired, sign in again" : msg }, status);
+    }
+    const appId = Deno.env.get("AGORA_APP_ID")!, cert = Deno.env.get("AGORA_APP_CERTIFICATE")!;
+    const uid = Number(body.uid);
+    const token = await rtcToken(appId, cert, body.channel, uid, body.speaker === true, TTL);
+    return json({
+      appId,
+      channel: body.channel,
+      uid,
+      token,
+      role: body.speaker === true ? "speaker" : "listener",
+      expiresAt: Math.floor(Date.now() / 1000) + TTL,
+    });
+  } catch (e) {
+    console.error(e);
+    return json({ error: "Voice is not available right now" }, 500);
+  }
 });
