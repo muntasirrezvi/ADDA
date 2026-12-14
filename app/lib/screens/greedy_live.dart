@@ -391,7 +391,8 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
       toast(context, 'You can bet on up to $greedyMaxFoods foods in one round');
       return;
     }
-    if (App.i.coins.value < _chip) {
+    final waiting = _pending.values.fold<int>(0, (a, v) => a + v);
+    if (App.i.coins.value < waiting + _chip) {
       toast(context, 'Not enough coins', bad: true);
       return;
     }
@@ -399,17 +400,42 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     final idx = widget.cfg.items.indexWhere((f) => f.id == item);
     if (idx >= 0) _fly(idx, mine: true);
     setState(() => _pending[item] = (_pending[item] ?? 0) + _chip);
+    _outbox[item] = (_outbox[item] ?? 0) + _chip;
+    _flush();
+  }
+
+  /// Taps waiting to be sent. Only one bet request is on its way at a time: fast taps are sent together in the
+  /// next request. (Sending every tap at once made a fast tapper hold many database connections waiting on
+  /// their own wallet, which left none for everyone else: rooms couldn't open and voice didn't connect.)
+  final Map<String, int> _outbox = {};
+  bool _sending = false;
+
+  Future<void> _flush() async {
+    if (_sending || _outbox.isEmpty) return;
+    _sending = true;
+    final batch = Map<String, int>.from(_outbox);
+    _outbox.clear();
     try {
-      final r = Map<String, dynamic>.from(await App.i.rpc('wheel_bet', {'p_game': widget.cfg.game, 'p_item': item, 'p_amount': _chip}) as Map);
+      final r = Map<String, dynamic>.from(await App.i.rpc('wheel_bet_many', {'p_game': widget.cfg.game, 'p_bets': batch}) as Map);
       App.i.coins.value = (r['coins'] as num).toInt();
-      if (!mounted) return;
-      setState(() {
-        _s = {...?_s, 'my_bets': r['my_bets'], 'chests': r['chests']};
-      });
+      if (mounted) setState(() => _s = {...?_s, 'my_bets': r['my_bets'], 'chests': r['chests']});
     } catch (e) {
       if (mounted) toast(context, errText(e), bad: true);
     } finally {
-      if (mounted) setState(() => _pending[item] = (_pending[item] ?? _chip) - _chip);
+      if (mounted) {
+        setState(() {
+          for (final e in batch.entries) {
+            final left = (_pending[e.key] ?? e.value) - e.value;
+            if (left > 0) {
+              _pending[e.key] = left;
+            } else {
+              _pending.remove(e.key);
+            }
+          }
+        });
+      }
+      _sending = false;
+      if (_outbox.isNotEmpty && mounted) _flush();
     }
   }
 
@@ -555,20 +581,14 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     var k = 0;
     for (final e in last.entries) {
       final idx = widget.cfg.items.indexWhere((f) => f.id == e.key);
-      Future.delayed(Duration(milliseconds: 90 * k++), () async {
+      Future.delayed(Duration(milliseconds: 90 * k++), () {
         if (!mounted || _phase != 'bet') return;
         Sfx.play('g_clink', volume: .6);
         if (idx >= 0) _fly(idx, mine: true, value: e.value);
         setState(() => _pending[e.key] = (_pending[e.key] ?? 0) + e.value);
-        try {
-          final r = Map<String, dynamic>.from(await App.i.rpc('wheel_bet', {'p_game': widget.cfg.game, 'p_item': e.key, 'p_amount': e.value}) as Map);
-          App.i.coins.value = (r['coins'] as num).toInt();
-          if (mounted) setState(() => _s = {...?_s, 'my_bets': r['my_bets'], 'chests': r['chests']});
-        } catch (err) {
-          if (mounted) toast(context, errText(err), bad: true);
-        } finally {
-          if (mounted) setState(() => _pending[e.key] = (_pending[e.key] ?? e.value) - e.value);
-        }
+        // goes out with the other repeated bets in one request
+        _outbox[e.key] = (_outbox[e.key] ?? 0) + e.value;
+        _flush();
       });
     }
   }

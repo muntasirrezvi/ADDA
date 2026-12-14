@@ -125,17 +125,45 @@ mixin LiveRound<T extends StatefulWidget> on State<T> {
 
   Future<void> placeBet(String item) async {
     if (phase != 'bet') return toast(context, 'Betting is closed — wait for the next round');
-    if (App.i.coins.value < chip) return toast(context, 'Not enough coins', bad: true);
+    final waiting = _pending.values.fold<int>(0, (a, v) => a + v);
+    if (App.i.coins.value < waiting + chip) return toast(context, 'Not enough coins', bad: true);
     Sfx.play('pop', volume: .6);
     setState(() => _pending[item] = (_pending[item] ?? 0) + chip);
+    _outbox[item] = (_outbox[item] ?? 0) + chip;
+    _flushBets();
+  }
+
+  /// Taps waiting to be sent. Only one bet request is on its way at a time; fast taps go together in the next
+  /// one, so a fast tapper never ties up many database connections at once.
+  final Map<String, int> _outbox = {};
+  bool _sending = false;
+
+  Future<void> _flushBets() async {
+    if (_sending || _outbox.isEmpty) return;
+    _sending = true;
+    final batch = Map<String, int>.from(_outbox);
+    _outbox.clear();
     try {
-      final r = Map<String, dynamic>.from(await App.i.rpc('wheel_bet', {'p_game': liveGame, 'p_item': item, 'p_amount': chip}) as Map);
+      final r = Map<String, dynamic>.from(await App.i.rpc('wheel_bet_many', {'p_game': liveGame, 'p_bets': batch}) as Map);
       App.i.coins.value = (r['coins'] as num).toInt();
       if (mounted) setState(() => live = {...?live, 'my_bets': r['my_bets'], 'chests': r['chests']});
     } catch (e) {
       if (mounted) toast(context, errText(e), bad: true);
     } finally {
-      if (mounted) setState(() => _pending[item] = (_pending[item] ?? chip) - chip);
+      if (mounted) {
+        setState(() {
+          for (final e in batch.entries) {
+            final left = (_pending[e.key] ?? e.value) - e.value;
+            if (left > 0) {
+              _pending[e.key] = left;
+            } else {
+              _pending.remove(e.key);
+            }
+          }
+        });
+      }
+      _sending = false;
+      if (_outbox.isNotEmpty && mounted) _flushBets();
     }
   }
 

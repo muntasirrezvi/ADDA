@@ -970,3 +970,29 @@ select (greedy_invoice()->'rounds'->0->>'win')::bigint = 137900 as greedy_invoic
        jsonb_array_length(greedy_invoice()->'rounds'->0->'bets'->'chicken') is null as greedy_invoice_only_mine;
 select jsonb_array_length(greedy_invoice_days()) >= 1 as greedy_days_ok, (greedy_today()->>'round_no')::int >= 1 as greedy_counter_ok;
 reset role;
+
+-- ===== Official frames: only staff can give; normal users can't take or give; badge flag follows
+reset role;
+update profiles set role = 'moderator' where id = '00000000-0000-0000-0000-00000000000a';
+update profiles set role = 'user', official = false where id in ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000c');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+\set ON_ERROR_STOP 0
+select admin_official_give('00000000-0000-0000-0000-00000000000c');            -- normal user: refused
+select admin_official_give('00000000-0000-0000-0000-00000000000b');            -- to themselves: refused
+select store_purchase('frame_official', 7);                                     -- not for sale
+select store_equip('frame', 'frame_official');                                  -- not theirs
+\set ON_ERROR_STOP 1
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select (admin_official_give('00000000-0000-0000-0000-00000000000c', 'frame_official', 30, true))->>'ok' = 'true' as mod_gives_official;
+\set ON_ERROR_STOP 0
+select admin_official_give('00000000-0000-0000-0000-00000000000c', 'frame_super_admin');  -- moderator can't give Super Admin
+\set ON_ERROR_STOP 1
+reset role;
+select official and frame_id = 'frame_official' as official_on_and_worn from profiles where id = '00000000-0000-0000-0000-00000000000c';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select (admin_official_remove('00000000-0000-0000-0000-00000000000c'))->>'ok' = 'true' as mod_removes;
+reset role;
+select not official and frame_id is null as official_off from profiles where id = '00000000-0000-0000-0000-00000000000c';
+select price = 10000000 as carriage_10m from gifts where id = 'royal_carriage';
+update profiles set role = 'user' where id = '00000000-0000-0000-0000-00000000000a';

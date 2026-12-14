@@ -219,6 +219,7 @@ const giftRealFx = <String, (List<String>, List<String>)>{
   'lucky_clover': ([], ['goldrain']),
   // royal
   'crown': (['ring'], ['goldrain']),
+  'royal_carriage': ([], ['goldrain']),
   'throne': (['fireworks'], ['goldrain']),
   'palace': (['fireworks'], ['goldrain']),
   'castle': (['fireworks'], ['goldrain']),

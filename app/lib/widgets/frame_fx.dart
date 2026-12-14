@@ -24,13 +24,13 @@ const _hole = {
   'frame_laurel': .52, 'frame_peacock': .51, 'frame_rose': .53, 'frame_rosequeen': .50, 'frame_royal': .54, 'frame_sakura': .54,
   'frame_seraph': .52, 'frame_serpent': .54, 'pframe_amethyst_crown': .50, 'pframe_celestial': .51, 'pframe_dragon': .51,
   'pframe_gold_flame': .62, 'pframe_imperial': .52, 'pframe_inferno': .51,
-  'frame_super_admin': .365,
+  'frame_super_admin': .346, 'frame_official': .387, 'frame_high_roller': .403,
 };
 
 /// frames whose art is much bigger than the photo get more room
-const _bigFrames = {'frame_super_admin': 1.9};
+const _bigFrames = {'frame_super_admin': 2.0, 'frame_official': 1.78, 'frame_high_roller': 1.71};
 /// frames that already move by themselves (animated pictures) — no extra flapping
-const animatedFrames = {'frame_super_admin'};
+const animatedFrames = {'frame_super_admin', 'frame_official', 'frame_high_roller'};
 
 double frameScaleFor(String? frame, {bool svga = false}) => svga ? svgaFrameScale : (_bigFrames[frame] ?? frameScale);
 

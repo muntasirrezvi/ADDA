@@ -201,6 +201,7 @@ function UserModal({ u, onClose }: { u: U; onClose: () => void }) {
               </div>
             </Field>
           )}
+          {["admin", "superintendent", "moderator"].includes(me?.role ?? "") && <OfficialCard u={u} sup={sup} />}
         </div>
         <div>
           <h3 className="mb">Recent coin activity</h3>
@@ -218,5 +219,43 @@ function UserModal({ u, onClose }: { u: U; onClose: () => void }) {
         </div>
       </div>
     </Modal>
+  );
+}
+
+
+/** Official frames & badge: only the Super Admin or a moderator can give them; people can't buy or take them. */
+const OFFICIAL_FRAMES: [string, string][] = [["frame_official", "Official frame (+ Official Admin badge)"], ["frame_high_roller", "High Roller frame"], ["frame_super_admin", "Super Admin frame (Super Admin only)"]];
+
+function OfficialCard({ u, sup }: { u: U; sup: boolean }) {
+  const run = useRun();
+  const [item, setItem] = useState("frame_official");
+  const [days, setDays] = useState("365");
+  const [wear, setWear] = useState(true);
+  const list = useAsync(async () => {
+    const all = (await rpc("admin_officials")) as { id: string; official: boolean; wearing: string | null; frames: Record<string, string> | null }[];
+    return all.find((x) => x.id === u.id) ?? null;
+  }, [u.id]);
+  const mine = list.data;
+  const frames = Object.entries(mine?.frames ?? {});
+  return (
+    <div className="card" style={{ borderColor: "#6b4a12" }}>
+      <h3 className="mb">✨ Official frame & badge</h3>
+      <p className="mute" style={{ marginTop: 0 }}>
+        {mine?.official ? "This person is Official (Official Admin badge before their name)." : "Not official."}
+        {frames.length ? " Frames: " + frames.map(([k, v]) => `${OFFICIAL_FRAMES.find((f) => f[0] === k)?.[1].split(" (")[0] ?? k} until ${when(v)}`).join(" · ") : ""}
+        {mine?.wearing ? ` · wearing ${mine.wearing}` : ""}
+      </p>
+      <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+        <select value={item} onChange={(e) => setItem(e.target.value)} style={{ flex: 2, minWidth: 220 }}>
+          {OFFICIAL_FRAMES.filter(([k]) => sup || k !== "frame_super_admin").map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+        </select>
+        <input value={days} onChange={(e) => setDays(e.target.value)} placeholder="days" style={{ width: 80 }} />
+        <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={wear} onChange={(e) => setWear(e.target.checked)} /> put it on now</label>
+        <button className="sm" onClick={() => run(async () => { await rpc("admin_official_give", { p_user: u.id, p_item: item, p_days: Number(days), p_wear: wear }); list.reload(); }, "Official frame given")}>Give</button>
+        {frames.length > 0 && (
+          <button className="sm danger" onClick={() => run(async () => { await rpc("admin_official_remove", { p_user: u.id, p_item: null }); list.reload(); }, "Official frames removed")}>Remove all</button>
+        )}
+      </div>
+    </div>
   );
 }
