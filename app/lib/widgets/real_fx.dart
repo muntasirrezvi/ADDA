@@ -181,6 +181,10 @@ class RealBurst extends StatelessWidget {
       );
 }
 
+/// Effects that rain down over the screen (confetti, petals, hearts). Switched off for gifts:
+/// the gift's own animation plays without anything falling on top of it.
+const fallingFx = {'hearts', 'petals', 'goldrain'};
+
 /// Real effects for each big gift: (behind the gift, in front of the gift).
 /// Rain effects cover the whole room; bursts sit behind the gift.
 const giftRealFx = <String, (List<String>, List<String>)>{

@@ -199,6 +199,7 @@ function UserModal({ u, onClose }: { u: U; onClose: () => void }) {
               </div>
             </Field>
           )}
+          {me?.role === "admin" && (me.is_owner || (u.role !== "admin" && !u.is_owner)) && <BadgeCard u={u} />}
           {["admin", "superintendent", "bd", "moderator"].includes(me?.role ?? "") && !u.is_owner && <OfficialCard u={u} sup={!!me?.is_owner} />}
         </div>
         <div>
@@ -223,6 +224,27 @@ function UserModal({ u, onClose }: { u: U; onClose: () => void }) {
 
 /** Official frames: staff can give them to people below their own level; only the owner gives the Super Admin frame. People can't buy or take them. */
 const OFFICIAL_FRAMES: [string, string][] = [["frame_official", "Official frame (+ Official Admin badge)"], ["frame_high_roller", "High Roller frame"], ["frame_super_admin", "Super Admin frame (owner only)"]];
+
+const BADGES: [string, string][] = [
+  ["", "Auto (by role)"], ["official", "Official Admin"], ["manager", "Official Manager"], ["bd", "Official BD"],
+  ["moderator", "Official Moderator"], ["agent", "Official Agent"], ["host", "Verified Host"], ["none", "No badge"],
+];
+
+/** Badge on its own (role stays the same). Owner and admins; admins only for people below them. */
+function BadgeCard({ u }: { u: U }) {
+  const run = useRun();
+  const cur = useAsync(async () => ((await rpc("admin_user_detail", { p_user: u.id })) as { profile?: { badge?: string | null } })?.profile?.badge ?? "", [u.id]);
+  const [badge, setBadge] = useState<string | null>(null);
+  const value = badge ?? cur.data ?? "";
+  return (
+    <Field label="Badge" hint="Shows in front of the name and on the profile. Auto = the badge of their role. Giving a badge does not change the role or its powers.">
+      <div className="row">
+        <select value={value} onChange={(e) => setBadge(e.target.value)} style={{ flex: 1 }}>{BADGES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        <button className="sm" onClick={() => run(() => rpc("admin_set_badge", { p_user: u.id, p_badge: value }), "Badge saved")}>Save badge</button>
+      </div>
+    </Field>
+  );
+}
 
 function OfficialCard({ u, sup }: { u: U; sup: boolean }) {
   const run = useRun();

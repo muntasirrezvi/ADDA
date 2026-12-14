@@ -457,7 +457,12 @@ String? roleBadge(Map<String, dynamic>? p) {
   // seat/queue rows may not carry is_owner: use the cached full profile
   final full = p.containsKey('is_owner') ? p : (Profiles.get(p['id'] as String?) ?? p);
   final role = '${full['role'] ?? p['role'] ?? ''}';
-  if (role == 'admin') return full['is_owner'] == true ? 'super_admin' : 'official';
+  if (role == 'admin' && full['is_owner'] == true) return 'super_admin';
+  // a badge given on its own by the owner or an admin (role stays the same); 'none' hides it
+  final given = full['badge'] ?? p['badge'];
+  if (given == 'none') return null;
+  if (given is String && _badgeNames.containsKey(given) && given != 'super_admin') return given;
+  if (role == 'admin') return 'official';
   const byRole = {'superintendent': 'manager', 'bd': 'bd', 'moderator': 'moderator', 'agent': 'agent', 'host': 'host'};
   if (byRole.containsKey(role)) return byRole[role];
   if (full['official'] == true || p['official'] == true) return 'official';
