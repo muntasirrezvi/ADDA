@@ -1467,7 +1467,9 @@ class _RoomScreenState extends State<RoomScreen> {
     final photo = uid == null
         ? size
         : framed
-            ? reach / frameScaleFor(frame, svga: svgaFrames[frame] != null && size >= 40)
+            // a frame is drawn as big as the whole seat cell (box + 3 px each side), never cut: its own picture,
+            // just scaled; the photo fills the frame's hole
+            ? (size + 24) / frameScaleFor(frame, svga: svgaFrames[frame] != null && size >= 40)
             : reach - 8; // 8 = the seat ring (2 px padding + 2 px border on each side)
     return GestureDetector(
       onTap: () => _tapSeat(s),
@@ -1506,7 +1508,7 @@ class _RoomScreenState extends State<RoomScreen> {
         // the coin pill and the name sit tight under the photo (pulled up into the space under the frame)
         Transform.translate(
           // the pill sits right under the seat, never over the photo or the frame
-          offset: Offset(0, uid == null || _r == null ? 0 : -3),
+          offset: Offset(0, uid == null || _r == null ? 0 : framed ? 0 : -3),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (uid != null && _r != null)
               // never wider than the seat: big numbers shrink to fit
