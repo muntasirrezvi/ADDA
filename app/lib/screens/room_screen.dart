@@ -1458,6 +1458,10 @@ class _RoomScreenState extends State<RoomScreen> {
     final p = Profiles.get(uid);
     final seat = (s['seat'] as num).toInt();
     final size = avatar ?? (big ? 74.0 : 54.0);
+    final framed = uid != null && activeDecor(p, 'frame') != null;
+    // a photo with no frame is drawn a bit bigger so it fills the seat just like a framed one does
+    // (everyone on the mics looks the same size, badge or not)
+    final photo = uid != null && !framed ? size * 1.1 : size;
     return GestureDetector(
       onTap: () => _tapSeat(s),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -1472,7 +1476,7 @@ class _RoomScreenState extends State<RoomScreen> {
               size: size,
               host: seat == 0,
               crown: uid != null && uid == _room?['owner_id'],
-              framed: uid != null && activeDecor(p, 'frame') != null,
+              framed: framed,
               child: uid == null
                   ? Container(
                       width: size,
@@ -1481,9 +1485,9 @@ class _RoomScreenState extends State<RoomScreen> {
                       child: Icon(s['locked'] == true ? Icons.lock : Icons.event_seat, color: Colors.white54, size: size * .4),
                     )
                   : Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-                      styledAvatar(p, size, Avatar(profile: p, size: size), onMic: true),
+                      styledAvatar(p, photo, Avatar(profile: p, size: photo), onMic: true),
                       if (_seatEmoji[uid] != null)
-                        EmojiOnPhoto(key: ValueKey(_seatEmoji[uid]!.$2), emoji: _seatEmoji[uid]!.$1, size: size),
+                        EmojiOnPhoto(key: ValueKey(_seatEmoji[uid]!.$2), emoji: _seatEmoji[uid]!.$1, size: photo),
                       if (_isRoomAdmin(uid) && uid != _room?['owner_id'])
                         Positioned(bottom: -3, child: _AdminTag(small: size < 50)),
                     ]),
@@ -1494,7 +1498,8 @@ class _RoomScreenState extends State<RoomScreen> {
         if (uid == null || _r == null) const SizedBox(height: 6),
         // the coin pill and the name sit tight under the photo (pulled up into the space under the frame)
         Transform.translate(
-          offset: Offset(0, uid == null || _r == null ? 0 : -9),
+          // framed: pulled up into the space under the frame; a plain photo is never covered by the pill
+          offset: Offset(0, uid == null || _r == null ? 0 : framed ? -9 : -3),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (uid != null && _r != null)
               // never wider than the seat: big numbers shrink to fit
@@ -1511,8 +1516,9 @@ class _RoomScreenState extends State<RoomScreen> {
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 10, height: 1.1, color: uid == null ? Colors.white54 : Colors.white, fontWeight: seat == 0 ? FontWeight.w700 : FontWeight.w500),
                 ),
-                badge: 9,
+                badge: 10,
                 align: MainAxisAlignment.center,
+                iconOnly: true,
               ),
             ),
           ]),
