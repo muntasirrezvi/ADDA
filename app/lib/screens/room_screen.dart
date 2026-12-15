@@ -1472,6 +1472,7 @@ class _RoomScreenState extends State<RoomScreen> {
               size: size,
               host: seat == 0,
               crown: uid != null && uid == _room?['owner_id'],
+              framed: uid != null && activeDecor(p, 'frame') != null,
               child: uid == null
                   ? Container(
                       width: size,
@@ -2275,7 +2276,9 @@ class _JackpotBarState extends State<_JackpotBar> {
 
 /// Seat avatar with a live "talking" animation: sound waves spread out around the whole photo.
 class SpeakingSeat extends StatefulWidget {
-  const SpeakingSeat({super.key, required this.speaking, required this.size, required this.child, this.host = false, this.muted = false, this.crown = false});
+  const SpeakingSeat({super.key, required this.speaking, required this.size, required this.child, this.host = false, this.muted = false, this.crown = false, this.framed = false});
+  /// the person wears a frame: the frame is the ring, so the seat's own ring is hidden (no gap between them)
+  final bool framed;
   final bool crown;
   final bool speaking;
   final double size;
@@ -2355,7 +2358,7 @@ class _SpeakingSeatState extends State<SpeakingSeat> with SingleTickerProviderSt
               padding: const EdgeInsets.all(2),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: widget.speaking ? C.gold : (widget.host ? C.gold2 : Colors.white24), width: 2),
+                border: Border.all(color: widget.speaking ? C.gold : widget.framed ? Colors.transparent : (widget.host ? C.gold2 : Colors.white24), width: 2),
                 boxShadow: widget.speaking ? [BoxShadow(color: C.gold.withValues(alpha: .55), blurRadius: 14, spreadRadius: 1)] : null,
               ),
               child: widget.child,
