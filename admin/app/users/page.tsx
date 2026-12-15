@@ -192,7 +192,7 @@ function UserModal({ u, onClose }: { u: U; onClose: () => void }) {
             </Field>
           )}
           {u.id !== me?.id && !u.is_owner && giveableRoles(me, u.role).length > 1 && (
-            <Field label="Role" hint="Super Admin (owner) > Admin > Manager > BD > Moderator > Agent > Host > User. You can only give roles below your own. Each role shows its own badge on the person's profile.">
+            <Field label="Role" hint="Super Admin (owner) > Admin > Superintendent > BD > Moderator > Agent > Host > User. You can only give roles below your own. Each role shows its own badge on the person's profile.">
               <div className="row">
                 <select value={role} onChange={(e) => setRole(e.target.value)} style={{ flex: 1 }}>{Array.from(new Set([u.role, ...giveableRoles(me, u.role)])).map((r) => <option key={r} value={r}>{ROLE_LABEL[r] ?? r}</option>)}</select>
                 <button className="sm" onClick={() => run(() => rpc("admin_set_role", { p_user: u.id, p_role: role }), "Role changed")}>Save role</button>
@@ -223,11 +223,11 @@ function UserModal({ u, onClose }: { u: U; onClose: () => void }) {
 
 
 /** Official frames: staff can give them to people below their own level; only the owner gives the Super Admin frame. People can't buy or take them. */
-const OFFICIAL_FRAMES: [string, string][] = [["frame_official", "Official frame (+ Official Admin badge)"], ["frame_high_roller", "High Roller frame"], ["frame_super_admin", "Super Admin frame (owner only)"]];
+const OFFICIAL_FRAMES: [string, string][] = [["frame_official", "Official frame (+ Official Admin badge)"], ["frame_high_roller", "High Roller frame"], ["frame_superintendent", "Superintendent frame"], ["frame_bd", "BD frame"], ["frame_moderator", "Moderator frame"], ["frame_super_admin", "Super Admin frame (owner only)"]];
 
 const BADGES: [string, string][] = [
-  ["", "Auto (by role)"], ["official", "Official Admin"], ["manager", "Official Manager"], ["bd", "Official BD"],
-  ["moderator", "Official Moderator"], ["agent", "Official Agent"], ["host", "Verified Host"], ["none", "No badge"],
+  ["", "Auto (by role)"], ["official", "Official Admin"], ["manager", "Superintendent"], ["bd", "BD"],
+  ["moderator", "Moderator"], ["agent", "Official Agent"], ["host", "Verified Host"], ["none", "No badge"],
 ];
 
 /** Badge on its own (role stays the same). Owner and admins; admins only for people below them. */

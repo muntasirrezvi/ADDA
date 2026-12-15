@@ -8,7 +8,7 @@ type S = { id: string; public_id: number; username: string; role: string; create
 
 const WHAT: Record<string, string> = {
   admin: "Runs the whole app: users, rooms, games, settings and money approvals. Only the owner (Super Admin) makes admins, creates coins and changes passwords.",
-  superintendent: "Manager: makes and removes BD, moderators, agents and hosts. Sees finance. Cannot change settings or create coins.",
+  superintendent: "Superintendent: makes and removes BD, moderators, agents and hosts. Sees finance. Cannot change settings or create coins.",
   bd: "Business development: all moderator powers, plus brings in new hosts and agents. Can make a user a host. Sees their own team and its recharges on the BD team page.",
   moderator: "Rooms, reports, bans/mutes and reels for people below them. No money pages, no ID photos, phone numbers hidden.",
   agent: "Coin seller: their coin store, top-up orders and transfers to users.",
@@ -40,7 +40,7 @@ export default function Staff() {
   };
   const list = staff.data ?? [];
   return (
-    <Page title="Staff & roles" sub="Super Admin (owner) > Admin > Manager > BD > Moderator > Agent > Host > User. Everyone can only give roles, bans and frames to people below their own level. Each role shows its own badge on the profile.">
+    <Page title="Staff & roles" sub="Super Admin (owner) > Admin > Superintendent > BD > Moderator > Agent > Host > User. Everyone can only give roles, bans and frames to people below their own level. Each role shows its own badge on the profile.">
       <div className="grid g2 mb">
         {Object.entries(WHAT).map(([r, d]) => (
           <div key={r} className="card"><Badge tone={TONE[r]}>{ROLE_LABEL[r] ?? r}</Badge><p className="muted sm" style={{ marginBottom: 0 }}>{d}</p>

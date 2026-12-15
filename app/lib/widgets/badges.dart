@@ -450,8 +450,8 @@ class _PictureBadgeState extends State<_PictureBadge> with SingleTickerProviderS
 /// Official staff badge shown right before the name of Adda admins (role admin = ADMIN, superintendent = OFFICIAL).
 /// Staff and people the Super Admin or a moderator made Official: admins, superintendents, and anyone marked official.
 /// The role badge a person shows (null = no badge). Role decides it; the Official frame alone gives "Official Admin".
-/// Owner = Super Admin · admin = Official Admin · superintendent = Official Manager · bd = Official BD
-/// moderator = Official Moderator · agent = Official Agent · host = Verified Host
+/// Owner = Super Admin · admin = Official Admin · superintendent = Superintendent · bd = BD
+/// moderator = Moderator · agent = Official Agent · host = Verified Host
 String? roleBadge(Map<String, dynamic>? p) {
   if (p == null) return null;
   // seat/queue rows may not carry is_owner: use the cached full profile
@@ -474,9 +474,9 @@ bool isStaff(Map<String, dynamic>? p) => roleBadge(p) != null;
 const _badgeNames = {
   'super_admin': 'Super Admin',
   'official': 'Official Admin',
-  'manager': 'Official Manager',
-  'bd': 'Official BD',
-  'moderator': 'Official Moderator',
+  'manager': 'Superintendent',
+  'bd': 'BD',
+  'moderator': 'Moderator',
   'agent': 'Official Agent',
   'host': 'Verified Host',
 };
@@ -496,7 +496,8 @@ class StaffBadge extends StatelessWidget {
     if (b == null) return const SizedBox.shrink();
     final h = height * (iconOnly ? 1.5 : 1.75);
     return Image.asset(
-      'assets/store/badge_$b.webp',
+      // superintendent role: Rezvi's SUPERINTENDENT badge (key 'manager' kept for saved choices)
+      'assets/store/badge_${b == 'manager' ? 'superintendent' : b}.webp',
       height: h,
       fit: BoxFit.fitHeight,
       filterQuality: FilterQuality.medium,

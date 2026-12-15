@@ -319,7 +319,8 @@ class _MyMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final me = App.i.me.value ?? {};
-    final agent = me['role'] == 'agent' || me['role'] == 'admin';
+    // the Adda store (send coins out of nothing) is the owner's only; other admins send from their own wallet
+    final agent = me['role'] == 'agent' || (me['role'] == 'admin' && me['is_owner'] == true);
     void go(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w)).then((_) => onChanged());
     Widget tile(IconData icon, Color color, String title, String sub, VoidCallback onTap) => ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 12),
