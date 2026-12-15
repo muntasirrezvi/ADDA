@@ -1458,10 +1458,17 @@ class _RoomScreenState extends State<RoomScreen> {
     final p = Profiles.get(uid);
     final seat = (s['seat'] as num).toInt();
     final size = avatar ?? (big ? 74.0 : 54.0);
-    final framed = uid != null && activeDecor(p, 'frame') != null;
-    // a photo with no frame is drawn a bit bigger so it fills the seat just like a framed one does
-    // (everyone on the mics looks the same size, badge or not)
-    final photo = uid != null && !framed ? size * 1.1 : size;
+    final frame = uid == null ? null : activeDecor(p, 'frame');
+    final framed = frame != null;
+    // every seat is filled the same: the frame's outer edge (or, with no frame, the photo with its ring)
+    // reaches size + 14, i.e. the whole seat box less 2 px on each side. Badge or not, frame or not,
+    // everyone on the mics is exactly the same size, and the photo sits inside the frame's hole as before.
+    final reach = size + 14;
+    final photo = uid == null
+        ? size
+        : framed
+            ? reach / frameScaleFor(frame, svga: svgaFrames[frame] != null && size >= 40)
+            : reach - 8; // 8 = the seat ring (2 px padding + 2 px border on each side)
     return GestureDetector(
       onTap: () => _tapSeat(s),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -1498,8 +1505,8 @@ class _RoomScreenState extends State<RoomScreen> {
         if (uid == null || _r == null) const SizedBox(height: 6),
         // the coin pill and the name sit tight under the photo (pulled up into the space under the frame)
         Transform.translate(
-          // framed: pulled up into the space under the frame; a plain photo is never covered by the pill
-          offset: Offset(0, uid == null || _r == null ? 0 : framed ? -9 : -3),
+          // the pill sits right under the seat, never over the photo or the frame
+          offset: Offset(0, uid == null || _r == null ? 0 : -3),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (uid != null && _r != null)
               // never wider than the seat: big numbers shrink to fit
