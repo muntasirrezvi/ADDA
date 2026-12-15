@@ -33,13 +33,15 @@ const _bigFrames = {'frame_super_admin': 2.0, 'frame_official': 1.78, 'frame_hig
 /// role frames (Superintendent, BD, Moderator) sit fully inside the avatar's own space, so the crown and the name
 /// banner are never cut off by a seat, a list row or a card; the photo is fitted into the ring
 const _insideFrames = {'frame_superintendent', 'frame_bd', 'frame_moderator'};
+/// those frames fill the seat's own round box (the seat's ring is hidden under a frame), so no gap shows around them
+const double _insideScale = 1.12;
 /// photo size for those frames (share of the frame's width), measured so the round photo's edge lies under the ring
 const _insidePhoto = {'frame_superintendent': .68, 'frame_bd': .62, 'frame_moderator': .64};
 /// frames that already move by themselves (animated pictures) — no extra flapping
 const animatedFrames = {'frame_super_admin', 'frame_official', 'frame_high_roller', 'frame_superintendent', 'frame_bd', 'frame_moderator'};
 
 double frameScaleFor(String? frame, {bool svga = false}) =>
-    svga ? svgaFrameScale : _insideFrames.contains(frame) ? 1.0 : (_bigFrames[frame] ?? frameScale);
+    svga ? svgaFrameScale : _insideFrames.contains(frame) ? _insideScale : (_bigFrames[frame] ?? frameScale);
 
 /// how big the photo is inside the frame: just filling the frame's hole
 double photoScale(String? frame, {bool svga = false}) {
@@ -50,7 +52,7 @@ double photoScale(String? frame, {bool svga = false}) {
   // a little bigger than the hole so no dark gap shows: the ring covers the photo's edge
   // role frames: the photo fills just the ring's hole (a hair bigger, so no gap shows under the ring)
   // role frames: the photo is as wide as the (oval) hole, its edge hidden under the gold ring, so no gap shows
-  if (_insideFrames.contains(frame)) return _insidePhoto[frame] ?? h * 1.06;
+  if (_insideFrames.contains(frame)) return (_insidePhoto[frame] ?? h * 1.06) * _insideScale;
   return (h * frameScaleFor(frame) * 1.15).clamp(.55, 1.0);
 }
 
