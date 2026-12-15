@@ -69,7 +69,7 @@ export const isFinance = (role?: Role) => role === "admin" || role === "superint
 
 /** Names shown for each role. */
 export const ROLE_LABEL: Record<string, string> = {
-  owner: "Super Admin", admin: "Admin", superintendent: "Manager (superintendent)", bd: "BD", moderator: "Moderator", agent: "Agent", host: "Host", user: "User",
+  owner: "Super Admin", admin: "Admin", superintendent: "Superintendent", bd: "BD", moderator: "Moderator", agent: "Agent", host: "Host", user: "User",
 };
 /** Roles this staff member may give to someone who now has [target] (same rules as the server). */
 export function giveableRoles(me: { role: string; is_owner?: boolean } | null | undefined, target: string): string[] {

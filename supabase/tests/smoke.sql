@@ -296,9 +296,9 @@ select jsonb_array_length(room_people(:rid)->'left') as left_n;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 reset role; update profiles set is_owner = true where id = '00000000-0000-0000-0000-00000000000a'; select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select admin_grant('00000000-0000-0000-0000-00000000000d', 999000000000, 5000, 'test');
-reset role; update profiles set is_owner = false where id = '00000000-0000-0000-0000-00000000000a'; select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select admin_set_role('00000000-0000-0000-0000-00000000000c', 'agent');
 select admin_stock('00000000-0000-0000-0000-00000000000c', 50000000, 1000, 'load');
+reset role; update profiles set is_owner = false where id = '00000000-0000-0000-0000-00000000000a'; select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select (find_user((select public_id from profiles where id = '00000000-0000-0000-0000-00000000000b')))->>'username' as found;
 -- agent sends from store
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
@@ -517,7 +517,9 @@ select exchange_diamonds(5000);
 \set ON_ERROR_STOP 1
 reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+reset role; update profiles set is_owner = true where id = '00000000-0000-0000-0000-00000000000a'; select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select (admin_finance_decide((select id from finance_requests order by id desc limit 1), true))->>'ok' as owner_ok;
+reset role; update profiles set is_owner = false where id = '00000000-0000-0000-0000-00000000000a'; select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select jsonb_array_length(admin_finance_requests()) as requests;
 reset role;
 select status, count(*) from referral_earnings where referrer_id = (select id from profiles where username='bob') group by status order by status;
@@ -1131,3 +1133,29 @@ select pg_temp.must_fail($q$update profiles set badge = 'official' where id = au
 reset role;
 do $$ begin if (select badge from profiles where id = '00000000-0000-0000-0000-0000000000a7') <> 'official' then raise exception 'badge not set'; end if; end $$;
 \echo -- badges OK
+
+-- a non-owner admin cannot make coins out of nothing
+\set ON_ERROR_STOP 1
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
+select pg_temp.must_fail($q$select store_transfer((select public_id from profiles where username='plain2'), 1000000, 0, 'x')$q$, 'own wallet');
+select pg_temp.must_fail($q$select admin_stock('00000000-0000-0000-0000-0000000000a6', 1000000, 0)$q$, 'only the owner');
+reset role;
+\echo -- admin no minting OK
+
+-- role frames follow the role
+\set ON_ERROR_STOP 1
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_set_role('00000000-0000-0000-0000-0000000000a7', 'moderator');
+reset role;
+do $$ begin if (select frame_id from profiles where id = '00000000-0000-0000-0000-0000000000a7') <> 'frame_moderator' or (select badge from profiles where id = '00000000-0000-0000-0000-0000000000a7') is not null then raise exception 'moderator frame not worn'; end if; end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_set_role('00000000-0000-0000-0000-0000000000a7', 'bd');
+reset role;
+do $$ begin
+  if (select frame_id from profiles where id = '00000000-0000-0000-0000-0000000000a7') <> 'frame_bd' then raise exception 'bd frame not worn'; end if;
+  if exists (select 1 from user_items where user_id = '00000000-0000-0000-0000-0000000000a7' and item_id = 'frame_moderator' and expires_at > now()) then raise exception 'old frame kept'; end if; end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_set_role('00000000-0000-0000-0000-0000000000a7', 'user');
+reset role;
+do $$ begin if (select frame_id from profiles where id = '00000000-0000-0000-0000-0000000000a7') is not null then raise exception 'frame not removed'; end if; end $$;
+\echo -- role frames OK

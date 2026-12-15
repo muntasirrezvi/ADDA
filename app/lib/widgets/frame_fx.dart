@@ -25,6 +25,7 @@ const _hole = {
   'frame_seraph': .52, 'frame_serpent': .54, 'pframe_amethyst_crown': .50, 'pframe_celestial': .51, 'pframe_dragon': .51,
   'pframe_gold_flame': .62, 'pframe_imperial': .52, 'pframe_inferno': .51,
   'frame_super_admin': .346, 'frame_official': .387, 'frame_high_roller': .403,
+  'frame_superintendent': .534, 'frame_bd': .501, 'frame_moderator': .504,
 };
 
 /// frames whose art is much bigger than the photo get more room
