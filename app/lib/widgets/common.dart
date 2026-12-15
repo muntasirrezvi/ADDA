@@ -75,9 +75,9 @@ class Avatar extends StatelessWidget {
     final base = _base(MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.5);
     if (!decor || size < 30) return base;
     final frame = activeDecor(profile, 'frame');
-    final crown = activeDecor(profile, 'crown');
-    if (frame == null && crown == null) return base;
-    final svga = frame != null && svgaFrames[frame] != null && size >= 40;
+    // crowns are no longer drawn on photos (Rezvi: they never sat right on frames)
+    if (frame == null) return base;
+    final svga = svgaFrames[frame] != null && size >= 40;
     final ps = photoScale(frame, svga: svga);
     final fs = frameScaleFor(frame, svga: svga);
     return SizedBox(
@@ -89,8 +89,7 @@ class Avatar extends StatelessWidget {
           Positioned.fill(child: Center(child: SizedBox(width: size * ps, height: size * ps, child: FittedBox(child: base))))
         else
           Positioned.fill(child: base),
-        if (frame != null)
-          Positioned(
+        Positioned(
             left: -size * (fs - 1) / 2,
             top: -size * (fs - 1) / 2,
             width: size * fs,
@@ -104,16 +103,6 @@ class Avatar extends StatelessWidget {
                   : size >= 40 && !animatedFrames.contains(frame)
                       ? FrameFlap(child: ShinyFrame(asset: 'assets/store/$frame.webp', animate: false))
                       : ShinyFrame(asset: 'assets/store/$frame.webp', animate: false),
-            ),
-          ),
-        if (crown != null)
-          Positioned(
-            left: size * .2,
-            top: -size * (frame != null ? .58 : .42),
-            width: size * .6,
-            height: size * .6,
-            child: IgnorePointer(
-              child: Transform.rotate(angle: -.2, child: Image.asset('assets/store/$crown.webp', fit: BoxFit.contain, filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
             ),
           ),
       ]),

@@ -13,7 +13,7 @@ import 'home_screen.dart' show HomeData;
 import 'room_screen.dart' show RoomBackground;
 import 'wallet_screen.dart';
 
-/// Store: frames, themes, vehicles, crowns, mic skins, chat bubbles, floating effects and unique IDs.
+/// Store: frames, themes, vehicles, mic skins, chat bubbles, floating effects and unique IDs.
 /// Anything can be bought for yourself or sent to someone as a present.
 class StoreScreen extends StatefulWidget {
   const StoreScreen({super.key, this.tab = 0, this.focus});
@@ -32,10 +32,10 @@ class _StoreScreenState extends State<StoreScreen> {
     final f = widget.focus ?? '';
     if (f.contains('frame')) return 0;
     if (f.startsWith('ent_')) return 2;
-    if (f.contains('crown')) return 3;
-    if (f.startsWith('mic_')) return 4;
-    if (f.startsWith('bubble_')) return 5;
-    if (f.startsWith('float_')) return 6;
+    // crowns are gone from the app (they sat badly on frames)
+    if (f.startsWith('mic_')) return 3;
+    if (f.startsWith('bubble_')) return 4;
+    if (f.startsWith('float_')) return 5;
     return widget.tab;
   }
 
@@ -72,7 +72,7 @@ class _StoreScreenState extends State<StoreScreen> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 8,
+      length: 7,
       initialIndex: _initialTab,
       child: Scaffold(
         appBar: AppBar(
@@ -91,7 +91,7 @@ class _StoreScreenState extends State<StoreScreen> {
             unselectedLabelColor: C.mute,
             isScrollable: true,
             tabAlignment: TabAlignment.start,
-            tabs: [Tab(text: 'Frame'), Tab(text: 'Theme'), Tab(text: 'Vehicle'), Tab(text: 'Crown'), Tab(text: 'Mic skin'), Tab(text: 'Bubble'), Tab(text: 'Floating'), Tab(text: 'Unique ID')],
+            tabs: [Tab(text: 'Frame'), Tab(text: 'Theme'), Tab(text: 'Vehicle'), Tab(text: 'Mic skin'), Tab(text: 'Bubble'), Tab(text: 'Floating'), Tab(text: 'Unique ID')],
           ),
         ),
         body: _d == null
@@ -100,7 +100,6 @@ class _StoreScreenState extends State<StoreScreen> {
                 _grid(_items('frame'), 'frame'),
                 _themes(),
                 _grid(_items('entrance'), 'entrance'),
-                _grid(_items('crown'), 'crown'),
                 _grid(_items('mic'), 'mic'),
                 _grid(_items('bubble'), 'bubble'),
                 _grid(_items('float'), 'float'),
