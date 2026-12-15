@@ -1490,29 +1490,31 @@ class _RoomScreenState extends State<RoomScreen> {
             );
           },
         ),
-        if (uid == null || _r == null)
-          const SizedBox(height: 8)
-        else
-          Transform.translate(
-            offset: const Offset(0, -9),
-            // never wider than the seat: big numbers shrink to fit
-            child: ConstrainedBox(constraints: BoxConstraints(maxWidth: size + 24), child: FittedBox(fit: BoxFit.scaleDown, child: SeatEarnPill(room: _r!, uid: uid))),
-          ),
-        const SizedBox(height: 4),
-        SizedBox(
-          width: size + 22,
-          child: nameWithStaff(
-            uid == null ? null : p,
-            Text(
-              uid == null ? (seat == 0 ? 'Host' : seat == 99 ? 'Super Mic' : 'No.$seat') : '${p?['username'] ?? ''}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 11, color: uid == null ? Colors.white54 : Colors.white, fontWeight: seat == 0 ? FontWeight.w700 : FontWeight.w500),
+        if (uid == null || _r == null) const SizedBox(height: 6),
+        // the coin pill and the name sit tight under the photo (pulled up into the space under the frame)
+        Transform.translate(
+          offset: Offset(0, uid == null || _r == null ? 0 : -9),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (uid != null && _r != null)
+              // never wider than the seat: big numbers shrink to fit
+              ConstrainedBox(constraints: BoxConstraints(maxWidth: size + 24), child: FittedBox(fit: BoxFit.scaleDown, child: SeatEarnPill(room: _r!, uid: uid))),
+            const SizedBox(height: 1),
+            SizedBox(
+              width: size + 18,
+              child: nameWithStaff(
+                uid == null ? null : p,
+                Text(
+                  uid == null ? (seat == 0 ? 'Host' : seat == 99 ? 'Super Mic' : 'No.$seat') : '${p?['username'] ?? ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 10, height: 1.1, color: uid == null ? Colors.white54 : Colors.white, fontWeight: seat == 0 ? FontWeight.w700 : FontWeight.w500),
+                ),
+                badge: 9,
+                align: MainAxisAlignment.center,
+              ),
             ),
-            badge: 13,
-            align: MainAxisAlignment.center,
-          ),
+          ]),
         ),
       ]),
     );
