@@ -495,15 +495,18 @@ class StaffBadge extends StatelessWidget {
     final b = roleBadge(profile);
     if (b == null) return const SizedBox.shrink();
     final h = height * (iconOnly ? 1.5 : 1.75);
-    return Image.asset(
+    // every badge gets the same box, so an Official Admin badge is exactly as big as a Moderator/BD one
+    // and the names next to them line up the same for everyone
+    return SizedBox(width: h * 1.4, height: h, child: Image.asset(
       // superintendent role: Rezvi's SUPERINTENDENT badge (key 'manager' kept for saved choices)
       'assets/store/badge_${b == 'manager' ? 'superintendent' : b}.webp',
+      width: h * 1.4,
       height: h,
-      fit: BoxFit.fitHeight,
+      fit: BoxFit.contain,
       filterQuality: FilterQuality.medium,
       gaplessPlayback: true,
       semanticLabel: _badgeNames[b],
-    );
+    ));
   }
 }
 
