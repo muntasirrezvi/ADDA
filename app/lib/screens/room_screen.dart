@@ -2359,14 +2359,7 @@ class _SpeakingSeatState extends State<SpeakingSeat> with SingleTickerProviderSt
               child: widget.child,
             ),
           ),
-          if (widget.crown)
-            Positioned(
-              top: -widget.size * .2,
-              child: Transform.rotate(
-                angle: -.12,
-                child: Image.asset('assets/games/crown.webp', width: widget.size * .62, filterQuality: FilterQuality.medium),
-              ),
-            ),
+          // no crown over the owner's seat any more (it sat crooked on frames); the Host tag shows who owns the room
           if (widget.crown) const Positioned(bottom: 0, child: HostTag(small: true)),
         ]),
       ),

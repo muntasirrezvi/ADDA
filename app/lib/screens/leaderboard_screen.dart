@@ -217,8 +217,7 @@ class _LeaderboardStripState extends State<LeaderboardStrip> {
         Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
           Transform.translate(offset: const Offset(8, 0), child: side(1, silver)),
           Column(mainAxisSize: MainAxisSize.min, children: [
-            Image.asset('assets/games/crown.webp', width: 22, height: 16, fit: BoxFit.contain),
-            Transform.translate(offset: const Offset(0, -3), child: _face(rows[0], 40, gold)),
+            _face(rows[0], 40, gold),
           ]),
           Transform.translate(offset: const Offset(-8, 0), child: side(2, bronze)),
         ]),
