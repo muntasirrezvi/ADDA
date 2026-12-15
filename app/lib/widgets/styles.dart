@@ -86,7 +86,9 @@ const _mics = <String, _MicLook>{
 /// Each mic skin has its own animation around the photo of someone on the mic: flames, ice shards, roses,
 /// orbiting planets or a royal crown ring, plus a little emblem under the photo.
 class MicSkin extends StatefulWidget {
-  const MicSkin({super.key, required this.id, required this.size, required this.child});
+  const MicSkin({super.key, required this.id, required this.size, required this.child, this.ringScale = 1.0});
+  /// the photo wears a frame: the mic ring is drawn around the frame (not under it), so there is no gap between them
+  final double ringScale;
   final String id;
   final double size;
   final Widget child;
@@ -107,11 +109,12 @@ class _MicSkinState extends State<MicSkin> with SingleTickerProviderStateMixin {
     final look = _mics[widget.id];
     if (look == null) return widget.child;
     final s = widget.size;
+    final ring = s * widget.ringScale;
     Widget layer(bool front) => Positioned(
-          left: -s * .3,
-          top: -s * .3,
-          width: s * 1.6,
-          height: s * 1.6,
+          left: -(ring * 1.6 - s) / 2,
+          top: -(ring * 1.6 - s) / 2,
+          width: ring * 1.6,
+          height: ring * 1.6,
           child: IgnorePointer(
             child: RepaintBoundary(
               child: AnimatedBuilder(animation: _c, builder: (_, __) => CustomPaint(painter: _MicPainter(look, _c.value, front))),
@@ -500,7 +503,11 @@ class _FloatFxState extends State<FloatFx> with SingleTickerProviderStateMixin {
 Widget styledAvatar(Map<String, dynamic>? p, double size, Widget avatar, {bool onMic = false}) {
   var w = avatar;
   final mic = onMic ? activeDecor(p, 'mic') : null;
-  if (mic != null) w = MicSkin(id: mic, size: size, child: w);
+  if (mic != null) {
+    final frame = activeDecor(p, 'frame');
+    final ringScale = frame == null ? 1.0 : frameScaleFor(frame, svga: svgaFrames[frame] != null && size >= 40);
+    w = MicSkin(id: mic, size: size, ringScale: ringScale, child: w);
+  }
   final fl = activeDecor(p, 'float');
   if (fl != null) w = FloatFx(id: fl, size: size, child: w);
   return w;
