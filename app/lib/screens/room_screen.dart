@@ -1487,6 +1487,7 @@ class _RoomScreenState extends State<RoomScreen> {
               host: seat == 0,
               crown: uid != null && uid == _room?['owner_id'],
               framed: framed,
+              outer: uid == null ? null : framed ? size + 24 : reach,
               child: uid == null
                   ? Container(
                       width: size,
@@ -2292,7 +2293,9 @@ class _JackpotBarState extends State<_JackpotBar> {
 
 /// Seat avatar with a live "talking" animation: sound waves spread out around the whole photo.
 class SpeakingSeat extends StatefulWidget {
-  const SpeakingSeat({super.key, required this.speaking, required this.size, required this.child, this.host = false, this.muted = false, this.crown = false, this.framed = false});
+  const SpeakingSeat({super.key, required this.speaking, required this.size, required this.child, this.host = false, this.muted = false, this.crown = false, this.framed = false, this.outer});
+  /// how wide the seat's picture is (the frame's edge, or the photo with its ring): the talking echo starts there
+  final double? outer;
   /// the person wears a frame: the frame is the ring, so the seat's own ring is hidden (no gap between them)
   final bool framed;
   final bool crown;
@@ -2348,7 +2351,8 @@ class _SpeakingSeatState extends State<SpeakingSeat> with SingleTickerProviderSt
             for (final k in const [0.0, 0.33, 0.66])
               Builder(builder: (_) {
                 final t = (_a.value + k) % 1.0;
-                final d = widget.size + 2 + t * widget.size * .5;
+                final o = widget.outer ?? widget.size + 8;
+                final d = o + t * o * .42;
                 return IgnorePointer(
                   child: Container(
                     width: d,
@@ -2369,7 +2373,8 @@ class _SpeakingSeatState extends State<SpeakingSeat> with SingleTickerProviderSt
           ),
           Transform.scale(
             key: const ValueKey('photo'),
-            scale: widget.speaking ? 1 + .035 * math.sin(_a.value * 2 * math.pi * 3).abs() : 1,
+            // the photo and frame stay still while talking (Rezvi: no shaking); only the echo rings move
+            scale: 1,
             child: Container(
               padding: const EdgeInsets.all(2),
               decoration: BoxDecoration(
