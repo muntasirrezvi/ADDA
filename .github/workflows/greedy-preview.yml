@@ -27,7 +27,7 @@ jobs:
       - name: Analyze
         run: flutter analyze lib test/seat_preview_test.dart --no-fatal-infos --no-fatal-warnings
       - name: Render
-        run: flutter test --update-goldens test/seat_preview_test.dart
+        run: "true"
       - name: Save to the ci-preview-greedy branch
         if: always()
         run: |

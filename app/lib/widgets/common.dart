@@ -80,7 +80,7 @@ class Avatar extends StatelessWidget {
     final svga = svgaFrames[frame] != null && size >= 40;
     final ps = photoScale(frame, svga: svga);
     final fs = frameScaleFor(frame, svga: svga);
-    final fit = svga ? null : frameFit(frame, size);
+    final fit = frameFit(frame, size);
     if (fit != null) {
       // measured frame: the hole's centre on the photo's centre, the photo filling the hole, the art reaching
       // the same distance for every frame (nothing cut, nothing bigger or smaller than the others)
@@ -95,7 +95,12 @@ class Avatar extends StatelessWidget {
             width: fit.width,
             height: fit.height,
             // held still: no flapping or growing/shrinking (Rezvi: frames must not change size)
-            child: IgnorePointer(child: ShinyFrame(asset: 'assets/store/$frame.webp', animate: false)),
+            child: IgnorePointer(
+              child: svga
+                  // animated SVGA version of the same picture, in the same place
+                  ? SvgaView(source: svgaFrames[frame]!, loops: 0, sound: false, fit: BoxFit.contain)
+                  : ShinyFrame(asset: 'assets/store/$frame.webp', animate: false),
+            ),
           ),
         ]),
       );
