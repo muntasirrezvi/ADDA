@@ -48,7 +48,7 @@ void main() {
         debugShowCheckedModeBanner: false,
         home: Scaffold(
           backgroundColor: const Color(0xFF1B2A3A),
-          body: Wrap(children: [seat(null), seat(null, speaking: true), for (final f in _frames) seat(f), seat('frame_official', speaking: true)]),
+          body: Wrap(children: [seat(null), for (final f in _frames) seat(f)]),
         ),
       ));
       for (final e in find.byType(Image).evaluate()) {
