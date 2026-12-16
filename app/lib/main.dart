@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/material.dart';
@@ -132,8 +133,43 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _sub = db.auth.onAuthStateChange.listen((s) {
+      // a fresh token was just made by the server: its "issued at" is the server's clock right now
+      if (s.event == AuthChangeEvent.signedIn || s.event == AuthChangeEvent.tokenRefreshed) _checkClock(s.session);
       if (s.event == AuthChangeEvent.signedIn || s.event == AuthChangeEvent.initialSession || s.event == AuthChangeEvent.signedOut) _boot();
     });
+  }
+
+  /// How far the phone's clock is off (seconds, + = phone is ahead), or null when it is fine.
+  /// A phone whose time is wrong by more than a few minutes sees every sign-in token as already
+  /// expired: the app then asks for a new token again and again (hundreds a minute), the server
+  /// blocks it, messages fail with "permission denied" and the user is thrown out to the login.
+  int? _clockOff;
+  static bool _clockReported = false;
+
+  void _checkClock(Session? s) {
+    final t = s?.accessToken;
+    if (t == null) return;
+    try {
+      final p = t.split('.');
+      final m = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(p[1])))) as Map;
+      final iat = (m['iat'] as num?)?.toInt();
+      if (iat == null) return;
+      final off = DateTime.now().millisecondsSinceEpoch ~/ 1000 - iat;
+      final bad = off.abs() > 300 ? off : null;
+      final was = _clockOff;
+      if (bad != _clockOff && mounted) setState(() => _clockOff = bad);
+      if (was != null && bad == null) unawaited(_boot()); // time fixed: start everything again
+      if (bad != null) {
+        // stop everything that talks to the server until the time is fixed, so the loop stops
+        CallService.i.stop();
+        OnlineStatus.stop();
+        // tell us once (each report is itself a request, so never in a loop)
+        if (!_clockReported) {
+          _clockReported = true;
+          ErrorReporter.report(Exception('phone clock off by ${bad}s'), null, where: 'clock');
+        }
+      }
+    } catch (_) {}
   }
 
   Future<void> _boot() async {
@@ -182,6 +218,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
     if (App.i.flag('maintenance')) {
       return const Scaffold(body: Center(child: Padding(padding: EdgeInsets.all(32), child: Text('Adda is being upgraded.\nPlease come back in a little while.', textAlign: TextAlign.center))));
     }
+    if (_clockOff != null) return _WrongClock(off: _clockOff!, onRetry: () => unawaited(db.auth.refreshSession().then((_) {}, onError: (_) {})));
     if (_loading) return const _Splash();
     if (db.auth.currentSession == null) return const LoginScreen();
     if (_error != null) {
@@ -273,4 +310,38 @@ class _MissingConfig extends StatelessWidget {
           ),
         ),
       );
+}
+
+
+/// Shown when the phone's date/time is wrong: the app cannot stay signed in until it is fixed.
+class _WrongClock extends StatelessWidget {
+  const _WrongClock({required this.off, required this.onRetry});
+  final int off;
+  final VoidCallback onRetry;
+  @override
+  Widget build(BuildContext context) {
+    final mins = (off.abs() / 60).round();
+    final how = mins >= 120 ? '${(mins / 60).round()} hours' : '$mins minutes';
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.schedule, size: 56, color: C.gold),
+              const SizedBox(height: 14),
+              Text("Your phone's time is wrong", style: serif(22, color: C.gold), textAlign: TextAlign.center),
+              const SizedBox(height: 10),
+              Text('It is ${off > 0 ? 'ahead' : 'behind'} by about $how. Adda cannot keep you signed in until it is right.\n\nOpen Settings → Date & time and turn on "Automatic date & time" (and automatic time zone), then come back and tap Check again.',
+                  textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, height: 1.4)),
+              const SizedBox(height: 8),
+              const Text('ফোনের সময় ভুল আছে। Settings → Date & time → "Automatic" চালু করে আবার চেষ্টা করুন।', textAlign: TextAlign.center, style: TextStyle(color: Colors.white54, fontSize: 13)),
+              const SizedBox(height: 18),
+              FilledButton(onPressed: onRetry, child: const Text('Check again')),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }
