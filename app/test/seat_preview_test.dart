@@ -40,7 +40,8 @@ void main() {
         ),
       ));
       for (final e in find.byType(Image).evaluate()) {
-        await precacheImage((e.widget as Image).image, e);
+        final img = (e.widget as Image).image;
+        if (img is AssetImage || img is ExactAssetImage) await precacheImage(img, e);
       }
     });
     await t.pump(const Duration(milliseconds: 400));
