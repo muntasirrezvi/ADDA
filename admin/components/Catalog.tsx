@@ -25,7 +25,8 @@ export default function Catalog({ table, cols, pk = "id", order = "sort", autoId
   { table: string; cols: Col[]; pk?: string; order?: string; autoId?: boolean; title: string }) {
   const run = useRun();
   const { data, loading, err, reload } = useAsync(async () => {
-    const { data, error } = await supabase.from(table).select("*").order(order, { ascending: true });
+    // removed items (deleted after they were already used) stay in the database for history, not in the list
+    const { data, error } = await supabase.from(table).select("*").is("removed_at", null).order(order, { ascending: true });
     if (error) throw error;
     return data as Row[];
   }, [table]);
@@ -50,8 +51,10 @@ export default function Catalog({ table, cols, pk = "id", order = "sort", autoId
   };
 
   const remove = async (r: Row) => {
-    if (!confirm(`Delete "${r.name ?? r.title ?? r[pk]}"? Hiding it (turning Active off) is usually safer.`)) return;
-    const { error } = await supabase.from(table).delete().eq(pk, r[pk] as string);
+    if (!confirm(`Delete "${r.name ?? r.title ?? r[pk]}"? It disappears from the app and from this list.`)) return;
+    // never used -> deleted for good; already used (sent, bought, played) -> removed from the app and this list,
+    // old history keeps it
+    const { error } = await supabase.rpc("admin_catalog_remove", { p_table: table, p_id: String(r[pk]) });
     if (error) throw error;
     reload();
   };
