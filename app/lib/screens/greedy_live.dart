@@ -1176,8 +1176,6 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     final rows = _confirmMode ? <Map>[] : (s['top'] as List? ?? const []).cast<Map>().take(3).toList();
     final name = greedyName(food.id);
     final bet = (me?['bet'] as num? ?? 0).toInt();
-    final myName = '${App.i.me.value?['username'] ?? ''}';
-    final meInTop = rows.any((r) => '${r['username']}' == myName && myName.isNotEmpty);
     return GestureDetector(
       onTap: () => setState(() => _showPopup = false),
       child: Container(
@@ -1223,10 +1221,9 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
                   child: const Text('See the full round in your invoice ›', style: TextStyle(color: _gold, fontWeight: FontWeight.w800)),
                 ),
               ] else if (rows.isEmpty && win <= 0)
-                _lbRow('-', 'No winners this round', '', false),
-              for (var i = 0; i < rows.length; i++)
-                _lbRow('${i + 1}', '${rows[i]['username'] ?? ''}', '+${compact(rows[i]['win'] as num? ?? 0)}', '${rows[i]['username']}' == myName && myName.isNotEmpty),
-              if (!_confirmMode && win > 0 && !meInTop) _lbRow('-', 'You', '+${compact(win)}', true),
+                _lbRow('-', 'No winners this round', '', false)
+              else
+                _top3(rows),
             ]),
           ),
         ),
@@ -1234,60 +1231,8 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     );
   }
 
-  /// Top 3 winners of this round as a small podium: 2nd · 1st · 3rd, photo with a medal colour ring and the name.
-  Widget _top3(List<Map> top) {
-    if (top.isEmpty) return const SizedBox.shrink();
-    const medal = [Color(0xFFFFD23F), Color(0xFFD9DEE8), Color(0xFFE09A5A)];
-    Widget one(int i) {
-      final first = i == 0;
-      final size = first ? 58.0 : 46.0;
-      return Expanded(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (first) const Icon(Icons.emoji_events, color: Color(0xFFFFD23F), size: 20) else SizedBox(height: first ? 0 : 12),
-          Stack(clipBehavior: Clip.none, alignment: Alignment.bottomCenter, children: [
-            Container(
-              padding: const EdgeInsets.all(2.5),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: medal[i],
-                boxShadow: [BoxShadow(color: medal[i].withValues(alpha: .55), blurRadius: first ? 14 : 8)],
-              ),
-              child: Avatar(profile: Map<String, dynamic>.from(top[i]), size: size, decor: false),
-            ),
-            Positioned(
-              bottom: -8,
-              child: Container(
-                width: 20,
-                height: 20,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: medal[i], border: Border.all(color: const Color(0xFF3A0509), width: 2)),
-                child: Text('${i + 1}', style: _lil(12, const Color(0xFF3A0509), height: 1.1)),
-              ),
-            ),
-          ]),
-          const SizedBox(height: 12),
-          Text('${top[i]['username'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-              style: TextStyle(color: first ? const Color(0xFFFFE08A) : Colors.white, fontWeight: FontWeight.w800, fontSize: first ? 13 : 12)),
-        ]),
-      );
-    }
-
-    final order = [if (top.length > 1) 1, 0, if (top.length > 2) 2];
-    return Container(
-      margin: const EdgeInsets.only(top: 2, bottom: 8),
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: .3),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _gold.withValues(alpha: .5)),
-      ),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text('Top 3 Winners', style: _lil(16, _gold)),
-        const SizedBox(height: 6),
-        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [for (final i in order) one(i)]),
-      ]),
-    );
-  }
+  /// Top 3 winners of this round: photo and name only (shared podium used by every game).
+  Widget _top3(List<Map> top) => TopWinnersPodium(top, accent: _gold);
 
   Widget _lbRow(String rank, String name, String amount, bool me) => Container(
         margin: const EdgeInsets.only(bottom: 6),
@@ -1521,21 +1466,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
               if (top.isEmpty)
                 const Padding(padding: EdgeInsets.all(18), child: Text('No winners this round', style: TextStyle(color: Colors.white70)))
               else
-                for (var i = 0; i < top.length; i++)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    decoration: BoxDecoration(border: i == 0 ? null : const Border(top: BorderSide(color: Color(0x33FFFFFF)))),
-                    child: Row(children: [
-                      Icon(Icons.workspace_premium, size: 34, color: [const Color(0xFFFFC94A), const Color(0xFF8FD3FF), const Color(0xFFE8A07A)][i]),
-                      const SizedBox(width: 12),
-                      Avatar(profile: Map<String, dynamic>.from(top[i]), size: 44),
-                      const SizedBox(width: 12),
-                      Expanded(child: Text('${top[i]['username'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700))),
-                      art('coin', size: 22),
-                      const SizedBox(width: 4),
-                      Text(compact(top[i]['win'] as num), style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
-                    ]),
-                  ),
+                Padding(padding: const EdgeInsets.fromLTRB(12, 4, 12, 0), child: _top3(top.toList())),
               const SizedBox(height: 8),
             ]),
           ),

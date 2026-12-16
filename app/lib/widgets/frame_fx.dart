@@ -43,12 +43,65 @@ const _insidePhoto = {'frame_superintendent': .68, 'frame_bd': .62, 'frame_moder
 /// frames that already move by themselves (animated pictures) — no extra flapping
 const animatedFrames = {'frame_super_admin', 'frame_official', 'frame_high_roller', 'frame_superintendent', 'frame_bd', 'frame_moderator', 'frame_newbie', 'frame_diamond_wings', 'frame_stardust'};
 
+/// Every frame picture, measured pixel by pixel (tool: media/frames/measure_frames.py):
+/// (hole centre x, hole centre y, ring's inner radius, art's reach from the hole centre, height / width),
+/// all as shares of the picture's width (y as share of its height). With these every frame is drawn the same
+/// way: its art reaches exactly [frameOuter] × the avatar box (all frames equally big, nothing cut), the hole's
+/// centre sits on the photo's centre and the photo fills the hole, its edge just under the ring.
+const _geo = <String, (double, double, double, double, double)>{
+  'frame_amethyst': (0.5032, 0.5009, 0.2883, 0.4856, 1.0000),
+  'frame_angel': (0.5006, 0.5092, 0.2916, 0.4916, 1.0000),
+  'frame_bd': (0.4998, 0.5302, 0.2917, 0.5106, 1.0000),
+  'frame_diamond': (0.5018, 0.5039, 0.2835, 0.4863, 1.0000),
+  'frame_diamond_wings': (0.4986, 0.4820, 0.4268, 0.5030, 1.0000),
+  'frame_fire': (0.5020, 0.5098, 0.2812, 0.4903, 1.0000),
+  'frame_galaxy': (0.5000, 0.5053, 0.2774, 0.5053, 1.0000),
+  'frame_high_roller': (0.5028, 0.5036, 0.2095, 0.4947, 0.9975),
+  'frame_ice': (0.5007, 0.5020, 0.2946, 0.4844, 1.0000),
+  'frame_laurel': (0.4999, 0.5077, 0.2873, 0.4689, 1.0000),
+  'frame_moderator': (0.4998, 0.5353, 0.3005, 0.5021, 1.0000),
+  'frame_newbie': (0.4987, 0.4866, 0.3530, 0.5013, 1.0000),
+  'frame_official': (0.4982, 0.5248, 0.2233, 0.4918, 0.9975),
+  'frame_peacock': (0.5005, 0.4995, 0.2539, 0.4927, 1.0000),
+  'frame_rose': (0.4998, 0.4999, 0.2639, 0.4826, 1.0000),
+  'frame_rosequeen': (0.4981, 0.4994, 0.2498, 0.4643, 1.0000),
+  'frame_royal': (0.4984, 0.4979, 0.2710, 0.4846, 1.0000),
+  'frame_sakura': (0.5024, 0.5110, 0.2914, 0.4829, 1.0000),
+  'frame_seraph': (0.5025, 0.5043, 0.3031, 0.4850, 1.0000),
+  'frame_serpent': (0.5006, 0.4961, 0.2744, 0.4785, 1.0000),
+  'frame_stardust': (0.5000, 0.5000, 0.3825, 0.4950, 1.0000),
+  'frame_super_admin': (0.4994, 0.5097, 0.1833, 0.4891, 0.9975),
+  'frame_superintendent': (0.4991, 0.5409, 0.3178, 0.5389, 1.0000),
+  'pframe_amethyst_crown': (0.4862, 0.4907, 0.2464, 0.4956, 1.0000),
+  'pframe_celestial': (0.4998, 0.5035, 0.2734, 0.4859, 1.0000),
+  'pframe_dragon': (0.5071, 0.4524, 0.3328, 0.5301, 1.0000),
+  'pframe_gold_flame': (0.4979, 0.4941, 0.3231, 0.4669, 1.0000),
+  'pframe_imperial': (0.5004, 0.5005, 0.2991, 0.4829, 1.0000),
+  'pframe_inferno': (0.5003, 0.5002, 0.2557, 0.4827, 1.0000),
+};
+
+/// how far every measured frame's art reaches, as a share of the avatar box (the same for all frames)
+const double frameOuter = 1.12;
+
+/// Where a measured frame picture goes on an avatar of [size], and how big the photo is. Null for frames
+/// without measurements (they keep the old fitting).
+({double left, double top, double width, double height, double photo})? frameFit(String frame, double size) {
+  final g = _geo[frame];
+  if (g == null) return null;
+  final (cx, cy, r, half, hw) = g;
+  final w = size * frameOuter / (2 * half);
+  final h = w * hw;
+  return (left: size / 2 - cx * w, top: size / 2 - cy * h, width: w, height: h, photo: 2 * r * w * 1.04);
+}
+
 double frameScaleFor(String? frame, {bool svga = false}) =>
-    svga ? svgaFrameScale : _insideFrames.contains(frame) ? _insideScale : (_bigFrames[frame] ?? frameScale);
+    _geo.containsKey(frame) ? frameOuter : svga ? svgaFrameScale : _insideFrames.contains(frame) ? _insideScale : (_bigFrames[frame] ?? frameScale);
 
 /// how big the photo is inside the frame: just filling the frame's hole
 double photoScale(String? frame, {bool svga = false}) {
   if (frame == null) return 1.0;
+  final g = _geo[frame];
+  if (g != null) return 2 * g.$3 * frameOuter / (2 * g.$4) * 1.04;
   if (svga) return aiFrames.contains(frame) ? .8 : 1.0;
   final h = _hole[frame];
   if (h == null) return aiFrames.contains(frame) ? .8 * frameScale / 1.6 : 1.0;
