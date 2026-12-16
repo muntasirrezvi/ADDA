@@ -39,7 +39,7 @@ const _insideFrames = {'frame_superintendent', 'frame_bd', 'frame_moderator', 'f
 /// those frames fill the seat's own round box (the seat's ring is hidden under a frame), so no gap shows around them
 const double _insideScale = 1.12;
 /// photo size for those frames (share of the frame's width), measured so the round photo's edge lies under the ring
-const _insidePhoto = {'frame_superintendent': .68, 'frame_bd': .62, 'frame_moderator': .64, 'frame_newbie': .74, 'frame_diamond_wings': .88, 'frame_stardust': .78};
+const _insidePhoto = {'frame_superintendent': .68, 'frame_bd': .62, 'frame_moderator': .64, 'frame_newbie': .74, 'frame_diamond_wings': .895, 'frame_stardust': .84};
 /// frames that already move by themselves (animated pictures) — no extra flapping
 const animatedFrames = {'frame_super_admin', 'frame_official', 'frame_high_roller', 'frame_superintendent', 'frame_bd', 'frame_moderator', 'frame_newbie', 'frame_diamond_wings', 'frame_stardust'};
 
