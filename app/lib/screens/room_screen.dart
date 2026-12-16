@@ -2374,8 +2374,10 @@ class _SpeakingSeatState extends State<SpeakingSeat> with SingleTickerProviderSt
               padding: const EdgeInsets.all(2),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: widget.speaking ? C.gold : widget.framed ? Colors.transparent : (widget.host ? C.gold2 : Colors.white24), width: 2),
-                boxShadow: widget.speaking ? [BoxShadow(color: C.gold.withValues(alpha: .55), blurRadius: 14, spreadRadius: 1)] : null,
+                // a framed seat never gets the seat circle, not even the gold one while talking: the frame is the
+                // seat's edge (the talking waves still spread out behind it)
+                border: Border.all(color: widget.framed ? Colors.transparent : widget.speaking ? C.gold : (widget.host ? C.gold2 : Colors.white24), width: 2),
+                boxShadow: widget.speaking && !widget.framed ? [BoxShadow(color: C.gold.withValues(alpha: .55), blurRadius: 14, spreadRadius: 1)] : null,
               ),
               child: widget.child,
             ),
