@@ -7,7 +7,7 @@ import '../services/api.dart';
 import '../widgets/common.dart';
 import 'casino_fx.dart';
 import 'casino_kit.dart';
-import 'games_kit.dart' show Sfx, GameHudBar, showGameTop30;
+import 'games_kit.dart' show Sfx, GameHudBar, showGameTop30, TopWinnersPodium;
 import 'live_round.dart';
 
 /// Luxury Car: a live round game on a round green-and-gold board. Ten original luxury car badges, each with its
@@ -601,6 +601,10 @@ class _LuxuryCarState extends State<LuxuryCar> with TickerProviderStateMixin, Li
                 CoinText('+${grouped(myWin)}', size: 24),
               ] else
                 Text(played ? 'No luck this time, try the next round!' : 'Place a bet for the next round', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
+              if (revealed && (live?['top'] as List? ?? const []).isNotEmpty) ...[
+                const SizedBox(height: 10),
+                TopWinnersPodium((live?['top'] as List).whereType<Map>().toList(), accent: const Color(0xFFFFD36B)),
+              ],
             ]),
           ),
         ),

@@ -237,7 +237,85 @@ class _PressButtonState extends State<PressButton> {
 }
 
 /// Win/lose pop-up with a burst of 3D coins on a win.
-Future<void> resultPopup(BuildContext context, {required bool win, required int amount, String? note, String? image}) async {
+/// "Top 3 Winners": a small podium (2nd · 1st · 3rd) with each winner's photo and name only — no amounts,
+/// no IDs. Used in every game's result popup.
+class TopWinnersPodium extends StatelessWidget {
+  const TopWinnersPodium(this.top, {super.key, this.accent = const Color(0xFFFFC94A)});
+  final List<Map> top;
+  final Color accent;
+  @override
+  Widget build(BuildContext context) {
+    final list = top.take(3).toList();
+    if (list.isEmpty) return const SizedBox.shrink();
+    const medal = [Color(0xFFFFD23F), Color(0xFFD9DEE8), Color(0xFFE09A5A)];
+    Widget one(int i) {
+      final first = i == 0;
+      final size = first ? 58.0 : 46.0;
+      return Expanded(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (first) const Icon(Icons.emoji_events, color: Color(0xFFFFD23F), size: 20) else const SizedBox(height: 12),
+          Stack(clipBehavior: Clip.none, alignment: Alignment.bottomCenter, children: [
+            Container(
+              padding: const EdgeInsets.all(2.5),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: medal[i],
+                boxShadow: [BoxShadow(color: medal[i].withValues(alpha: .55), blurRadius: first ? 14 : 8)],
+              ),
+              child: Avatar(profile: Map<String, dynamic>.from(list[i]), size: size, decor: false),
+            ),
+            Positioned(
+              bottom: -8,
+              child: Container(
+                width: 20,
+                height: 20,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: medal[i], border: Border.all(color: const Color(0xFF2A0A0C), width: 2)),
+                child: Text('${i + 1}', style: const TextStyle(color: Color(0xFF2A0A0C), fontWeight: FontWeight.w900, fontSize: 11, height: 1.1)),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          Text('${list[i]['username'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+              style: TextStyle(color: first ? const Color(0xFFFFE08A) : Colors.white, fontWeight: FontWeight.w800, fontSize: first ? 13 : 12)),
+        ]),
+      );
+    }
+
+    final order = [if (list.length > 1) 1, 0, if (list.length > 2) 2];
+    return Container(
+      margin: const EdgeInsets.only(top: 2, bottom: 8),
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: .3),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: accent.withValues(alpha: .5)),
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text('Top 3 Winners', style: TextStyle(color: accent, fontWeight: FontWeight.w900, fontSize: 15)),
+        const SizedBox(height: 6),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [for (final i in order) one(i)]),
+      ]),
+    );
+  }
+}
+
+/// The game's top 3 winners (today), loaded for a result popup.
+class _TopWinnersLoader extends StatelessWidget {
+  const _TopWinnersLoader(this.game);
+  final String game;
+  @override
+  Widget build(BuildContext context) => FutureBuilder<dynamic>(
+        future: App.i.rpc('game_top_winners', {'p_game': game}).catchError((_) => const []),
+        builder: (_, snap) {
+          final top = (snap.data is List ? snap.data as List : const []).whereType<Map>().toList();
+          if (top.isEmpty) return const SizedBox.shrink();
+          return Padding(padding: const EdgeInsets.only(top: 10), child: TopWinnersPodium(top, accent: C.gold));
+        },
+      );
+}
+
+Future<void> resultPopup(BuildContext context, {required bool win, required int amount, String? note, String? image, String? game}) async {
   Sfx.play(win ? 'win' : 'lose');
   if (win) Future.delayed(const Duration(milliseconds: 250), () => Sfx.play('coin'));
   await showGeneralDialog<void>(
@@ -273,6 +351,7 @@ Future<void> resultPopup(BuildContext context, {required bool win, required int 
                   const SizedBox(height: 6),
                   if (win) CountUp(amount, size: 24) else const Text('Luck changes fast — try again', style: TextStyle(color: C.mute)),
                   if (note != null) ...[const SizedBox(height: 6), Text(note, textAlign: TextAlign.center, style: const TextStyle(color: C.mute, fontSize: 12))],
+                  if (game != null) _TopWinnersLoader(game),
                 ]),
               ),
             ),

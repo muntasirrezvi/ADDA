@@ -526,7 +526,7 @@ class _WheelBetGameState extends State<WheelBetGame> with TickerProviderStateMix
     await Future.delayed(const Duration(milliseconds: 650));
     if (!mounted) return;
     final it = winner == 'bomb' ? null : widget.items[target];
-    await resultPopup(context, win: payout > 0, amount: payout, image: it?.image ?? 'bomb', note: it == null ? 'The bomb went off' : 'Winner: ${it.label} x${it.mult}');
+    await resultPopup(context, win: payout > 0, amount: payout, image: it?.image ?? 'bomb', note: it == null ? 'The bomb went off' : 'Winner: ${it.label} x${it.mult}', game: widget.game);
     if (mounted) setState(() => _busy = false);
   }
 
@@ -771,7 +771,7 @@ class _SlotsGameState extends State<SlotsGame> with TickerProviderStateMixin {
     setState(() => _won = payout > 0);
     await Future.delayed(const Duration(milliseconds: 500));
     if (!mounted) return;
-    await resultPopup(context, win: payout > 0, amount: payout, image: payout > 0 ? face[0] : null, note: payout > 0 ? 'x${r['mult']}' : null);
+    await resultPopup(context, win: payout > 0, amount: payout, image: payout > 0 ? face[0] : null, note: payout > 0 ? 'x${r['mult']}' : null, game: 'slots');
     if (mounted) setState(() => _busy = false);
   }
 
@@ -1010,7 +1010,7 @@ class _CrashGameState extends State<CrashGame> with TickerProviderStateMixin {
     settleCoins(r);
     final payout = (r['payout'] as num).toInt();
     if (!mounted) return;
-    await resultPopup(context, win: payout > 0, amount: payout, image: payout > 0 ? 'rocket' : 'bomb', note: payout > 0 ? 'Cashed out at x${_target.toStringAsFixed(2)} · rocket reached x${crash.toStringAsFixed(2)}' : 'Exploded at x${crash.toStringAsFixed(2)}');
+    await resultPopup(context, win: payout > 0, amount: payout, image: payout > 0 ? 'rocket' : 'bomb', note: payout > 0 ? 'Cashed out at x${_target.toStringAsFixed(2)} · rocket reached x${crash.toStringAsFixed(2)}' : 'Exploded at x${crash.toStringAsFixed(2)}', game: 'crash');
     if (mounted) setState(() => _busy = false);
   }
 
@@ -1293,7 +1293,7 @@ class _LuckyWheelGameState extends State<LuckyWheelGame> with TickerProviderStat
     setState(() => _slot = slot);
     settleCoins(r);
     final payout = (r['payout'] as num).toInt();
-    await resultPopup(context, win: payout > 0, amount: payout, note: 'Landed on ${_wheelMults[slot] == 0 ? 'no prize' : 'x${_wheelMults[slot]}'}');
+    await resultPopup(context, win: payout > 0, amount: payout, note: 'Landed on ${_wheelMults[slot] == 0 ? 'no prize' : 'x${_wheelMults[slot]}'}', game: 'wheel');
     if (mounted) setState(() => _busy = false);
   }
 
@@ -1435,7 +1435,7 @@ class _GemsGameState extends State<GemsGame> with TickerProviderStateMixin {
     settleCoins(r);
     final payout = (r['payout'] as num).toInt();
     final hits = (r['hits'] as num).toInt();
-    await resultPopup(context, win: payout > 0, amount: payout, image: 'gem_$_pick', note: hits == 0 ? 'No ${_pick}s this time' : '$hits $_pick${hits > 1 ? 's' : ''} · x${r['mult']}');
+    await resultPopup(context, win: payout > 0, amount: payout, image: 'gem_$_pick', note: hits == 0 ? 'No ${_pick}s this time' : '$hits $_pick${hits > 1 ? 's' : ''} · x${r['mult']}', game: 'gems');
     if (mounted) setState(() => _busy = false);
   }
 
@@ -1590,7 +1590,7 @@ class _DiceGameState extends State<DiceGame> with SingleTickerProviderStateMixin
     settleCoins(r);
     final payout = (r['payout'] as num).toInt();
     final sum = d[0] + d[1];
-    await resultPopup(context, win: payout > 0, amount: payout, image: 'die_${d[0]}', note: 'Total $sum · ${sum == 7 ? 'Seven' : sum >= 8 ? 'Big' : 'Small'}');
+    await resultPopup(context, win: payout > 0, amount: payout, image: 'die_${d[0]}', note: 'Total $sum · ${sum == 7 ? 'Seven' : sum >= 8 ? 'Big' : 'Small'}', game: 'dice');
     if (mounted) setState(() => _busy = false);
   }
 
