@@ -111,8 +111,10 @@ class _StoreScreenState extends State<StoreScreen> {
 
   Widget _grid(List<Map<String, dynamic>> items, String kind) {
     final wearing = _d?[kind] as String?;
-    final premium = items.where((i) => i['currency'] == 'diamonds').toList();
-    final normal = items.where((i) => i['currency'] != 'diamonds').toList();
+    // premium collection: diamond items, plus items Rezvi marks premium that are bought with coins
+    bool isPremium(Map i) => i['currency'] == 'diamonds' || i['premium'] == true;
+    final premium = items.where(isPremium).toList();
+    final normal = items.where((i) => !isPremium(i)).toList();
     return RefreshIndicator(
       color: C.gold,
       onRefresh: _load,
@@ -275,7 +277,7 @@ class _ItemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final left = _left(item['expires_at'] as String?);
     final vip = (item['min_vip'] as num? ?? 0).toInt();
-    final premium = item['currency'] == 'diamonds';
+    final premium = item['currency'] == 'diamonds' || item['premium'] == true;
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -475,6 +477,7 @@ class _ItemSheetState extends State<_ItemSheet> {
               ),
             ),
           Text('${it['name']}', textAlign: TextAlign.center, style: serif(24, color: premium ? const Color(0xFF8FD3FF) : C.gold)),
+          if (!premium && it['premium'] == true) const Text('💎 Premium — bought with coins', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFB07CFF), fontWeight: FontWeight.w800, fontSize: 12)),
           if (premium) const Text('💎 Premium — bought with diamonds only', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFB07CFF), fontWeight: FontWeight.w800, fontSize: 12)),
           const SizedBox(height: 4),
           Text(
@@ -567,7 +570,7 @@ class _PremiumHeader extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Premium collection', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-              Text('Only with diamonds · you have ${compact(diamonds)}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              Text('Diamonds or coins · you have ${compact(diamonds)} 💎', style: const TextStyle(color: Colors.white70, fontSize: 12)),
             ]),
           ),
           TextButton(onPressed: onEarn, child: const Text('Earn 💎', style: TextStyle(color: Color(0xFF8FD3FF), fontWeight: FontWeight.w900))),

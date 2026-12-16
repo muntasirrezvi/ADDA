@@ -27,19 +27,21 @@ const _hole = {
   'frame_super_admin': .346, 'frame_official': .387, 'frame_high_roller': .403,
   'frame_superintendent': .534, 'frame_bd': .501, 'frame_moderator': .504,
   'frame_newbie': .719,
+  'frame_diamond_wings': .871,
+  'frame_stardust': .767,
 };
 
 /// frames whose art is much bigger than the photo get more room
 const _bigFrames = {'frame_super_admin': 2.0, 'frame_official': 1.78, 'frame_high_roller': 1.71};
 /// role frames (Superintendent, BD, Moderator) sit fully inside the avatar's own space, so the crown and the name
 /// banner are never cut off by a seat, a list row or a card; the photo is fitted into the ring
-const _insideFrames = {'frame_superintendent', 'frame_bd', 'frame_moderator', 'frame_newbie'};
+const _insideFrames = {'frame_superintendent', 'frame_bd', 'frame_moderator', 'frame_newbie', 'frame_diamond_wings', 'frame_stardust'};
 /// those frames fill the seat's own round box (the seat's ring is hidden under a frame), so no gap shows around them
 const double _insideScale = 1.12;
 /// photo size for those frames (share of the frame's width), measured so the round photo's edge lies under the ring
-const _insidePhoto = {'frame_superintendent': .68, 'frame_bd': .62, 'frame_moderator': .64, 'frame_newbie': .74};
+const _insidePhoto = {'frame_superintendent': .68, 'frame_bd': .62, 'frame_moderator': .64, 'frame_newbie': .74, 'frame_diamond_wings': .88, 'frame_stardust': .78};
 /// frames that already move by themselves (animated pictures) — no extra flapping
-const animatedFrames = {'frame_super_admin', 'frame_official', 'frame_high_roller', 'frame_superintendent', 'frame_bd', 'frame_moderator', 'frame_newbie'};
+const animatedFrames = {'frame_super_admin', 'frame_official', 'frame_high_roller', 'frame_superintendent', 'frame_bd', 'frame_moderator', 'frame_newbie', 'frame_diamond_wings', 'frame_stardust'};
 
 double frameScaleFor(String? frame, {bool svga = false}) =>
     svga ? svgaFrameScale : _insideFrames.contains(frame) ? _insideScale : (_bigFrames[frame] ?? frameScale);
