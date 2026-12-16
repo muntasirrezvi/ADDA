@@ -27,6 +27,9 @@ mixin LiveRound<T extends StatefulWidget> on State<T> {
 
   int get nowMs => DateTime.now().millisecondsSinceEpoch + _offset;
   String get phase => '${live?['phase'] ?? 'bet'}';
+
+  /// Betting really open (the last half second is kept free; see greedy_live).
+  bool get betOpen => phase == 'bet' && (betUntil == 0 || nowMs < betUntil - 500);
   int get round => (live?['round'] as num? ?? 0).toInt();
   int get betUntil => (live?['bet_until_ms'] as num? ?? 0).toInt();
   int get endsMs => (live?['ends_ms'] as num? ?? 0).toInt();
@@ -124,7 +127,7 @@ mixin LiveRound<T extends StatefulWidget> on State<T> {
   int get myBetTotal => ((live?['me'] as Map?)?['bet'] as num? ?? 0).toInt();
 
   Future<void> placeBet(String item) async {
-    if (phase != 'bet') return toast(context, 'Betting is closed — wait for the next round');
+    if (!betOpen) return toast(context, 'Betting is closed — wait for the next round');
     final waiting = _pending.values.fold<int>(0, (a, v) => a + v);
     if (App.i.coins.value < waiting + chip) return toast(context, 'Not enough coins', bad: true);
     Sfx.play('pop', volume: .6);
@@ -144,11 +147,15 @@ mixin LiveRound<T extends StatefulWidget> on State<T> {
     final batch = Map<String, int>.from(_outbox);
     _outbox.clear();
     try {
+      if (!betOpen) throw Exception('betting is closed');
       final r = Map<String, dynamic>.from(await App.i.rpc('wheel_bet_many', {'p_game': liveGame, 'p_bets': batch}) as Map);
       App.i.coins.value = (r['coins'] as num).toInt();
       if (mounted) setState(() => live = {...?live, 'my_bets': r['my_bets'], 'chests': r['chests']});
     } catch (e) {
-      if (mounted) toast(context, errText(e), bad: true);
+      if (mounted) {
+        final closed = errText(e).toLowerCase().contains('betting is closed');
+        toast(context, closed ? 'Betting closed — your coins were not taken. Bet in the next round' : errText(e), bad: !closed);
+      }
     } finally {
       if (mounted) {
         setState(() {

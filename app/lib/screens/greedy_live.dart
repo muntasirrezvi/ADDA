@@ -221,6 +221,14 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
   }
 
   String get _phase => '${_s?['phase'] ?? 'bet'}';
+
+  /// Betting really open: the screen can still say "bet" for a moment after the server closed the round,
+  /// so the last half second is kept free (a bet sent then only came back as an error).
+  bool get _betOpen {
+    if (_phase != 'bet') return false;
+    final until = (_s?['bet_until_ms'] as num?)?.toInt();
+    return until == null || _now < until - 500;
+  }
   int get _round => (_s?['round'] as num? ?? 0).toInt();
 
   @override
@@ -382,7 +390,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
   }
 
   Future<void> _bet(String item) async {
-    if (_phase != 'bet') {
+    if (!_betOpen) {
       toast(context, 'Wait for the next round');
       return;
     }
@@ -416,11 +424,15 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     final batch = Map<String, int>.from(_outbox);
     _outbox.clear();
     try {
+      if (!_betOpen) throw const _RoundClosed();
       final r = Map<String, dynamic>.from(await App.i.rpc('wheel_bet_many', {'p_game': widget.cfg.game, 'p_bets': batch}) as Map);
       App.i.coins.value = (r['coins'] as num).toInt();
       if (mounted) setState(() => _s = {...?_s, 'my_bets': r['my_bets'], 'chests': r['chests']});
     } catch (e) {
-      if (mounted) toast(context, errText(e), bad: true);
+      if (mounted) {
+        final closed = e is _RoundClosed || errText(e).toLowerCase().contains('betting is closed');
+        toast(context, closed ? 'Betting closed — your coins were not taken. Bet in the next round' : errText(e), bad: !closed);
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -2208,4 +2220,9 @@ class _ConfettiPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ConfettiPainter o) => o.t != t;
+}
+
+/// A bet tapped just as the round closed: not sent, no coins taken.
+class _RoundClosed implements Exception {
+  const _RoundClosed();
 }
