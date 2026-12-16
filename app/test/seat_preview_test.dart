@@ -4,7 +4,7 @@
 library;
 
 import 'package:adda/screens/room_screen.dart' show SpeakingSeat;
-import 'package:adda/widgets/common.dart';
+import 'package:adda/widgets/frame_fx.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -17,15 +17,27 @@ void main() {
     addTearDown(t.view.reset);
     Widget seat(String? frame, {bool speaking = false}) {
       const size = 58.0;
-      final p = <String, dynamic>{'id': 'x', 'username': frame == null ? 'Plain' : frame.replaceAll('frame_', '').replaceAll('pframe_', ''),
-        if (frame != null) 'frame_id': frame, if (frame != null) 'frame_until': '2999-01-01T00:00:00Z'};
+      final p = <String, dynamic>{'username': frame == null ? 'Plain' : frame.replaceAll('frame_', '').replaceAll('pframe_', '')};
       final framed = frame != null;
       final photo = framed ? (size + 24) / frameScaleFor(frame) : size + 6;
+      // the same drawing as Avatar(): photo (a flat pink disc, so any gap shows) under the measured frame
+      Widget disc(double d) => Container(width: d, height: d, decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFFFF4FA0)));
+      final fit = framed ? frameFit(frame, photo) : null;
+      final avatar = fit == null
+          ? disc(photo)
+          : SizedBox(
+              width: photo,
+              height: photo,
+              child: Stack(clipBehavior: Clip.none, children: [
+                Positioned.fill(child: Center(child: disc(fit.photo))),
+                Positioned(left: fit.left, top: fit.top, width: fit.width, height: fit.height, child: Image.asset('assets/store/$frame.webp', fit: BoxFit.contain)),
+              ]),
+            );
       return SizedBox(
         width: 98,
         height: 112,
         child: Column(children: [
-          SpeakingSeat(speaking: speaking, size: size, framed: framed, outer: framed ? size + 24 : size + 14, child: Avatar(profile: p, size: photo)),
+          SpeakingSeat(speaking: speaking, size: size, framed: framed, outer: framed ? size + 24 : size + 14, child: avatar),
           Text(p['username'], maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 9)),
         ]),
       );
