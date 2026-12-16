@@ -199,6 +199,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
     // online status follows the app being open; the room pauses itself if background voice is not allowed
     if (state == AppLifecycleState.resumed) unawaited(WakelockPlus.enable().catchError((_) {}));
     if (state == AppLifecycleState.resumed && db.auth.currentSession != null) {
+      unawaited(App.i.renewIfStale());
       OnlineStatus.start();
     } else if (state == AppLifecycleState.paused) {
       OnlineStatus.stop();

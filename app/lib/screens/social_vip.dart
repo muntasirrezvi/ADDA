@@ -488,7 +488,7 @@ class _RoomTopBarState extends State<RoomTopBar> {
   void initState() {
     super.initState();
     _load();
-    _t = Timer.periodic(const Duration(seconds: 30), (_) => _load());
+    _t = Timer.periodic(const Duration(seconds: 90), (_) => _load());
     widget.refresh.addListener(_soon);
   }
 
@@ -656,7 +656,7 @@ class _RoomBoxesButtonState extends State<RoomBoxesButton> {
   void initState() {
     super.initState();
     _load();
-    _t = Timer.periodic(const Duration(seconds: 25), (_) => _load());
+    _t = Timer.periodic(const Duration(seconds: 90), (_) => _load());
     widget.refresh.addListener(_soon);
   }
 
@@ -763,7 +763,7 @@ class LiveBags {
     _users++;
     if (_t != null) return;
     refresh();
-    _t = Timer.periodic(const Duration(seconds: 20), (_) => refresh());
+    _t = Timer.periodic(const Duration(seconds: 60), (_) => refresh());
   }
 
   static void stop() {

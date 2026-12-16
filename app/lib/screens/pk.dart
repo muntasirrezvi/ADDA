@@ -15,16 +15,36 @@ class PkLive {
   PkLive(this.roomId);
   final int roomId;
   final state = ValueNotifier<Map<String, dynamic>?>(null);
-  Timer? _poll;
+  Timer? _poll, _soonT;
   Duration _skew = Duration.zero;
+  Listenable? _pulse;
 
+  /// Scores change only when a gift lands, so the bar reloads on the room's gift pulse.
+  /// The slow timer is just a safety net (and catches the end of the battle).
   void start() {
     refresh();
-    _poll = Timer.periodic(const Duration(seconds: 3), (_) => refresh());
+    _poll = Timer.periodic(const Duration(seconds: 20), (_) {
+      // with no PK running, look much less often; a start arrives on the pulse anyway
+      if (active || DateTime.now().second < 20) refresh();
+    });
+  }
+
+  /// Listens to the room's gift / PK pulse (see [ActiveRoom.giftPulse]).
+  void attach(Listenable pulse) {
+    if (identical(_pulse, pulse)) return;
+    _pulse?.removeListener(_soon);
+    _pulse = pulse..addListener(_soon);
+  }
+
+  void _soon() {
+    _soonT?.cancel();
+    _soonT = Timer(const Duration(milliseconds: 800), refresh);
   }
 
   void dispose() {
     _poll?.cancel();
+    _soonT?.cancel();
+    _pulse?.removeListener(_soon);
     state.dispose();
   }
 

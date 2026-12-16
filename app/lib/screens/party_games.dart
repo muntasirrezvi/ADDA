@@ -57,7 +57,10 @@ Future<void> startPartyGame(BuildContext context, {required int roomId, required
       final opts = await showPkSetup(context, seated);
       if (opts == null || !context.mounted) return;
       final ok = await _call(context, 'pk_start', {'p_room': roomId, 'p_mode': opts['mode'], 'p_minutes': opts['minutes'], 'p_a': opts['a'], 'p_b': opts['b']});
-      if (ok != null) Sfx.play('whoosh');
+      if (ok != null) {
+        Sfx.play('whoosh');
+        unawaited(room.pingPk());
+      }
       return;
     default:
       final opts = await showModalBottomSheet<Map<String, dynamic>>(context: context, builder: (_) => _TableSetup(kind: kind, minBet: minBet));

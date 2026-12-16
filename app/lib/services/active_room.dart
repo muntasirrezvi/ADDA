@@ -94,6 +94,18 @@ class ActiveRoom extends ChangeNotifier {
 
   RealtimeChannel? _ch;
   Timer? _poll;
+
+  /// Bumps when something changes the room's scores (a gift lands, a PK starts or stops).
+  /// Rocket, top list, treasure and PK reload on this instead of asking the server every few seconds.
+  final giftPulse = ValueNotifier<int>(0);
+
+  /// Tells everyone in the room that the PK started or stopped, so their PK bar updates at once.
+  Future<void> pingPk() async {
+    giftPulse.value++;
+    try {
+      await _ch?.sendBroadcastMessage(event: 'pk', payload: {'at': DateTime.now().toIso8601String()});
+    } catch (_) {}
+  }
   bool _left = false;
   String _lastGiftKey = '';
   DateTime _lastGiftAt = DateTime(2000);
@@ -363,6 +375,7 @@ class ActiveRoom extends ChangeNotifier {
         .onPostgresChanges(event: PostgresChangeEvent.insert, schema: 'public', table: 'room_messages', filter: byRoom(), callback: (p) => _onMessage(p.newRecord))
         .onPostgresChanges(event: PostgresChangeEvent.insert, schema: 'public', table: 'gift_events', filter: byRoom(), callback: (p) => _onGift(p.newRecord))
         .onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'mic_requests', filter: byRoom(), callback: (p) => _onMicRequest(p.newRecord))
+        .onBroadcast(event: 'pk', callback: (_) => giftPulse.value++)
         .onBroadcast(event: 'emoji', callback: (p) {
           final m = Map<String, dynamic>.from(p['payload'] is Map ? p['payload'] as Map : p);
           final e = '${m['e'] ?? ''}';
@@ -528,6 +541,7 @@ class ActiveRoom extends ChangeNotifier {
   }
 
   Future<void> _onGift(Map<String, dynamic> row) async {
+    giftPulse.value++;
     final rid = row['receiver_id'] as String?;
     if (rid != null) seatCoins.value = {...seatCoins.value, rid: (seatCoins.value[rid] ?? 0) + ((row['total'] as num?)?.toInt() ?? 0)};
     if (rid != null && seatEarned.value.containsKey(rid)) {

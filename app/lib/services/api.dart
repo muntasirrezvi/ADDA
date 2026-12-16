@@ -241,6 +241,8 @@ class App {
             await Future.delayed(Duration(milliseconds: 200 + 200 * attempt));
             continue;
           }
+          // login token ran out (phone slept, app was in the background): get a fresh one once and retry
+          if (attempt == 0 && _expired(e) && await _freshToken()) continue;
           rethrow;
         }
       }
@@ -250,6 +252,33 @@ class App {
   }
 
   final _lane = _Lane(2);
+
+  static bool _expired(PostgrestException e) =>
+      e.code == 'PGRST301' || e.code == 'PGRST303' || e.code == '401' || e.message.toLowerCase().contains('jwt expired');
+
+  Future<bool>? _refreshing;
+  DateTime _lastRefresh = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// One shared token refresh for every call that failed at the same moment, and never more than one
+  /// every 30 seconds (a wrong phone clock must not turn this into an endless refresh loop).
+  Future<bool> _freshToken() {
+    final running = _refreshing;
+    if (running != null) return running;
+    if (DateTime.now().difference(_lastRefresh) < const Duration(seconds: 30)) return Future.value(false);
+    _lastRefresh = DateTime.now();
+    final f = db.auth.refreshSession().then((r) => r.session != null, onError: (_) => false);
+    _refreshing = f;
+    return f.whenComplete(() => _refreshing = null);
+  }
+
+  /// Called when the app comes back to the screen: if the token is about to run out, renew it before
+  /// the rooms and games start asking the server for things.
+  Future<void> renewIfStale() async {
+    final exp = db.auth.currentSession?.expiresAt;
+    if (exp == null) return;
+    final left = DateTime.fromMillisecondsSinceEpoch(exp * 1000).difference(DateTime.now());
+    if (left < const Duration(minutes: 2)) await _freshToken();
+  }
   // bets and spins (not the game screens' read-only status calls)
   static final _gameLane = RegExp(
       r'^(wheel_bet_many|wheel_bet|wheel_undo|wheel_withdraw|wheel_spin|bigsix_spin|crash_bet|crash_cashout|fish_shoot|mines_start|mines_pick|mines_cashout|play_game|slot_spin|slot_ace_spin|slot_gems_spin|sicbo_roll|carrom_move)$');

@@ -31,7 +31,7 @@ class TreasureBoxButtonState extends State<TreasureBoxButton> with SingleTickerP
   void initState() {
     super.initState();
     _load();
-    _t = Timer.periodic(const Duration(seconds: 30), (_) => _load());
+    _t = Timer.periodic(const Duration(seconds: 90), (_) => _load());
     widget.refresh.addListener(_soon);
   }
 

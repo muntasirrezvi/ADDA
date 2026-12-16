@@ -192,6 +192,7 @@ class _RoomScreenState extends State<RoomScreen> {
   void _attach(ActiveRoom r) {
     if (!mounted) return;
     _r = r;
+    _pk.attach(r.giftPulse);
     r.addListener(_changed);
     r.closedReason.addListener(_closed);
     _joinSub = r.joins.stream.listen(_showEntry);
@@ -1249,12 +1250,12 @@ class _RoomScreenState extends State<RoomScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 4, 10, 0),
               child: Row(children: [
-                RoomTopBar(roomId: _id, refresh: _r!),
+                RoomTopBar(roomId: _id, refresh: _r!.giftPulse),
                 const Spacer(),
               ]),
             ),
             RoomBagBanner(roomId: _id),
-            PkBar(pk: _pk, onStop: _isAdmin ? () => attempt(context, () => App.i.rpc('pk_stop', {'p_room': _id}).then((_) => _pk.refresh()), ok: 'PK stopped') : null),
+            PkBar(pk: _pk, onStop: _isAdmin ? () => attempt(context, () => App.i.rpc('pk_stop', {'p_room': _id}).then((_) => _r?.pingPk()), ok: 'PK stopped') : null),
             if ('${r['announcement'] ?? ''}'.isNotEmpty)
               Container(
                 margin: const EdgeInsets.fromLTRB(12, 4, 12, 0),
@@ -1371,11 +1372,11 @@ class _RoomScreenState extends State<RoomScreen> {
               id: 'rocket',
               size: const Size(64, 84),
               start: (s) => Offset(s.width - 70, s.height - MediaQuery.of(context).padding.bottom - 250),
-              child: RoomRocketButton(roomId: _id, refresh: _r!),
+              child: RoomRocketButton(roomId: _id, refresh: _r!.giftPulse),
             ),
           ),
         // treasure box: no button on the room any more; it opens from Tools
-        if (_r != null) TreasureBoxButton(key: _treasureKey, roomId: _id, refresh: _r!, hidden: true),
+        if (_r != null) TreasureBoxButton(key: _treasureKey, roomId: _id, refresh: _r!.giftPulse, hidden: true),
         if (_r != null) Positioned.fill(child: PartyLayer(key: ValueKey('party${_r!.id}'), room: _r!)),
         if (_r != null) Positioned.fill(child: GiftStage(controller: _r!.stage)),
         if (_r != null)

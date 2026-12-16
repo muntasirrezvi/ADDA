@@ -34,7 +34,7 @@ class _RoomRocketButtonState extends State<RoomRocketButton> with SingleTickerPr
   void initState() {
     super.initState();
     _load();
-    _t = Timer.periodic(const Duration(seconds: 30), (_) => _load());
+    _t = Timer.periodic(const Duration(seconds: 90), (_) => _load());
     widget.refresh.addListener(_soon);
   }
 
