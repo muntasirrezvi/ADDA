@@ -26,7 +26,7 @@ const entranceTiers = {
   'ent_spark': 2, 'ent_silver': 2, 'ent_ruby': 3, 'ent_fox': 3, 'ent_flame_car': 4, 'ent_black': 4, 'ent_heli': 4, 'ent_jet': 4,
   'ent_yacht': 5, 'ent_gold': 5, 'ent_rocket': 5, 'ent_royal': 6, 'ent_tiger': 5,
   'ent_city_car': 3, 'ent_super_bike': 4, 'ent_yellow_ferrari': 5, 'ent_premium_3d': 6, 'ent_special_vip': 6,
-  'ent_red_dragon': 5, 'ent_sky_eagle': 5,
+  'ent_red_dragon': 5, 'ent_sky_eagle': 5, 'ent_golden_bike': 5, 'ent_admin': 6,
 };
 /// one-picture entrances (AI art): (picture, sound, line under the name, glow colour, effects)
 const _stillEntrances = <String, (String, String, String, Color, List<String>)>{
@@ -37,7 +37,23 @@ const _stillEntrances = <String, (String, String, String, Color, List<String>)>{
   'ent_special_vip': ('assets/entrance/special_vip.webp', 'entrance_royal', 'the VIP carriage has arrived', Color(0xFFE0B0FF), ['goldrain', 'fireworks']),
 };
 /// entrances that are SVGA files (svgastore.com free pack)
-const _svgaEntrances = {'ent_flame_car': 'assets/svga/flame_car.svga', 'ent_red_dragon': 'assets/svga/red_dragon.svga', 'ent_sky_eagle': 'assets/svga/sky_eagle.svga'};
+const _svgaEntrances = {
+  'ent_flame_car': 'assets/svga/flame_car.svga',
+  'ent_red_dragon': 'assets/svga/red_dragon.svga',
+  'ent_sky_eagle': 'assets/svga/sky_eagle.svga',
+  'ent_golden_bike': 'assets/svga/golden_bike.svga',
+  'ent_admin': 'assets/svga/admin_entrance.svga',
+};
+/// how each SVGA entrance is shown: (picture height / width, how long, times played, play the car sound).
+/// Rezvi's files are played exactly as given (their own pictures, colours and music); only the flame car,
+/// which has no music of its own, gets the engine sound.
+const _svgaEntranceSpec = <String, (double, int, int, bool)>{
+  'ent_flame_car': (300 / 720, 5400, 2, true),
+  'ent_red_dragon': (1280 / 720, 6700, 1, false),
+  'ent_sky_eagle': (1334 / 750, 5200, 1, false),
+  'ent_golden_bike': (1334 / 750, 6200, 1, false),
+  'ent_admin': (68 / 310, 6200, 2, false),
+};
 /// rendered 3D art for each entrance (assets/entrance/<folder>/f_01..60.webp)
 const _art = {
   'ent_spark': 'cheetah', 'ent_silver': 'silver', 'ent_ruby': 'ruby', 'ent_fox': 'panther', 'ent_black': 'black', 'ent_gold': 'gold',
@@ -104,7 +120,7 @@ class _EntryShowState extends State<EntryShow> {
     final p = Profiles.get(widget.row['user_id'] as String?);
     final id = widget.entrance ?? activeEntrance(p);
     final tier = entranceTiers[id] ?? 0;
-    if (_svgaEntrances[id] != null) return _SvgaEntrance(profile: p, source: _svgaEntrances[id]!, onDone: widget.onDone);
+    if (_svgaEntrances[id] != null) return _SvgaEntrance(profile: p, source: _svgaEntrances[id]!, spec: _svgaEntranceSpec[id] ?? (300 / 720, 5400, 2, true), onDone: widget.onDone);
     if (id == 'ent_tiger') return _TigerEntrance(profile: p, onDone: widget.onDone);
     final still = _stillEntrances[id];
     if (still != null) return _StillEntrance(profile: p, asset: still.$1, sound: still.$2, line: still.$3, glow: still.$4, fx: still.$5, onDone: widget.onDone);
@@ -669,22 +685,23 @@ class _CarFxFront extends CustomPainter {
 
 /// An SVGA entrance: the animation plays across the room with "<name> joined the room" under it.
 class _SvgaEntrance extends StatefulWidget {
-  const _SvgaEntrance({required this.profile, required this.source, required this.onDone});
+  const _SvgaEntrance({required this.profile, required this.source, required this.spec, required this.onDone});
   final Map<String, dynamic>? profile;
   final String source;
+  final (double, int, int, bool) spec;
   final VoidCallback onDone;
   @override
   State<_SvgaEntrance> createState() => _SvgaEntranceState();
 }
 
 class _SvgaEntranceState extends State<_SvgaEntrance> with SingleTickerProviderStateMixin {
-  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 5400), animationBehavior: AnimationBehavior.preserve)
+  late final AnimationController _a = AnimationController(vsync: this, duration: Duration(milliseconds: widget.spec.$2), animationBehavior: AnimationBehavior.preserve)
     ..forward().whenComplete(widget.onDone);
 
   @override
   void initState() {
     super.initState();
-    Sfx.play('entrance_car', volume: .8, always: true);
+    if (widget.spec.$4) Sfx.play('entrance_car', volume: .8, always: true);
   }
 
   @override
@@ -708,7 +725,11 @@ class _SvgaEntranceState extends State<_SvgaEntrance> with SingleTickerProviderS
         child: Align(
           alignment: const Alignment(0, -.15),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            SizedBox(width: w, height: w * 300 / 720, child: SvgaView(source: widget.source, loops: 2, fit: BoxFit.contain)),
+            SizedBox(
+              width: w,
+              height: math.min(w * widget.spec.$1, MediaQuery.of(context).size.height * .78),
+              child: SvgaView(source: widget.source, loops: widget.spec.$3, fit: BoxFit.contain),
+            ),
             Container(
               margin: const EdgeInsets.only(top: 4),
               padding: const EdgeInsets.fromLTRB(4, 4, 14, 4),
