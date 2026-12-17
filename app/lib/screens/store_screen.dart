@@ -591,6 +591,8 @@ const _entranceAbout = {
   'ent_gold': 'Premium: a solid gold supercar, golden rays, coins raining and the screen shakes.',
   'ent_rocket': 'Premium, VIP 2+: a Falcon 9 rocket lifts off through the room with fireworks.',
   'ent_royal': 'Premium, VIP 3+: the gold supercar with a falling crown, fireworks and a royal fanfare.',
+  'ent_red_dragon': 'A fiery red dragon spreads its wings and roars as you enter the room.',
+  'ent_sky_eagle': 'A bald eagle soars down from the mountains and screams as you enter the room.',
 };
 
 class _EntranceThumb extends StatelessWidget {
