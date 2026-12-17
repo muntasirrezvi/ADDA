@@ -382,7 +382,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     if (win > 0) Future.delayed(const Duration(milliseconds: 900), () => Sfx.play('coin'));
     final top = (s['top'] as List? ?? const []).cast<Map>();
     final food = widget.cfg.items[target];
-    _tickNow = top.isNotEmpty ? '${top.first['username']}|${compact(top.first['win'] as num)}|${food.id}' : null;
+    _tickNow = top.isNotEmpty ? '${top.first['username']}|${compact(top.first['win'] as num? ?? 0)}|${food.id}' : null;
     setState(() => _showPopup = true);
     final c = s['coins'] as num?;
     if (c != null) coinsAfterReveal(c.toInt(), delayMs: 900);

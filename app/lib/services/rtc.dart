@@ -219,10 +219,26 @@ class RtcSession {
     }
   }
 
+  DateTime? _lastRejoin;
+  int _quickRejoins = 0;
+
   /// Leave and join the channel again with a fresh token (keeps mic and mute settings).
+  /// Rejoins that keep failing back off (2 s, 4 s, 8 s … up to 60 s). Without that, the same account
+  /// open on two phones kicked itself out of the voice channel and asked for a new token every second.
   Future<void> _rejoin(String why) async {
     if (_rejoining || _stopped) return;
     _rejoining = true;
+    final last = _lastRejoin;
+    _quickRejoins = last != null && DateTime.now().difference(last) < const Duration(seconds: 90) ? _quickRejoins + 1 : 0;
+    if (_quickRejoins > 0) {
+      final wait = Duration(seconds: (1 << _quickRejoins.clamp(1, 6)).clamp(2, 60));
+      await Future.delayed(wait);
+      if (_stopped) {
+        _rejoining = false;
+        return;
+      }
+    }
+    _lastRejoin = DateTime.now();
     _log('rejoin: $why');
     try {
       await _inQueue(() async {
