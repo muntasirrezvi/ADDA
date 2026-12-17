@@ -86,6 +86,7 @@ class RoomMusic {
   }
 
   Future<String?> play(RtcSession? rtc, int index) async {
+    if (rtc != null && rtc.isLiveKit) return 'Music is not available on this voice server yet';
     if (rtc?.engine == null) return 'Join the room first';
     if (!rtc!.speaker) return 'Take a seat on the mic to play music';
     final list = songs.value;

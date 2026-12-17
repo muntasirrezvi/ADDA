@@ -20,6 +20,7 @@ This folder holds the real, deployable parts of Adda:
 |---|---|---|
 | Supabase | Database, sign-in, file storage, realtime chat, APIs | 500 MB database, 1 GB files. A free project pauses after 7 days with no activity. |
 | Agora.io | Voice rooms, voice calls and video calls | 10,000 minutes a month |
+| LiveKit (optional) | Same as Agora, on our own server. Switch in the console: Settings → Voice server | Free software; you pay only for the server (VPS) |
 | SSLCommerz | bKash, Nagad, Rocket, Visa, Mastercard | Sandbox is free. Live needs a merchant account (trade licence or NID). They charge a fee per payment. |
 | Google Play Console | Publish the app and sell coins in-app | One-time $25 |
 | Firebase | Push notifications (FCM) | Free |
@@ -68,6 +69,7 @@ Then add the secrets in the dashboard (Edge Functions, then Secrets). Supabase a
 | Secret | Where to get it |
 |---|---|
 | `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE` | Agora console: create a project in "Secured mode (APP ID + Token)" |
+| `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | Only for the LiveKit voice server: the server's `wss://` address and its API key and secret (LiveKit Cloud: Settings → API keys) |
 | `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD` | SSLCommerz sandbox sign-up (developer.sslcommerz.com) and later the live merchant panel |
 | `SSLCOMMERZ_LIVE` | `false` while testing, `true` when SSLCommerz approves you for live |
 | `APP_RETURN_URL` | Where the payment page sends users back, e.g. `adda://wallet` |

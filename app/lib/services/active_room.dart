@@ -150,7 +150,7 @@ class ActiveRoom extends ChangeNotifier {
     try {
       if (isOwner) await Permission.microphone.request();
       await s.start();
-      if (roomSoundOff.value) await s.engine?.muteAllRemoteAudioStreams(true);
+      if (roomSoundOff.value) await s.muteAllRemote(true);
       s.micOn.addListener(() => BackgroundAudio.update(micOn: mySeat != null && s.micOn.value));
       await BackgroundAudio.start('${room?['name'] ?? 'Voice room'}', micOn: mySeat != null && s.micOn.value);
       voiceError = null;
@@ -163,10 +163,10 @@ class ActiveRoom extends ChangeNotifier {
   /// Room mute for me only: stop hearing voices, room music and effect sounds (the others hear everything).
   Future<void> setRoomSound(bool off) async {
     roomSoundOff.value = off;
+    await rtc?.muteAllRemote(off);
     final e = rtc?.engine;
     if (e == null) return;
     try {
-      await e.muteAllRemoteAudioStreams(off);
       // music I play myself is heard on my phone through the mixer, so silence that too (others still hear it)
       await e.adjustAudioMixingPlayoutVolume(off ? 0 : 100);
     } catch (_) {}
@@ -201,9 +201,9 @@ class ActiveRoom extends ChangeNotifier {
       if (r._micBeforePause != null) return;
       r._micBeforePause = s.micOn.value;
       await s.setMic(false);
-      await s.engine?.muteAllRemoteAudioStreams(true);
+      await s.muteAllRemote(true);
     } else if (state == AppLifecycleState.resumed && r._micBeforePause != null) {
-      await s.engine?.muteAllRemoteAudioStreams(roomSoundOff.value);
+      await s.muteAllRemote(roomSoundOff.value);
       await s.setMic(r._micBeforePause!);
       r._micBeforePause = null;
     }

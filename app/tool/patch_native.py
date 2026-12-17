@@ -116,6 +116,10 @@ for name in ("android/app/build.gradle.kts", "android/app/build.gradle"):
         libs = ", ".join(f'"**/libagora_{u}_extension.so"' for u in unused)
         t += (f"\nandroid.packaging.jniLibs.excludes += listOf({libs})\n" if name.endswith(".kts")
               else f"\nandroid.packagingOptions.jniLibs.excludes.addAll([{libs}])\n")
+    # Agora and LiveKit (WebRTC) can both bring the C++ runtime: keep one copy
+    if "libc++_shared.so" not in t:
+        t += ('\nandroid.packaging.jniLibs.pickFirsts += listOf("**/libc++_shared.so")\n' if name.endswith(".kts")
+              else '\nandroid.packagingOptions.jniLibs.pickFirsts.add("**/libc++_shared.so")\n')
     # one permanent signing key (ADDA_KEYSTORE / ADDA_KEY_PASS), so every new APK installs over the old one
     if "ADDA_KEYSTORE" not in t:
         if name.endswith(".kts"):
@@ -175,9 +179,11 @@ for name, line in (("android/build.gradle.kts", 'apply(from = "lint_fix.gradle")
     if rg.exists() and "lint_fix.gradle" not in rg.read_text():
         rg.write_text(line + "\n" + rg.read_text())
 
-# keep Agora's native classes when the release build shrinks code
+# keep Agora's and LiveKit's native classes when the release build shrinks code
 (root / "android/app/proguard-rules.pro").write_text(
     "-keep class io.agora.** { *; }\n-dontwarn io.agora.**\n-keep class com.google.android.play.core.** { *; }\n-dontwarn com.google.android.play.core.**\n"
+    # LiveKit voice server (WebRTC)
+    "-keep class org.webrtc.** { *; }\n-dontwarn org.webrtc.**\n-keep class com.cloudwebrtc.webrtc.** { *; }\n"
 )
 
 # ---------- iOS: permission texts ----------

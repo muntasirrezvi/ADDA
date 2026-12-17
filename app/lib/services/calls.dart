@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -192,7 +191,7 @@ class _CallScreenState extends State<CallScreen> {
   @override
   Widget build(BuildContext context) {
     final p = Profiles.get(_otherId);
-    final engine = _rtc?.engine;
+    final media = _rtc?.hasMedia ?? false;
     final ringingIn = !widget.outgoing && _status == 'ringing';
     // the other person's voice has arrived only when they are in the channel
     final theyAreIn = (_rtc?.remotes.value.isNotEmpty ?? false);
@@ -210,16 +209,14 @@ class _CallScreenState extends State<CallScreen> {
       child: Scaffold(
         backgroundColor: Colors.black,
         body: Stack(fit: StackFit.expand, children: [
-          if (_video && engine != null && _rtc != null)
+          if (_video && media && _rtc != null)
             ValueListenableBuilder<Set<int>>(
               valueListenable: _rtc!.remotes,
-              builder: (_, remotes, __) => remotes.isEmpty
-                  ? AgoraVideoView(controller: VideoViewController(rtcEngine: engine, canvas: const VideoCanvas(uid: 0)))
-                  : AgoraVideoView(controller: VideoViewController.remote(rtcEngine: engine, canvas: VideoCanvas(uid: remotes.first), connection: RtcConnection(channelId: _rtc!.channel))),
+              builder: (_, remotes, __) => _rtc!.videoView(remotes.isEmpty ? 0 : remotes.first) ?? const SizedBox.shrink(),
             )
           else
             Container(decoration: const BoxDecoration(gradient: RadialGradient(colors: [Color(0xFF3A2A12), Colors.black], radius: 1.1))),
-          if (_video && engine != null && _rtc != null)
+          if (_video && media && _rtc != null)
             ValueListenableBuilder<Set<int>>(
               valueListenable: _rtc!.remotes,
               builder: (_, remotes, __) => remotes.isEmpty
@@ -229,7 +226,7 @@ class _CallScreenState extends State<CallScreen> {
                       top: 60,
                       width: 110,
                       height: 160,
-                      child: ClipRRect(borderRadius: BorderRadius.circular(14), child: AgoraVideoView(controller: VideoViewController(rtcEngine: engine, canvas: const VideoCanvas(uid: 0)))),
+                      child: ClipRRect(borderRadius: BorderRadius.circular(14), child: _rtc!.videoView(0) ?? const SizedBox.shrink()),
                     ),
             ),
           SafeArea(

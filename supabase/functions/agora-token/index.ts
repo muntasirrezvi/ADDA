@@ -1,5 +1,6 @@
-// POST { kind: "room", id: 201 }  or  { kind: "call", id: "<call uuid>" }
-// Returns an Agora RTC token for the signed-in user.
+// POST { kind: "room", id: 201 }  or  { kind: "call", id: "<call uuid>" }   (+ refresh: true after a seat change)
+// Returns a voice token for the signed-in user: Agora (default) or LiveKit, as set by the admin switch
+// (app_settings.voice_provider / voice_livekit_rooms). The answer says which: { provider: "agora" | "livekit" }.
 // Rooms: users on a seat get a speaker token, everyone else a listener token.
 //        The app asks again after taking or leaving a seat and calls renewToken().
 // Calls: only the caller and callee, while the call is ringing or active.
@@ -64,12 +65,52 @@ async function rtcToken(appId: string, cert: string, channel: string, uid: numbe
   return "007" + b64(await deflate(new Buf().bytes(sig).raw(info).pack()));
 }
 
+// ---- LiveKit access token (JWT, HS256) ----
+const b64url = (a: Uint8Array) => b64(a).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function jwt(secret: string, claims: Record<string, unknown>) {
+  const head = b64url(enc.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
+  const body = b64url(enc.encode(JSON.stringify(claims)));
+  const sig = await hmac(enc.encode(secret), enc.encode(`${head}.${body}`));
+  return `${head}.${body}.${b64url(sig)}`;
+}
+function lkSources(publisher: boolean, video: boolean) {
+  return publisher ? (video ? ["microphone", "camera"] : ["microphone"]) : [];
+}
+async function livekitToken(key: string, secret: string, room: string, identity: string, publisher: boolean, video: boolean) {
+  const now = Math.floor(Date.now() / 1000);
+  return await jwt(secret, {
+    iss: key, sub: identity, nbf: now - 10, exp: now + TTL,
+    video: {
+      room, roomJoin: true, canSubscribe: true, canPublishData: false,
+      canPublish: publisher, canPublishSources: lkSources(publisher, video),
+    },
+  });
+}
+// After taking or leaving a seat: change what this person may do while they stay connected.
+async function livekitSetPublisher(url: string, key: string, secret: string, room: string, identity: string, publisher: boolean) {
+  const now = Math.floor(Date.now() / 1000);
+  const admin = await jwt(secret, { iss: key, nbf: now - 10, exp: now + 60, video: { room, roomAdmin: true } });
+  const http = url.replace(/^wss:/, "https:").replace(/^ws:/, "http:").replace(/\/$/, "");
+  const r = await fetch(`${http}/twirp/livekit.RoomService/UpdateParticipant`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${admin}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      room, identity,
+      permission: {
+        can_subscribe: true, can_publish: publisher, can_publish_data: false,
+        can_publish_sources: publisher ? ["MICROPHONE"] : [],
+      },
+    }),
+  });
+  if (!r.ok && r.status !== 404) console.error("livekit UpdateParticipant", r.status, await r.text().catch(() => ""));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
     const auth = req.headers.get("Authorization") ?? "";
     if (!auth) return json({ error: "Sign in first" }, 401);
-    const { kind, id } = await req.json().catch(() => ({}));
+    const { kind, id, refresh, video } = await req.json().catch(() => ({}));
     const url = Deno.env.get("SUPABASE_URL")!;
     const r = await fetch(`${url}/rest/v1/rpc/agora_access`, {
       method: "POST",
@@ -83,10 +124,26 @@ Deno.serve(async (req) => {
       const status = r.status === 401 ? 401 : code === "P0403" ? 403 : code === "P0404" ? 404 : code === "P0410" ? 410 : code === "P0400" ? 400 : 503;
       return json({ error: status === 401 ? "Session expired, sign in again" : msg }, status);
     }
-    const appId = Deno.env.get("AGORA_APP_ID")!, cert = Deno.env.get("AGORA_APP_CERTIFICATE")!;
     const uid = Number(body.uid);
+    if (body.provider === "livekit") {
+      const url = Deno.env.get("LIVEKIT_URL"), key = Deno.env.get("LIVEKIT_API_KEY"), secret = Deno.env.get("LIVEKIT_API_SECRET");
+      if (!url || !key || !secret) return json({ error: "Voice is not available right now" }, 503);
+      const publisher = body.speaker === true;
+      if (refresh === true && kind === "room") await livekitSetPublisher(url, key, secret, body.channel, String(uid), publisher);
+      return json({
+        provider: "livekit",
+        url,
+        channel: body.channel,
+        uid,
+        token: await livekitToken(key, secret, body.channel, String(uid), publisher, kind === "call" && video === true),
+        role: publisher ? "speaker" : "listener",
+        expiresAt: Math.floor(Date.now() / 1000) + TTL,
+      });
+    }
+    const appId = Deno.env.get("AGORA_APP_ID")!, cert = Deno.env.get("AGORA_APP_CERTIFICATE")!;
     const token = await rtcToken(appId, cert, body.channel, uid, body.speaker === true, TTL);
     return json({
+      provider: "agora",
       appId,
       channel: body.channel,
       uid,

@@ -92,6 +92,8 @@ const KNOWN: [string, string, string][] = [
   ["blocked_words", "Blocked chat words", 'JSON list, e.g. ["word1","word2"]. Matching words are masked with ***.'],
   ["support_contact", "Support contact", 'JSON text, e.g. "support@adda.app"'],
   ["maintenance", "Maintenance mode", "true shows a maintenance screen in the app."],
+  ["voice_provider", "Voice server", '"agora" or "livekit". Use the Voice server switch at the top of this page.'],
+  ["voice_livekit_rooms", "LiveKit test rooms", "Room IDs that use LiveKit while the switch is on Agora, e.g. [201, 305]. [] = none."],
   ["min_app_version", "Minimum app version", 'Older apps are asked to update. JSON text, e.g. "1.0.0"'],
 ];
 
@@ -114,8 +116,28 @@ export default function Settings() {
   }, "Saved");
   if (loading || err || !data) return <Page title="Settings"><Loading err={err} /></Page>;
   const extra = Object.keys(vals).filter((k) => !KNOWN.some(([x]) => x === k) && k !== "home_layout");
+  const voice = (vals.voice_provider ?? '"agora"').includes("livekit") ? "livekit" : "agora";
+  const setVoice = (v: "agora" | "livekit") => {
+    if (v === voice) return;
+    const msg = v === "livekit"
+      ? "Move every room and call to LiveKit? People in rooms move over within about a minute. Room Music does not work on LiveKit yet."
+      : "Move every room and call back to Agora? People in rooms move over within about a minute.";
+    if (!window.confirm(msg)) return;
+    run(async () => {
+      await rpc("admin_set_setting", { p_key: "voice_provider", p_value: v });
+      setVals({ ...vals, voice_provider: JSON.stringify(v) });
+    }, "Voice server changed");
+  };
   return (
     <Page title="Settings" sub={me?.role === "admin" ? "Changes apply to the app immediately." : "Only admins can change settings."}>
+      <div className="card" style={{ marginBottom: 16 }}>
+        <Field label="Voice server" hint="Which server carries voice in rooms and calls. Agora: paid per minute after 10,000 free minutes a month. LiveKit: needs our own server (LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET in Supabase secrets). To try LiveKit in a few rooms first, put their IDs in “LiveKit test rooms” below.">
+          <div className="row">
+            <button className="sm" disabled={me?.role !== "admin"} style={voice === "agora" ? undefined : { opacity: 0.55 }} onClick={() => setVoice("agora")}>{voice === "agora" ? "✓ " : ""}Agora</button>
+            <button className="sm" disabled={me?.role !== "admin"} style={voice === "livekit" ? undefined : { opacity: 0.55 }} onClick={() => setVoice("livekit")}>{voice === "livekit" ? "✓ " : ""}LiveKit</button>
+          </div>
+        </Field>
+      </div>
       <div className="grid g2">
         {[...KNOWN, ...extra.map((k) => [k, k, ""] as [string, string, string])].map(([k, label, hint]) => (
           <div key={k} className="card">
