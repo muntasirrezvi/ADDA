@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -30,6 +31,7 @@ import 'family_screen.dart';
 import 'events_screen.dart';
 import '../widgets/medals.dart';
 import 'showcase.dart';
+import 'room_screen.dart' show openRoom;
 import '../widgets/styles.dart';
 import 'gift_wall.dart';
 import 'agent_desk.dart';
@@ -198,6 +200,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 else
                   const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF4A2A12), Color(0xFF1A0910), C.bg], begin: Alignment.topLeft, end: Alignment.bottomRight))),
                 const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, C.bg], stops: [.4, 1]))),
+                // "Find": shown only while this person sits on a mic in a voice room; tap to go to that room
+                if (!_mine) Positioned(right: 0, bottom: 112, child: _LiveRoomFind(userId: widget.userId)),
                 Positioned(
                   left: 16,
                   right: 16,
@@ -738,6 +742,89 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 20),
         const Center(child: Text('Adda 1.0.0 · auto-updates on', style: TextStyle(color: C.mute, fontSize: 12))),
       ]),
+    );
+  }
+}
+
+
+/// The "Find" pill on someone's profile: visible only while they sit on a mic seat (or the Super Mic) of an
+/// open voice room and are online. Checks again every 15 seconds, so it disappears by itself when they get
+/// off the mic or leave. Tapping it takes you into that room.
+class _LiveRoomFind extends StatefulWidget {
+  const _LiveRoomFind({required this.userId});
+  final String userId;
+  @override
+  State<_LiveRoomFind> createState() => _LiveRoomFindState();
+}
+
+class _LiveRoomFindState extends State<_LiveRoomFind> with SingleTickerProviderStateMixin {
+  Map<String, dynamic>? _room;
+  Timer? _t;
+  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat();
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+    _t = Timer.periodic(const Duration(seconds: 15), (_) => _check());
+  }
+
+  Future<void> _check() async {
+    try {
+      final r = await App.i.rpc('user_live_room', {'p_user': widget.userId});
+      final room = r is Map ? Map<String, dynamic>.from(r) : null;
+      if (mounted && '${room?['room_id']}' != '${_room?['room_id']}') setState(() => _room = room);
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    _a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final room = _room;
+    if (room == null) return const SizedBox.shrink();
+    final id = (room['room_id'] as num).toInt();
+    return GestureDetector(
+      onTap: () async {
+        // check once more that they are still there before taking you in
+        await _check();
+        if (!context.mounted) return;
+        if (_room == null) {
+          toast(context, 'They just left the mic');
+          return;
+        }
+        openRoom(context, id);
+      },
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 7, 14, 7),
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(colors: [Color(0xFF2FD0A8), Color(0xFF17A889)]),
+          borderRadius: BorderRadius.horizontal(left: Radius.circular(22)),
+          boxShadow: [BoxShadow(color: Color(0x5517A889), blurRadius: 10)],
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          // little sound bars, moving, so it reads as "talking in a room now"
+          SizedBox(height: 15, child: AnimatedBuilder(
+            animation: _a,
+            builder: (_, __) => Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              for (var i = 0; i < 3; i++)
+                Container(
+                  width: 3,
+                  height: 5 + 9 * (0.5 + 0.5 * math.sin((_a.value + i * .3) * 2 * math.pi)).abs(),
+                  margin: const EdgeInsets.only(right: 2),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(2)),
+                ),
+            ]),
+          )),
+          const SizedBox(width: 6),
+          const Text('Find', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+        ]),
+      ),
     );
   }
 }
