@@ -593,6 +593,8 @@ const _entranceAbout = {
   'ent_royal': 'Premium, VIP 3+: the gold supercar with a falling crown, fireworks and a royal fanfare.',
   'ent_red_dragon': 'A fiery red dragon spreads its wings and roars as you enter the room.',
   'ent_sky_eagle': 'A bald eagle soars down from the mountains and screams as you enter the room.',
+  'ent_golden_bike': 'You ride into the room on a golden bicycle, wheels spinning.',
+  'ent_admin': 'Official admin entrance. Only admins and the super admin have it.',
 };
 
 class _EntranceThumb extends StatelessWidget {
