@@ -845,7 +845,7 @@ class _SendConfirmState extends State<_SendConfirm> {
   }
 }
 
-/// Unique IDs: short, pretty numbers (111, 7777, 8888888…) rented for 30 days. Shown instead of your normal ID.
+/// Unique IDs: short, pretty numbers (111, 7777, 888888…). Bought once and kept forever; each number is sold only one time.
 class _FancyTab extends StatefulWidget {
   const _FancyTab();
   @override
@@ -855,8 +855,9 @@ class _FancyTab extends StatefulWidget {
 class _FancyTabState extends State<_FancyTab> {
   Map<String, dynamic>? _d;
   String _tier = 'all';
+  bool _busy = false;
 
-  static const _tiers = [('all', 'All'), ('legend', 'Legend'), ('triple', '3 digits'), ('quad', '4 digits'), ('seven', '7 digits'), ('special', 'Special')];
+  static const _tiers = [('all', 'All'), ('legend', 'Legend'), ('triple', '3 digits'), ('quad', '4 digits'), ('six', '6 digits'), ('seven', '7 digits'), ('special', 'Special'), ('mine', 'My IDs')];
 
   @override
   void initState() {
@@ -873,17 +874,19 @@ class _FancyTabState extends State<_FancyTab> {
     }
   }
 
+  int? get _using => (_d?['using'] as num?)?.toInt();
+
   Future<void> _buy(Map<String, dynamic> f) async {
     final premium = f['currency'] == 'diamonds';
-    final price = (f['price_30'] as num).toInt();
-    final mine = f['mine'] == true;
+    final price = (f['price'] as num).toInt();
     final have = premium ? App.i.diamonds.value : App.i.coins.value;
     final yes = await confirm(
       context,
-      mine ? 'Keep ID ${f['id']}?' : 'Get ID ${f['id']}?',
-      '${mine ? 'Add 30 more days' : 'Use ${f['id']} as your ID for 30 days'} for ${grouped(price)} ${premium ? 'diamonds' : 'coins'}.'
-          '${!mine && _d?['mine'] != null ? ' Your current unique ID ${_d!['mine']} will be let go.' : ''} Your normal ID ${_d?['public_id'] ?? ''} still works.',
-      yes: mine ? 'Add 30 days' : 'Get it',
+      'Buy ID ${f['id']} forever?',
+      'Price: ${grouped(price)} ${premium ? 'diamonds' : 'coins'}, paid one time.\n\n'
+          'Every ID is sold only once. After you buy it, it is yours forever and nobody else can ever get it.\n\n'
+          'Your normal ID ${_d?['public_id'] ?? ''} keeps working too.',
+      yes: 'Buy forever',
     );
     if (!yes || !mounted) return;
     if (have < price) {
@@ -891,13 +894,41 @@ class _FancyTabState extends State<_FancyTab> {
       Navigator.push(context, MaterialPageRoute(builder: (_) => premium ? const DiamondTasksScreen() : const WalletScreen()));
       return;
     }
+    setState(() => _busy = true);
     final ok = await attempt(context, () async {
       final r = Map<String, dynamic>.from(await App.i.rpc('fancy_buy', {'p_id': f['id']}) as Map);
       App.i.coins.value = (r['coins'] as num).toInt();
       App.i.diamonds.value = (r['diamonds'] as num? ?? App.i.diamonds.value).toInt();
       await App.i.reloadMe();
-    }, ok: 'Your ID is now ${f['id']} ✨');
+    }, ok: 'ID ${f['id']} is yours forever ✨');
+    if (mounted) setState(() => _busy = false);
     if (ok) await _load();
+  }
+
+  /// Which ID people see: one of mine, or my normal ID (null).
+  Future<void> _use(int? id) async {
+    setState(() => _busy = true);
+    final ok = await attempt(context, () async {
+      await App.i.rpc('fancy_use', {'p_id': id});
+      await App.i.reloadMe();
+    }, ok: id == null ? 'Showing your normal ID' : 'People now see ID $id');
+    if (mounted) setState(() => _busy = false);
+    if (ok) await _load();
+  }
+
+  void _tap(Map<String, dynamic> f) {
+    if (_busy) return;
+    final id = (f['id'] as num).toInt();
+    switch (f['status']) {
+      case 'mine':
+        _using == id ? _use(null) : _use(id);
+      case 'sold':
+        toast(context, f['owner'] != null ? 'Sold to ${f['owner']} — every ID is sold only once' : 'This ID is already taken');
+      case 'rented':
+        toast(context, 'Someone is using this ID right now');
+      default:
+        _buy(f);
+    }
   }
 
   @override
@@ -905,7 +936,12 @@ class _FancyTabState extends State<_FancyTab> {
     final d = _d;
     if (d == null) return const Center(child: CircularProgressIndicator(color: C.gold));
     final all = (d['ids'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-    final list = _tier == 'all' ? all : all.where((f) => f['tier'] == _tier).toList();
+    final list = _tier == 'all'
+        ? all
+        : _tier == 'mine'
+            ? all.where((f) => f['status'] == 'mine').toList()
+            : all.where((f) => f['tier'] == _tier).toList();
+    final using = _using;
     return RefreshIndicator(
       color: C.gold,
       onRefresh: _load,
@@ -924,14 +960,19 @@ class _FancyTabState extends State<_FancyTab> {
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Unique ID', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                  const Text('Unique ID · yours forever', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                  const SizedBox(height: 2),
+                  const Text('Pay once. Each number is sold only one time.', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                  const SizedBox(height: 2),
                   Text(
-                    d['mine'] != null ? 'You are using ${d['mine']} · normal ID ${d['public_id']}' : 'Short, special numbers for 30 days · your ID now: ${d['public_id']}',
+                    using != null ? 'Showing $using · normal ID ${d['public_id']}' : 'Showing your normal ID ${d['public_id']}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Colors.white70, fontSize: 12),
                   ),
                 ]),
               ),
-              if (d['mine'] != null) FancyIdBadge((d['mine'] as num).toInt(), size: 13),
+              if (using != null) ...[const SizedBox(width: 8), FancyIdBadge(using, size: 13)],
             ]),
           ),
         ),
@@ -953,47 +994,73 @@ class _FancyTabState extends State<_FancyTab> {
             ]),
           ),
         ),
-        if (list.isEmpty) const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(30), child: EmptyState('No IDs here right now', icon: Icons.badge))),
+        if (_tier == 'mine' && using != null)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+              child: OutlinedButton.icon(
+                onPressed: _busy ? null : () => _use(null),
+                icon: const Icon(Icons.undo, size: 18),
+                label: Text('Show my normal ID ${d['public_id']} instead'),
+                style: OutlinedButton.styleFrom(foregroundColor: C.gold, side: const BorderSide(color: C.gold)),
+              ),
+            ),
+          ),
+        if (list.isEmpty)
+          SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(30), child: EmptyState(_tier == 'mine' ? 'You have no Unique ID yet' : 'No IDs here right now', icon: Icons.badge))),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 30),
           sliver: SliverGrid(
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 180, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 1.25),
-            delegate: SliverChildBuilderDelegate((_, i) {
-              final f = list[i];
-              final taken = f['taken'] == true;
-              final mine = f['mine'] == true;
-              final premium = f['currency'] == 'diamonds';
-              return GestureDetector(
-                onTap: taken ? () => toast(context, 'Someone is using this ID right now') : () => _buy(f),
-                child: Opacity(
-                  opacity: taken ? .45 : 1,
-                  child: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      gradient: LinearGradient(colors: f['tier'] == 'legend' ? const [Color(0xFF7A1A1A), Color(0xFF2A0808)] : const [Color(0xFF2A1E3A), Color(0xFF141019)]),
-                      border: Border.all(color: mine ? C.emerald : C.gold.withValues(alpha: .6), width: mine ? 2 : 1),
-                    ),
-                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      FancyIdBadge((f['id'] as num).toInt(), size: 15),
-                      const SizedBox(height: 8),
-                      if (mine)
-                        Text('Yours · ${_left(f['expires_at'] as String?)}', style: const TextStyle(color: C.emerald, fontWeight: FontWeight.w800, fontSize: 12))
-                      else if (taken)
-                        const Text('Taken', style: TextStyle(color: C.mute, fontWeight: FontWeight.w700))
-                      else
-                        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          CoinText(compact(f['price_30'] as num), size: 13, diamond: premium),
-                          const Text(' / 30 days', style: TextStyle(color: C.mute, fontSize: 11)),
-                        ]),
-                    ]),
-                  ),
-                ),
-              );
-            }, childCount: list.length),
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 180, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: 128),
+            delegate: SliverChildBuilderDelegate((_, i) => _tile(list[i], using), childCount: list.length),
           ),
         ),
       ]),
+    );
+  }
+
+  Widget _tile(Map<String, dynamic> f, int? using) {
+    final id = (f['id'] as num).toInt();
+    final status = '${f['status']}';
+    final mine = status == 'mine';
+    final gone = status == 'sold' || status == 'rented';
+    final premium = f['currency'] == 'diamonds';
+    final shown = mine && using == id;
+    Widget line;
+    if (mine) {
+      line = Text(shown ? 'Yours · showing' : f['forever'] == true ? 'Yours · tap to show' : 'Yours · ${_left(f['expires_at'] as String?)}',
+          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.emerald, fontWeight: FontWeight.w800, fontSize: 12));
+    } else if (status == 'sold') {
+      line = Text(f['owner'] != null ? 'Sold · ${f['owner']}' : 'Sold', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.mute, fontWeight: FontWeight.w700, fontSize: 12));
+    } else if (status == 'rented') {
+      line = const Text('In use', style: TextStyle(color: C.mute, fontWeight: FontWeight.w700, fontSize: 12));
+    } else {
+      line = FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          CoinText(compact(f['price'] as num), size: 13, diamond: premium),
+          const Text(' · forever', style: TextStyle(color: C.mute, fontSize: 11)),
+        ]),
+      );
+    }
+    return GestureDetector(
+      onTap: () => _tap(f),
+      child: Opacity(
+        opacity: gone ? .5 : 1,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            gradient: LinearGradient(colors: f['tier'] == 'legend' ? const [Color(0xFF7A1A1A), Color(0xFF2A0808)] : const [Color(0xFF2A1E3A), Color(0xFF141019)]),
+            border: Border.all(color: shown ? C.emerald : C.gold.withValues(alpha: mine ? 1 : .6), width: shown ? 2 : 1),
+          ),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            FittedBox(fit: BoxFit.scaleDown, child: FancyIdBadge(id, size: 15)),
+            const SizedBox(height: 10),
+            SizedBox(width: double.infinity, child: Center(child: line)),
+          ]),
+        ),
+      ),
     );
   }
 }

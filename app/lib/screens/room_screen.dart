@@ -1945,16 +1945,29 @@ class _GiftSheetState extends State<GiftSheet> {
   int _qty = 1;
   bool _busy = false;
 
-  static const tiers = [('gift', 'Gifts'), ('lucky', 'Lucky'), ('friend', 'Friend'), ('cp', 'CP'), ('vip', 'VIP')];
+  static const tiers = [('gift', 'Gifts'), ('mystery', 'Mystery'), ('lucky', 'Lucky'), ('friend', 'Friend'), ('cp', 'CP'), ('vip', 'VIP')];
   static const _hint = {
+    'mystery': 'A surprise gift comes out of the box — sometimes worth much more than the box 🎁',
     'lucky': 'Send a lucky gift and win up to ×500 of what you spent 🍀',
     'friend': 'Only for your close friends — add friends from their profile',
     'cp': 'Only for your CP partner — ask someone to be your CP from their profile',
     'vip': 'Only for active VIP members — buy coins to get VIP premium',
   };
 
-  List<Map<String, dynamic>> _of(String cat) =>
-      widget.gifts.where((g) => '${g['category'] ?? 'gift'}' == cat).toList()..sort((a, b) => (a['price'] as num).compareTo(b['price'] as num));
+  List<Map<String, dynamic>> _of(String cat) => cat == 'mystery'
+      ? _boxes
+      : (widget.gifts.where((g) => '${g['category'] ?? 'gift'}' == cat).toList()..sort((a, b) => (a['price'] as num).compareTo(b['price'] as num)));
+
+  /// Mystery boxes (Bronze / Silver / Gold), each with the gifts inside and their chances.
+  List<Map<String, dynamic>> _boxes = [];
+  bool get _isBox => _gift?['box'] == true;
+  Future<void> _loadBoxes() async {
+    try {
+      final r = await App.i.rpc('mystery_list');
+      if (!mounted || r is! List) return;
+      setState(() => _boxes = [for (final b in r.whereType<Map>()) {...Map<String, dynamic>.from(b), 'box': true}]);
+    } catch (_) {}
+  }
   static const _panel = Color(0xFF141019);
 
   @override
@@ -1964,6 +1977,7 @@ class _GiftSheetState extends State<GiftSheet> {
     _gift = _of(_tier).firstOrNull ?? widget.gifts.firstOrNull;
     if (_gift != null) _tier = '${_gift!['category'] ?? 'gift'}';
     _loadTitles();
+    _loadBoxes();
   }
 
   /// Gift naming: who sent the most of each gift this week (they "name" it).
@@ -2002,9 +2016,93 @@ class _GiftSheetState extends State<GiftSheet> {
     );
   }
 
+  Future<void> _sendBox(Map<String, dynamic> b) async {
+    final total = (b['price'] as num).toInt() * math.min(_to.length, 17);
+    if (total > App.i.coins.value) {
+      toast(context, 'Not enough coins', bad: true);
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()));
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final to = _to.take(17).toList();
+      final r = Map<String, dynamic>.from(await App.i.rpc('send_mystery', {'p_room': widget.roomId, 'p_receivers': to, 'p_box': b['id']}) as Map);
+      App.i.coins.value = (r['coins'] as num).toInt();
+      final got = Map<String, dynamic>.from(r['gift'] as Map);
+      if (mounted) Navigator.pop(context);
+      // the gift that came out plays in the room for everyone (sender included)
+      if (mounted) toast(context, '🎁 ${b['name']} → ${got['name']} (${compact(got['price'] as num)})${r['win'] == true ? ' — lucky!' : ''}');
+      if (r['level_up'] == true && mounted) toast(context, 'Level up! You are now level ${r['level']}');
+    } catch (e) {
+      if (mounted) toast(context, errText(e), bad: true);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  /// What is inside a box, with each gift's chance.
+  void _showInside(Map<String, dynamic> b) {
+    final items = (b['items'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _panel,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .6),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+              child: Row(children: [
+                MysteryBoxIcon(color: '${b['color']}', size: 30),
+                const SizedBox(width: 10),
+                Expanded(child: Text("What's inside the ${b['name']}", style: serif(18))),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text('Box price ${grouped(b['price'] as num)} coins. One of these gifts comes out:', style: const TextStyle(color: C.mute, fontSize: 12)),
+            ),
+            Flexible(
+              child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(8, 0, 8, 12), children: [
+                for (final it in items)
+                  ListTile(
+                    dense: true,
+                    leading: SizedBox(width: 38, height: 38, child: GiftIcon(gift: widget.gifts.firstWhere((g) => g['id'] == it['gift'], orElse: () => {'id': it['gift']}), size: 38)),
+                    title: Text('${it['name']}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: CoinText(compact(it['price'] as num), size: 11),
+                    trailing: Text('${it['chance']}%', style: const TextStyle(color: C.gold, fontWeight: FontWeight.w800)),
+                  ),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _insideBar(Map<String, dynamic> b) => InkWell(
+        onTap: () => _showInside(b),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0x33FFC83D), Color(0x00FFC83D)])),
+          child: Row(children: [
+            const Icon(Icons.info_outline, size: 14, color: Color(0xFFFFE27A)),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text("See what's inside the ${b['name']} and the chances",
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: Color(0xFFFFE27A), fontWeight: FontWeight.w600)),
+            ),
+            const Icon(Icons.chevron_right, size: 16, color: Color(0xFFFFE27A)),
+          ]),
+        ),
+      );
+
   Future<void> _send() async {
     final g = _gift;
     if (g == null || _to.isEmpty) return;
+    if (g['box'] == true) return _sendBox(g);
     final total = (g['price'] as num).toInt() * _qty * _to.length;
     if (total > App.i.coins.value) {
       toast(context, 'Not enough coins', bad: true);
@@ -2036,7 +2134,7 @@ class _GiftSheetState extends State<GiftSheet> {
   @override
   Widget build(BuildContext context) {
     final list = _of(_tier);
-    final exclusive = _gift?['tier'] == 'exclusive';
+    final exclusive = _gift?['tier'] == 'exclusive' || _isBox;
     final vipLocked = _tier == 'vip' && vipLevelOf(App.i.me.value) < 1;
     final mq = MediaQuery.of(context);
     return MediaQuery(
@@ -2102,7 +2200,7 @@ class _GiftSheetState extends State<GiftSheet> {
                       onTap: () => setState(() {
                         _tier = t.$1;
                         _gift = _of(t.$1).firstOrNull ?? _gift;
-                        if (_gift?['tier'] == 'exclusive') _qty = 1;
+                        if (_gift?['tier'] == 'exclusive' || _isBox) _qty = 1;
                       }),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -2124,11 +2222,11 @@ class _GiftSheetState extends State<GiftSheet> {
                   color: (vipLocked ? C.ruby : C.gold).withValues(alpha: .1),
                   child: Text(_hint[_tier]!, style: TextStyle(fontSize: 11.5, color: vipLocked ? const Color(0xFFFF8A9A) : C.gold)),
                 ),
-              if (_gift != null) _namingBar(_gift!),
+              if (_gift != null) _isBox ? _insideBar(_gift!) : _namingBar(_gift!),
               // gifts
               Expanded(
                 child: list.isEmpty
-                    ? const EmptyState('No gifts here right now', icon: Icons.card_giftcard)
+                    ? EmptyState(_tier == 'mystery' ? 'No mystery boxes right now' : 'No gifts here right now', icon: Icons.card_giftcard)
                     : LayoutBuilder(builder: (context, box) {
                         final cols = (box.maxWidth / 88).floor().clamp(3, 6);
                         return GridView.builder(
@@ -2141,7 +2239,7 @@ class _GiftSheetState extends State<GiftSheet> {
                             return GestureDetector(
                               onTap: () => setState(() {
                                 _gift = g;
-                                if (g['tier'] == 'exclusive') _qty = 1;
+                                if (g['tier'] == 'exclusive' || g['box'] == true) _qty = 1;
                               }),
                               child: AnimatedContainer(
                                 duration: const Duration(milliseconds: 160),
@@ -2154,7 +2252,11 @@ class _GiftSheetState extends State<GiftSheet> {
                                 child: Column(children: [
                                   Expanded(
                                     child: Stack(alignment: Alignment.center, children: [
-                                      AnimatedScale(scale: sel ? 1.12 : 1, duration: const Duration(milliseconds: 160), child: GiftIcon(gift: g, size: 52)),
+                                      AnimatedScale(
+                                        scale: sel ? 1.12 : 1,
+                                        duration: const Duration(milliseconds: 160),
+                                        child: g['box'] == true ? MysteryBoxIcon(color: '${g['color']}', size: 52) : GiftIcon(gift: g, size: 52),
+                                      ),
                                       if ((g['min_vip'] as num? ?? 0) > 0)
                                         Positioned(top: 0, right: 0, child: VipBadge({'vip_until': '2999-01-01', 'vip_level': g['min_vip']})),
                                       if (g['category'] == 'lucky') const Positioned(top: 0, right: 2, child: Text('🍀', style: TextStyle(fontSize: 12))),
@@ -2514,4 +2616,43 @@ class _Count extends StatelessWidget {
         curve: Curves.easeOutCubic,
         builder: (_, v, __) => Text(compact(v.round()), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: color, height: 1.15)),
       );
+}
+
+
+/// A drawn gift box for mystery boxes (no picture files needed). Bronze, silver or gold.
+class MysteryBoxIcon extends StatelessWidget {
+  const MysteryBoxIcon({super.key, required this.color, this.size = 44});
+  final String color;
+  final double size;
+
+  static const _looks = {
+    'bronze': [Color(0xFFF2B27A), Color(0xFF8A4B1E)],
+    'silver': [Color(0xFFF4F6FA), Color(0xFF8A93A6)],
+    'gold': [Color(0xFFFFE9A8), Color(0xFFC08A1E)],
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _looks[color] ?? _looks['gold']!;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(alignment: Alignment.center, children: [
+        Container(
+          width: size * .9,
+          height: size * .9,
+          decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: c.last.withValues(alpha: .55), blurRadius: size * .3)]),
+        ),
+        ShaderMask(
+          shaderCallback: (r) => LinearGradient(colors: c, begin: Alignment.topLeft, end: Alignment.bottomRight).createShader(r),
+          child: Icon(Icons.redeem, size: size * .9, color: Colors.white),
+        ),
+        Positioned(
+          bottom: size * .02,
+          right: size * .02,
+          child: Text('?', style: TextStyle(fontSize: size * .32, fontWeight: FontWeight.w900, color: Colors.white, shadows: const [Shadow(color: Colors.black54, blurRadius: 4)])),
+        ),
+      ]),
+    );
+  }
 }

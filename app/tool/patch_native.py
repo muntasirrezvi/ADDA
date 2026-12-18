@@ -41,6 +41,14 @@ if 'android:scheme="mailto"' not in s:
         s = s.replace("<queries>", "<queries>\n" + intents, 1)
     else:
         s = s.replace("</manifest>", "    <queries>\n" + intents + "    </queries>\n</manifest>")
+# Google / Facebook sign-in comes back to the app through app.adda.voice://login-callback
+if "login-callback" not in s:
+    s = re.sub(r'(<activity[^>]*android:name="\.MainActivity"[^>]*>)',
+               r'\1\n            <intent-filter>\n                <action android:name="android.intent.action.VIEW" />\n'
+               r'                <category android:name="android.intent.category.DEFAULT" />\n'
+               r'                <category android:name="android.intent.category.BROWSABLE" />\n'
+               r'                <data android:scheme="app.adda.voice" android:host="login-callback" />\n            </intent-filter>',
+               s, count=1)
 # Real phones crashed on the Vulkan renderer (the emulator, which works, uses OpenGL ES): use OpenGL ES everywhere.
 if "ImpellerBackend" not in s:
     s = s.replace("</application>", '        <meta-data android:name="io.flutter.embedding.android.ImpellerBackend" android:value="opengles" />\n    </application>', 1)
@@ -194,6 +202,10 @@ if plist.exists():
         extra += "\t<key>io.flutter.embedded_views_preview</key>\n\t<true/>\n"
     if "UIBackgroundModes" not in p:
         extra += "\t<key>UIBackgroundModes</key>\n\t<array>\n\t\t<string>audio</string>\n\t\t<string>voip</string>\n\t</array>\n"
+    # Google / Facebook sign-in comes back to the app through app.adda.voice://login-callback
+    if "CFBundleURLTypes" not in p:
+        extra += ("\t<key>CFBundleURLTypes</key>\n\t<array>\n\t\t<dict>\n\t\t\t<key>CFBundleURLSchemes</key>\n"
+                  "\t\t\t<array>\n\t\t\t\t<string>app.adda.voice</string>\n\t\t\t</array>\n\t\t</dict>\n\t</array>\n")
     if extra:
         p = p.replace("<dict>", "<dict>\n" + extra, 1)
     p = re.sub(r"(<key>CFBundleDisplayName</key>\s*<string>)[^<]*(</string>)", r"\1Adda\2", p)

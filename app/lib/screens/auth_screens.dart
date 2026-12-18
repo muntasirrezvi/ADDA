@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart' show LaunchMode;
 
 import '../services/api.dart';
 import '../theme.dart';
@@ -68,6 +69,8 @@ class _LoginScreenState extends State<LoginScreen> {
       } else {
         await db.auth.signInWithPassword(email: id, password: _pw.text);
       }
+      // opened from the maintenance screen ("Staff sign in"): go back once signed in
+      if (mounted && Navigator.of(context).canPop()) Navigator.of(context).pop();
     } catch (e) {
       // right password, but the email was never confirmed: explain and offer a fresh link
       String? unconfirmed;
@@ -79,6 +82,20 @@ class _LoginScreenState extends State<LoginScreen> {
         return;
       }
       if (mounted) toast(context, e is FunctionException ? 'Wrong phone number or password' : errText(e), bad: true);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  /// Google / Facebook: opens the sign-in page in the browser, which comes back to the app.
+  Future<void> _social(OAuthProvider p) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final p0 = await SharedPreferences.getInstance();
+      await p0.setBool(rememberKey, true);
+      await db.auth.signInWithOAuth(p, redirectTo: oauthRedirect, authScreenLaunchMode: LaunchMode.externalApplication);
+    } catch (e) {
+      if (mounted) toast(context, errText(e), bad: true);
     }
     if (mounted) setState(() => _busy = false);
   }
@@ -169,6 +186,22 @@ class _LoginScreenState extends State<LoginScreen> {
             ]),
             const SizedBox(height: 8),
             GoldButton(label: 'Sign in', busy: _busy, onTap: _login),
+            if (App.i.flag('login_google_enabled') || App.i.flag('login_facebook_enabled')) ...[
+              const SizedBox(height: 18),
+              const Row(children: [
+                Expanded(child: Divider(color: C.line)),
+                Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text('or continue with', style: TextStyle(color: C.mute, fontSize: 12))),
+                Expanded(child: Divider(color: C.line)),
+              ]),
+              const SizedBox(height: 12),
+              Row(children: [
+                if (App.i.flag('login_google_enabled'))
+                  Expanded(child: _SocialButton(label: 'Google', mark: 'G', color: const Color(0xFFEA4335), onTap: _busy ? null : () => _social(OAuthProvider.google))),
+                if (App.i.flag('login_google_enabled') && App.i.flag('login_facebook_enabled')) const SizedBox(width: 12),
+                if (App.i.flag('login_facebook_enabled'))
+                  Expanded(child: _SocialButton(label: 'Facebook', mark: 'f', color: const Color(0xFF1877F2), onTap: _busy ? null : () => _social(OAuthProvider.facebook))),
+              ]),
+            ],
             const SizedBox(height: 18),
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               const Text('New here? ', style: TextStyle(color: C.mute)),
@@ -297,6 +330,45 @@ class _SignupScreenState extends State<SignupScreen> {
       ]),
     );
   }
+}
+
+/// Where Google / Facebook sign-in comes back to (also add it in Supabase → Authentication → URL Configuration → Redirect URLs).
+const oauthRedirect = 'app.adda.voice://login-callback';
+
+class _SocialButton extends StatelessWidget {
+  const _SocialButton({required this.label, required this.mark, required this.color, this.onTap});
+  final String label;
+  final String mark;
+  final Color color;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) => Opacity(
+        opacity: onTap == null ? .55 : 1,
+        child: Material(
+          color: C.card,
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: onTap,
+            child: Container(
+              height: 48,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Container(
+                  width: 24,
+                  height: 24,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                  child: Text(mark, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14, height: 1)),
+                ),
+                const SizedBox(width: 8),
+                Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))),
+              ]),
+            ),
+          ),
+        ),
+      );
 }
 
 /// Key for the "Remember me" choice. When it is false the app signs out on the next cold start.

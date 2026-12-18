@@ -16,6 +16,7 @@ import 'room_screen.dart';
 import 'social_vip.dart';
 import 'store_screen.dart';
 import 'wallet_screen.dart';
+import 'support_screen.dart';
 
 class InboxScreen extends StatefulWidget {
   const InboxScreen({super.key});
@@ -608,6 +609,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       Navigator.push(context, MaterialPageRoute(builder: (_) => ProfileScreen(userId: myId!)));
     } else if (d['type'] == 'topup') {
       Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()));
+    } else if (d['type'] == 'support' && d['ticket'] is num) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => TicketScreen(ticketId: (d['ticket'] as num).toInt())));
     } else if (d['type'] == 'store_gift') {
       // a present from the store: open it so they can put it on
       Navigator.push(context, MaterialPageRoute(builder: (_) => StoreScreen(focus: d['item'] as String?)));

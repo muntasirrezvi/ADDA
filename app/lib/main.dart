@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'screens/account_gates.dart';
 import 'screens/auth_screens.dart';
 import 'screens/shell.dart';
 import 'screens/terms_consent.dart';
@@ -198,6 +199,8 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // online status follows the app being open; the room pauses itself if background voice is not allowed
     if (state == AppLifecycleState.resumed) unawaited(WakelockPlus.enable().catchError((_) {}));
+    // maintenance can be switched on or off while the app is in the background
+    if (state == AppLifecycleState.resumed) unawaited(_reloadSettings());
     if (state == AppLifecycleState.resumed && db.auth.currentSession != null) {
       unawaited(App.i.renewIfStale());
       OnlineStatus.start();
@@ -205,6 +208,12 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
       OnlineStatus.stop();
     }
     ActiveRoom.onLifecycle(state);
+  }
+
+  Future<void> _reloadSettings() async {
+    final was = App.i.flag('maintenance');
+    await App.i.loadSettings();
+    if (mounted && was != App.i.flag('maintenance')) setState(() {});
   }
 
   @override
@@ -216,8 +225,10 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    if (App.i.flag('maintenance')) {
-      return const Scaffold(body: Center(child: Padding(padding: EdgeInsets.all(32), child: Text('Adda is being upgraded.\nPlease come back in a little while.', textAlign: TextAlign.center))));
+    // maintenance: everyone sees the maintenance screen except staff (admin, superintendent, BD, moderator), who can test the app
+    final staff = const {'admin', 'superintendent', 'bd', 'moderator'}.contains(App.i.me.value?['role']);
+    if (App.i.flag('maintenance') && !(staff && db.auth.currentSession != null)) {
+      return MaintenanceScreen(signedIn: db.auth.currentSession != null, onRetry: _reloadSettings);
     }
     if (_clockOff != null) return _WrongClock(off: _clockOff!, onRetry: () => unawaited(db.auth.refreshSession().then((_) {}, onError: (_) {})));
     if (_loading) return const _Splash();
@@ -236,16 +247,11 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
     }
     final me = App.i.me.value;
     if (me != null && me['banned_until'] != null && DateTime.tryParse(me['banned_until'])?.isAfter(DateTime.now()) == true) {
-      return Scaffold(
-        body: Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.block, size: 48, color: C.ruby),
-            const SizedBox(height: 12),
-            const Text('Your account is suspended for breaking the community rules.', textAlign: TextAlign.center),
-            TextButton(onPressed: () => App.i.signOut(), child: const Text('Sign out', style: TextStyle(color: C.gold))),
-          ]),
-        ),
-      );
+      return const BannedScreen();
+    }
+    // signed in with Google / Facebook: choose a username and add a phone number first
+    if (me != null && me['setup_needed'] == true) {
+      return CompleteProfileScreen(onDone: () => setState(() {}));
     }
     // everyone must accept the current terms and confirm 18+ before using the app
     final needTerms = App.i.number('terms_version', termsVersion).toInt();

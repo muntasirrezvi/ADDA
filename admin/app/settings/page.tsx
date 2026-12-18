@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { rpc, supabase } from "@/lib/supabase";
 import { useMe, useRun } from "@/components/Shell";
-import { Field, Loading, Page, useAsync } from "@/components/ui";
+import { Field, Loading, Page, Toggle, useAsync } from "@/components/ui";
 
 const KNOWN: [string, string, string][] = [
   ["pay_agent_enabled", "Agent top-ups (bKash, Nagad, Rocket)", "true or false"],
@@ -92,6 +92,10 @@ const KNOWN: [string, string, string][] = [
   ["blocked_words", "Blocked chat words", 'JSON list, e.g. ["word1","word2"]. Matching words are masked with ***.'],
   ["support_contact", "Support contact", 'JSON text, e.g. "support@adda.app"'],
   ["maintenance", "Maintenance mode", "true shows a maintenance screen in the app."],
+  ["maintenance_message", "Maintenance: message", 'JSON text shown on the maintenance screen.'],
+  ["maintenance_until", "Maintenance: expected back", 'JSON text, e.g. "around 10 PM today". Empty "" hides it.'],
+  ["login_google_enabled", "Google sign-in button", "true once Google is set up in Supabase → Authentication → Providers."],
+  ["login_facebook_enabled", "Facebook sign-in button", "true once Facebook is set up in Supabase → Authentication → Providers."],
   ["min_app_version", "Minimum app version", 'Older apps are asked to update. JSON text, e.g. "1.0.0"'],
 ];
 
@@ -116,6 +120,7 @@ export default function Settings() {
   const extra = Object.keys(vals).filter((k) => !KNOWN.some(([x]) => x === k) && k !== "home_layout");
   return (
     <Page title="Settings" sub={me?.role === "admin" ? "Changes apply to the app immediately." : "Only admins can change settings."}>
+      <MaintenanceCard vals={vals} admin={me?.role === "admin"} onSaved={(k, v) => setVals((x) => ({ ...x, [k]: JSON.stringify(v) }))} />
       <div className="grid g2">
         {[...KNOWN, ...extra.map((k) => [k, k, ""] as [string, string, string])].map(([k, label, hint]) => (
           <div key={k} className="card">
@@ -127,5 +132,28 @@ export default function Settings() {
         ))}
       </div>
     </Page>
+  );
+}
+
+/** Maintenance mode in one place: switch, message and expected return time. Staff (admin, superintendent, BD, moderator) can still use the app. */
+function MaintenanceCard({ vals, admin, onSaved }: { vals: Record<string, string>; admin: boolean; onSaved: (k: string, v: unknown) => void }) {
+  const run = useRun();
+  const read = (k: string) => { try { return JSON.parse(vals[k] ?? "null"); } catch { return null; } };
+  const on = read("maintenance") === true;
+  const [msg, setMsg] = useState<string>(read("maintenance_message") ?? "");
+  const [until, setUntil] = useState<string>(read("maintenance_until") ?? "");
+  const put = (k: string, v: unknown) => run(async () => { await rpc("admin_set_setting", { p_key: k, p_value: v }); onSaved(k, v); }, k === "maintenance" ? (v ? "Maintenance ON — users see the maintenance screen" : "Maintenance OFF — app open again") : "Saved");
+  return (
+    <div className="card form mb" style={{ borderColor: on ? "#a8323e" : undefined }}>
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <div><h3 style={{ margin: 0 }}>🛠 Maintenance mode</h3><small className="muted">When on, everyone sees the maintenance screen. Staff (admin, superintendent, BD, moderator) can still sign in and test.</small></div>
+        <Toggle on={on} onChange={(v) => admin && put("maintenance", v)} label={on ? "ON" : "OFF"} />
+      </div>
+      <div className="row" style={{ alignItems: "flex-end" }}>
+        <div style={{ flex: 2, minWidth: 220 }}><Field label="Message"><input value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="We are upgrading Adda…" /></Field></div>
+        <div style={{ flex: 1, minWidth: 160 }}><Field label="Expected back"><input value={until} onChange={(e) => setUntil(e.target.value)} placeholder="around 10 PM today" /></Field></div>
+        <button className="sm" disabled={!admin} onClick={() => { put("maintenance_message", msg); put("maintenance_until", until); }}>Save text</button>
+      </div>
+    </div>
   );
 }

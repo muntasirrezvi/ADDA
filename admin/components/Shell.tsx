@@ -24,9 +24,13 @@ const NAV: [string, string, string][] = [
   ["/ledger/", "Coin ledger", "M5 4h14v16H5zM9 8h6M9 12h6M9 16h3"],
   ["/gifts/", "Gifts", "M4 10h16v10H4zM2 7h20v3H2zM12 7v13"],
   ["/shop/", "Frames & crowns", "M3 8l4 4 5-7 5 7 4-4-2 11H5z"],
+  ["/ids/", "Unique IDs", "M4 6h16v12H4zM8 10h3M8 14h6M15 10h1"],
+  ["/mystery/", "Mystery boxes", "M4 10h16v10H4zM2 7h20v3H2zM12 7v13M10 14h.01M12 12a2 2 0 1 1 2 2"],
   ["/packs/", "Coin packs", "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"],
   ["/agents/", "Coin agents", "M16 11a3 3 0 1 0 0-6M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-6 9a6 6 0 0 1 12 0m4 0a6 6 0 0 0-3-5"],
   ["/reports/", "Reports", "M5 21V4h11l-1 4h5l-2 7H5"],
+  ["/appeals/", "Ban appeals", "M12 3v18M5 7h14M7 7l-3 7a3 3 0 0 0 6 0zM17 7l-3 7a3 3 0 0 0 6 0z"],
+  ["/support/", "Support tickets", "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"],
   ["/verifications/", "Verifications", "M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6zM8 12l3 3 5-6"],
   ["/payouts/", "Withdrawals", "M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6"],
   ["/hosts/", "Hosts", "M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"],
@@ -49,11 +53,11 @@ const NAV: [string, string, string][] = [
 ];
 
 /** What each role may open. Admin sees everything. */
-const MOD_PAGES = ["/", "/rooms/", "/homepage/", "/templates/", "/users/", "/gifts/", "/reports/", "/reels/", "/music/", "/broadcast/", "/staff/"];
+const MOD_PAGES = ["/", "/rooms/", "/homepage/", "/templates/", "/users/", "/gifts/", "/reports/", "/appeals/", "/support/", "/reels/", "/music/", "/broadcast/", "/staff/"];
 const ROLE_PAGES: Record<Role, string[] | null> = {
   admin: null,
   // everything except the owner's settings and level rewards
-  superintendent: NAV.map(([h]) => h).filter((h) => !["/settings/", "/levels/"].includes(h)),
+  superintendent: NAV.map(([h]) => h).filter((h) => !["/settings/", "/levels/", "/ids/", "/mystery/"].includes(h)),
   // BD = moderator powers + their own team page
   bd: [...MOD_PAGES, "/bd/"],
   moderator: MOD_PAGES,

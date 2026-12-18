@@ -1159,3 +1159,80 @@ select admin_set_role('00000000-0000-0000-0000-0000000000a7', 'user');
 reset role;
 do $$ begin if (select frame_id from profiles where id = '00000000-0000-0000-0000-0000000000a7') is not null then raise exception 'frame not removed'; end if; end $$;
 \echo -- role frames OK
+
+-- ===================== Dec 18: unique IDs forever, mystery boxes, appeals, tickets, social sign-in
+\set ON_ERROR_STOP 1
+reset role;
+select _wallet_add(id, 400000000, 0, 'admin_adjust', 'test', '{}') from profiles where username in ('cara', 'bob');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select fancy_buy(888) ->> 'fancy_id' bought;
+select pg_temp.must_fail($q$select fancy_buy(888)$q$, 'already yours');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.must_fail($q$select fancy_buy(888)$q$, 'already sold');
+do $$ begin if (select f->>'status' from jsonb_array_elements(fancy_list()->'ids') f where (f->>'id')::bigint = 888) <> 'sold' then raise exception 'sold ID not shown as sold'; end if; end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin if (fancy_list()->>'using')::bigint <> 888 then raise exception 'not using bought ID'; end if; end $$;
+select fancy_use(null);
+select fancy_use(888);
+reset role;
+do $$ begin
+  if (select fancy_until from profiles where username = 'cara') < '2999-01-01' then raise exception 'ID not forever'; end if;
+  if not exists (select 1 from transactions where user_id = '00000000-0000-0000-0000-00000000000c' and ref = 'fancy_id' and coins = -100000000) then raise exception 'not charged'; end if; end $$;
+\echo -- unique IDs forever OK
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin if jsonb_array_length(mystery_list()) < 1 then raise exception 'no boxes'; end if; end $$;
+select coins as before_box from wallets where user_id = auth.uid() \gset
+select send_mystery(200, array['00000000-0000-0000-0000-00000000000b']::uuid[], 'silver') -> 'gift' ->> 'id' box_gift \gset
+select pg_temp.must_fail($q$select send_mystery(200, array['00000000-0000-0000-0000-00000000000c']::uuid[], 'silver')$q$, 'yourself');
+reset role;
+select set_config('t.before', :'before_box', false), set_config('t.gift', :'box_gift', false);
+do $$ begin
+  if (select coins from wallets where user_id = '00000000-0000-0000-0000-00000000000c') <> current_setting('t.before')::bigint - 1000000 then raise exception 'box price not charged'; end if;
+  if not exists (select 1 from mystery_boxes b, jsonb_array_elements(b.pool) x where b.id = 'silver' and x->>'gift' = current_setting('t.gift')) then raise exception 'gift not from the box'; end if;
+end $$;
+\echo -- mystery box OK
+
+-- appeal: admin bans Bob, Bob appeals, admin approves
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_ban('00000000-0000-0000-0000-00000000000b', 7, 'spam');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$ begin if appeal_status()->>'reason' <> 'spam' then raise exception 'ban reason missing'; end if; end $$;
+select pg_temp.must_fail($q$select submit_appeal('short')$q$, '10 characters');
+select submit_appeal('I was not spamming, please check again.') ->> 'ok' appealed;
+select pg_temp.must_fail($q$select submit_appeal('Another appeal while waiting')$q$, 'already being reviewed');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select (admin_appeals('open') -> 0 ->> 'id')::bigint appeal_id \gset
+select admin_appeal_decide(:appeal_id, 'approved', 'ok');
+reset role;
+do $$ begin if (select banned_until from profiles where id = '00000000-0000-0000-0000-00000000000b') is not null then raise exception 'appeal did not unban'; end if; end $$;
+\echo -- appeals OK
+
+-- support ticket
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select (ticket_create('Coins missing', 'coins', 'I paid an agent but got no coins') ->> 'id')::bigint ticket_id \gset
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.must_fail(format('select ticket_thread(%s)', :ticket_id), 'not found');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_ticket_reply(:ticket_id, 'Checking with the agent now.', 'pending');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select set_config('t.ticket', :'ticket_id', false);
+do $$ declare t jsonb := ticket_thread(current_setting('t.ticket')::bigint); begin
+  if jsonb_array_length(t->'messages') <> 2 or t->'ticket'->>'status' <> 'pending' then raise exception 'ticket thread wrong: %', t; end if;
+  if t->'messages'->1->>'by' <> 'Adda Support' then raise exception 'staff name leaked'; end if; end $$;
+select ticket_reply(:ticket_id, 'Thanks!');
+select ticket_solve(:ticket_id);
+reset role;
+\echo -- support tickets OK
+
+-- Google sign-in: profile must be finished with a phone number
+insert into auth.users(id, email, raw_user_meta_data, raw_app_meta_data) values
+ ('00000000-0000-0000-0000-0000000000f1', 'g@x.com', '{"full_name": "Google Person", "avatar_url": "https://lh3.googleusercontent.com/a"}', '{"provider": "google"}');
+do $$ begin if not (select setup_needed from profiles where id = '00000000-0000-0000-0000-0000000000f1') then raise exception 'setup not asked'; end if; end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f1');
+select pg_temp.must_fail($q$select complete_profile('gp', 'Bangladesh', '+8801711111111')$q$, '3 to 20');
+select pg_temp.must_fail($q$select complete_profile('gperson', 'Bangladesh', '+8801')$q$, 'country code');
+select complete_profile('gperson', 'Bangladesh', '+8801711111111');
+reset role;
+do $$ begin if (select setup_needed from profiles where id = '00000000-0000-0000-0000-0000000000f1') or (select phone from profile_private where user_id = '00000000-0000-0000-0000-0000000000f1') <> '+8801711111111' then raise exception 'profile not finished'; end if; end $$;
+\echo -- social sign-in OK

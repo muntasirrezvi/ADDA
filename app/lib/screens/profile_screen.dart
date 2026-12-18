@@ -5,7 +5,6 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../services/api.dart';
 import '../services/background.dart';
@@ -38,6 +37,7 @@ import 'agent_desk.dart';
 import 'mod_panel.dart';
 import 'diamond_tasks.dart';
 import 'social_vip.dart';
+import 'support_screen.dart';
 
 /// Your own profile tab.
 class MeScreen extends StatelessWidget {
@@ -641,7 +641,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final support = '${App.i.settings['support_contact'] ?? 'support@adda.app'}';
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(children: [
@@ -675,8 +674,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ListTile(
           leading: const Icon(Icons.support_agent, color: C.gold),
           title: const Text('Help & support'),
-          subtitle: Text(support, style: const TextStyle(color: C.mute)),
-          onTap: () => launchUrl(Uri.parse(support.contains('@') ? 'mailto:$support' : support), mode: LaunchMode.externalApplication),
+          subtitle: const Text('Open a ticket and chat with our team', style: TextStyle(color: C.mute)),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SupportScreen())),
         ),
         ListTile(
           leading: const Icon(Icons.privacy_tip, color: C.gold),
