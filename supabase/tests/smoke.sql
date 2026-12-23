@@ -655,13 +655,16 @@ select count(*) as jackpot_tx from transactions where kind = 'lucky_jackpot';
 -- daily tasks + wheel
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select jsonb_array_length((daily_tasks())->'tasks') as task_count;
-select (task_claim('checkin'))->>'points' as pts_after_checkin;
-select (task_claim('gift'))->>'points' as pts_after_gift;
-select (task_claim('gift_big'))->>'points' as pts_after_big;
-select (wheel_spin())->'prize' is not null as spun, (wheel_info())->>'points' as pts_left;
+reset role;
+insert into daily_task_progress(user_id, day, task, progress) values ('00000000-0000-0000-0000-00000000000b', _game_day(), 'games', 1), ('00000000-0000-0000-0000-00000000000b', _game_day(), 'follow', 1)
+  on conflict (user_id, day, task) do update set progress = 1, claimed = false;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select (task_claim('games'))->>'points' as pts_after_games;
+select (task_claim('follow'))->>'points' as pts_after_follow;
+select (wheel_spin())->'prize' is not null as spun, (wheel_info())->>'free' as still_free;
 \set ON_ERROR_STOP 0
-select task_claim('gift');
-select wheel_spin(); select wheel_spin();
+select task_claim('games');
+select wheel_spin();
 \set ON_ERROR_STOP 1
 select jsonb_array_length(event_banners()) as banners;
 reset role;

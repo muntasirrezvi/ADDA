@@ -885,7 +885,7 @@ class _SendConfirmState extends State<_SendConfirm> {
   }
 }
 
-/// Unique IDs: short, pretty numbers (111, 7777, 8888888…) rented for 30 days. Shown instead of your normal ID.
+/// Special ID: numbers that are sold only once, then stay with the buyer.
 class _FancyTab extends StatefulWidget {
   const _FancyTab();
   @override
@@ -894,14 +894,21 @@ class _FancyTab extends StatefulWidget {
 
 class _FancyTabState extends State<_FancyTab> {
   Map<String, dynamic>? _d;
-  String _tier = 'all';
+  String _grp = 'lucky';
+  final _q = TextEditingController();
 
-  static const _tiers = [('all', 'All'), ('legend', 'Legend'), ('triple', '3 digits'), ('quad', '4 digits'), ('seven', '7 digits'), ('special', 'Special')];
+  static const _groups = [('lucky', 'Lucky'), ('short', 'Short'), ('pattern', 'Pattern')];
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -913,125 +920,149 @@ class _FancyTabState extends State<_FancyTab> {
     }
   }
 
+  List<Map<String, dynamic>> get _all => (_d?['ids'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+
+  void _check() {
+    final q = _q.text.trim();
+    if (!RegExp(r'^\d{2,8}$').hasMatch(q)) return toast(context, 'Type 2 to 8 digits');
+    final f = _all.where((e) => '${e['id']}' == q).firstOrNull;
+    if (f != null && f['mine'] == true) return toast(context, '$q is already yours');
+    if (f != null && f['taken'] == true) return toast(context, '$q is taken. Try another one', bad: true);
+    toast(context, f == null ? '$q is free. Price on request: ask an agent' : '$q is free. Price ${compact(f['price_30'] as num)} coins');
+  }
+
   Future<void> _buy(Map<String, dynamic> f) async {
-    final premium = f['currency'] == 'diamonds';
     final price = (f['price_30'] as num).toInt();
-    final mine = f['mine'] == true;
-    final have = premium ? App.i.diamonds.value : App.i.coins.value;
     final yes = await confirm(
       context,
-      mine ? 'Keep ID ${f['id']}?' : 'Get ID ${f['id']}?',
-      '${mine ? 'Add 30 more days' : 'Use ${f['id']} as your ID for 30 days'} for ${grouped(price)} ${premium ? 'diamonds' : 'coins'}.'
-          '${!mine && _d?['mine'] != null ? ' Your current unique ID ${_d!['mine']} will be let go.' : ''} Your normal ID ${_d?['public_id'] ?? ''} still works.',
-      yes: mine ? 'Add 30 days' : 'Get it',
+      'Get ID ${f['id']}?',
+      'Use ${grouped(price)} coins. The ID stays yours and shows on your profile. Your normal ID ${_d?['public_id'] ?? ''} still works.',
+      yes: 'Get it',
     );
     if (!yes || !mounted) return;
-    if (have < price) {
-      toast(context, premium ? 'Not enough diamonds' : 'Not enough coins', bad: true);
-      Navigator.push(context, MaterialPageRoute(builder: (_) => premium ? const DiamondTasksScreen() : const WalletScreen()));
+    if (App.i.coins.value < price) {
+      toast(context, 'Not enough coins', bad: true);
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()));
       return;
     }
     final ok = await attempt(context, () async {
       final r = Map<String, dynamic>.from(await App.i.rpc('fancy_buy', {'p_id': f['id']}) as Map);
       App.i.coins.value = (r['coins'] as num).toInt();
-      App.i.diamonds.value = (r['diamonds'] as num? ?? App.i.diamonds.value).toInt();
       await App.i.reloadMe();
-    }, ok: 'Your ID is now ${f['id']} ✨');
+    }, ok: 'ID ${f['id']} is yours');
     if (ok) await _load();
+  }
+
+  Widget _tile(Map<String, dynamic> f) {
+    final mine = f['mine'] == true;
+    final taken = !mine && f['taken'] == true;
+    return Tap(
+      onTap: mine ? null : taken ? () => toast(context, 'Already sold. Each special ID is sold only once') : () => _buy(f),
+      child: Opacity(
+        opacity: taken ? .5 : 1,
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            gradient: cssGradient(160, const [Color(0xE62A1747), Color(0xE60F0A1C)]),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: mine ? const Color(0xFF22C39A) : const Color(0x55E8C47C), width: mine ? 1.6 : 1),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(children: [
+              Text('${f['grp']}'.toUpperCase() + ' ID', style: jost(10, FontWeight.w700, U.mute)),
+              const SizedBox(height: 2),
+              Text('${f['id']}', style: cinzel(22, U.gold, 1)),
+              const SizedBox(height: 4),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Image.asset('assets/ui/x-coin.webp', width: 16, height: 16),
+                const SizedBox(width: 4),
+                Text(compact(f['price_30'] as num), style: jost(12, FontWeight.w800)),
+              ]),
+              if (mine || taken) ...[
+                const SizedBox(height: 4),
+                Text(mine ? 'YOURS' : 'SOLD', style: jost(10, FontWeight.w800, mine ? const Color(0xFF22C39A) : U.mute)),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final d = _d;
     if (d == null) return const Center(child: CircularProgressIndicator(color: C.gold));
-    final all = (d['ids'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-    final list = _tier == 'all' ? all : all.where((f) => f['tier'] == _tier).toList();
+    final list = _all.where((f) => f['grp'] == _grp).toList();
     return RefreshIndicator(
       color: C.gold,
       onRefresh: _load,
-      child: CustomScrollView(slivers: [
-        SliverToBoxAdapter(
-          child: Container(
-            margin: const EdgeInsets.fromLTRB(12, 14, 12, 6),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              gradient: const LinearGradient(colors: [Color(0xFF5A3A08), Color(0xFF3A1A6A)]),
-              border: Border.all(color: C.gold),
+      child: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 30), children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: cssGradient(135, const [Color(0xE62A1A08), Color(0xE60D0A07)]),
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: const Color(0x55E8C47C)),
+          ),
+          child: Row(children: [
+            Image.asset('assets/ui/x-vipcard.webp', width: 92, height: 92),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('YOUR ID', style: jost(11, FontWeight.w400, const Color(0xFFD9CDB5))),
+                FittedBox(fit: BoxFit.scaleDown, child: Text('${d['mine'] ?? d['public_id'] ?? ''}', style: cinzel(28, U.ink, 1.2))),
+                Text('Every special ID is sold only once', style: jost(11, FontWeight.w400, const Color(0xFFD9CDB5))),
+              ]),
             ),
-            child: Row(children: [
-              const Icon(Icons.badge, color: C.gold, size: 32),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Unique ID', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-                  Text(
-                    d['mine'] != null ? 'You are using ${d['mine']} · normal ID ${d['public_id']}' : 'Short, special numbers for 30 days · your ID now: ${d['public_id']}',
-                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _q,
+          keyboardType: TextInputType.number,
+          maxLength: 8,
+          onSubmitted: (_) => _check(),
+          decoration: InputDecoration(
+            hintText: 'Find an ID you want',
+            counterText: '',
+            isDense: true,
+            prefixIcon: const Icon(Icons.search, size: 20),
+            suffixIcon: TextButton(onPressed: _check, child: const Text('Check')),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(children: [
+          for (final g in _groups)
+            Expanded(
+              child: Tap(
+                onTap: () => setState(() => _grp = g.$1),
+                child: Container(
+                  height: 38,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    gradient: _grp == g.$1 ? U.gg : null,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0x55E8C47C)),
                   ),
-                ]),
+                  child: Text(g.$2, style: jost(13, FontWeight.w800, _grp == g.$1 ? U.dark : U.ink)),
+                ),
               ),
-              if (d['mine'] != null) FancyIdBadge((d['mine'] as num).toInt(), size: 13),
-            ]),
-          ),
-        ),
-        SliverToBoxAdapter(
-          child: SizedBox(
-            height: 42,
-            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10), children: [
-              for (final t in _tiers)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
-                  child: ChoiceChip(
-                    label: Text(t.$2),
-                    selected: _tier == t.$1,
-                    selectedColor: C.gold,
-                    labelStyle: TextStyle(color: _tier == t.$1 ? Colors.black : Colors.white, fontWeight: FontWeight.w700),
-                    onSelected: (_) => setState(() => _tier = t.$1),
-                  ),
-                ),
-            ]),
-          ),
-        ),
-        if (list.isEmpty) const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(30), child: EmptyState('No IDs here right now', icon: Icons.badge))),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 12, 30),
-          sliver: SliverGrid(
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 180, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 1.25),
-            delegate: SliverChildBuilderDelegate((_, i) {
-              final f = list[i];
-              final taken = f['taken'] == true;
-              final mine = f['mine'] == true;
-              final premium = f['currency'] == 'diamonds';
-              return GestureDetector(
-                onTap: taken ? () => toast(context, 'Someone is using this ID right now') : () => _buy(f),
-                child: Opacity(
-                  opacity: taken ? .45 : 1,
-                  child: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      gradient: LinearGradient(colors: f['tier'] == 'legend' ? const [Color(0xFF7A1A1A), Color(0xFF2A0808)] : const [Color(0xFF2A1E3A), Color(0xFF141019)]),
-                      border: Border.all(color: mine ? C.emerald : C.gold.withValues(alpha: .6), width: mine ? 2 : 1),
-                    ),
-                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      FancyIdBadge((f['id'] as num).toInt(), size: 15),
-                      const SizedBox(height: 8),
-                      if (mine)
-                        Text('Yours · ${_left(f['expires_at'] as String?)}', style: const TextStyle(color: C.emerald, fontWeight: FontWeight.w800, fontSize: 12))
-                      else if (taken)
-                        const Text('Taken', style: TextStyle(color: C.mute, fontWeight: FontWeight.w700))
-                      else
-                        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          CoinText(compact(f['price_30'] as num), size: 13, diamond: premium),
-                          const Text(' / 30 days', style: TextStyle(color: C.mute, fontSize: 11)),
-                        ]),
-                    ]),
-                  ),
-                ),
-              );
-            }, childCount: list.length),
-          ),
+            ),
+        ]),
+        const SizedBox(height: 12),
+        if (list.isEmpty) const Padding(padding: EdgeInsets.all(30), child: EmptyState('No IDs here right now', icon: Icons.badge)),
+        GridView.extent(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          maxCrossAxisExtent: 140,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          childAspectRatio: .95,
+          children: [for (final f in list) _tile(f)],
         ),
       ]),
     );

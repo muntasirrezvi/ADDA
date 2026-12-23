@@ -34,6 +34,7 @@ import 'legal_screen.dart';
 import 'store_screen.dart';
 import 'family_screen.dart';
 import 'events_screen.dart';
+import 'tasks_screen.dart';
 import '../widgets/medals.dart';
 import 'showcase.dart';
 import 'room_screen.dart' show openRoom;

@@ -1,3 +1,4 @@
+import 'tasks_screen.dart';
 import 'dart:async';
 import 'dart:math';
 import 'dart:ui' show FontFeature;
@@ -155,284 +156,7 @@ class _EventCarouselState extends State<EventCarousel> {
   }
 }
 
-/// Daily tasks → activity points.
-class TasksScreen extends StatefulWidget {
-  const TasksScreen({super.key});
-  @override
-  State<TasksScreen> createState() => _TasksScreenState();
-}
-
-class _TasksScreenState extends State<TasksScreen> {
-  Map<String, dynamic>? _d, _ci, _chests;
-  bool _busy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final d = Map<String, dynamic>.from(await App.i.rpc('daily_tasks') as Map);
-      final ci = Map<String, dynamic>.from(await App.i.rpc('checkin_status') as Map);
-      final ch = Map<String, dynamic>.from(await App.i.rpc('points_chests') as Map);
-      if (mounted) setState(() {
-        _d = d;
-        _ci = ci;
-        _chests = ch;
-      });
-    } catch (_) {}
-  }
-
-  Future<void> _claim(String key) async {
-    if (await attempt(context, () => App.i.rpc('task_claim', {'p_task': key}))) {
-      Sfx.play('coin', always: true);
-      await _load();
-    }
-  }
-
-  Future<void> _checkin() async {
-    setState(() => _busy = true);
-    try {
-      final r = Map<String, dynamic>.from(await App.i.rpc('daily_checkin') as Map);
-      if (r['ok'] != true) throw Exception(r['error'] ?? 'Come back tomorrow');
-      Sfx.play('coin', always: true);
-      unawaited(App.i.refreshWallet());
-      if (mounted) toast(context, '+${grouped(r['reward'] as num)} coins');
-      await _load();
-    } catch (e) {
-      if (mounted) toast(context, errText(e), bad: true);
-    }
-    if (mounted) setState(() => _busy = false);
-  }
-
-  Future<void> _openChest(int tier) async {
-    try {
-      final r = Map<String, dynamic>.from(await App.i.rpc('points_chest_open', {'p_tier': tier}) as Map);
-      App.i.coins.value = (r['coins'] as num).toInt();
-      Sfx.play('win', always: true);
-      if (mounted) toast(context, 'Chest opened: +${grouped(r['got'] as num)} coins 🎉');
-      await _load();
-    } catch (e) {
-      if (mounted) toast(context, errText(e), bad: true);
-    }
-  }
-
-  String _resetIn(String? at) {
-    final t = DateTime.tryParse(at ?? '')?.toLocal();
-    if (t == null) return '';
-    final d = t.difference(DateTime.now());
-    if (d.isNegative) return '00:00:00';
-    String two(int v) => v.toString().padLeft(2, '0');
-    return '${two(d.inHours)}:${two(d.inMinutes % 60)}:${two(d.inSeconds % 60)}';
-  }
-
-  Widget _card({required Widget child}) => Container(
-        margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: const Color(0xFF1E2A3A), borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white10)),
-        child: child,
-      );
-
-  Widget _checkinCard() {
-    final ci = _ci!;
-    final days = [for (final e in (ci['days'] as List)) Map<String, dynamic>.from(e as Map)];
-    final claimed = ci['claimed_today'] == true;
-    final streak = (ci['day'] as num?)?.toInt() ?? 1;
-    final vip = vipLevelOf(App.i.me.value);
-    return _card(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          ClipRRect(borderRadius: BorderRadius.circular(10), child: art('coins_pile', size: 48)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Daily check-in', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              Text('Streak $streak', style: const TextStyle(color: C.mute)),
-            ]),
-          ),
-          const Icon(Icons.timer_outlined, size: 16, color: C.mute),
-          const SizedBox(width: 4),
-          Text('Resets in ${_resetIn('${ci['next_at']}')}', style: const TextStyle(color: C.mute, fontSize: 12)),
-        ]),
-        if (vip > 0)
-          Container(
-            margin: const EdgeInsets.only(top: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(color: C.gold.withValues(alpha: .12), borderRadius: BorderRadius.circular(20)),
-            child: const Text('👑 VIP check-in bonus +20%', style: TextStyle(color: C.gold, fontSize: 12, fontWeight: FontWeight.w700)),
-          ),
-        const SizedBox(height: 10),
-        Row(children: [
-          for (final d in days)
-            Expanded(
-              flex: d['day'] == days.length ? 13 : 10,
-              child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 2),
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0E5A5A).withValues(alpha: d['state'] == 'upcoming' ? .35 : .8),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: d['state'] == 'today' ? C.gold : Colors.transparent, width: 1.5),
-                ),
-                child: Column(children: [
-                  Text('Day ${d['day']}', style: const TextStyle(fontSize: 10.5)),
-                  const SizedBox(height: 4),
-                  Stack(alignment: Alignment.center, children: [
-                    art(d['day'] == days.length ? 'chest_5' : 'chest_1', size: d['day'] == days.length ? 34 : 26),
-                    if (d['state'] == 'claimed') const Icon(Icons.check_circle, size: 16, color: Color(0xFF3FD07A)),
-                  ]),
-                  const SizedBox(height: 4),
-                  Text(compact(d['amount'] as num), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
-                ]),
-              ),
-            ),
-        ]),
-        const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton(
-            onPressed: claimed || _busy ? null : _checkin,
-            child: Text(claimed ? 'Checked in today' : 'Check in · Day $streak'),
-          ),
-        ),
-      ]),
-    );
-  }
-
-  Widget _chestCard() {
-    final c = _chests!;
-    final today = (c['today'] as num).toInt();
-    final chests = [for (final e in (c['chests'] as List)) Map<String, dynamic>.from(e as Map)];
-    final maxNeed = chests.isEmpty ? 1 : (chests.last['need'] as num).toInt();
-    return _card(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const Text('⭐', style: TextStyle(fontSize: 26)),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text("Today's points: $today", style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const Text('Open chests with points', style: TextStyle(color: C.mute, fontSize: 12)),
-            ]),
-          ),
-          const Icon(Icons.timer_outlined, size: 16, color: C.mute),
-          const SizedBox(width: 4),
-          Text('Resets in ${_resetIn('${c['resets_at']}')}', style: const TextStyle(color: C.mute, fontSize: 12)),
-        ]),
-        const SizedBox(height: 12),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: LinearProgressIndicator(value: (today / maxNeed).clamp(0.0, 1.0), minHeight: 6, backgroundColor: Colors.white10, color: C.gold),
-        ),
-        const SizedBox(height: 12),
-        Row(children: [
-          for (final ch in chests)
-            Expanded(
-              child: GestureDetector(
-                onTap: ch['claimed'] == true
-                    ? null
-                    : today >= (ch['need'] as num)
-                        ? () => _openChest((ch['tier'] as num).toInt())
-                        : () => toast(context, 'Earn ${ch['need']} points today to open it — it gives ${grouped(ch['coins'] as num)} coins'),
-                child: Column(children: [
-                  Opacity(
-                    opacity: ch['claimed'] == true ? .4 : 1,
-                    child: today >= (ch['need'] as num) && ch['claimed'] != true
-                        ? Floaty(amp: 4, child: art('chest_${(ch['tier'] as num).toInt() + 2}', size: 54))
-                        : art('chest_${(ch['tier'] as num).toInt() + 2}', size: 54),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(ch['claimed'] == true ? 'Opened' : '${ch['need']} point${ch['need'] == 1 ? '' : 's'}', style: const TextStyle(fontSize: 13)),
-                ]),
-              ),
-            ),
-        ]),
-      ]),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final d = _d;
-    final tasks = List<Map>.from(d?['tasks'] as List? ?? const []);
-    final pts = (d?['points'] as num?) ?? 0;
-    final cost = (d?['wheel_cost'] as num?) ?? 100;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Tasks & rewards')),
-      body: d == null
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: ListView(padding: const EdgeInsets.fromLTRB(14, 8, 14, 30), children: [
-                if (_ci != null) _checkinCard(),
-                if (_chests != null) _chestCard(),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF1F8BFF), Color(0xFF00C2A8)]), borderRadius: BorderRadius.circular(18)),
-                  child: Row(children: [
-                    const Text('⭐', style: TextStyle(fontSize: 36)),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('$pts points', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white)),
-                        Text('$cost points = 1 wheel spin', style: const TextStyle(color: Colors.white)),
-                      ]),
-                    ),
-                    FilledButton(
-                      style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF0E5FBF)),
-                      onPressed: () async {
-                        await Navigator.push(context, MaterialPageRoute(builder: (_) => const WheelScreen()));
-                        _load();
-                      },
-                      child: const Text('Spin 🎡'),
-                    ),
-                  ]),
-                ),
-                const SizedBox(height: 14),
-                const Text('Daily tasks', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 8),
-                for (final t in tasks) _task(t),
-                const SizedBox(height: 10),
-                const Text('Tasks reset every day at 12 AM (Bangladesh time).', style: TextStyle(color: C.mute, fontSize: 12)),
-              ]),
-            ),
-    );
-  }
-
-  Widget _task(Map t) {
-    final need = (t['need'] as num?) ?? 1;
-    final have = (t['progress'] as num?) ?? 0;
-    final done = have >= need;
-    final claimed = t['claimed'] == true;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${t['title']}', style: const TextStyle(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: LinearProgressIndicator(value: (have / (need == 0 ? 1 : need)).clamp(0, 1).toDouble(), minHeight: 6, backgroundColor: Colors.white10, color: C.gold),
-              ),
-              const SizedBox(height: 4),
-              Text('${compact(have)} / ${compact(need)}  ·  +${t['points']} points', style: const TextStyle(color: C.mute, fontSize: 12)),
-            ]),
-          ),
-          const SizedBox(width: 10),
-          claimed
-              ? const Text('Done ✓', style: TextStyle(color: C.mute, fontWeight: FontWeight.w800))
-              : FilledButton(onPressed: done ? () => _claim('${t['key']}') : null, child: Text(done ? 'Claim' : 'Go')),
-        ]),
-      ),
-    );
-  }
-}
-
-/// Lucky wheel: spend activity points, win coins.
+/// Lucky wheel: one free spin a day; free coins or a free frame.
 class WheelScreen extends StatefulWidget {
   const WheelScreen({super.key});
   @override
@@ -464,7 +188,7 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
     } catch (_) {}
   }
 
-  String _label(Map p) => p['coins'] != null ? compact(p['coins'] as num) : '+${p['points']}⭐';
+  String _label(Map p) => p['coins'] != null ? compact(p['coins'] as num) : '${p['name'] ?? 'Frame'}'.split(' (').first;
 
   Future<void> _spin() async {
     if (_spinning) return;
@@ -501,7 +225,7 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           // gift box bursting open (svgastore.com free pack)
           const SizedBox(width: 180, height: 180, child: SvgaView(source: 'assets/svga/charge_open.svga', sound: false, fit: BoxFit.contain)),
-          Text(p['coins'] != null ? '${grouped(p['coins'] as num)} coins' : '${p['points']} bonus points', textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: C.gold)),
+          Text(p['coins'] != null ? '${grouped(p['coins'] as num)} coins' : '${p['name'] ?? 'Free frame'}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: C.gold)),
         ]),
         actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('Nice'))],
       ),
@@ -514,15 +238,14 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
   Widget build(BuildContext context) {
     final d = _d;
     final prizes = List<Map>.from(d?['prizes'] as List? ?? const []);
-    final pts = (d?['points'] as num?) ?? 0;
-    final cost = (d?['cost'] as num?) ?? 100;
+    final free = d?['free'] == true;
     final recent = List<Map>.from(d?['recent'] as List? ?? const []);
     return Scaffold(
       appBar: AppBar(title: const Text('Lucky Wheel')),
       body: d == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.all(16), children: [
-              Center(child: Text('$pts points', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: C.gold))),
+              Center(child: Text(free ? '1 free spin today' : 'Next free spin tomorrow', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: C.gold))),
               const SizedBox(height: 14),
               AspectRatio(
                 aspectRatio: 1,
@@ -544,12 +267,7 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
                 ]),
               ),
               const SizedBox(height: 18),
-              GoldButton(label: _spinning ? 'Spinning…' : 'Spin for $cost points', icon: Icons.casino, onTap: _spinning || pts < cost ? null : _spin),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const TasksScreen())),
-                child: const Text('Earn more points with daily tasks ›'),
-              ),
+              GoldButton(label: _spinning ? 'Spinning…' : free ? 'Spin free' : 'Come back tomorrow', icon: Icons.casino, onTap: _spinning || !free ? null : _spin),
               if (recent.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 const Text('Big wins', style: TextStyle(fontWeight: FontWeight.w900)),

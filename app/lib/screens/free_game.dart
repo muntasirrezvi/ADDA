@@ -4,6 +4,8 @@
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../services/api.dart';
+
 class FreeGame extends StatefulWidget {
   const FreeGame({super.key, required this.game});
   final String game; // ludo, carrom, c29, rang, hazari
@@ -14,6 +16,7 @@ class FreeGame extends StatefulWidget {
 class _FreeGameState extends State<FreeGame> {
   late final WebViewController _web;
   bool _ready = false, _left = false;
+  final _opened = DateTime.now();
 
   @override
   void initState() {
@@ -31,6 +34,15 @@ class _FreeGameState extends State<FreeGame> {
         },
       ))
       ..loadFlutterAsset('assets/web/index.html');
+  }
+
+  /// A game played for a minute or more counts for the daily task "Play 1 game".
+  @override
+  void dispose() {
+    if (DateTime.now().difference(_opened) >= const Duration(minutes: 1)) {
+      App.i.rpc('task_played').then((_) {}, onError: (_) {});
+    }
+    super.dispose();
   }
 
   void _leave() {
