@@ -12,6 +12,9 @@ import '../services/background.dart';
 import '../services/calls.dart';
 import '../services/presence.dart';
 import '../theme.dart';
+import '../ui/auth_kit.dart';
+import '../ui/page_kit.dart';
+import '../ui/tokens.dart';
 import '../ui/kit.dart';
 import '../widgets/common.dart';
 import 'badge_wall.dart';
@@ -648,59 +651,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }).catchError((_) {});
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final support = '${App.i.settings['support_contact'] ?? 'support@adda.app'}';
-    return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
-      body: ListView(children: [
-        const Padding(padding: EdgeInsets.fromLTRB(16, 12, 16, 4), child: Text('PRIVACY', style: TextStyle(color: C.mute, fontSize: 12, letterSpacing: 1.5))),
-        SwitchListTile(
-          secondary: const Icon(Icons.visibility, color: C.gold),
-          title: const Text('Show my last seen'),
-          subtitle: const Text('Off: people see "Online" while you are here and just "Offline" otherwise, never the time.', style: TextStyle(color: C.mute, fontSize: 12)),
-          value: _showLastSeen ?? true,
-          activeColor: C.gold,
-          onChanged: _showLastSeen == null
-              ? null
-              : (v) async {
-                  setState(() => _showLastSeen = v);
-                  await attempt(context, () => App.i.rpc('set_presence_privacy', {'p_hide': !v}));
-                },
-        ),
-        const Padding(padding: EdgeInsets.fromLTRB(16, 12, 16, 4), child: Text('VOICE ROOMS', style: TextStyle(color: C.mute, fontSize: 12, letterSpacing: 1.5))),
-        SwitchListTile(
-          secondary: const Icon(Icons.headset_mic, color: C.gold),
-          title: const Text('Keep rooms on in the background'),
-          subtitle: const Text('On: never ask, stay in the room when you switch apps (with Mute and Leave buttons in the notification). Off: ask once each time you open Adda.', style: TextStyle(color: C.mute, fontSize: 12)),
-          value: _bgAlways,
-          activeColor: C.gold,
-          onChanged: (v) async {
-            await BackgroundAudio.setAlways(v);
-            setState(() => _bgAlways = v);
-          },
-        ),
-        const Divider(),
-        ListTile(
-          leading: const Icon(Icons.support_agent, color: C.gold),
-          title: const Text('Help & support'),
-          subtitle: Text(support, style: const TextStyle(color: C.mute)),
-          onTap: () => launchUrl(Uri.parse(support.contains('@') ? 'mailto:$support' : support), mode: LaunchMode.externalApplication),
-        ),
-        ListTile(
-          leading: const Icon(Icons.privacy_tip, color: C.gold),
-          title: const Text('Privacy policy'),
-          onTap: () => LegalScreen.open(context),
-        ),
-        ListTile(
-          leading: const Icon(Icons.description, color: C.gold),
-          title: const Text('Terms of service'),
-          onTap: () => LegalScreen.open(context, terms: true),
-        ),
-        ListTile(
-          leading: const Icon(Icons.palette, color: C.gold),
-          title: const Text('Art credits'),
-          onTap: () => showDialog<void>(
+  void _artCredits() {
+    showDialog<void>(
             context: context,
             builder: (ctx) => AlertDialog(
               title: const Text('Art credits'),
@@ -723,21 +675,61 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK', style: TextStyle(color: C.gold)))],
             ),
+          );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final support = '${App.i.settings['support_contact'] ?? 'support@adda.app'}';
+    return PageShell(title: 'Settings', children: [
+      const PageLabel('Privacy'),
+      Group([
+        SettingRow(
+          icon: 'crystal',
+          title: 'Show my last seen',
+          sub: 'Off: people only see Online or Offline, never the time.',
+          trailing: GoldSwitch(
+            on: _showLastSeen ?? true,
+            onChanged: _showLastSeen == null
+                ? null
+                : (v) async {
+                    setState(() => _showLastSeen = v);
+                    await attempt(context, () => App.i.rpc('set_presence_privacy', {'p_hide': !v}));
+                  },
           ),
         ),
-        const Divider(),
-        ListTile(
-          leading: const Icon(Icons.logout, color: C.gold),
-          title: const Text('Sign out'),
-          onTap: () async {
-            await App.i.signOut();
-            if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
-          },
+      ]),
+      const PageLabel('App'),
+      Group([
+        SettingRow(
+          icon: 'headset',
+          title: 'Keep room on in background',
+          sub: 'Off: ask once each time you open Adda.',
+          trailing: GoldSwitch(
+            on: _bgAlways,
+            onChanged: (v) async {
+              await BackgroundAudio.setAlways(v);
+              setState(() => _bgAlways = v);
+            },
+          ),
         ),
-        ListTile(
-          leading: const Icon(Icons.delete_forever, color: C.ruby),
-          title: const Text('Delete my account', style: TextStyle(color: C.ruby)),
-          subtitle: const Text('Your profile, rooms and coins will be removed', style: TextStyle(color: C.mute)),
+        SettingRow(icon: 'handshake', title: 'Help and support', sub: support, onTap: () => launchUrl(Uri.parse(support.contains('@') ? 'mailto:$support' : support), mode: LaunchMode.externalApplication)),
+        SettingRow(icon: 'lock', title: 'Privacy policy', onTap: () => LegalScreen.open(context)),
+        SettingRow(icon: 'receipt', title: 'Terms of service', onTap: () => LegalScreen.open(context, terms: true)),
+        SettingRow(icon: 'photo', title: 'Art credits', onTap: _artCredits),
+      ]),
+      const SizedBox(height: 18),
+      AuthButton('Sign out', onTap: () async {
+        await App.i.signOut();
+        if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+      }),
+      const SizedBox(height: 10),
+      Group([
+        SettingRow(
+          icon: 'warn',
+          title: 'Delete my account',
+          sub: 'Your profile, rooms and coins will be removed',
+          danger: true,
           onTap: () async {
             if (!await confirm(context, 'Delete account?', 'This cannot be undone. Your coins and diamonds will be lost.', yes: 'Delete', danger: true)) return;
             if (!context.mounted) return;
@@ -748,10 +740,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             }
           },
         ),
-        const SizedBox(height: 20),
-        const Center(child: Text('Adda 1.0.0 · auto-updates on', style: TextStyle(color: C.mute, fontSize: 12))),
       ]),
-    );
+      const SizedBox(height: 16),
+      Center(child: Text('Adda 1.0.0 · auto-updates on', style: jost(12, FontWeight.w400, U.mute))),
+    ]);
   }
 }
 

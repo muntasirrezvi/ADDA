@@ -7,6 +7,9 @@ import '../services/api.dart';
 import '../services/presence.dart';
 import '../services/calls.dart';
 import '../theme.dart';
+import '../ui/tokens.dart';
+import '../ui/page_kit.dart';
+import '../ui/auth_kit.dart';
 import '../ui/kit.dart';
 import '../widgets/common.dart';
 import 'chat_extras.dart';
@@ -627,21 +630,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     } catch (_) {}
   }
 
-  IconData _icon(String? type) => switch (type) {
-        'gift' => Icons.card_giftcard,
-        'topup' || 'topup_order' => Icons.monetization_on,
-        'call' => Icons.call,
-        'donation' => Icons.volunteer_activism,
-        'promo' => Icons.campaign,
-        'relationship' => Icons.favorite,
-        'vip' => Icons.workspace_premium,
-        'referral' => Icons.group_add,
-        'mic_invite' => Icons.mic,
-        'dm_request' || 'dm' => Icons.mark_email_unread,
-        'level' => Icons.military_tech,
-        'owner_alert' => Icons.admin_panel_settings,
-        _ => Icons.notifications,
-      };
 
   void _open(Map<String, dynamic> n) {
     final d = Map<String, dynamic>.from(n['data'] as Map? ?? {});
@@ -688,29 +676,82 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
+  static const _tabs = ['All', 'Rewards', 'Social', 'System'];
+  int _tab = 0;
+
+  String _art(String? type) => switch (type) {
+        'gift' || 'store_gift' => 'giftbox',
+        'topup' || 'topup_order' => 'coinstack',
+        'donation' => 'gems',
+        'promo' => 'megaphone',
+        'relationship' => 'cphearts',
+        'vip' => 'vipcard',
+        'referral' => 'handshake',
+        'mic_invite' || 'call' => 'mic',
+        'level' => 'medal',
+        'dm_request' || 'dm' => 'handshake',
+        'owner_alert' => 'warn',
+        _ => 'bell',
+      };
+
+  int _group(String? type) => switch (type) {
+        'gift' || 'store_gift' || 'topup' || 'topup_order' || 'donation' || 'level' || 'vip' || 'referral' => 1,
+        'relationship' || 'dm' || 'dm_request' || 'mic_invite' || 'call' => 2,
+        _ => 3,
+      };
+
+  String? _button(Map<String, dynamic> d) => switch (d['type']) {
+        'mic_invite' => 'Join',
+        'relationship' || 'store_gift' => 'View',
+        'dm' || 'dm_request' => 'Reply',
+        'topup' => 'Wallet',
+        _ => d['room'] != null ? 'Join' : ('${d['action'] ?? ''}'.isNotEmpty ? 'Open' : null),
+      };
+
+  Widget _row(Map<String, dynamic> n) {
+    final d = Map<String, dynamic>.from(n['data'] as Map? ?? {});
+    final type = d['type'] as String?;
+    final unread = n['read'] != true;
+    final button = _button(d);
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Tap(
+        onTap: () => _open(n),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: const Color(0xCC15101A),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: unread ? const Color(0x99E8C47C) : const Color(0x17FFFFFF)),
+          ),
+          child: Row(children: [
+            Image.asset('assets/ui/x-${_art(type)}.webp', width: 46, height: 46),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${n['title']}', style: jost(14, FontWeight.w700)),
+                if (n['body'] != null) Text('${n['body']}', style: jost(11, FontWeight.w400, U.mute)),
+                Text(shortTime('${n['created_at']}'), style: jost(11, FontWeight.w400, U.mute)),
+              ]),
+            ),
+            if (button != null) ...[const SizedBox(width: 8), GoldPill(button, size: 12)],
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Notifications')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator(color: C.gold))
-          : _rows.isEmpty
-              ? const EmptyState('Nothing yet', icon: Icons.notifications_none)
-              : ListView.separated(
-                  itemCount: _rows.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (_, i) {
-                    final n = _rows[i];
-                    final type = (n['data'] as Map?)?['type'] as String?;
-                    return ListTile(
-                      leading: CircleAvatar(backgroundColor: const Color(0xFF3A2E17), child: Icon(_icon(type), color: C.gold, size: 20)),
-                      title: Text('${n['title']}', style: TextStyle(fontWeight: n['read'] == true ? FontWeight.w500 : FontWeight.w800)),
-                      subtitle: n['body'] == null ? null : Text('${n['body']}', style: const TextStyle(color: C.mute)),
-                      trailing: Text(shortTime('${n['created_at']}'), style: const TextStyle(color: C.mute, fontSize: 11)),
-                      onTap: () => _open(n),
-                    );
-                  },
-                ),
-    );
+    final rows = _tab == 0 ? _rows : _rows.where((n) => _group((n['data'] as Map?)?['type'] as String?) == _tab).toList();
+    return PageShell(title: 'Notifications', children: [
+      AuthSeg(labels: _tabs, index: _tab, gold: true, onChanged: (i) => setState(() => _tab = i)),
+      if (_loading)
+        const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: C.gold)))
+      else if (rows.isEmpty)
+        const Padding(padding: EdgeInsets.only(top: 60), child: EmptyState('Nothing yet', icon: Icons.notifications_none))
+      else
+        for (final n in rows) _row(n),
+    ]);
   }
 }

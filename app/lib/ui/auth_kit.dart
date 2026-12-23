@@ -19,8 +19,9 @@ class AuthBg extends StatelessWidget {
 
 /// Back button and the shining page title.
 class AuthHeader extends StatelessWidget {
-  const AuthHeader(this.title, {super.key});
+  const AuthHeader(this.title, {super.key, this.trailing});
   final String title;
+  final Widget? trailing;
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 14),
@@ -46,6 +47,7 @@ class AuthHeader extends StatelessWidget {
               child: FittedBox(alignment: Alignment.centerLeft, fit: BoxFit.scaleDown, child: Text(title, style: cinzel(24, Colors.white, 1.4))),
             ),
           ),
+          if (trailing != null) trailing!,
         ]),
       );
 }
