@@ -40,61 +40,61 @@ class _PremiumScreenState extends State<PremiumScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('VIP Premium')),
-      body: ValueListenableBuilder<Map<String, dynamic>?>(
-        valueListenable: App.i.me,
-        builder: (_, me, __) {
-          final on = isPremium(me);
-          final until = DateTime.tryParse('${me?['vip_until'] ?? ''}')?.toLocal();
-          final lv = (me?['vip_level'] as num?)?.toInt() ?? 0;
-          final bought = (me?['vip_coins'] as num?)?.toInt() ?? 0;
-          final next = _vipCoins.where((c) => c > bought).firstOrNull;
-          return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [Color(0xFF5A3A10), Color(0xFF1E1208)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: C.gold2),
-              ),
-              child: Column(children: [
-                // the SVIP badge itself, big and alive (tap to see it full screen)
-                GestureDetector(
-                  onTap: () => showBadgeFull(context, image: svipAsset(lv.clamp(1, 10)), title: vipLabel(lv.clamp(1, 10)), glow: svipGlow[lv.clamp(1, 10)]!),
-                  child: Opacity(opacity: on ? 1 : .45, child: SizedBox(height: 96, child: Center(child: Transform.scale(scale: 3.2, child: VipBadgeLive(lv.clamp(1, 10)))))),
+    return PageShell(
+      title: 'VIP',
+      children: [
+        ValueListenableBuilder<Map<String, dynamic>?>(
+          valueListenable: App.i.me,
+          builder: (_, me, __) {
+            final on = isPremium(me);
+            final until = DateTime.tryParse('${me?['vip_until'] ?? ''}')?.toLocal();
+            final lv = (me?['vip_level'] as num?)?.toInt() ?? 0;
+            final bought = (me?['vip_coins'] as num?)?.toInt() ?? 0;
+            final next = _vipCoins.where((c) => c > bought).firstOrNull;
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+                decoration: BoxDecoration(
+                  gradient: cssGradient(160, const [Color(0xF2332008), Color(0xF20D0A07)]),
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(color: const Color(0x66E8C47C)),
+                  boxShadow: const [BoxShadow(color: Color(0x33E8C47C), blurRadius: 30)],
                 ),
-                const SizedBox(height: 18),
-                const SizedBox(height: 6),
-                if (on) VipBadge(me, big: true) else Text('Not active', style: serif(20, color: C.mute)),
-                const SizedBox(height: 8),
-                Text(
-                  on && until != null ? 'Premium until ${_date(until)}' : 'Buy coins from the store or a coin agent to unlock premium',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: C.text),
-                ),
-                const SizedBox(height: 12),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: LinearProgressIndicator(
-                    minHeight: 8,
-                    value: next == null ? 1 : bought / next,
-                    backgroundColor: Colors.white12,
-                    color: C.gold,
+                child: Column(children: [
+                  // the SVIP badge itself, big and alive (tap to see it full screen)
+                  Semantics(
+                    label: 'See your VIP badge',
+                    child: GestureDetector(
+                      onTap: () => showBadgeFull(context, image: svipAsset(lv.clamp(1, 10)), title: vipLabel(lv.clamp(1, 10)), glow: svipGlow[lv.clamp(1, 10)]!),
+                      child: Image.asset('assets/ui/x-jcrown.webp', width: 116, height: 116, opacity: AlwaysStoppedAnimation(on ? 1 : .55)),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 6),
-                Text(next == null ? 'Highest level reached — ${vipLabel(lv)}' : '${lv == 0 ? 'No VIP' : vipLabel(lv)} · ${compact(bought)} VIP points · ${compact(next - bought)} more to ${vipLabel(lv + 1)}',
-                    style: const TextStyle(color: C.mute, fontSize: 12)),
-                const SizedBox(height: 14),
-                GoldButton(label: on ? 'Buy coins to extend' : 'Buy coins to get premium', icon: Icons.add_card, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()))),
-              ]),
-            ),
-            if (on && until != null) ...[
-              const Section('Your VIP'),
-              _perk(Icons.event, 'Expires ${_date(until)}', '${until.difference(DateTime.now()).inDays} days left. Buying coins again renews it: the new days are added on top.'),
-              _perk(Icons.autorenew, 'Renew', 'Any coin purchase renews VIP — tap the gold button above.'),
-            ],
+                  const SizedBox(height: 6),
+                  Text(lv == 0 ? 'No VIP yet' : vipLabel(lv), style: cinzel(28, const Color(0xFFFFE2A6))),
+                  const SizedBox(height: 4),
+                  Text(on && until != null ? 'Active until ${_date(until)}' : 'Buy coins to unlock VIP', textAlign: TextAlign.center, style: jost(12, FontWeight.w500, const Color(0xFFE9DFCC))),
+                  const SizedBox(height: 14),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(minHeight: 8, value: next == null ? 1 : bought / next, backgroundColor: Colors.white12, color: U.gold),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(children: [
+                    Expanded(child: Text(next == null ? '${compact(bought)} VIP points' : 'Recharged ${compact(bought)} of ${compact(next)}', style: jost(11, FontWeight.w500, U.mute))),
+                    Text(next == null ? 'Highest level' : '${vipLabel(lv + 1)} next', style: jost(11, FontWeight.w800, U.gold)),
+                  ]),
+                  const SizedBox(height: 14),
+                  Tap(
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen())),
+                    child: Container(
+                      height: 48,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), gradient: U.gbtn, boxShadow: U.gbtnShadow),
+                      child: Text(on ? 'Recharge to upgrade' : 'Recharge to get VIP', style: jost(14, FontWeight.w800, U.dark)),
+                    ),
+                  ),
+                ]),
+              ),
             const Section('SVIP badges'),
             SizedBox(
               height: 92,
@@ -155,9 +155,10 @@ class _PremiumScreenState extends State<PremiumScreen> {
                   ]),
                 ),
             ]),
-          ]);
-        },
-      ),
+            ]);
+          },
+        ),
+      ],
     );
   }
 

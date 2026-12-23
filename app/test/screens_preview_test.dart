@@ -9,6 +9,7 @@ import 'package:adda/screens/agent_desk.dart';
 import 'package:adda/screens/auth_screens.dart';
 import 'package:adda/screens/bd_screen.dart';
 import 'package:adda/screens/help_screen.dart';
+import 'package:adda/ui/search.dart';
 import 'package:adda/screens/create_room.dart';
 import 'package:adda/screens/meme.dart';
 import 'package:adda/screens/avatar_studio.dart';
@@ -64,6 +65,7 @@ void main() {
   final screens = <(String, Widget Function())>[
     ('BdScreen', () => BdScreen()),
     ('HelpScreen', () => HelpScreen()),
+    ('SearchScreen', () => SearchScreen(rooms: [{'id': 1, 'name': 'Midnight Adda with a very long room name', 'owner_name': 'Nadia', 'language': 'English', 'topic': 'Talk'}])),
     ('RoomEditor', () => RoomEditor()),
     ('MemeScreen', () => MemeScreen()),
     // proves the check itself catches something that sticks out
