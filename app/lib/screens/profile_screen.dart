@@ -12,6 +12,7 @@ import '../services/background.dart';
 import '../services/calls.dart';
 import '../services/presence.dart';
 import '../theme.dart';
+import '../ui/kit.dart';
 import '../widgets/common.dart';
 import 'badge_wall.dart';
 import 'avatar_studio.dart';
@@ -186,55 +187,54 @@ class _ProfileScreenState extends State<ProfileScreen> {
         onRefresh: _load,
         child: CustomScrollView(slivers: [
           SliverAppBar(
-            expandedHeight: 230,
-            pinned: true,
             automaticallyImplyLeading: !widget.isTab,
             actions: [
               if (_mine) IconButton(icon: const Icon(Icons.settings), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
               if (!_mine) IconButton(icon: const Icon(Icons.more_vert), onPressed: _more),
             ],
-            flexibleSpace: FlexibleSpaceBar(
-              background: Stack(fit: StackFit.expand, children: [
-                if (cover != null && cover.isNotEmpty)
-                  CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover)
-                else
-                  const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF4A2A12), Color(0xFF1A0910), C.bg], begin: Alignment.topLeft, end: Alignment.bottomRight))),
-                const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, C.bg], stops: [.4, 1]))),
-                // "Find": shown only while this person sits on a mic in a voice room; tap to go to that room
-                if (!_mine) Positioned(right: 0, bottom: 112, child: _LiveRoomFind(userId: widget.userId)),
-                Positioned(
-                  left: 16,
-                  right: 16,
-                  bottom: 8,
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    styledAvatar(p, 84, Avatar(profile: p, size: 84, ring: C.gold)),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Row(children: [
-                          if (isStaff(p)) Padding(padding: const EdgeInsets.only(right: 6), child: StaffBadge(p, height: 22)),
-                          Flexible(child: Text('${p['username']}', overflow: TextOverflow.ellipsis, style: serif(24))),
-                          if (p['verified'] == true) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.verified, color: C.gold, size: 18)),
-                        ]),
-                        const SizedBox(height: 4),
-                        Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                          LevelBadge(levelOf(p), big: true),
-                          if (isPremium(p)) VipBadge(p, big: true),
-                          ...honorBadges(p, max: 5),
-                          if (p['family_tag'] != null) FamilyTag('${p['family_tag']}', size: 11),
-                          // the role badge (Official Manager, BD, Agent…) is shown in front of the name above
-                          IdLabel(p),
-                          if (p['country'] != null) Text('· ${p['country']}', style: const TextStyle(color: C.mute, fontSize: 12)),
-                        ]),
-                        ProfileBadgeRow(key: ValueKey('wm${widget.userId}'), userId: widget.userId, profile: p, size: 38),
-                        const SizedBox(height: 4),
-                        PresenceText(widget.userId),
-                      ]),
-                    ),
+          ),
+          // photo, name and badges, centred; the cover (if any) sits behind them
+          SliverToBoxAdapter(
+            child: Stack(children: [
+              if (cover != null && cover.isNotEmpty)
+                Positioned.fill(
+                  child: ShaderMask(
+                    shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white70, Colors.transparent], stops: [.3, 1]).createShader(r),
+                    blendMode: BlendMode.dstIn,
+                    child: CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Column(children: [
+                    styledAvatar(p, 104, Avatar(profile: p, size: 104, ring: C.gold)),
+                    const SizedBox(height: 10),
+                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      if (isStaff(p)) Padding(padding: const EdgeInsets.only(right: 6), child: StaffBadge(p, height: 22)),
+                      Flexible(child: Text('${p['username']}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800))),
+                      if (p['verified'] == true) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.verified, color: C.gold, size: 18)),
+                    ]),
+                    const SizedBox(height: 6),
+                    Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                      LevelBadge(levelOf(p), big: true),
+                      if (isPremium(p)) VipBadge(p, big: true),
+                      ...honorBadges(p, max: 5),
+                      if (p['family_tag'] != null) FamilyTag('${p['family_tag']}', size: 11),
+                      // the role badge (Official Manager, BD, Agent…) is shown in front of the name above
+                      IdLabel(p),
+                      if (p['country'] != null) Text('· ${p['country']}', style: const TextStyle(color: C.mute, fontSize: 12)),
+                    ]),
+                    ProfileBadgeRow(key: ValueKey('wm${widget.userId}'), userId: widget.userId, profile: p, size: 38),
+                    const SizedBox(height: 4),
+                    PresenceText(widget.userId),
                   ]),
                 ),
-              ]),
-            ),
+              ),
+              // "Find": shown only while this person sits on a mic in a voice room; tap to go to that room
+              if (!_mine) Positioned(right: 0, top: 8, child: _LiveRoomFind(userId: widget.userId)),
+            ]),
           ),
           SliverToBoxAdapter(
             child: Padding(
@@ -242,11 +242,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 if ('${p['bio'] ?? ''}'.isNotEmpty) Text('${p['bio']}', style: const TextStyle(height: 1.4)),
                 const SizedBox(height: 14),
-                Row(children: [
-                  _stat(compact(_followers), 'Followers'),
-                  _stat(compact(_following), 'Following'),
-                  _stat(compact(p['charm_xp'] as num? ?? 0), 'Charm'),
-                ]),
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  decoration: panel(22),
+                  child: Row(children: [
+                    _stat(compact(_following), 'Following'),
+                    _stat(compact(_followers), 'Fans'),
+                    _stat(compact(p['charm_xp'] as num? ?? 0), 'Charm'),
+                  ]),
+                ),
                 const SizedBox(height: 14),
                 if (_mine)
                   Row(children: [
@@ -308,7 +312,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _stat(String v, String l) => Expanded(
-        child: Column(children: [Text(v, style: serif(20)), Text(l, style: const TextStyle(color: C.mute, fontSize: 12))]),
+        child: Column(children: [Text(v, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)), Text(l, style: const TextStyle(color: C.mute, fontSize: 12))]),
       );
 
   Widget _circle(IconData icon, VoidCallback onTap) => Padding(
@@ -320,6 +324,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
 class _MyMenu extends StatelessWidget {
   const _MyMenu({required this.onChanged});
   final VoidCallback onChanged;
+  Widget _big(String v) => FittedBox(fit: BoxFit.scaleDown, child: Text(v, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)));
+
+  Widget _balance(Color color, IconData icon, String label, Widget value, String action, VoidCallback onTap) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 12, 8, 10),
+          decoration: tint(color, 18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, color: C.gold, size: 30),
+            const SizedBox(height: 14),
+            Text(label, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1, color: Colors.white70)),
+            value,
+            Text(action, maxLines: 1, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: C.gold)),
+          ]),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final me = App.i.me.value ?? {};
@@ -336,9 +357,9 @@ class _MyMenu extends StatelessWidget {
         );
     Widget group(String title, List<Widget> children) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Padding(padding: const EdgeInsets.fromLTRB(4, 16, 4, 6), child: Text(title.toUpperCase(), style: const TextStyle(color: C.mute, fontSize: 12, letterSpacing: 1.5, fontWeight: FontWeight.w700))),
-          Container(
-            decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.line)),
-            child: Column(children: children),
+          DecoratedBox(
+            decoration: panel(22),
+            child: Material(type: MaterialType.transparency, child: Column(children: children)),
           ),
         ]);
     Widget quick(IconData icon, String label, Color color, VoidCallback onTap) => Expanded(
@@ -356,36 +377,24 @@ class _MyMenu extends StatelessWidget {
           ),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      // wallet at a glance
-      GestureDetector(
-        onTap: () => go(const WalletScreen()),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [Color(0xFF3A2A12), Color(0xFF15100A)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: C.gold2.withValues(alpha: .5)),
-          ),
-          child: Column(children: [
-            Row(children: [
-              const Text('MY WALLET', style: TextStyle(color: C.mute, letterSpacing: 2, fontSize: 11)),
-              const Spacer(),
-              const Text('Open', style: TextStyle(color: C.gold, fontSize: 12)),
-              const Icon(Icons.chevron_right, color: C.gold, size: 18),
-            ]),
-            const SizedBox(height: 6),
-            Row(children: [
-              Expanded(child: ValueListenableBuilder<int>(valueListenable: App.i.coins, builder: (_, c, __) => CoinText(compact(c), size: 20))),
-              Expanded(child: ValueListenableBuilder<int>(valueListenable: App.i.diamonds, builder: (_, d, __) => CoinText(compact(d), size: 20, diamond: true))),
-            ]),
-            const SizedBox(height: 6),
-            Row(children: [
-              quick(Icons.add_card, 'Recharge', C.gold, () => go(const WalletScreen())),
-              if (isStaffRole(me['role'])) quick(Icons.send, 'Send', const Color(0xFF3DDC84), () => go(const SendScreen()))
-              else quick(Icons.group_add, 'Invite', const Color(0xFF3DDC84), () => go(const ReferralScreen())),
-              quick(Icons.swap_vert, 'Exchange', const Color(0xFF7FB0FF), () => go(const ExchangeScreen())),
-              quick(Icons.receipt_long, 'History', const Color(0xFFE0485A), () => go(const HistoryScreen())),
-            ]),
+      // coins, diamonds and VIP at a glance, then the wallet shortcuts
+      Row(children: [
+        Expanded(child: _balance(const Color(0xFF6A4A14), Icons.monetization_on, 'COINS', ValueListenableBuilder<int>(valueListenable: App.i.coins, builder: (_, c, __) => _big(compact(c))), 'Recharge ›', () => go(const WalletScreen()))),
+        const SizedBox(width: 9),
+        Expanded(child: _balance(const Color(0xFF1C4C86), Icons.diamond, 'DIAMONDS', ValueListenableBuilder<int>(valueListenable: App.i.diamonds, builder: (_, d, __) => _big(compact(d))), 'Exchange ›', () => go(const ExchangeScreen()))),
+        const SizedBox(width: 9),
+        Expanded(child: _balance(const Color(0xFF4A1E72), Icons.workspace_premium, 'VIP', _big(isPremium(me) ? 'VIP ${vipLevelOf(me)}' : '—'), 'Upgrade ›', () => go(const PremiumScreen()))),
+      ]),
+      const SizedBox(height: 10),
+      DecoratedBox(
+        decoration: panel(22),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Row(children: [
+            quick(Icons.add_card, 'Wallet', C.gold, () => go(const WalletScreen())),
+            if (isStaffRole(me['role'])) quick(Icons.send, 'Send', const Color(0xFF3DDC84), () => go(const SendScreen()))
+            else quick(Icons.group_add, 'Invite', const Color(0xFF3DDC84), () => go(const ReferralScreen())),
+            quick(Icons.receipt_long, 'History', const Color(0xFFE0485A), () => go(const HistoryScreen())),
           ]),
         ),
       ),
