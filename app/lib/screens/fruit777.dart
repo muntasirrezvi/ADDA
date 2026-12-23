@@ -102,7 +102,7 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
                 const SizedBox(height: 8),
                 GxChips(values: [for (final c in casinoChips) if (c >= minBet) c], selected: chip, onPick: (v) => setState(() => chip = v)),
                 const SizedBox(height: 10),
-                GxHistory(images: [for (final h in history) _art['$h'] ?? 'g-l77']),
+                GxHistory(images: [for (final h in history) 'assets/ui/${_art['$h'] ?? 'g-l77'}.webp']),
                 const SizedBox(height: 8),
                 chestRow(),
                 const SizedBox(height: 6),

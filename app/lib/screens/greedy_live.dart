@@ -7,6 +7,9 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
+import '../ui/game_top.dart' show gameShort;
+import '../ui/gx.dart';
+import '../ui/tokens.dart' show cinzel;
 import '../widgets/common.dart';
 import 'casino_fx.dart' show CoinBurst;
 import 'casino_kit.dart';
@@ -54,8 +57,8 @@ const greedyCfg = WheelCfg(
   items: _foods,
   left: _groupFruit,
   right: _groupPizza,
-  leftLabel: 'Fruit',
-  rightLabel: 'Pizza',
+  leftLabel: 'FRUIT FEAST',
+  rightLabel: 'MEAT FEAST',
   bg: [Color(0xFF9A1C24), Color(0xFF560C12), Color(0xFF240407)],
   help: 'Pick a chip and tap a food: the bet is placed at once and the coins are taken straight away (up to 6 different foods a round). Undo takes your last bet back before the timer ends. Fruit pays x1.25 if apple, lemon, strawberry or orange wins. Pizza pays x4.3 if fish, burger, pizza or chicken wins. Only you can see your bets and wins; tap the invoice icon for every round you played, day by day.',
 );
@@ -117,23 +120,32 @@ class _Food {
 
 // clockwise from the top, same order as the server
 // each food is a full gold medallion picture (greedy_*.webp); the server's "mango" is shown as an orange
+// the design's dishes, clockwise from the top. Server ids and odds are unchanged; only picture and name differ
+// (pizza = roast chicken x25, lemon = carrot, chicken = steak x45, fish = kebab, burger = grilled fish).
 const _foods = [
-  _Food('apple', 'greedy_apple', 5),
-  _Food('lemon', 'greedy_lemon', 5),
-  _Food('strawberry', 'greedy_strawberry', 5),
-  _Food('mango', 'greedy_mango', 5),
-  _Food('fish', 'greedy_fish', 10),
-  _Food('burger', 'greedy_burger', 15),
   _Food('pizza', 'greedy_pizza', 25),
+  _Food('lemon', 'greedy_lemon', 5),
   _Food('chicken', 'greedy_chicken', 45),
+  _Food('apple', 'greedy_apple', 5),
+  _Food('fish', 'greedy_fish', 10),
+  _Food('mango', 'greedy_mango', 5),
+  _Food('burger', 'greedy_burger', 15),
+  _Food('strawberry', 'greedy_strawberry', 5),
 ];
 
 /// how a food is called on screen
 String greedyName(String id) => switch (id) {
-      'mango' => 'Orange',
-      'g_fruit' => 'Fruit group',
-      'g_pizza' => 'Pizza group',
-      _ => id.isEmpty ? id : '${id[0].toUpperCase()}${id.substring(1)}',
+      'apple' => 'Apple',
+      'lemon' => 'Carrot',
+      'strawberry' => 'Strawberry',
+      'mango' => 'Mango',
+      'fish' => 'Kebab',
+      'burger' => 'Grilled fish',
+      'pizza' => 'Roast chicken',
+      'chicken' => 'Steak',
+      'g_fruit' => 'Fruit Feast',
+      'g_pizza' => 'Meat Feast',
+      _ => id,
     };
 
 /// Greedy: up to 6 foods a round
@@ -165,7 +177,6 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
   final _wheelKey = GlobalKey();
   final Map<int, GlobalKey> _chipKeys = {};
   Map<String, int>? _last; // my bets of the last round I played, for "Repeat bet"
-  late final AnimationController _spinC = AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
   List<Map<String, dynamic>> _winners = [];
   int _wi = 0;
   String? _tickNow; // round result line, shown first after a round
@@ -177,9 +188,9 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     final page = _pageKey.currentContext?.findRenderObject() as RenderBox?;
     final wheel = _wheelKey.currentContext?.findRenderObject() as RenderBox?;
     if (page == null || wheel == null || !wheel.attached) return;
-    final w = wheel.size.width;
+    final w = wheel.size.width, h = wheel.size.height;
     final a = -math.pi / 2 + item * math.pi / 4;
-    final to = page.globalToLocal(wheel.localToGlobal(Offset(w * (.5 + .37 * math.cos(a)) + (_rnd.nextDouble() - .5) * w * .08, w * (.5 + .37 * math.sin(a)) + (_rnd.nextDouble() - .5) * w * .08)));
+    final to = page.globalToLocal(wheel.localToGlobal(Offset(w * (.5 + .265 * math.cos(a)) + (_rnd.nextDouble() - .5) * w * .08, h * (.51 + .2465 * math.sin(a)) + (_rnd.nextDouble() - .5) * w * .08)));
     Offset from;
     final chipBox = _chipKeys[_chip]?.currentContext?.findRenderObject() as RenderBox?;
     if (mine && chipBox != null && chipBox.attached) {
@@ -274,7 +285,6 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     _poll?.cancel();
     _wt?.cancel();
     _pulse.dispose();
-    _spinC.dispose();
     super.dispose();
   }
 
@@ -577,223 +587,195 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     }
   }
 
+  int _players() => (_s?['players'] as num? ?? 0).toInt();
+
+  Widget _option(String label, Widget icon, VoidCallback onTap) => Expanded(
+        child: Semantics(
+          button: true,
+          label: label,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: Column(children: [
+              Container(
+                width: 32,
+                height: 32,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(center: Alignment(-.3, -.45), radius: .85, colors: [Color(0xFFFFF3C4), Color(0xFFD8A547), Color(0xFF6A4510)], stops: [0, .46, 1]),
+                  boxShadow: [BoxShadow(color: Color(0xFF3A2404), offset: Offset(0, 3))],
+                ),
+                child: icon,
+              ),
+              const SizedBox(height: 5),
+              Text(label, style: const TextStyle(color: Color(0xFFFFF3C4), fontSize: 9, fontWeight: FontWeight.w800, shadows: [Shadow(blurRadius: 4)])),
+            ]),
+          ),
+        ),
+      );
+
+  Widget _options() => Row(children: gxSideItems(context, widget.cfg.game, 'Greedy Royale').map((e) => _option(e.label, e.icon, e.open)).toList());
+
   Widget _proto() {
     final s = _s;
     final me = s?['me'] as Map?;
     final myWin = (me?['win'] as num? ?? 0).toInt();
     final popup = s != null && _showPopup && _phase == 'show';
-    return Scaffold(
-      backgroundColor: const Color(0xFF1A0306),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(center: Alignment(0, -.4), radius: 1.15, colors: [Color(0xFF8E1820), Color(0xFF4A0A0F), Color(0xFF2A0508)], stops: [0, .55, 1]),
+    final todayWin = ((s?['chests'] as Map?)?['win'] as num? ?? 0).toInt();
+    final allBets = (s?['all_bets'] as Map?) ?? const {};
+    final pool = allBets.values.fold<int>(0, (a, v) => a + (v as num).toInt());
+    final msg = s == null ? '' : (_phase == 'bet' ? 'Betting' : 'Drawing');
+    return GxStage(
+      bg: 'g-bg-greedy',
+      shade: const Color(0xFF0A0204),
+      base: const Color(0xFF2A0712),
+      child: Stack(key: _pageKey, children: [
+        Positioned.fill(
+          child: s == null
+              ? const Center(child: CircularProgressIndicator(color: _gold))
+              : ListView(padding: const EdgeInsets.fromLTRB(12, 6, 12, 16), children: [
+                  GxTop(logo: 'g-logogreedy', onRules: _help),
+                  const SizedBox(height: 10),
+                  GxRow(coins: App.i.coins.value, mid: 'Round $_roundNo', state: _players() > 0 ? '${_players()} playing' : msg),
+                  const SizedBox(height: 10),
+                  _protoWheel(),
+                  const SizedBox(height: 6),
+                  _options(),
+                  const SizedBox(height: 8),
+                  GxInfo(left: 'My bet', leftValue: gameShort(_roundTotal), right: 'Live pool', rightValue: gameShort(math.max(pool, _roundTotal))),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(child: GxChips(values: [for (final c in casinoChips) if (c >= widget.minBet) c], selected: _chip, onPick: (v) => setState(() => _chip = v), keyFor: (v) => _chipKeys.putIfAbsent(v, () => GlobalKey()))),
+                    if (_phase == 'bet' && _myOpen == 0 && (_last?.isNotEmpty ?? false)) ...[const SizedBox(width: 6), _repeatBtn()],
+                  ]),
+                  const SizedBox(height: 8),
+                  GxInfo(left: 'Remaining coins', leftValue: gameShort(App.i.coins.value), right: "Today's win", rightValue: gameShort(todayWin)),
+                  const SizedBox(height: 8),
+                  GxHistory(label: 'History', images: [for (final h in (s['history'] as List? ?? const [])) 'assets/games/${widget.cfg.artFor('$h')}.webp']),
+                  const SizedBox(height: 8),
+                  ChestBar(
+                    brown: true,
+                    state: s['chests'] as Map<String, dynamic>?,
+                    onClaim: (lv) async {
+                      final r = await claimChest(context, widget.cfg.game, lv);
+                      if (r != null && mounted) setState(() => _s = {...?_s, 'chests': r});
+                    },
+                  ),
+                  if (_confirmMode) _dailySummary(),
+                  const SizedBox(height: 8),
+                  const Text('Game coins only · just for fun · winnings never become cash', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFC9A97A), fontSize: 10.5)),
+                ]),
         ),
-        child: Stack(key: _pageKey, children: [
-          const Positioned.fill(child: CustomPaint(painter: _CurtainPainter())),
-          SafeArea(
-            bottom: false,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: s == null
-                    ? const Center(child: CircularProgressIndicator(color: _gold))
-                    : ListView(padding: const EdgeInsets.only(bottom: 16), children: [
-                        _topBar(),
-                        _tickerBar(),
-                        _protoWheel(),
-                        const SizedBox(height: 4),
-                        _groupRow(),
-                        const SizedBox(height: 8),
-                        _todayBar(),
-                        _msgLine(),
-                        _chipTray(),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
-                          child: ChestBar(
-                            brown: true,
-                            state: s['chests'] as Map<String, dynamic>?,
-                            onClaim: (lv) async {
-                              final r = await claimChest(context, widget.cfg.game, lv);
-                              if (r != null && mounted) setState(() => _s = {...?_s, 'chests': r});
-                            },
-                          ),
-                        ),
-                        _resultRow(),
-                        if (_confirmMode) _dailySummary(),
-                      ]),
-              ),
-            ),
+        for (final f in _flies)
+          TweenAnimationBuilder<double>(
+            key: ValueKey('fly${f.id}'),
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 350),
+            curve: const Cubic(.3, .7, .4, 1),
+            onEnd: () {
+              if (mounted) setState(() => _flies.removeWhere((x) => x.id == f.id));
+            },
+            builder: (_, t, __) {
+              final p = Offset.lerp(f.from, f.to, t)!;
+              return Positioned(left: p.dx - 12, top: p.dy - 12, child: IgnorePointer(child: _ProtoChip(value: f.value, size: 24, label: false)));
+            },
           ),
-          for (final f in _flies)
-            TweenAnimationBuilder<double>(
-              key: ValueKey('fly${f.id}'),
-              tween: Tween(begin: 0, end: 1),
-              duration: const Duration(milliseconds: 350),
-              curve: const Cubic(.3, .7, .4, 1),
-              onEnd: () {
-                if (mounted) setState(() => _flies.removeWhere((x) => x.id == f.id));
-              },
-              builder: (_, t, __) {
-                final p = Offset.lerp(f.from, f.to, t)!;
-                return Positioned(left: p.dx - 12, top: p.dy - 12, child: IgnorePointer(child: _ProtoChip(value: f.value, size: 24, label: false)));
-              },
-            ),
-          if (popup) Positioned.fill(child: _protoPopup()),
-          if (popup && myWin > 0) ...[
-            Positioned.fill(child: IgnorePointer(child: CoinBurst(key: ValueKey('win$_round'), count: 30, origin: const Alignment(0, -.2), big: true))),
-            Positioned.fill(child: IgnorePointer(child: _Confetti(key: ValueKey('cf$_round')))),
-          ],
-        ]),
-      ),
+        if (popup) Positioned.fill(child: _protoPopup()),
+        if (popup && myWin > 0) Positioned.fill(child: IgnorePointer(child: CoinBurst(key: ValueKey('win$_round'), count: 30, origin: const Alignment(0, -.2), big: true))),
+      ]),
     );
   }
 
-  Widget _topBar() => Padding(
-        padding: const EdgeInsets.fromLTRB(8, 10, 12, 0),
-        child: Row(children: [
-          _roundBtn(Icons.arrow_back_ios_new, () => Navigator.maybePop(context), 'Back'),
-          const SizedBox(width: 6),
-          // balance
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 160),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(4, 4, 14, 4),
-              decoration: BoxDecoration(color: Colors.black.withValues(alpha: .4), borderRadius: BorderRadius.circular(99), border: Border.all(color: _gold2, width: 1.5)),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const _CoinDot(size: 26),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: ValueListenableBuilder<int>(
-                    valueListenable: App.i.coins,
-                    builder: (_, c, __) => TweenAnimationBuilder<double>(
-                      tween: Tween(end: c.toDouble()),
-                      duration: const Duration(milliseconds: 900),
-                      curve: Curves.easeOutCubic,
-                      builder: (_, v, __) => Text(v >= 1e9 ? compact(v.round()) : grouped(v.round()), maxLines: 1, overflow: TextOverflow.ellipsis, style: _lil(17, Colors.white)),
-                    ),
-                  ),
-                ),
-              ]),
-            ),
+  Widget _repeatBtn() => Semantics(
+        button: true,
+        label: 'Repeat bet',
+        child: GestureDetector(
+          onTap: _repeat,
+          child: Container(
+            height: 68,
+            width: 54,
+            alignment: Alignment.center,
+            decoration: gxTray(16),
+            child: const Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.replay_rounded, color: _gold, size: 22),
+              Text('Repeat', style: TextStyle(color: _gold, fontSize: 9.5, fontWeight: FontWeight.w800)),
+            ]),
           ),
-          // players this round
-          Expanded(child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(color: Colors.black.withValues(alpha: .4), borderRadius: BorderRadius.circular(99)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              AnimatedBuilder(
-                animation: _pulse,
-                builder: (_, __) => Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF3DDC6F).withValues(alpha: .35 + .65 * _pulse.value), boxShadow: const [BoxShadow(color: Color(0xFF3DDC6F), blurRadius: 6)]),
+        ),
+      );
+
+
+
+  Widget _plate(_Food f, double d, {required bool lit, required bool win, required bool dim, required int mine, required int total}) => GestureDetector(
+        onTap: () => _bet(f.id),
+        child: Opacity(
+          opacity: dim ? .45 : 1,
+          child: AnimatedBuilder(
+            animation: _pulse,
+            builder: (_, __) => Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const RadialGradient(center: Alignment(-.3, -.45), radius: .75, colors: [Color(0x55FFFFFF), Color(0x10FFFFFF), Color(0x442A0810), Color(0x22FFFFFF)], stops: [0, .35, .7, 1]),
+                    border: Border.all(color: lit || win ? const Color(0xFFFFE7A8) : const Color(0x55FFFFFF), width: lit || win ? 3 : 1.5),
+                    boxShadow: [
+                      if (lit || win) BoxShadow(color: const Color(0xFFFFD98A), blurRadius: win ? 16 + 14 * _pulse.value : 24, spreadRadius: win ? 4 : 6, blurStyle: BlurStyle.outer),
+                      const BoxShadow(color: Color(0x77000000), blurRadius: 12, offset: Offset(0, 6), blurStyle: BlurStyle.outer),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(width: 5),
-              if (_confirmMode)
-                Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text.rich(
-                    TextSpan(children: [
-                      const TextSpan(text: 'Round '),
-                      TextSpan(text: grouped(_roundNo), style: const TextStyle(color: _gold)),
-                    ]),
-                    style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900, height: 1.1),
+              Transform.scale(scale: lit ? 1.12 : 1, child: art(f.art, size: d * .88)),
+              if (mine > 0) Positioned(top: -d * .08, child: _tag(gameShort(mine), const [Color(0xFFFFE7A8), Color(0xFFC98F34)], const Color(0xFF231604), 10)),
+              if (total > 0 && !_confirmMode)
+                Positioned(
+                  bottom: d * .12,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    decoration: BoxDecoration(color: const Color(0x99000000), borderRadius: BorderRadius.circular(6)),
+                    child: Text(gameShort(total), style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w800)),
                   ),
-                  Text('${grouped(math.max(0, _roundNo - 1))} done today', style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w700, height: 1.1)),
-                ])
-              else
-                Text('${grouped((_s?['players'] as num? ?? 0))} playing', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
+                ),
+              Positioned(bottom: -d * .04, child: _tag('×${f.mult}', const [Color(0xFFFF6B3A), Color(0xFFC2185B)], Colors.white, 12)),
             ]),
-          )))),
-          if (_confirmMode) ...[
-            _roundBtn(Icons.receipt_long, _openInvoice, 'My daily invoice'),
-            const SizedBox(width: 6),
-          ],
-          _roundBtn(Icons.help_outline, _help, 'How to play'),
-          const SizedBox(width: 6),
-          ValueListenableBuilder<bool>(
-            valueListenable: Sfx.mutedNow,
-            builder: (_, m, __) => _roundBtn(m ? Icons.volume_off : Icons.volume_up, () => Sfx.setMuted(!m), m ? 'Sound off' : 'Sound on'),
-          ),
-        ]),
-      );
-
-  Widget _roundBtn(IconData icon, VoidCallback onTap, String label) => Semantics(
-        button: true,
-        label: label,
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black.withValues(alpha: .4), border: Border.all(color: _gold2, width: 1.5)),
-            child: Icon(icon, color: const Color(0xFFFFE08A), size: 20),
           ),
         ),
       );
 
-  Widget _tickerBar() {
-    InlineSpan line;
-    final now = _tickNow;
-    if (_confirmMode) {
-      // only my own results here: other players' bets and wins are private
-      final t = _today;
-      final net = ((t?['win'] as num?) ?? 0) - ((t?['bet'] as num?) ?? 0);
-      line = t == null || (t['rounds'] as num? ?? 0) == 0
-          ? const TextSpan(text: '🍀 Tap a food to bet · up to 6 foods a round')
-          : TextSpan(children: [
-              const TextSpan(text: '🧾 Today: '),
-              TextSpan(text: '${t['rounds']} rounds', style: const TextStyle(color: _gold)),
-              const TextSpan(text: '  ·  won '),
-              TextSpan(text: compact((t['win'] as num?) ?? 0), style: const TextStyle(color: _gold)),
-              const TextSpan(text: '  ·  '),
-              TextSpan(text: '${net >= 0 ? '+' : '-'}${compact(net.abs())}', style: TextStyle(color: net >= 0 ? const Color(0xFF7CF5A0) : const Color(0xFFFF9A8A))),
-            ]);
-    } else if (now != null) {
-      final p = now.split('|');
-      final food = widget.cfg.items.firstWhere((f) => f.id == p[2], orElse: () => widget.cfg.items.first);
-      line = TextSpan(children: [
-        const TextSpan(text: '🏆 '),
-        TextSpan(text: p[0], style: const TextStyle(color: _gold)),
-        const TextSpan(text: ' won '),
-        TextSpan(text: p[1], style: const TextStyle(color: _gold)),
-        TextSpan(text: ' on ${food.id[0].toUpperCase()}${food.id.substring(1)}'),
-      ]);
-    } else if (_winners.isNotEmpty) {
-      final w = _winners[_wi.clamp(0, _winners.length - 1)];
-      line = TextSpan(children: [
-        TextSpan(text: '${const ['🥇', '🥈', '🥉'][_wi.clamp(0, 2)]} '),
-        TextSpan(text: '${w['username'] ?? ''}', style: const TextStyle(color: _gold)),
-        const TextSpan(text: ' won '),
-        TextSpan(text: compact((w['win'] as num?) ?? 0), style: const TextStyle(color: _gold)),
-        const TextSpan(text: ' today'),
-      ]);
-    } else {
-      line = const TextSpan(text: 'Welcome! Place your bets on your favourite food');
-    }
-    return GestureDetector(
-      onTap: () => _confirmMode ? _openInvoice() : showGameTop30(context, widget.cfg.game),
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-        height: 30,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+  Widget _tag(String text, List<Color> colors, Color ink, double size) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
         decoration: BoxDecoration(
-          gradient: LinearGradient(colors: [Colors.black.withValues(alpha: .55), Colors.black.withValues(alpha: .25)]),
-          borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: const Color(0x66F7C948)),
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: colors),
+          borderRadius: BorderRadius.circular(9),
+          boxShadow: [BoxShadow(color: colors.last.withValues(alpha: .7), offset: const Offset(0, 2))],
         ),
-        alignment: Alignment.centerLeft,
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 400),
-          transitionBuilder: (c, a) => SlideTransition(position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(a), child: FadeTransition(opacity: a, child: c)),
-          child: Text.rich(
-            line,
-            key: ValueKey('$_wi$now${_winners.length}'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800),
+        child: Text(text, maxLines: 1, style: TextStyle(color: ink, fontSize: size, fontWeight: FontWeight.w900)),
+      );
+
+  Widget _feast(_Food f, String label, double d) {
+    final mine = _mine(f.id);
+    final win = _phase == 'show' && _showPopup && _groupWins(f);
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _bet(f.id),
+        child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+          Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: const Color(0x332A0810),
+              border: Border.all(color: win ? const Color(0xFFFFE7A8) : const Color(0x55FFFFFF), width: win ? 3 : 1.5),
+              boxShadow: [if (win) const BoxShadow(color: Color(0xFFFFD98A), blurRadius: 24, spreadRadius: 5, blurStyle: BlurStyle.outer)],
+            ),
           ),
-        ),
+          art(f.art, size: d * .88),
+          if (mine > 0) Positioned(top: -d * .18, child: _tag(gameShort(mine), const [Color(0xFFFFE7A8), Color(0xFFC98F34)], const Color(0xFF231604), 10)),
+          Positioned(bottom: -d * .14, left: -d * .3, right: -d * .3, child: Center(child: _tag(label, const [Color(0xFF7FD3FF), Color(0xFF2A6FD6)], Colors.white, 7.5))),
+        ]),
       ),
     );
   }
@@ -804,253 +786,94 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     final ends = (s['ends_ms'] as num).toInt();
     final left = math.max(0, ((_phase == 'bet' ? betUntil : ends) - _now) / 1000).ceil();
     final allBets = (s['all_bets'] as Map?) ?? const {};
-    final hot = _phase == 'bet' && left <= 3;
-    return Padding(
-      padding: const EdgeInsets.only(top: 2),
-      child: AspectRatio(
-        aspectRatio: 1,
-        child: LayoutBuilder(builder: (context, box) {
-          final w = box.maxWidth;
-          final slot = w * .23;
-          final hub = w * .32;
-          Offset at(int i) => Offset(w * (.5 + .37 * math.cos(-math.pi / 2 + i * math.pi / 4)), w * (.5 + .37 * math.sin(-math.pi / 2 + i * math.pi / 4)));
-          return Stack(key: _wheelKey, clipBehavior: Clip.none, children: [
-            Positioned.fill(child: CustomPaint(painter: _WheelFramePainter())),
-            for (var i = 0; i < 8; i++)
-              Positioned(
-                left: at(i).dx - slot / 2,
-                top: at(i).dy - slot / 2,
-                width: slot,
-                height: slot,
-                child: GestureDetector(
-                  onTap: () => _bet(widget.cfg.items[i].id),
-                  child: AnimatedBuilder(
-                    animation: _pulse,
-                    builder: (_, __) => _Medallion(
-                      food: widget.cfg.items[i],
-                      mine: _mine(widget.cfg.items[i].id),
-                      private: _confirmMode,
-                      total: math.max((allBets[widget.cfg.items[i].id] as num? ?? 0).toInt(), _mine(widget.cfg.items[i].id)),
-                      lit: _light == i && !(_showPopup && _phase == 'show'),
-                      winner: _phase == 'show' && _showPopup && s['result'] == widget.cfg.items[i].id,
-                      dim: _phase == 'show' && _showPopup && s['result'] != widget.cfg.items[i].id,
-                      pulse: _pulse.value,
+    final shown = _phase == 'show' && _showPopup;
+    final hit = shown ? widget.cfg.items.where((f) => f.id == s['result']) : const <_Food>[];
+    return AspectRatio(
+      aspectRatio: 532 / 600,
+      child: LayoutBuilder(builder: (context, box) {
+        final w = box.maxWidth, h = box.maxHeight;
+        final d = w * .175, sp = w * .12;
+        Offset at(int i) => Offset(w * (.5 + .265 * math.cos(-math.pi / 2 + i * math.pi / 4)), h * (.51 + .2465 * math.sin(-math.pi / 2 + i * math.pi / 4)));
+        return Stack(key: _wheelKey, clipBehavior: Clip.none, children: [
+          Positioned.fill(child: Image.asset('assets/ui/g-greedyframe.webp', fit: BoxFit.fill)),
+          const Positioned.fill(child: CustomPaint(painter: _RingPainter())),
+          for (var i = 0; i < 8; i++)
+            Positioned(
+              left: at(i).dx - d / 2,
+              top: at(i).dy - d / 2,
+              width: d,
+              height: d,
+              child: _plate(
+                widget.cfg.items[i],
+                d,
+                lit: _light == i && !shown,
+                win: shown && s['result'] == widget.cfg.items[i].id,
+                dim: shown && s['result'] != widget.cfg.items[i].id,
+                mine: _mine(widget.cfg.items[i].id),
+                total: math.max((allBets[widget.cfg.items[i].id] as num? ?? 0).toInt(), _mine(widget.cfg.items[i].id)),
+              ),
+            ),
+          Positioned(left: w * .2 - sp / 2, top: h * .895 - sp / 2, width: sp, height: sp, child: _feast(widget.cfg.left, widget.cfg.leftLabel, sp)),
+          Positioned(left: w * .8 - sp / 2, top: h * .895 - sp / 2, width: sp, height: sp, child: _feast(widget.cfg.right, widget.cfg.rightLabel, sp)),
+          // the centre: cloche and countdown
+          Positioned(
+            left: w * .4,
+            top: h * .51 - w * .1,
+            width: w * .2,
+            height: w * .2,
+            child: IgnorePointer(
+              child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: const RadialGradient(center: Alignment(-.2, -.4), colors: [Color(0xFF5A1A26), Color(0xFF1C0509)]),
+                      border: Border.all(color: const Color(0xFFE8C47C), width: 3),
+                      boxShadow: const [BoxShadow(color: Color(0x55FFD98A), blurRadius: 18, blurStyle: BlurStyle.outer)],
                     ),
                   ),
                 ),
-              ),
-            // hub
-            Positioned(
-              left: w / 2 - hub / 2,
-              top: w / 2 - hub / 2,
-              width: hub,
-              height: hub,
-              child: IgnorePointer(
-                child: Container(
-                  padding: EdgeInsets.all(hub * .04),
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(colors: [Color(0xFFFFF6C9), Color(0xFFF2B632), Color(0xFF8F5C0A)], stops: [0, .55, 1]),
-                    boxShadow: [BoxShadow(color: Color(0x99000000), blurRadius: 20, offset: Offset(0, 8)), BoxShadow(color: Color(0xFFFFE9A8), spreadRadius: 3)],
-                  ),
-                  child: ClipOval(
-                    child: Stack(children: [
-                      Positioned.fill(
-                        child: Column(children: [
-                          Expanded(child: Container(color: const Color(0xFF5FC6FF))),
-                          Expanded(child: Container(color: const Color(0xFFF59A14))),
-                        ]),
-                      ),
-                      Positioned.fill(
-                        child: AnimatedBuilder(
-                          animation: _spinC,
-                          builder: (_, __) => Transform.rotate(angle: _spinC.value * 2 * math.pi, child: const CustomPaint(painter: _HubLightPainter())),
-                        ),
-                      ),
-                      Positioned(left: hub * .2, right: hub * .2, top: hub * .02, child: const AspectRatio(aspectRatio: 100 / 70, child: CustomPaint(painter: _ChefPainter()))),
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        top: hub * .5,
-                        child: Text(
-                          _phase == 'bet' ? 'Bet time' : (_showPopup ? 'Result' : 'Drawing'),
-                          textAlign: TextAlign.center,
-                          style: _lil(hub * .125, const Color(0xFF6B2A00), height: 1),
-                        ),
-                      ),
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        top: hub * .64,
-                        child: AnimatedBuilder(
-                          animation: _pulse,
-                          builder: (_, __) => Transform.scale(
-                            scale: hot ? 1 + .2 * _pulse.value : 1,
-                            child: Text(
-                              _phase == 'bet'
-                                  ? '${left}s'
-                                  : (_showPopup && s['result'] != null ? 'x${widget.cfg.items.firstWhere((f) => f.id == s['result'], orElse: () => widget.cfg.items.first).mult}' : '...'),
-                              textAlign: TextAlign.center,
-                              style: _lil(hub * .24, hot ? const Color(0xFFFFE14A) : Colors.white, height: 1, shadows: const [Shadow(color: Color(0xFF9A4B00), offset: Offset(0, 2))]),
-                            ),
-                          ),
-                        ),
+                Positioned(top: -w * .06, width: w * .144, child: Image.asset('assets/ui/g-gcloche.webp')),
+                Positioned(
+                  left: 2,
+                  right: 2,
+                  top: w * .075,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text(_phase == 'bet' ? 'SELECT TIME' : (shown ? 'WINNER' : 'DRAWING'), style: const TextStyle(color: Color(0xFFE9D6AE), fontSize: 9, fontWeight: FontWeight.w800)),
+                      Text(
+                        _phase == 'bet' ? '${left}s' : (hit.isNotEmpty ? '×${hit.first.mult}' : '…'),
+                        style: cinzel(26, _phase == 'bet' && left <= 3 ? const Color(0xFFFF8A6A) : const Color(0xFFFFE3A0)),
                       ),
                     ]),
                   ),
                 ),
-              ),
+              ]),
             ),
-          ]);
-        }),
-      ),
-    );
-  }
-
-  Widget _groupRow() => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Row(children: [
-          Expanded(child: _groupBtn(widget.cfg.left, widget.cfg.leftLabel)),
-          const SizedBox(width: 8),
-          Expanded(child: _groupBtn(widget.cfg.right, widget.cfg.rightLabel)),
-        ]),
-      );
-
-  Widget _groupBtn(_Food f, String label) {
-    final mine = _mine(f.id);
-    final win = _phase == 'show' && _showPopup && _groupWins(f);
-    return GestureDetector(
-      onTap: () => _bet(f.id),
-      child: Stack(clipBehavior: Clip.none, children: [
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          height: 52,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFCF3F), Color(0xFFD98A0B)]),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: win ? Colors.white : const Color(0xFFFFE08A), width: 2),
-            boxShadow: [if (win) const BoxShadow(color: Color(0xFFFFD84A), blurRadius: 18, spreadRadius: 2), const BoxShadow(color: Color(0x66000000), blurRadius: 6, offset: Offset(0, 3))],
           ),
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            art(f.art, size: 34),
-            const SizedBox(width: 6),
-            Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text('$label x${f.mult}', style: _lil(16, const Color(0xFF5A2A00))))),
-          ]),
-        ),
-        if (mine > 0) Positioned(right: -4, top: -8, child: _MeTag(mine)),
-      ]),
+          if (_phase == 'bet' && _roundTotal == 0)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: h * .085,
+              child: IgnorePointer(child: Center(child: _tag('Pick a chip, then tap a dish', const [Color(0xFFFFE7A8), Color(0xFFC98F34)], const Color(0xFF3A2404), 11))),
+            ),
+        ]);
+      }),
     );
   }
 
   /// whether a group bet paid this round (Fruit = one of the first four items, Pizza = one of the last four)
   bool _groupWins(_Food f) {
-    final i = widget.cfg.items.indexWhere((x) => x.id == _s?['result']);
-    if (i < 0) return false;
-    return f.id == widget.cfg.left.id ? i < 4 : i >= 4;
+    final r = widget.cfg.items.where((x) => x.id == _s?['result']);
+    if (r.isEmpty) return false;
+    // the first group is every x5 dish, the second all the others
+    return f.id == widget.cfg.left.id ? r.first.mult == 5 : r.first.mult != 5;
   }
 
-  Widget _todayBar() {
-    final today = ((_s?['chests'] as Map?)?['win'] as num? ?? 0).toInt();
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 12),
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFE08A), Color(0xFFB8821C)]),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF3A0509), Color(0xFF62101A)]),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text.rich(
-            TextSpan(children: [
-              const TextSpan(text: "TODAY'S WIN "),
-              TextSpan(text: today >= 1e9 ? compact(today) : grouped(today), style: const TextStyle(color: _gold)),
-            ]),
-            style: _lil(20, Colors.white),
-          ),
-        ),
-      ),
-    );
-  }
 
-  Widget _msgLine() {
-    final mine = _roundTotal;
-    final picked = _foodsPicked.length;
-    final text = _confirmMode
-        ? (_phase == 'bet'
-            ? (mine > 0 ? 'Your bet this round: ${grouped(mine)}  ·  $picked of $greedyMaxFoods foods' : 'Pick a chip, then tap a food to bet (up to $greedyMaxFoods foods)')
-            : (_showPopup ? 'New round starts soon' : 'No more bets. Good luck!'))
-        : _phase == 'bet'
-            ? (mine > 0 ? 'Your bet this round: ${grouped(mine)}' : 'Pick a chip, then tap food to bet')
-            : (_showPopup ? 'New round starts soon' : 'No more bets. Good luck!');
-    return Container(
-      constraints: const BoxConstraints(minHeight: 22),
-      margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-      alignment: Alignment.center,
-      child: Text(text, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFFD98A), fontWeight: FontWeight.w800, fontSize: 14)),
-    );
-  }
 
-  Widget _chipTray() {
-    final canRepeat = _phase == 'bet' && _myOpen == 0 && (_last?.isNotEmpty ?? false);
-    return Container(
-      margin: const EdgeInsets.fromLTRB(10, 6, 10, 0),
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF5A0A10), Color(0xFF2C0407)]),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFC8921F), width: 3),
-      ),
-      child: Row(children: [
-        Expanded(
-          child: SizedBox(
-            height: 64,
-            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 2), children: [
-              for (final c in casinoChips.where((c) => c >= widget.minBet))
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: GestureDetector(
-                    key: _chipKeys.putIfAbsent(c, () => GlobalKey()),
-                    onTap: () {
-                      Sfx.play('pop', volume: .5);
-                      setState(() => _chip = c);
-                    },
-                    child: Center(child: _ProtoChip(value: c, size: 52, selected: c == _chip)),
-                  ),
-                ),
-            ]),
-          ),
-        ),
-        const SizedBox(width: 8),
-        GestureDetector(
-          onTap: canRepeat ? _repeat : null,
-          child: Opacity(
-            opacity: canRepeat ? 1 : .55,
-            child: Container(
-              height: 52,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: canRepeat ? const [Color(0xFFFFCF3F), Color(0xFFD98A0B)] : const [Color(0xFF9A9A9A), Color(0xFF6A6A6A)],
-                ),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: canRepeat ? const Color(0xFFFFE08A) : const Color(0xFFBDBDBD), width: 2),
-              ),
-              child: Text('Repeat\nbet', textAlign: TextAlign.center, style: _lil(16, const Color(0xFF5A2A00), height: 1.05)),
-            ),
-          ),
-        ),
-      ]),
-    );
-  }
 
   void _openInvoice() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GreedyInvoiceScreen()));
 
@@ -1097,44 +920,6 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     );
   }
 
-  Widget _resultRow() {
-    final h = (_s?['history'] as List? ?? const []).cast<dynamic>();
-    return Container(
-      margin: const EdgeInsets.fromLTRB(10, 10, 10, 0),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: const Color(0xFF5E3810), borderRadius: BorderRadius.circular(14)),
-      child: Row(children: [
-        Text('Result', style: _lil(19, Colors.white)),
-        const SizedBox(width: 8),
-        Expanded(
-          child: SizedBox(
-            height: 40,
-            child: h.isEmpty
-                ? const Align(alignment: Alignment.centerLeft, child: Text('No rounds yet', style: TextStyle(color: Colors.white54)))
-                : ListView(scrollDirection: Axis.horizontal, children: [
-                    for (var i = 0; i < h.length; i++)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6, top: 8),
-                        child: Stack(clipBehavior: Clip.none, children: [
-                          art(widget.cfg.artFor('${h[i]}'), size: 28),
-                          if (i == 0)
-                            Positioned(
-                              top: -9,
-                              left: -2,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 4),
-                                decoration: BoxDecoration(color: const Color(0xFFFF3B3B), borderRadius: BorderRadius.circular(6)),
-                                child: Text('New', style: _lil(10, Colors.white, height: 1.2)),
-                              ),
-                            ),
-                        ]),
-                      ),
-                  ]),
-          ),
-        ),
-      ]),
-    );
-  }
 
   Widget _protoPopup() {
     final s = _s!;
@@ -1728,35 +1513,7 @@ class _Fly {
   final int value;
 }
 
-class _CoinDot extends StatelessWidget {
-  const _CoinDot({required this.size});
-  final double size;
-  @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: const BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(center: Alignment(-.3, -.4), colors: [Color(0xFFFFF6C4), Color(0xFFF7C948), Color(0xFFA8700F)], stops: [0, .4, 1]),
-          border: Border(bottom: BorderSide(color: Color(0xFF8A5A08), width: 2)),
-        ),
-      );
-}
 
-class _MeTag extends StatelessWidget {
-  const _MeTag(this.v);
-  final int v;
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2FD36B), Color(0xFF138A3E)]),
-          borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: const Color(0xFFD6FFE3), width: 1.5),
-        ),
-        child: Text('Me ${compact(v)}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900, height: 1.2)),
-      );
-}
 
 /// Casino chip as in the prototype: glossy colour, dashed white ring, value in the middle.
 class _ProtoChip extends StatelessWidget {
@@ -1819,318 +1576,11 @@ class _DashRingPainter extends CustomPainter {
   bool shouldRepaint(_DashRingPainter o) => o.inset != inset || o.width != width;
 }
 
-/// One food medallion: gold disc, cream face, food, multiplier strip, chips, total on top and "Me" below.
-class _Medallion extends StatelessWidget {
-  const _Medallion({required this.food, required this.mine, required this.total, required this.lit, required this.winner, required this.dim, required this.pulse, this.private = false});
-  final _Food food;
-  final int mine, total;
-  /// Greedy: other players' totals are not shown
-  final bool private;
-  final bool lit, winner, dim;
-  final double pulse;
 
-  @override
-  Widget build(BuildContext context) => food.art.startsWith('greedy_') ? _coin() : _classic();
 
-  /// the food's own gold medallion picture, with the multiplier on a ribbon
-  Widget _coin() => LayoutBuilder(builder: (context, box) {
-        final s = box.maxWidth;
-        return Stack(clipBehavior: Clip.none, children: [
-          Positioned.fill(
-            child: AnimatedScale(
-              scale: lit ? 1.08 : (winner ? 1 + .05 * pulse : 1),
-              duration: const Duration(milliseconds: 120),
-              child: Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    if (lit) const BoxShadow(color: Color(0xFFFF3B3B), spreadRadius: 4),
-                    if (lit) const BoxShadow(color: Color(0xD9FF503C), blurRadius: 26, spreadRadius: 8),
-                    if (winner) BoxShadow(color: Colors.white.withValues(alpha: pulse), spreadRadius: 5 * pulse),
-                    if (winner) BoxShadow(color: const Color(0xFFFFD84A).withValues(alpha: .6 + .4 * pulse), blurRadius: 26 + 14 * pulse, spreadRadius: 6 + 8 * pulse),
-                    const BoxShadow(color: Color(0x80000000), blurRadius: 12, offset: Offset(0, 6)),
-                  ],
-                ),
-                child: ClipOval(child: art(food.art, fit: BoxFit.cover)),
-              ),
-            ),
-          ),
-          // a few of my chips on the medallion (picked = orange ring, confirmed = normal)
-          if (mine > 0)
-            for (final (i, v) in _chipsFor(mine).indexed)
-              Positioned(
-                left: s * (.62 + (i % 2) * .1),
-                top: s * (.5 - i * .07),
-                child: IgnorePointer(child: _ProtoChip(value: v, size: s * .24, label: false)),
-              ),
-          // multiplier ribbon
-          Positioned(
-            left: s * .2,
-            right: s * .2,
-            bottom: -s * .02,
-            child: IgnorePointer(
-              child: Container(
-                padding: EdgeInsets.symmetric(vertical: s * .01),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFC81E2A), Color(0xFF7A0A12)]),
-                  borderRadius: BorderRadius.circular(99),
-                  border: Border.all(color: const Color(0xFFFFE08A), width: 1.5),
-                  boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 4, offset: Offset(0, 2))],
-                ),
-                child: Text('x${food.mult}', textAlign: TextAlign.center, style: _lil(s * .17, const Color(0xFFFFE9A8), height: 1.1, shadows: const [Shadow(color: Color(0xFF4A0006), offset: Offset(0, 1.5))])),
-              ),
-            ),
-          ),
-          if (dim) Positioned.fill(child: IgnorePointer(child: Container(decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x80000000))))),
-          // other players' total only where it is not private
-          if (!private)
-            Positioned(
-              left: -s * .3,
-              right: -s * .3,
-              top: -s * .09,
-              child: Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                  decoration: BoxDecoration(color: const Color(0xD9280408), borderRadius: BorderRadius.circular(99), border: Border.all(color: _gold2)),
-                  child: Text(compact(total), style: const TextStyle(color: Color(0xFFFFE08A), fontSize: 11, fontWeight: FontWeight.w900, height: 1.2)),
-                ),
-              ),
-            ),
-          if (mine > 0) Positioned(left: -s * .3, right: -s * .3, bottom: -s * .2, child: Center(child: _MeTag(mine))),
-        ]);
-      });
 
-  /// up to 3 chip colours that add up roughly to the amount (just for looks)
-  static List<int> _chipsFor(int v) {
-    final out = <int>[];
-    for (final c in _protoChips.reversed) {
-      while (v >= c && out.length < 3) {
-        out.add(c);
-        v -= c;
-      }
-    }
-    if (out.isEmpty) out.add(_protoChips.first);
-    return out;
-  }
 
-  Widget _classic() => LayoutBuilder(builder: (context, box) {
-        final s = box.maxWidth;
-        final n = total <= 0 ? 0 : math.min(10, 1 + (math.log(total / 1000 + 1) / math.ln10 * 2).floor());
-        final rnd = math.Random(food.id.hashCode);
-        final chips = List.generate(n, (_) {
-          final r = s * (.24 + rnd.nextDouble() * .18);
-          final a = rnd.nextDouble() * 2 * math.pi;
-          return (Offset(s / 2 + r * math.cos(a), s / 2 + r * math.sin(a)), _protoChips[rnd.nextInt(_protoChips.length)]);
-        });
-        final fs = s * .44 * (_artScale[food.art] ?? 1);
-        return Stack(clipBehavior: Clip.none, children: [
-          // gold disc
-          Positioned.fill(
-            child: Container(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const RadialGradient(center: Alignment(0, -.3), colors: [Color(0xFFFFF3B8), Color(0xFFF7C948), Color(0xFFD49A22), Color(0xFF8F5F0C)], stops: [0, .35, .7, 1]),
-                boxShadow: [
-                  if (lit) const BoxShadow(color: Color(0xFFFF3B3B), spreadRadius: 4),
-                  if (lit) const BoxShadow(color: Color(0xD9FF503C), blurRadius: 26, spreadRadius: 8),
-                  if (winner) BoxShadow(color: Colors.white.withValues(alpha: pulse), spreadRadius: 5 * pulse),
-                  if (winner) BoxShadow(color: const Color(0xFFFFD84A).withValues(alpha: .6 + .4 * pulse), blurRadius: 26 + 14 * pulse, spreadRadius: 6 + 8 * pulse),
-                  const BoxShadow(color: Color(0x80000000), blurRadius: 12, offset: Offset(0, 6)),
-                ],
-              ),
-              foregroundDecoration: const BoxDecoration(), // keeps the bevel below on top of the gradient
-              child: const CustomPaint(painter: _BevelPainter()),
-            ),
-          ),
-          // cream face
-          Positioned.fill(
-            child: Padding(
-              padding: EdgeInsets.all(s * .07),
-              child: Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const RadialGradient(center: Alignment(0, -.4), colors: [Color(0xFFFFFBE8), Color(0xFFFFE7A3), Color(0xFFF1C45A)], stops: [0, .6, 1]),
-                  border: Border.all(color: const Color(0x55966400), width: 1),
-                ),
-              ),
-            ),
-          ),
-          for (final c in chips) Positioned(left: c.$1.dx - s * .14, top: c.$1.dy - s * .14, child: IgnorePointer(child: _ProtoChip(value: c.$2, size: s * .28, label: false))),
-          Positioned(left: (s - fs) / 2, top: s * .39 - fs / 2, width: fs, height: fs, child: IgnorePointer(child: art(food.art))),
-          Positioned(
-            left: s * .14,
-            right: s * .14,
-            bottom: s * .11,
-            child: Container(
-              padding: const EdgeInsets.only(top: 2),
-              decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0x80A0640A), width: 2))),
-              child: Text('x${food.mult}', textAlign: TextAlign.center, style: _lil(s * .19, const Color(0xFF5A2A00), height: 1.1, shadows: const [Shadow(color: Color(0xFFFFF6D0), offset: Offset(0, 1))])),
-            ),
-          ),
-          if (dim) Positioned.fill(child: Container(decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x73000000)))),
-          Positioned(
-            left: -s * .3,
-            right: -s * .3,
-            top: -s * .09,
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                decoration: BoxDecoration(color: const Color(0xD9280408), borderRadius: BorderRadius.circular(99), border: Border.all(color: _gold2)),
-                child: Text(compact(total), style: const TextStyle(color: Color(0xFFFFE08A), fontSize: 11, fontWeight: FontWeight.w900, height: 1.2)),
-              ),
-            ),
-          ),
-          if (mine > 0) Positioned(left: -s * .3, right: -s * .3, bottom: -s * .09, child: Center(child: _MeTag(mine))),
-        ]);
-      });
-}
 
-/// light top edge and dark bottom edge on the gold disc (the prototype's inset shadows)
-class _BevelPainter extends CustomPainter {
-  const _BevelPainter();
-  @override
-  void paint(Canvas canvas, Size s) {
-    final c = s.center(Offset.zero);
-    final r = s.width / 2;
-    canvas.save();
-    canvas.clipPath(Path()..addOval(Rect.fromCircle(center: c, radius: r)));
-    canvas.drawCircle(c + Offset(0, r * .055), r, Paint()..style = PaintingStyle.stroke..strokeWidth = r * .06..color = Colors.white.withValues(alpha: .6));
-    canvas.drawCircle(c - Offset(0, r * .09), r, Paint()..style = PaintingStyle.stroke..strokeWidth = r * .1..color = const Color(0x99784600));
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_BevelPainter o) => false;
-}
-
-/// Stand legs, gold ring and the eight spokes under the medallions.
-class _WheelFramePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final c = Offset(w / 2, w / 2);
-    // legs: a 50% x 50% box under the centre, cut to a trapezoid, with two gold bars
-    final box = Rect.fromLTWH(w * .25, w * .5, w * .5, w * .5);
-    canvas.save();
-    canvas.clipPath(Path()
-      ..moveTo(box.left + box.width * .36, box.top)
-      ..lineTo(box.left + box.width * .64, box.top)
-      ..lineTo(box.right, box.bottom)
-      ..lineTo(box.left, box.bottom)
-      ..close());
-    final leg = Paint()..color = const Color(0xFFC8921F).withValues(alpha: .8);
-    canvas.drawRect(Rect.fromLTRB(box.left + box.width * .16, box.top, box.left + box.width * .25, box.bottom), leg);
-    canvas.drawRect(Rect.fromLTRB(box.left + box.width * .75, box.top, box.left + box.width * .84, box.bottom), leg);
-    canvas.restore();
-    // ring: 74% wide, 5px gold border with a light inner line
-    final rr = w * .37;
-    canvas.drawCircle(c, rr - 2.5, Paint()..style = PaintingStyle.stroke..strokeWidth = 5..color = const Color(0x80000000)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9));
-    canvas.drawCircle(c, rr - 2.5, Paint()..style = PaintingStyle.stroke..strokeWidth = 5..color = const Color(0xFFC8921F));
-    canvas.drawCircle(c, rr - 6, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = const Color(0xFFFFE08A));
-    // spokes
-    for (var i = 0; i < 8; i++) {
-      final a = -math.pi / 2 + i * math.pi / 4;
-      final e = c + Offset(math.cos(a), math.sin(a)) * w * .37;
-      canvas.drawLine(
-        c,
-        e,
-        Paint()
-          ..strokeWidth = 6
-          ..strokeCap = StrokeCap.round
-          ..shader = ui.Gradient.linear(c, e, const [Color(0xFFFFE08A), Color(0xFF9B6A12)]),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_WheelFramePainter o) => false;
-}
-
-/// running white dots round the inside edge of the hub
-class _HubLightPainter extends CustomPainter {
-  const _HubLightPainter();
-  @override
-  void paint(Canvas canvas, Size s) {
-    final c = s.center(Offset.zero);
-    final r = s.width / 2 * .69;
-    final p = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = s.width / 2 * .05
-      ..color = Colors.white.withValues(alpha: .5);
-    for (var i = 0; i < 16; i++) {
-      final a = i * math.pi / 8;
-      canvas.drawArc(Rect.fromCircle(center: c, radius: r), a, math.pi / 60, false, p);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_HubLightPainter o) => false;
-}
-
-/// The chef mascot from the prototype (100 x 70 drawing).
-class _ChefPainter extends CustomPainter {
-  const _ChefPainter();
-  @override
-  void paint(Canvas canvas, Size s) {
-    canvas.scale(s.width / 100, s.height / 70);
-    final hat = Path()
-      ..moveTo(22, 38)
-      ..relativeCubicTo(-6, -2, -8, -14, 2, -17)
-      ..relativeCubicTo(1, -10, 16, -13, 22, -6)
-      ..relativeCubicTo(6, -9, 22, -6, 22, 5)
-      ..relativeCubicTo(10, 2, 9, 16, 1, 18)
-      ..relativeLineTo(0, 10)
-      ..lineTo(22, 48)
-      ..close();
-    canvas.drawPath(hat, Paint()..color = Colors.white);
-    canvas.drawPath(hat, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = const Color(0xFFD9D9D9));
-    final band = RRect.fromRectAndRadius(const Rect.fromLTWH(22, 44, 56, 9), const Radius.circular(2));
-    canvas.drawRRect(band, Paint()..color = const Color(0xFFF2F2F2));
-    canvas.drawRRect(band, Paint()..style = PaintingStyle.stroke..strokeWidth = 1..color = const Color(0xFFCCCCCC));
-    canvas.drawCircle(const Offset(50, 63), 16, Paint()..color = const Color(0xFFFFCF7A));
-    final eye = Paint()..color = const Color(0xFF3A1D00);
-    canvas.drawCircle(const Offset(44, 61), 2.6, eye);
-    canvas.drawCircle(const Offset(56, 61), 2.6, eye);
-    canvas.drawPath(
-      Path()
-        ..moveTo(45, 67)
-        ..relativeQuadraticBezierTo(5, 4, 10, 0),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
-        ..strokeCap = StrokeCap.round
-        ..color = const Color(0xFF3A1D00),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_ChefPainter o) => false;
-}
-
-/// Curtain folds over the top 60% of the screen, fading out downwards.
-class _CurtainPainter extends CustomPainter {
-  const _CurtainPainter();
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Rect.fromLTWH(0, 0, size.width, size.height * .6);
-    canvas.saveLayer(rect, Paint());
-    for (var x = 0.0; x < size.width; x += 44) {
-      canvas.drawRect(Rect.fromLTWH(x, 0, 14, rect.height), Paint()..color = const Color(0x47000000));
-      canvas.drawRect(Rect.fromLTWH(x + 14, 0, 16, rect.height), Paint()..color = const Color(0x0AFFFFFF));
-      canvas.drawRect(Rect.fromLTWH(x + 30, 0, 14, rect.height), Paint()..color = const Color(0x33000000));
-    }
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..blendMode = BlendMode.dstIn
-        ..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black, Colors.black, Colors.transparent], stops: [0, .4, 1]).createShader(rect),
-    );
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_CurtainPainter o) => false;
-}
 
 /// Paper confetti falling over the screen when you win.
 class _Confetti extends StatefulWidget {
@@ -2180,4 +1630,27 @@ class _ConfettiPainter extends CustomPainter {
 /// A bet tapped just as the round closed: not sent, no coins taken.
 class _RoundClosed implements Exception {
   const _RoundClosed();
+}
+
+/// gold ring and spokes that meet the dishes exactly (the design's .grring)
+class _RingPainter extends CustomPainter {
+  const _RingPainter();
+  @override
+  void paint(Canvas canvas, Size s) {
+    final c = Offset(s.width * .5, s.height * .51);
+    final rx = s.width * .265, ry = s.height * .2465, k = s.width / 532;
+    final ring = Rect.fromCenter(center: c, width: rx * 2, height: ry * 2);
+    final gold = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFF4D1), Color(0xFFE8C47C), Color(0xFF9A6A24), Color(0xFFFFE7A8)], stops: [0, .35, .6, 1]).createShader(ring);
+    canvas.drawOval(ring, Paint()..style = PaintingStyle.stroke..strokeWidth = 8 * k..color = const Color(0x59FFD98A)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    for (var i = 0; i < 8; i++) {
+      final a = (-90 + i * 45) * math.pi / 180;
+      canvas.drawLine(c + Offset(math.cos(a) * s.width * .1, math.sin(a) * s.width * .11), c + Offset(math.cos(a) * rx, math.sin(a) * ry),
+          Paint()..shader = gold..strokeWidth = 4 * k..strokeCap = StrokeCap.round);
+    }
+    canvas.drawOval(ring, Paint()..style = PaintingStyle.stroke..strokeWidth = 5 * k..shader = gold);
+    canvas.drawOval(ring.deflate(6 * k), Paint()..style = PaintingStyle.stroke..strokeWidth = 1.2..color = const Color(0xB35A3A10));
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) => false;
 }

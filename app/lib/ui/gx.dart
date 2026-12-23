@@ -117,6 +117,15 @@ class GxRow extends StatelessWidget {
       ]);
 }
 
+typedef GxSideItem = ({String label, Widget icon, VoidCallback open});
+
+List<GxSideItem> gxSideItems(BuildContext context, String game, String title) => [
+      (label: 'Top 3', icon: Image.asset('assets/ui/g-ui-trophy.webp', width: 22), open: () => showGxSheet(context, 'Top 3 winners', _Top3(game))),
+      (label: 'Ranking', icon: const Icon(Icons.leaderboard_rounded, color: _ink, size: 17), open: () => showGameTop30(context, game)),
+      (label: 'Records', icon: Image.asset('assets/ui/g-ui-hist.webp', width: 22), open: () => showGxSheet(context, 'My records', _Records(game))),
+      (label: 'Players', icon: const Icon(Icons.groups_rounded, color: _ink, size: 18), open: () => showGxSheet(context, 'Players · $title', _Players(game))),
+    ];
+
 /// the board in the middle with the side buttons on both edges
 class GxBoard extends StatelessWidget {
   const GxBoard({super.key, required this.game, required this.title, required this.aspect, required this.child});
@@ -290,7 +299,9 @@ const _chipArt = ['chgreen', 'chblue', 'chnavy', 'chpurple', 'chred', 'chblack']
 
 /// the tray of 3D chips; the chosen one is lifted and ringed
 class GxChips extends StatelessWidget {
-  const GxChips({super.key, required this.values, required this.selected, required this.onPick});
+  const GxChips({super.key, required this.values, required this.selected, required this.onPick, this.keyFor});
+  /// lets a game find a chip on screen (for chips that fly to the board)
+  final Key Function(int value)? keyFor;
   final List<int> values;
   final int selected;
   final ValueChanged<int> onPick;
@@ -298,6 +309,7 @@ class GxChips extends StatelessWidget {
   Widget _chip(int i) {
     final v = values[i], on = v == selected;
     return Semantics(
+      key: keyFor?.call(v),
       button: true,
       selected: on,
       label: 'Chip ${gameShort(v)}',
@@ -313,7 +325,7 @@ class GxChips extends StatelessWidget {
             width: 54,
             height: 54,
             decoration: on
-                ? const BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: Color(0xFFFFE7A8), spreadRadius: 2), BoxShadow(color: Color(0xFFFFD98A), blurRadius: 18, spreadRadius: 4)])
+                ? BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0xFFFFE7A8), width: 2), boxShadow: const [BoxShadow(color: Color(0xAAFFD98A), blurRadius: 14, blurStyle: BlurStyle.outer)])
                 : null,
             child: Stack(alignment: Alignment.center, children: [
               Image.asset('assets/ui/g-${_chipArt[i % _chipArt.length]}.webp', width: 54, height: 54),
@@ -346,15 +358,17 @@ class GxChips extends StatelessWidget {
 
 /// "Last" results, newest first
 class GxHistory extends StatelessWidget {
-  const GxHistory({super.key, required this.images});
+  const GxHistory({super.key, required this.images, this.label = 'Last'});
+  /// asset paths, newest first
   final List<String> images;
+  final String label;
   @override
   Widget build(BuildContext context) => Container(
         height: 56,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: gxTray(16),
         child: Row(children: [
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Text('Last', style: cinzel(13, _gold))),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Text(label, style: cinzel(13, _gold))),
           const SizedBox(width: 6),
           Expanded(
             child: ListView(scrollDirection: Axis.horizontal, children: [
@@ -370,7 +384,7 @@ class GxHistory extends StatelessWidget {
                       border: Border.all(color: i == 0 ? const Color(0xFFFFE7A8) : const Color(0x44FFD98A)),
                     ),
                     child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-                      Image.asset('assets/ui/$a.webp', width: 30, height: 30),
+                      Image.asset(a, width: 30, height: 30),
                       if (i == 0)
                         Positioned(
                           top: -1,
