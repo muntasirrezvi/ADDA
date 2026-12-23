@@ -11,6 +11,7 @@ import '../widgets/common.dart';
 import 'chicken_road.dart';
 import 'games_kit.dart';
 import 'crash_live.dart';
+import 'fruit_party.dart';
 import 'greedy_live.dart';
 import 'mines.dart';
 import 'sicbo.dart';
@@ -177,7 +178,7 @@ final luckyGames = <LuckyGame>[
   LuckyGame('Luxury Car', 'car_gold', 'Live · up to x100', 'Live luxury car board: bet on a car badge, the light stops on one, pays x2 to x100', const Color(0xFF1E6A3E), (m, r) => LuxuryCar(minBet: m)),
   LuckyGame('Lucky 777', 'sym_77', '5 lines · x500', 'Slot machine: 3 reels, 5 lines, auto spin', const Color(0xFF9A1860), (m, r) => Lucky777(minBet: m)),
   LuckyGame('Rocket', 'rocket', 'Live · cash out', 'Live crash game: cash out before the rocket explodes', const Color(0xFF3A2A9A), (m, r) => CrashLive(minBet: m)),
-  LuckyGame('Fruit Party', 'fruit_watermelon', 'Live · up to x45', 'Live fruit wheel with everyone, Small and Big bets', const Color(0xFF1E7A3A), (m, r) => GreedyLive(minBet: m, cfg: fruitCfg)),
+  LuckyGame('Fruit Party', 'fruit_watermelon', 'Live · up to x45', 'Live fruit wheel with everyone, Small and Big bets', const Color(0xFF1E7A3A), (m, r) => FruitParty(minBet: m)),
   LuckyGame('Gems', 'gem_diamond', 'Mines · cash out', 'Find gems, dodge bombs, cash out any time', const Color(0xFF1A4A8A), (m, r) => MinesGame(minBet: m)),
   LuckyGame('Sic Bo', 'die_6', 'Live · x61', 'Live three-dice table for everyone: Big, Small, totals and triples', const Color(0xFF0F6A4A), (m, r) => SicBoGame(minBet: m)),
   LuckyGame('Super Ace', 'ace_A', 'Cascades · x5', '5×4 card slot, 1024 ways, multipliers up to x5', const Color(0xFF0E6A3A), (m, r) => SuperAce(minBet: m)),

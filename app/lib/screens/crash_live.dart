@@ -5,9 +5,14 @@ import 'package:flutter/material.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
+import '../ui/game_top.dart';
+import '../ui/gx.dart' show showGxSheet;
+import '../ui/q4.dart';
+import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import 'casino_kit.dart';
 import 'games_kit.dart';
+import 'live_round.dart' show liveRpcForTests;
 
 /// Rocket: live crash rounds for everyone. Bet in the 7 s window, the rocket takes off and the
 /// multiplier climbs. Cash out before it explodes. Coins only.
@@ -61,7 +66,7 @@ class _CrashLiveState extends State<CrashLive> {
     if (_loading) return;
     _loading = true;
     try {
-      final s = Map<String, dynamic>.from(await App.i.rpc('crash_state') as Map);
+      final s = Map<String, dynamic>.from(await (liveRpcForTests?.call('crash_state') ?? App.i.rpc('crash_state')) as Map);
       if (!mounted) return;
       _offset = (s['now_ms'] as num).toInt() - DateTime.now().millisecondsSinceEpoch;
       final c = s['coins'] as num?;
@@ -133,7 +138,7 @@ class _CrashLiveState extends State<CrashLive> {
 
   Future<void> _loadPodium() async {
     try {
-      final r = Map<String, dynamic>.from(await App.i.rpc('crash_podium') as Map);
+      final r = Map<String, dynamic>.from(await (liveRpcForTests?.call('crash_podium') ?? App.i.rpc('crash_podium')) as Map);
       if (mounted) setState(() => _podium = r);
     } catch (_) {}
   }
@@ -244,228 +249,275 @@ class _CrashLiveState extends State<CrashLive> {
     );
   }
 
+  static const _cans = [(10000, 0), (100000, 1), (500000, 2), (1000000, 3)];
+
   @override
   Widget build(BuildContext context) {
     final s = _s;
-    return Scaffold(
-      backgroundColor: const Color(0xFF0B0820),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        title: const Text('Rocket'),
-        actions: [
-          IconButton(tooltip: 'Leaderboard', icon: const Icon(Icons.emoji_events, color: C.gold), onPressed: () => showGameTop30(context, 'crash')),
-          IconButton(tooltip: 'My records', icon: const Icon(Icons.receipt_long), onPressed: _records),
-          IconButton(icon: const Icon(Icons.help_outline), onPressed: _help),
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: const Center(child: LiveCoins()),
-          ),
-        ],
+    final history = (s?['history'] as List? ?? const []);
+    return Q4Screen(bg: 'g-bg-rocket', children: [
+      ValueListenableBuilder<int>(
+        valueListenable: App.i.coins,
+        builder: (_, coins, __) => GameTop(coins: coins, onHistory: _records, onWinners: () => showGameTop30(context, 'crash'), onRules: _help),
       ),
-      body: s == null
-          ? const Center(child: CircularProgressIndicator(color: C.gold))
-          : ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 16), children: [
-              Padding(padding: const EdgeInsets.only(bottom: 6), child: Align(alignment: Alignment.centerLeft, child: GameHudBar(game: 'crash', maxText: 230))),
-              _historyRow(),
-              const SizedBox(height: 8),
-              _sky(),
-              const SizedBox(height: 10),
-              _betPanel(),
-              const SizedBox(height: 10),
-              ChestBar(state: s['chests'] as Map<String, dynamic>?, onClaim: (lv) async {
-                final r = await claimChest(context, 'crash', lv);
-                if (r != null && mounted) setState(() => _s = {...?_s, 'chests': r});
-              }),
-              const SizedBox(height: 10),
-              _podiumCard(),
-              if ((_podium?['top'] as List? ?? const []).isNotEmpty) const SizedBox(height: 10),
-              _players(),
-            ]),
+      const SizedBox(height: 6),
+      Expanded(child: s == null ? const Center(child: CircularProgressIndicator(color: Color(0xFFFFD36A))) : _sky()),
+      const SizedBox(height: 6),
+      Q4History(items: [for (final v in history.take(12)) _pill((v as num).toDouble())]),
+      const SizedBox(height: 6),
+      ChestBar(state: s?['chests'] as Map<String, dynamic>?, onClaim: (lv) async {
+        final r = await claimChest(context, 'crash', lv);
+        if (r != null && mounted) setState(() => _s = {...?_s, 'chests': r});
+      }),
+      const SizedBox(height: 6),
+      _controls(),
+    ]);
+  }
+
+  Widget _pill(double v) {
+    final (ink, edge, fill) = v >= 10
+        ? (const Color(0xFFFFE27A), const Color(0xFFE8B33A), const Color(0xCC2B1D02))
+        : (v >= 2 ? (const Color(0xFF8DFF8A), const Color(0xFF2FBF4A), const Color(0xCC06240E)) : (const Color(0xFF9FD2FF), const Color(0xFF4A8FD8), const Color(0xCC0A1A33)));
+    return Container(
+      height: 32,
+      constraints: const BoxConstraints(minWidth: 50),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(99), border: Border.all(color: edge, width: 2)),
+      child: Text('${v.toStringAsFixed(2)}×', style: jost(14, FontWeight.w900, ink, 1)),
     );
   }
 
-  Color _cpColor(num v) => v >= 10 ? const Color(0xFFE040FB) : (v >= 2 ? const Color(0xFF7C4DFF) : const Color(0xFF29B6F6));
-
-  Widget _historyRow() {
-    final h = (_s?['history'] as List? ?? const []);
-    return SizedBox(
-      height: 30,
-      child: ListView(scrollDirection: Axis.horizontal, children: [
-        for (final v in h)
-          Container(
-            margin: const EdgeInsets.only(right: 6),
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(15)),
-            child: Text('${(v as num).toStringAsFixed(2)}x', style: TextStyle(color: _cpColor(v), fontWeight: FontWeight.w900)),
-          ),
-      ]),
-    );
-  }
+  Widget _art(String name) => Image.asset('assets/ui/g-rk-$name.webp', fit: BoxFit.contain);
 
   Widget _sky() {
     final phase = _phase;
     final m = _mult;
     final flyMs = ((_s!['fly_ms'] as num?) ?? 0).toInt();
-    final wait = math.max(0, (flyMs - _now) / 1000);
-    final nextMs = (_s!['next_ms'] as num?)?.toInt();
-    return AspectRatio(
-      aspectRatio: 1.25,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          gradient: const RadialGradient(center: Alignment(-.6, .9), radius: 1.4, colors: [Color(0xFF3B1E7A), Color(0xFF160E3A), Color(0xFF0A0620)]),
-          border: Border.all(color: const Color(0x33FFFFFF)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: LayoutBuilder(builder: (context, box) {
-          final w = box.maxWidth, h = box.maxHeight;
-          final t = phase == 'fly' ? _t : (phase == 'crashed' ? math.log(m) / _k : 0.0);
-          final tMax = math.max(8.0, t * 1.15);
-          final mMax = math.max(2.0, math.exp(_k * t) * 1.2);
-          Offset pt(double tt) => Offset(w * .06 + (w * .86) * (tt / tMax), h * .9 - (h * .78) * ((math.exp(_k * tt) - 1) / (mMax - 1)));
-          final tip = pt(t);
-          final before = pt(math.max(0, t - .3));
-          final ang = math.atan2(tip.dy - before.dy, tip.dx - before.dx);
-          return Stack(children: [
-            Positioned.fill(child: CustomPaint(painter: _SkyPainter(t: t, pt: pt, crashed: phase == 'crashed', show: phase != 'bet'))),
-            // the moon comes closer as the multiplier climbs (reach 10x = "to the moon")
-            Builder(builder: (_) {
-              final near = phase == 'bet' ? 0.0 : (math.log(math.max(1.0, m)) / math.log(10)).clamp(0.0, 1.0);
-              final ms = 34 + 76 * near;
-              return Positioned(
-                right: 14 + 20 * (1 - near),
-                top: 28 + 10 * (1 - near),
-                width: ms,
-                height: ms,
-                child: CustomPaint(painter: _MoonPainter(glow: near)),
-              );
-            }),
-            if (phase != 'bet' && m >= 10)
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 34,
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), gradient: const LinearGradient(colors: [Color(0xFFFFE27A), Color(0xFFFFB02E)])),
-                    child: const Text('🌕 TO THE MOON!', style: TextStyle(color: Color(0xFF2A1400), fontWeight: FontWeight.w900, letterSpacing: 1)),
-                  ),
+    final wait = math.max(0, (flyMs - _now) / 1000).ceil();
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), border: Border.all(color: const Color(0x449FD2FF))),
+      child: LayoutBuilder(builder: (context, box) {
+        final w = box.maxWidth, h = box.maxHeight;
+        // where the rocket is, in the design's percentages (left, from the bottom)
+        final p = phase == 'bet' ? 0.0 : (math.log(math.max(1.0, m)) / math.log(3.2)).clamp(0.0, 1.0);
+        final x = .17 + .67 * p, y = .10 + .70 * math.pow(p, 1.6);
+        final rw = (h * .16).clamp(54.0, 100.0);
+        final mid = math.min(w * .46, h * .42);
+        final timer = math.min(w * .34, h * .30);
+        return Stack(clipBehavior: Clip.hardEdge, children: [
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 1200),
+            curve: Curves.easeInOut,
+            left: -w * .08,
+            width: w * 1.16,
+            bottom: phase == 'fly' ? -h * .45 : -h * .06,
+            child: IgnorePointer(child: _art('earth')),
+          ),
+          if (phase == 'fly') Positioned.fill(child: CustomPaint(painter: _TrailPainter(p))),
+          if (phase != 'bet')
+            Positioned(
+              left: w * .33 - mid / 2,
+              top: h * .38 - mid / 2,
+              width: mid,
+              height: mid,
+              child: Stack(alignment: Alignment.center, children: [
+                Positioned.fill(child: _art('moon')),
+                FittedBox(
+                  child: Text('${m.toStringAsFixed(2)}×',
+                      style: jost(math.min(56.0, w * .14), FontWeight.w900, phase == 'crashed' ? const Color(0xFFFF6262) : const Color(0xFFFFF8D8), 1).copyWith(shadows: [
+                        Shadow(color: phase == 'crashed' ? const Color(0xFF5A0000) : const Color(0xFF7A3C00), offset: const Offset(0, 4)),
+                        Shadow(color: phase == 'crashed' ? const Color(0xFFFF0000) : const Color(0xFFFF9A00), blurRadius: 18),
+                      ])),
+                ),
+              ]),
+            ),
+          if (phase == 'bet')
+            Positioned(
+              left: (w - timer) / 2,
+              top: h * .36 - timer / 2,
+              width: timer,
+              child: Column(children: [
+                Q4Timer(left: wait, total: 7),
+                const SizedBox(height: 6),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [for (var i = 0; i < 3; i++) SizedBox(width: 28, height: 36, child: _art('can$i'))]),
+              ]),
+            ),
+          if (phase != 'crashed')
+            Positioned(left: w * x - rw / 2, bottom: h * y - rw / 2, width: rw, child: IgnorePointer(child: _art(phase == 'fly' ? 'fly' : 'rocket'))),
+          if (phase == 'crashed') Positioned(left: w * x - rw, bottom: h * y - rw, width: rw * 2, child: _art('boom')),
+          if (phase == 'crashed')
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 10,
+              child: Center(child: Text('FLEW AWAY!', style: jost(20, FontWeight.w900, const Color(0xFFFF6262)))),
+            ),
+          Positioned(
+            right: 10,
+            top: 10,
+            child: Semantics(
+              button: true,
+              label: 'Players',
+              child: GestureDetector(
+                onTap: () => showGxSheet(context, 'This round', ListView(padding: const EdgeInsets.all(12), children: [_players(), const SizedBox(height: 10), _podiumCard()])),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(color: const Color(0x99000000), borderRadius: BorderRadius.circular(99), border: Border.all(color: const Color(0x66FFD98A))),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.groups_rounded, size: 18, color: Color(0xFFFFE3A0)),
+                    const SizedBox(width: 5),
+                    Text('${_s!['count'] ?? 0}', style: jost(13, FontWeight.w900, const Color(0xFFFFE3A0))),
+                  ]),
                 ),
               ),
-            if (phase == 'bet')
-              Positioned(
-                left: w * .06 - 6,
-                top: h * .9 - 78,
-                width: 70,
-                height: 70,
-                child: Floaty(amp: 2, period: 900, tilt: .01, child: Transform.rotate(angle: -math.pi / 4 + .2, child: art('rocket'))),
-              ),
-            if (phase != 'bet' && phase != 'crashed') ...[
-              Positioned(
-                left: tip.dx - 26 - math.cos(ang) * 30,
-                top: tip.dy - 26 - math.sin(ang) * 30,
-                width: 52,
-                height: 52,
-                child: CustomPaint(painter: _FlamePainter(ang, _now)),
-              ),
-              Positioned(
-                left: tip.dx - 32,
-                top: tip.dy - 32,
-                width: 64,
-                height: 64,
-                child: Transform.rotate(angle: ang + math.pi / 4 + .2, child: art('rocket')),
-              ),
-            ],
-            if (phase == 'crashed')
-              Positioned(left: tip.dx - 40, top: tip.dy - 40, width: 80, height: 80, child: art('bomb')),
-            Center(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                if (phase == 'bet') ...[
-                  const Text('Next round in', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w700)),
-                  Text('${wait.toStringAsFixed(1)}s', style: const TextStyle(color: Colors.white, fontSize: 44, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 6),
-                  SizedBox(width: w * .5, child: LinearProgressIndicator(value: (wait / 7).clamp(0.0, 1.0), color: C.gold, backgroundColor: Colors.white12)),
-                ] else if (phase == 'crashed') ...[
-                  const Text('FLEW AWAY!', style: TextStyle(color: Color(0xFFFF5252), fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 2)),
-                  Text('${m.toStringAsFixed(2)}x', style: const TextStyle(color: Color(0xFFFF5252), fontSize: 54, fontWeight: FontWeight.w900)),
-                  if (nextMs != null) Text('Next round in ${math.max(0, (nextMs - _now) / 1000).toStringAsFixed(0)}s', style: const TextStyle(color: Colors.white54)),
-                ] else
-                  Text('${m.toStringAsFixed(2)}x', style: const TextStyle(color: Colors.white, fontSize: 60, fontWeight: FontWeight.w900, shadows: [Shadow(color: Color(0xFF7C4DFF), blurRadius: 24)])),
-              ]),
             ),
-            Positioned(
-              right: 10,
-              top: 8,
-              child: Row(children: [
-                const Icon(Icons.people_alt, size: 15, color: Colors.white60),
-                const SizedBox(width: 4),
-                Text('${_s!['count'] ?? 0}', style: const TextStyle(color: Colors.white60, fontWeight: FontWeight.w700)),
-              ]),
-            ),
-          ]);
-        }),
-      ),
+          ),
+        ]);
+      }),
     );
   }
 
-  Widget _betPanel() {
+  Widget _round(String art, String label, VoidCallback? onTap) => Semantics(
+        button: true,
+        label: label,
+        child: GestureDetector(onTap: onTap, child: Opacity(opacity: onTap == null ? .45 : 1, child: Image.asset('assets/ui/g-ui-$art.webp', width: 26, height: 26))),
+      );
+
+  Widget _controls() {
     final me = _me;
     final phase = _phase;
-    Widget button;
-    if (me == null) {
-      button = PressButton(
-        label: phase == 'bet' ? 'BET ${compact(_amount)}' : 'Wait for the next round',
-        color: const Color(0xFF2E9D3A),
-        busy: _busy,
-        onTap: phase == 'bet' ? _bet : null,
-      );
-    } else if (me['cashed'] != null) {
-      button = PressButton(label: 'WON ${compact(me['win'] as num)} at ${(me['cashed'] as num).toStringAsFixed(2)}x', color: const Color(0xFF2E9D3A), onTap: null);
-    } else if (phase == 'fly') {
-      button = PressButton(label: 'CASH OUT ${compact(((me['amount'] as num) * _mult).floor())}', color: const Color(0xFFFF8F00), busy: _busy, onTap: _cashout);
-    } else if (phase == 'bet') {
-      button = PressButton(label: 'BET PLACED · ${compact(me['amount'] as num)}', color: const Color(0xFF455A64), onTap: null);
-    } else {
-      button = PressButton(label: 'LOST ${compact(me['amount'] as num)}', color: const Color(0xFFC62828), onTap: null);
-    }
     final canEdit = me == null;
-    return GoldPanel(
-      color: const Color(0xFF1C1440),
+    var colors = const [Color(0xFF63F46F), Color(0xFF16A52C)];
+    var icon = 'ui-play';
+    var label = gameShort(_amount);
+    var ink = Colors.white;
+    VoidCallback? tap;
+    if (me == null && phase == 'bet') {
+      tap = _busy ? null : _bet;
+    } else if (me == null) {
+      colors = const [Color(0xFF59606E), Color(0xFF2C303A)];
+      icon = 'rk-rocket';
+      label = 'Next round';
+    } else if (me['cashed'] != null) {
+      colors = const [Color(0xFF2E7D3A), Color(0xFF174D20)];
+      icon = 'ui-coins';
+      label = '+${gameShort(me['win'] as num)}';
+    } else if (phase == 'fly') {
+      colors = const [Color(0xFFFFE57E), Color(0xFFD88B10)];
+      icon = 'ui-cash';
+      ink = const Color(0xFF3A1F00);
+      label = gameNum((me['amount'] as num) * _mult);
+      tap = _busy ? null : _cashout;
+    } else if (phase == 'bet') {
+      colors = const [Color(0xFF2E7D3A), Color(0xFF174D20)];
+      icon = 'ui-coins';
+      label = '✓ ${gameShort(me['amount'] as num)}';
+    } else {
+      colors = const [Color(0xFF59606E), Color(0xFF2C303A)];
+      icon = 'rk-rocket';
+      label = 'Lost ${gameShort(me['amount'] as num)}';
+    }
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x16FFFFFF), Color(0xC0000000)]),
+        border: Border.all(color: const Color(0x559FD2FF)),
+      ),
       child: Column(children: [
-        Row(children: [
-          _Step(icon: Icons.remove, onTap: canEdit ? () => setState(() => _amount = math.max(widget.minBet, _amount ~/ 2)) : null),
-          Expanded(
-            child: Column(children: [
-              const Text('Bet', style: TextStyle(color: Colors.white54, fontSize: 12)),
-              Text(grouped(_amount), style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
-            ]),
-          ),
-          _Step(icon: Icons.add, onTap: canEdit ? () => setState(() => _amount = _amount * 2) : null),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+          for (final (v, can) in _cans.where((c) => c.$1 >= widget.minBet))
+            Semantics(
+              button: true,
+              selected: v == _amount,
+              label: 'Bet ${gameShort(v)}',
+              child: GestureDetector(
+                key: ValueKey('can-$v'),
+                onTap: canEdit ? () => setState(() => _amount = v) : null,
+                child: AnimatedScale(
+                  scale: v == _amount ? 1.12 : 1,
+                  duration: const Duration(milliseconds: 180),
+                  child: Container(
+                    width: 66,
+                    height: 62,
+                    decoration: v == _amount
+                        ? BoxDecoration(
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0xFFFFE7A8), width: 2),
+                            boxShadow: const [BoxShadow(color: Color(0xFFFFD98A), blurRadius: 14, blurStyle: BlurStyle.outer)],
+                          )
+                        : null,
+                    child: Stack(alignment: Alignment.center, children: [
+                      Positioned.fill(child: _art('can$can')),
+                      Align(alignment: const Alignment(0, .35), child: Text(gameShort(v), style: jost(14, FontWeight.w900, const Color(0xFF2A1A00), 1))),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
         ]),
         const SizedBox(height: 8),
-        SizedBox(
-          height: 46,
-          child: ListView(scrollDirection: Axis.horizontal, children: [
-            for (final c in casinoChips.where((c) => c >= widget.minBet))
-              GestureDetector(
-                onTap: canEdit ? () => setState(() => _amount = c) : null,
-                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: PokerChip(value: c, size: 42, selected: c == _amount)),
-              ),
-          ]),
-        ),
-        const SizedBox(height: 6),
         Row(children: [
-          Switch(value: _autoOn, activeThumbColor: C.gold, onChanged: canEdit ? (v) => setState(() => _autoOn = v) : null),
-          const Text('Auto cash out', style: TextStyle(color: Colors.white)),
-          const Spacer(),
-          _Step(icon: Icons.remove, small: true, onTap: canEdit && _autoOn ? () => setState(() => _auto = math.max(1.1, ((_auto - (_auto > 5 ? 1 : .1)) * 10).round() / 10)) : null),
-          SizedBox(width: 64, child: Text('${_auto.toStringAsFixed(1)}x', textAlign: TextAlign.center, style: TextStyle(color: _autoOn ? C.gold : Colors.white38, fontWeight: FontWeight.w900, fontSize: 16))),
-          _Step(icon: Icons.add, small: true, onTap: canEdit && _autoOn ? () => setState(() => _auto = math.min(1000, ((_auto + (_auto >= 5 ? 1 : .1)) * 10).round() / 10)) : null),
+          Container(
+            height: 60,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            decoration: BoxDecoration(
+              color: const Color(0x99000000),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: _autoOn ? const Color(0xFFFFB02E) : const Color(0x22FFFFFF), width: 2),
+            ),
+            child: Row(children: [
+              Semantics(
+                button: true,
+                toggled: _autoOn,
+                label: 'Auto cash out',
+                child: GestureDetector(
+                  onTap: canEdit ? () => setState(() => _autoOn = !_autoOn) : null,
+                  child: Opacity(opacity: _autoOn ? 1 : .5, child: Image.asset('assets/ui/g-ui-auto.webp', width: 40, height: 40)),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text('${_auto.toStringAsFixed(1)}×', style: jost(15, FontWeight.w900, const Color(0xFFFFE27A), 1.2)),
+                Row(children: [
+                  _round('minus', 'Less', canEdit ? () => setState(() => _auto = math.max(1.1, ((_auto - (_auto > 3 ? .5 : .1)) * 10).round() / 10)) : null),
+                  const SizedBox(width: 4),
+                  _round('plus', 'More', canEdit ? () => setState(() => _auto = math.min(50, ((_auto + (_auto >= 3 ? .5 : .1)) * 10).round() / 10)) : null),
+                ]),
+              ]),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Semantics(
+              button: true,
+              label: phase == 'fly' && me != null && me['cashed'] == null ? 'Cash out' : 'Bet',
+              child: GestureDetector(
+                key: const ValueKey('rocket-go'),
+                onTap: tap,
+                child: Container(
+                  height: 60,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: colors),
+                    boxShadow: const [BoxShadow(color: Color(0x88000000), offset: Offset(0, 5))],
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Image.asset('assets/ui/g-$icon.webp', width: 44, height: 44),
+                      const SizedBox(width: 8),
+                      Text(label, style: jost(24, FontWeight.w900, ink, 1)),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ]),
-        const SizedBox(height: 6),
-        button,
       ]),
     );
   }
@@ -501,123 +553,32 @@ class _CrashLiveState extends State<CrashLive> {
     );
   }
 
-  void _help() => showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text('How to play Rocket', style: serif(22)),
-          content: const Text(
-            'Everyone plays the same flight.\n\n'
-            '1. Place your bet in the 7 second window before take-off.\n'
-            '2. The rocket climbs and the multiplier grows: 1.5x, 2x, 10x, 100x…\n'
-            '3. Tap CASH OUT any time to win your bet × the multiplier.\n'
-            '4. If the rocket explodes before you cash out, the bet is lost.\n\n'
-            'Auto cash out takes your winnings for you at the multiplier you set.\n\n'
-            'Coins only — no real money.',
-          ),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK', style: TextStyle(color: C.gold)))],
-        ),
-      );
+  void _help() => showQ4Rules(context, 'Rocket', const [
+        (['g-rk-can1', 'g-ui-play'], 'Pick a fuel can (your coins), then tap the green button before take-off'),
+        (['g-rk-fly'], 'Everyone flies together. The number keeps growing'),
+        (['g-ui-cash'], 'Tap the gold button any time. You get your coins × the number'),
+        (['g-rk-boom'], 'If the rocket blows up first, those coins are lost'),
+        (['g-ui-auto'], 'Lightning: takes your coins by itself at the number you set'),
+      ]);
 }
 
-class _Step extends StatelessWidget {
-  const _Step({required this.icon, required this.onTap, this.small = false});
-  final IconData icon;
-  final VoidCallback? onTap;
-  final bool small;
+/// the dashed gold path behind the rocket
+class _TrailPainter extends CustomPainter {
+  _TrailPainter(this.p);
+  final double p;
   @override
-  Widget build(BuildContext context) => Material(
-        color: onTap == null ? Colors.white10 : const Color(0xFF3A2C7A),
-        shape: const CircleBorder(),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: Padding(padding: EdgeInsets.all(small ? 6 : 10), child: Icon(icon, color: Colors.white, size: small ? 16 : 22)),
-        ),
-      );
-}
-
-class _SkyPainter extends CustomPainter {
-  _SkyPainter({required this.t, required this.pt, required this.crashed, required this.show});
-  final double t;
-  final Offset Function(double) pt;
-  final bool crashed;
-  final bool show;
-  static final _stars = List.generate(50, (i) => Offset(math.Random(i).nextDouble(), math.Random(i * 7 + 1).nextDouble()));
-  @override
-  void paint(Canvas canvas, Size s) {
-    final sp = Paint()..color = Colors.white24;
-    for (final o in _stars) {
-      canvas.drawCircle(Offset(o.dx * s.width, o.dy * s.height), 1.2, sp);
+  void paint(Canvas canvas, Size size) {
+    Offset at(double q) => Offset(size.width * (.17 + .67 * q), size.height * (.9 - .7 * math.pow(q, 1.6)));
+    final paint = Paint()
+      ..color = const Color(0xFFFFD36A)
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    const n = 36;
+    for (var i = 0; i < n; i += 2) {
+      canvas.drawLine(at(p * i / n), at(p * (i + 1) / n), paint);
     }
-    final grid = Paint()..color = Colors.white10..strokeWidth = 1;
-    for (var i = 1; i < 5; i++) {
-      canvas.drawLine(Offset(0, s.height * i / 5), Offset(s.width, s.height * i / 5), grid);
-    }
-    if (!show || t <= 0) return;
-    final path = Path()..moveTo(pt(0).dx, pt(0).dy);
-    const n = 60;
-    for (var i = 1; i <= n; i++) {
-      final p = pt(t * i / n);
-      path.lineTo(p.dx, p.dy);
-    }
-    final fill = Path.from(path)
-      ..lineTo(pt(t).dx, pt(0).dy)
-      ..close();
-    final col = crashed ? const Color(0xFFFF5252) : const Color(0xFFE040FB);
-    canvas.drawPath(fill, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [col.withValues(alpha: .45), col.withValues(alpha: .02)]).createShader(Offset.zero & s));
-    canvas.drawPath(path, Paint()..color = col..style = PaintingStyle.stroke..strokeWidth = 4..strokeCap = StrokeCap.round);
   }
 
   @override
-  bool shouldRepaint(_SkyPainter o) => true;
-}
-
-class _FlamePainter extends CustomPainter {
-  _FlamePainter(this.ang, this.t);
-  final double ang;
-  final int t;
-  @override
-  void paint(Canvas canvas, Size s) {
-    final c = s.center(Offset.zero);
-    final flick = .8 + .2 * math.sin(t / 40);
-    canvas.save();
-    canvas.translate(c.dx, c.dy);
-    canvas.rotate(ang + math.pi);
-    final len = s.width * .9 * flick;
-    final path = Path()
-      ..moveTo(0, -s.height * .16)
-      ..quadraticBezierTo(len * .6, -s.height * .2, len, 0)
-      ..quadraticBezierTo(len * .6, s.height * .2, 0, s.height * .16)
-      ..close();
-    canvas.drawPath(path, Paint()..shader = const RadialGradient(center: Alignment(-1, 0), radius: 1.2, colors: [Colors.white, Color(0xFFFFE07A), Color(0xFFFF6D00), Color(0x00FF3D00)]).createShader(Rect.fromLTWH(0, -s.height / 2, len, s.height))..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_FlamePainter o) => true;
-}
-
-
-class _MoonPainter extends CustomPainter {
-  _MoonPainter({required this.glow});
-  final double glow;
-  @override
-  void paint(Canvas canvas, Size s) {
-    final c = s.center(Offset.zero);
-    final r = s.shortestSide / 2;
-    canvas.drawCircle(c, r * (1.2 + .5 * glow), Paint()..color = const Color(0xFFFFF3C4).withValues(alpha: .08 + .22 * glow)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12));
-    canvas.drawCircle(
-      c,
-      r,
-      Paint()..shader = const RadialGradient(center: Alignment(-.3, -.3), colors: [Color(0xFFFFF8E1), Color(0xFFE6D9A8), Color(0xFFB8A878)]).createShader(Rect.fromCircle(center: c, radius: r)),
-    );
-    final crater = Paint()..color = const Color(0x33806A3A);
-    canvas.drawCircle(c + Offset(-r * .3, -r * .15), r * .2, crater);
-    canvas.drawCircle(c + Offset(r * .3, r * .25), r * .14, crater);
-    canvas.drawCircle(c + Offset(r * .05, r * .5), r * .09, crater);
-    canvas.drawCircle(c + Offset(r * .4, -r * .35), r * .08, crater);
-  }
-
-  @override
-  bool shouldRepaint(_MoonPainter o) => o.glow != glow;
+  bool shouldRepaint(_TrailPainter old) => old.p != p;
 }

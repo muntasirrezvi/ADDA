@@ -84,7 +84,8 @@ class GxTop extends StatelessWidget {
 
 /// balance + two pills; the last one is gold while bets are open
 class GxRow extends StatelessWidget {
-  const GxRow({super.key, required this.coins, required this.mid, required this.state});
+  const GxRow({super.key, required this.coins, required this.mid, required this.state, this.hot = true});
+  final bool hot;
   final int coins;
   final String mid, state;
   Widget _pill(Widget child, {bool hot = false}) => Container(
@@ -113,7 +114,7 @@ class GxRow extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(flex: 4, child: _pill(Text(mid, style: jost(12, FontWeight.w800, const Color(0xFFF1D9B0))))),
         const SizedBox(width: 8),
-        Expanded(flex: 4, child: _pill(Text(state, style: jost(12, FontWeight.w800, const Color(0xFF231604))), hot: true)),
+        Expanded(flex: 4, child: _pill(Text(state, style: jost(12, FontWeight.w800, hot ? const Color(0xFF231604) : const Color(0xFFF1D9B0))), hot: hot)),
       ]);
 }
 
@@ -273,6 +274,9 @@ class _Players extends StatelessWidget {
 }
 
 /// two boxes under the board: "My bet" and "Live pool"
+/// the same "my records" sheet for screens with the other top bar
+void showMyRecords(BuildContext context, String game) => showGxSheet(context, 'My records', _Records(game));
+
 class GxInfo extends StatelessWidget {
   const GxInfo({super.key, required this.left, required this.leftValue, required this.right, required this.rightValue});
   final String left, leftValue, right, rightValue;

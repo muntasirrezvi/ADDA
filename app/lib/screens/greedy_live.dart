@@ -635,7 +635,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
               : ListView(padding: const EdgeInsets.fromLTRB(12, 6, 12, 16), children: [
                   GxTop(logo: 'g-logogreedy', onRules: _help),
                   const SizedBox(height: 10),
-                  GxRow(coins: App.i.coins.value, mid: 'Round $_roundNo', state: _players() > 0 ? '${_players()} playing' : msg),
+                  GxRow(coins: App.i.coins.value, mid: 'Round $_roundNo', state: _players() > 0 ? '${_players()} playing' : msg, hot: false),
                   const SizedBox(height: 10),
                   _protoWheel(),
                   const SizedBox(height: 6),
@@ -854,7 +854,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
             Positioned(
               left: 0,
               right: 0,
-              bottom: h * .085,
+              bottom: h * .012,
               child: IgnorePointer(child: Center(child: _tag('Pick a chip, then tap a dish', const [Color(0xFFFFE7A8), Color(0xFFC98F34)], const Color(0xFF3A2404), 11))),
             ),
         ]);

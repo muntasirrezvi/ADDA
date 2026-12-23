@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../screens/crash_live.dart';
 import '../screens/games_tab.dart';
+import '../screens/fruit_party.dart';
 import '../screens/greedy_live.dart';
 import '../screens/history_screen.dart';
 import '../screens/lucky777.dart';
@@ -114,7 +115,7 @@ Future<void> runTour(NavigatorState nav) async {
   await page('history', const HistoryScreen());
   await page('games', GamesTab(openRooms: () {}));
   await page('greedy', const GreedyLive(), ms: 6000);
-  await page('fruit', const GreedyLive(cfg: fruitCfg), ms: 6000);
+  await page('fruit', const FruitParty(minBet: 1000), ms: 6000);
   await page('lucky777', const Lucky777());
   await page('rocket', const CrashLive(), ms: 6000);
   await page('gems', const MinesGame());
