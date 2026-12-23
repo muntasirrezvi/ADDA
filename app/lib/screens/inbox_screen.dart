@@ -20,6 +20,7 @@ import 'room_screen.dart';
 import 'social_vip.dart';
 import 'store_screen.dart';
 import 'wallet_screen.dart';
+import 'day.dart';
 
 class InboxScreen extends StatefulWidget {
   const InboxScreen({super.key});
@@ -50,6 +51,7 @@ class _InboxScreenState extends State<InboxScreen> {
   }
 
   Future<void> _load() async {
+    Days.load();
     final me = myId;
     if (me == null) return;
     try {
@@ -116,38 +118,15 @@ class _InboxScreenState extends State<InboxScreen> {
 
   /// "Online now" faces, then the Alerts and Requests buttons.
   Widget _top() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (_online.isNotEmpty) ...[
-          const Padding(padding: EdgeInsets.fromLTRB(2, 0, 0, 8), child: Text('Online now', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800))),
-          SizedBox(
-            height: 82,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _online.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 14),
-              itemBuilder: (_, i) {
-                final p = Profiles.get(_online[i]);
-                return GestureDetector(
-                  onTap: () async {
-                    await Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(userId: _online[i])));
-                    _load();
-                  },
-                  child: SizedBox(
-                    width: 62,
-                    child: Column(children: [
-                      Stack(children: [
-                        Avatar(profile: p, size: 56, ring: C.gold),
-                        Positioned(right: 1, bottom: 1, child: Container(width: 14, height: 14, decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF2ADB7F), border: Border.all(color: C.bg, width: 2)))),
-                      ]),
-                      const SizedBox(height: 5),
-                      Text('${p?['username'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
-                    ]),
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
+        const Padding(padding: EdgeInsets.fromLTRB(2, 0, 0, 8), child: Text('Online now', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800))),
+        DayCircles(
+          online: _online,
+          onChat: (u) async {
+            await Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(userId: u)));
+            _load();
+          },
+        ),
+        const SizedBox(height: 12),
         Row(children: [
           Expanded(
             child: ValueListenableBuilder<int>(

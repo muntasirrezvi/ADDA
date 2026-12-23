@@ -5,6 +5,7 @@ library;
 
 import 'dart:io';
 
+import 'package:adda/screens/day.dart';
 import 'package:adda/theme.dart';
 import 'package:adda/ui/home_view.dart';
 import 'package:adda/widgets/common.dart' show GoldButton, EmptyState;
@@ -15,6 +16,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show debugDisableShadows;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 Future<void> _font(String family, List<String> files) async {
   final l = FontLoader(family);
@@ -272,6 +275,45 @@ void main() {
     ));
     await t.pump(const Duration(seconds: 1));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('preview_ui/theme.png'));
+    debugDisableShadows = true;
+  });
+
+  // Day: home cards, someone's day, and writing a text day
+  testWidgets('day', (t) async {
+    await _font('Jost', [for (final w in [400, 500, 600, 700, 800, 900]) 'assets/fonts/Jost-$w.ttf']);
+    final flutterRoot = Platform.environment['FLUTTER_ROOT'] ?? '';
+    await _font('MaterialIcons', ['$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']);
+    debugDisableShadows = false;
+    t.view.physicalSize = const Size(1170, 2532);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    await t.runAsync(() => Supabase.initialize(url: 'http://127.0.0.1:1', anonKey: 'preview'));
+
+    Map<String, dynamic> item(int id, String user, String name, String text, int bg, {bool seen = false}) =>
+        {'id': id, 'user_id': user, 'username': name, 'kind': 'txt', 'body': text, 'bg': bg, 'caption': '', 'audience': 'all', 'seen': seen, 'created_at': DateTime.now().subtract(const Duration(hours: 2)).toIso8601String()};
+    Days.items.value = [item(1, 'u1', 'Nadia', 'Weekend adda tonight at 9', 0), item(2, 'u2', 'Arif', 'New family room is open', 1, seen: true), item(3, 'u3', 'Mim', 'Good morning', 3)];
+
+    Future<void> shot(Widget home, String name) async {
+      await t.runAsync(() async {
+        await t.pumpWidget(MaterialApp(debugShowCheckedModeBanner: false, theme: buildTheme(), home: home));
+        final ctx = t.element(find.byType(Scaffold).first);
+        for (final n in ['dy-add', 'dy-like', 'dy-photo', 'dy-text']) {
+          await precacheImage(AssetImage('assets/ui/$n.webp'), ctx);
+        }
+        for (final n in ['rose', 'coffee', 'kiss', 'teddy']) {
+          await precacheImage(AssetImage('assets/gifts/$n.webp'), ctx);
+        }
+      });
+      await t.pump(const Duration(milliseconds: 600));
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('preview_ui/$name.png'));
+    }
+
+    await shot(const Scaffold(body: Center(child: DayCards())), 'day_cards');
+    await shot(const DayViewer(people: ['u1', 'u3'], start: 0), 'day_view');
+    await t.pumpWidget(const SizedBox());
+    await shot(const DayComposer(kind: 'txt'), 'day_write');
+    await t.pumpWidget(const SizedBox());
     debugDisableShadows = true;
   });
 }

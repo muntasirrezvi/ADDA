@@ -14,6 +14,7 @@ import '../widgets/common.dart';
 import '../widgets/home_fx.dart';
 import 'social_vip.dart';
 import 'inbox_screen.dart';
+import 'day.dart';
 import 'leaderboard_screen.dart';
 import 'rewards.dart';
 import 'events_screen.dart';
@@ -74,6 +75,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _load() async {
+    Days.load();
     try {
       await HomeData.load();
     } catch (_) {}
@@ -218,6 +220,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Quick('assets/ui/bag.webp', 'Store', () => openEventAction(context, 'store')),
           ],
           extra: [
+            const Padding(padding: EdgeInsets.only(top: 16), child: DayCards()),
             const LiveBagsStrip(),
             if (events.isNotEmpty) _Events(events: events, onChanged: _load),
           ],
