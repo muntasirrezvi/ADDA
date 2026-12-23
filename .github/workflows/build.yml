@@ -143,11 +143,12 @@ jobs:
           if unzip -l ../dist/adda.apk | grep -q 'libagora_lip_sync_extension.so'; then echo "::warning::unused Agora parts are still inside the APK"; fi
       - name: Plain build (branches)
         if: steps.mode.outputs.mode == 'build'
-        run: flutter build apk --release --split-per-abi --build-number=${{ github.run_number }} $DEFINES
+        # one APK with a plain version number, so a later official release still installs over it
+        run: flutter build apk --release --target-platform=android-arm,android-arm64 --build-number=${{ github.run_number }} $DEFINES --android-project-arg=addaAbi=arm64-v8a+armeabi-v7a
       - name: Keep the test APK (branches)
         if: steps.mode.outputs.mode == 'build'
         uses: actions/upload-artifact@v5
-        with: { name: adda-test-apk, path: app/build/app/outputs/flutter-apk/*-release.apk }
+        with: { name: adda-test-apk, path: app/build/app/outputs/flutter-apk/app-release.apk }
       - uses: actions/upload-artifact@v5
         if: steps.release.outcome == 'success'
         with: { name: adda-apk, path: dist/*.apk }
