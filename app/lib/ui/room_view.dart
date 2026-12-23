@@ -34,9 +34,14 @@ class RoomView extends StatelessWidget {
           Positioned(
             right: 8,
             bottom: 66,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              for (final w in right) Padding(padding: const EdgeInsets.only(top: 8), child: w),
-            ]),
+            // a short phone draws them a little smaller, so they do not cover the seats
+            child: Transform.scale(
+              scale: MediaQuery.sizeOf(context).height < 700 ? .84 : 1,
+              alignment: Alignment.bottomRight,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                for (final w in right) Padding(padding: const EdgeInsets.only(top: 8), child: w),
+              ]),
+            ),
           ),
       ]);
 }
@@ -89,7 +94,7 @@ class RoomHeader extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: Container(
               height: 44,
-              padding: const EdgeInsets.fromLTRB(12, 3, 6, 3),
+              padding: const EdgeInsets.fromLTRB(10, 3, 5, 3),
               decoration: glass(24),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Flexible(
@@ -97,7 +102,7 @@ class RoomHeader extends StatelessWidget {
                     GestureDetector(
                       onTap: onName,
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(13, FontWeight.w800, U.ink, 1.3))),
+                        Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(12.5, FontWeight.w800, U.ink, 1.3))),
                         if (canEdit) const Padding(padding: EdgeInsets.only(left: 3), child: Icon(Icons.edit, size: 10, color: U.gold)),
                       ]),
                     ),
@@ -112,7 +117,7 @@ class RoomHeader extends StatelessWidget {
                   ]),
                 ),
                 if (onFollow != null) ...[
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
                   Tap(
                     onTap: onFollow,
                     child: Container(width: 26, height: 26, decoration: const BoxDecoration(shape: BoxShape.circle, gradient: U.gg), alignment: Alignment.center, child: roomIcon('i-plus', 15, U.dark)),
@@ -122,11 +127,11 @@ class RoomHeader extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          top,
-          const SizedBox(width: 8),
-          RoundGlassButton(icon: 'i-down', size: 32, iconSize: 16, label: 'Minimise', onTap: onMinimise),
           const SizedBox(width: 5),
+          top,
+          const SizedBox(width: 5),
+          RoundGlassButton(icon: 'i-down', size: 32, iconSize: 16, label: 'Minimise', onTap: onMinimise),
+          const SizedBox(width: 4),
           RoundGlassButton(icon: 'i-power', size: 32, iconSize: 16, label: 'Leave room', onTap: onLeave),
         ]),
       );
