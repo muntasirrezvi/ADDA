@@ -17,7 +17,7 @@ jobs:
       - run: bash tool/setup.sh
       - run: flutter pub get
       - name: Analyze
-        run: mkdir -p /tmp/pv && { flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tail -80 > /tmp/pv/analyze.txt; } || true
+        run: mkdir -p /tmp/pv && { flutter analyze --no-fatal-infos --no-fatal-warnings > /tmp/pv/analyze.txt 2>&1; } || true
       - name: Render
         run: flutter test --update-goldens test/ui_preview_test.dart > /tmp/pv/test.txt 2>&1 || true
       - name: Save to the ci-preview-ui branch

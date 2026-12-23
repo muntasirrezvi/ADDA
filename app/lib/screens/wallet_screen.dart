@@ -11,6 +11,8 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
+import '../ui/kit.dart';
+import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import 'social_vip.dart';
 import 'wallet_tools.dart';
@@ -140,34 +142,33 @@ class _WalletScreenState extends State<WalletScreen> {
         color: C.gold,
         onRefresh: _load,
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
+          // the gold balance card
           Container(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
-              gradient: const LinearGradient(colors: [Color(0xFF3A2A12), Color(0xFF15100A)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-              border: Border.all(color: C.gold2.withValues(alpha: .5)),
+              borderRadius: BorderRadius.circular(28),
+              gradient: cssGradient(130, const [Color(0xFFFFF1C9), Color(0xFFE8C47C), Color(0xFF8A5F22)], const [0, .45, 1]),
+              boxShadow: const [BoxShadow(color: Color(0x80E8C47C), blurRadius: 40, offset: Offset(0, 24), spreadRadius: -18)],
             ),
-            child: Row(children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('COINS', style: TextStyle(color: C.mute, letterSpacing: 2, fontSize: 11)),
-                  const SizedBox(height: 4),
-                  ValueListenableBuilder<int>(valueListenable: App.i.coins, builder: (_, c, __) => FittedBox(child: CoinText(compact(c), size: 26))),
-                  ValueListenableBuilder<int>(valueListenable: App.i.coins, builder: (_, c, __) => c >= 1000 ? Text(grouped(c), style: const TextStyle(color: C.mute, fontSize: 11)) : const SizedBox.shrink()),
-                  const Text('For gifts, games and rooms', style: TextStyle(color: C.mute, fontSize: 11)),
-                ]),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('COINS', style: jost(12, FontWeight.w800, U.dark)),
+                    ValueListenableBuilder<int>(valueListenable: App.i.coins, builder: (_, c, __) => FittedBox(child: Text(grouped(c), style: cinzel(38, U.dark, 1.2)))),
+                    Text('For gifts, games and rooms', style: jost(12, FontWeight.w500, U.dark)),
+                  ]),
+                ),
+                const Icon(Icons.monetization_on, color: Color(0xFF8A5F22), size: 52),
+              ]),
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(color: const Color(0x22000000), borderRadius: BorderRadius.circular(16)),
+                child: ValueListenableBuilder<int>(valueListenable: App.i.diamonds, builder: (_, d, __) => Text('💎 ${grouped(d)} diamonds', style: jost(12.5, FontWeight.w800, U.dark))),
               ),
-              Container(width: 1, height: 54, color: C.line),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('DIAMONDS', style: TextStyle(color: C.mute, letterSpacing: 2, fontSize: 11)),
-                  const SizedBox(height: 4),
-                  ValueListenableBuilder<int>(valueListenable: App.i.diamonds, builder: (_, d, __) => FittedBox(child: CoinText(compact(d), size: 26, diamond: true))),
-                  ValueListenableBuilder<int>(valueListenable: App.i.diamonds, builder: (_, d, __) => d >= 1000 ? Text(grouped(d), style: const TextStyle(color: C.mute, fontSize: 11)) : const SizedBox.shrink()),
-                  const Text('Earned from gifts · send to friends', style: TextStyle(color: C.mute, fontSize: 11)),
-                ]),
-              ),
+              const SizedBox(height: 6),
+              Text('Diamonds are earned from gifts · send to friends', style: jost(11, FontWeight.w500, U.dark)),
             ]),
           ),
           const SizedBox(height: 12),
@@ -188,7 +189,7 @@ class _WalletScreenState extends State<WalletScreen> {
               _Action(icon: Icons.receipt_long, label: 'History', color: const Color(0xFFE0485A), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen()))),
             ],
           ),
-          const Section('Recharge coins'),
+          const Section('Buy coins'),
           const Text('Pick a package, pay a verified agent with bKash, Nagad or others, and coins arrive in minutes.', style: TextStyle(color: C.mute, fontSize: 12)),
           const SizedBox(height: 8),
           if (_loading)
@@ -197,7 +198,7 @@ class _WalletScreenState extends State<WalletScreen> {
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, childAspectRatio: .82, mainAxisSpacing: 10, crossAxisSpacing: 10),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: .86, mainAxisSpacing: 12, crossAxisSpacing: 12),
               itemCount: _packs.length,
               itemBuilder: (_, i) {
                 final p = _packs[i];
@@ -205,16 +206,16 @@ class _WalletScreenState extends State<WalletScreen> {
                 return GestureDetector(
                   onTap: () => _choose(p),
                   child: Container(
-                    decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: off >= 10 ? C.gold2 : C.line)),
+                    decoration: panel(24),
                     child: Stack(children: [
                       Center(
                         child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(Icons.monetization_on, color: C.gold, size: 26 + i * 2.0),
-                          const SizedBox(height: 6),
-                          Text(compact(p['coins'] as num), style: serif(20, color: C.gold)),
-                          const SizedBox(height: 2),
-                          Text('৳${grouped(p['pay_bdt'] as num)}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                          Icon(Icons.monetization_on, color: C.gold, size: 44 + i * 3.0),
+                          const SizedBox(height: 8),
+                          Text(grouped(p['coins'] as num), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                           if (off > 0) Text('৳${grouped(p['bdt'] as num)}', style: const TextStyle(color: C.mute, fontSize: 11, decoration: TextDecoration.lineThrough)),
+                          const SizedBox(height: 10),
+                          GoldPill('৳${grouped(p['pay_bdt'] as num)}'),
                         ]),
                       ),
                       if (off > 0)
@@ -223,7 +224,7 @@ class _WalletScreenState extends State<WalletScreen> {
                           top: 0,
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                            decoration: const BoxDecoration(color: C.ruby, borderRadius: BorderRadius.only(topRight: Radius.circular(15), bottomLeft: Radius.circular(10))),
+                            decoration: const BoxDecoration(color: C.ruby, borderRadius: BorderRadius.only(topRight: Radius.circular(23), bottomLeft: Radius.circular(12))),
                             child: Text('-$off%', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
                           ),
                         ),

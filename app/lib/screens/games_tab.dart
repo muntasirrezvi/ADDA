@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
+import '../ui/kit.dart';
 import '../widgets/common.dart';
 import 'games.dart';
 import 'ranking_jackpot.dart';
@@ -69,15 +70,12 @@ class GamesTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 14),
-        GridView.count(
-          crossAxisCount: 4,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 16,
-          crossAxisSpacing: 6,
-          childAspectRatio: .76,
-          children: [for (final g in luckyGames) Center(child: GameIcon(title: g.title, image: g.image, sub: g.short, color: g.color, size: 64, onTap: () => _play(context, g)))],
-        ),
+        const Section('Coin games'),
+        LayoutBuilder(builder: (context, box) {
+          final cols = box.maxWidth > 560 ? 3 : 2;
+          final w = (box.maxWidth - (cols - 1) * 12) / cols;
+          return Wrap(spacing: 12, runSpacing: 12, children: [for (final g in luckyGames) SizedBox(width: w, child: _GameCard(game: g, onTap: () => _play(context, g)))]);
+        }),
         const Section('Party games'),
         Container(
           padding: const EdgeInsets.all(14),
@@ -101,4 +99,30 @@ class GamesTab extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// One coin game: big picture, name and how it pays, on the game's own colour.
+class _GameCard extends StatelessWidget {
+  const _GameCard({required this.game, required this.onTap});
+  final LuckyGame game;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: game.title,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(10, 16, 10, 14),
+            decoration: tint(game.color),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              art(game.image, size: 92),
+              const SizedBox(height: 10),
+              Text(game.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(game.short, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.white70)),
+            ]),
+          ),
+        ),
+      );
 }

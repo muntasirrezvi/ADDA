@@ -7,6 +7,7 @@ import '../services/api.dart';
 import '../services/presence.dart';
 import '../services/calls.dart';
 import '../theme.dart';
+import '../ui/kit.dart';
 import '../widgets/common.dart';
 import 'chat_extras.dart';
 import 'profile_screen.dart';
@@ -111,6 +112,12 @@ class _InboxScreenState extends State<InboxScreen> {
     }
   }
 
+  /// each conversation sits on its own soft card
+  Widget _card(Widget child) => DecoratedBox(
+        decoration: panel(20),
+        child: Material(type: MaterialType.transparency, child: child),
+      );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -128,11 +135,12 @@ class _InboxScreenState extends State<InboxScreen> {
             : _threads.isEmpty && _requests.isEmpty
                 ? ListView(children: const [EmptyState('No messages yet. Say hi to someone from their profile.', icon: Icons.chat_bubble_outline)])
                 : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(14, 6, 14, 110),
                     itemCount: _threads.length + (_requests.isEmpty ? 0 : 1),
-                    separatorBuilder: (_, __) => const Divider(height: 1, indent: 76),
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (_, j) {
                       if (_requests.isNotEmpty && j == 0) {
-                        return ListTile(
+                        return _card(ListTile(
                           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                           leading: const CircleAvatar(radius: 24, backgroundColor: Color(0xFF3A2E17), child: Icon(Icons.mark_email_unread, color: C.gold)),
                           title: Text('Message requests (${_requests.length})', style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -142,13 +150,13 @@ class _InboxScreenState extends State<InboxScreen> {
                             await _showRequests();
                             _load();
                           },
-                        );
+                        ));
                       }
                       final i = j - (_requests.isEmpty ? 0 : 1);
                       final t = _threads[i];
                       final p = Profiles.get(t['other'] as String);
                       final unread = t['unread'] as int;
-                      return ListTile(
+                      return _card(ListTile(
                         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                         leading: Avatar(profile: p, size: 48),
                         title: nameWithStaff(p, Text('${p?['username'] ?? ''}', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: unread > 0 ? FontWeight.w800 : FontWeight.w600))),
@@ -167,7 +175,7 @@ class _InboxScreenState extends State<InboxScreen> {
                           await Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(userId: t['other'] as String)));
                           _load();
                         },
-                      );
+                      ));
                     },
                   ),
       ),
