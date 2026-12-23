@@ -1,126 +1,216 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../services/api.dart';
-import '../theme.dart';
-import '../ui/kit.dart';
+import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import 'games.dart';
-import 'ranking_jackpot.dart';
 import 'games_kit.dart';
+import 'ranking_jackpot.dart';
 import 'wallet_screen.dart';
 
-/// The Games tab: lucky games anyone can play on their own, any time.
-/// Party games need friends, so they live inside rooms.
-class GamesTab extends StatelessWidget {
+/// The Games tab: coin games anyone can play on their own, and free games to play with friends.
+class GamesTab extends StatefulWidget {
   const GamesTab({super.key, required this.openRooms});
   final VoidCallback openRooms;
-
-  Future<void> _play(BuildContext context, LuckyGame g) async {
-    final minBet = await gamesGate(context);
-    if (minBet == null || !context.mounted) return;
-    Sfx.play('pop');
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => g.open(minBet, null)));
-  }
-
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Games'),
-        actions: [
-          GestureDetector(
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen())),
-            child: Container(
-              margin: const EdgeInsets.only(right: 12),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(20), border: Border.all(color: C.gold2)),
-              child: Row(children: [
-                ValueListenableBuilder<int>(valueListenable: App.i.coins, builder: (_, c, __) => CoinText(compact(c), size: 14)),
-                const SizedBox(width: 4),
-                const Icon(Icons.add_circle, color: C.gold, size: 18),
-              ]),
-            ),
-          ),
-        ],
-      ),
-      body: ListView(padding: const EdgeInsets.fromLTRB(14, 4, 14, 30), children: [
-        const Text('Play solo — no room needed. Results are drawn on our server, fair for everyone.', style: TextStyle(color: C.mute, fontSize: 12)),
-        const SizedBox(height: 12),
-        // Ranking Jackpot: VIP players' daily top 15 share a pool from every bet
-        GestureDetector(
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RankingJackpotScreen())),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF8A1A3A), Color(0xFF3A0F2A)]),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFFFD36B), width: 1.4),
-            ),
-            child: Row(children: [
-              Image.asset('assets/games/sym_77.webp', width: 40, height: 40, errorBuilder: (_, __, ___) => const Text('🎰', style: TextStyle(fontSize: 30))),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Ranking Jackpot', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFFFFD36B))),
-                  Text('VIP players: top 15 of the day share the jackpot', style: TextStyle(fontSize: 12, color: Colors.white70)),
-                ]),
-              ),
-              const Icon(Icons.chevron_right, color: Color(0xFFFFD36B)),
-            ]),
-          ),
-        ),
-        const SizedBox(height: 14),
-        const Section('Coin games'),
-        LayoutBuilder(builder: (context, box) {
-          final cols = box.maxWidth > 560 ? 3 : 2;
-          final w = (box.maxWidth - (cols - 1) * 12) / cols;
-          return Wrap(spacing: 12, runSpacing: 12, children: [for (final g in luckyGames) SizedBox(width: w, child: _GameCard(game: g, onTap: () => _play(context, g)))]);
-        }),
-        const Section('Party games'),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [Color(0xFF2A1F5A), Color(0xFF120D24)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white12),
-          ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              for (final a in const ['lk_pin_red', 'carrom', 'luckybag', 'bottle', 'vs']) Padding(padding: const EdgeInsets.only(right: 4), child: art(a, size: 40)),
-            ]),
-            const SizedBox(height: 10),
-            const Text('Ludo, Carrom, Lucky Bag, PK Battle and Spin the Bottle', style: TextStyle(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 4),
-            const Text('These are played live with other people, so they start inside a voice room. Join or create a room, then tap the games button.', style: TextStyle(color: C.mute, fontSize: 12)),
-            const SizedBox(height: 10),
-            GoldButton(label: 'Find a room to play', icon: Icons.mic_external_on, onTap: openRooms),
-          ]),
-        ),
-      ]),
-    );
-  }
+  State<GamesTab> createState() => _GamesTabState();
 }
 
-/// One coin game: big picture, name and how it pays, on the game's own colour.
-class _GameCard extends StatelessWidget {
-  const _GameCard({required this.game, required this.onTap});
-  final LuckyGame game;
-  final VoidCallback onTap;
+class _GamesTabState extends State<GamesTab> {
+  int? _pool;
+  int _left = 0;
+  Timer? _clock;
+
   @override
-  Widget build(BuildContext context) => Semantics(
+  void initState() {
+    super.initState();
+    _jackpot();
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && _left > 0) setState(() => _left--);
+    });
+  }
+
+  Future<void> _jackpot() async {
+    try {
+      final r = await App.i.rpc('game_jackpot', {'p_yesterday': false});
+      if (mounted && r is Map) {
+        setState(() {
+          _pool = (r['pool'] as num?)?.toInt();
+          _left = (r['ends_in'] as num?)?.toInt() ?? 0;
+        });
+      }
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _play(String key) async {
+    final g = luckyGames.where((g) => g.key == key).firstOrNull;
+    if (g == null) return;
+    final minBet = await gamesGate(context);
+    if (minBet == null || !mounted) return;
+    Sfx.play('pop');
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => g.open(minBet, null)));
+    if (mounted) unawaited(_jackpot());
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+        valueListenable: App.i.coins,
+        builder: (_, coins, __) => GamesLobby(
+          coins: coins,
+          pool: _pool,
+          left: _left,
+          onPlay: _play,
+          onFriends: widget.openRooms,
+          onWallet: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen())),
+          onJackpot: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RankingJackpotScreen())),
+        ),
+      );
+}
+
+typedef _Tile = ({String key, String art, String name, String sub, Color color, String? tag});
+
+const _coinTiles = <_Tile>[
+  (key: 'crash', art: 'g-t-rocket', name: 'Rocket', sub: 'Cash out any time', color: Color(0xFF5A0F2E), tag: 'HOT'),
+  (key: 'greedy', art: 'g-gcloche', name: 'Greedy Royale', sub: 'Up to ×45', color: Color(0xFF0E5C4C), tag: null),
+  (key: 'chicken', art: 'g-ck-idle', name: 'Chicken Road', sub: 'Cash out any time', color: Color(0xFF1D5A2C), tag: 'NEW'),
+  (key: 'fruit777', art: 'g-l77', name: 'Lucky 77', sub: 'Up to ×8', color: Color(0xFF4A1D86), tag: null),
+  (key: 'fruit', art: 'g-fr-straw', name: 'Fruit Party', sub: 'Up to ×45', color: Color(0xFF7A1D3C), tag: null),
+  (key: 'slots777', art: 'g-schest', name: 'Lucky 777', sub: 'Up to ×500', color: Color(0xFF6B4A06), tag: null),
+  (key: 'luxcar', art: 'g-car-red', name: 'Luxury Car', sub: 'Up to ×100', color: Color(0xFF5A4012), tag: null),
+  (key: 'mines', art: 'g-t-gems', name: 'Gems', sub: 'Cash out', color: Color(0xFF144A7A), tag: null),
+  (key: 'sicbo', art: 'g-t-sicbo', name: 'Sic Bo', sub: 'Big · Small', color: Color(0xFF3D2580), tag: null),
+  (key: 'superace', art: 'x-gems', name: 'Super Ace', sub: 'Up to ×5', color: Color(0xFF0E6A3A), tag: null),
+  (key: 'supergems', art: 'x-luckybag', name: 'Super Gems', sub: 'Up to ×15', color: Color(0xFF8A4A12), tag: null),
+];
+
+// free games: the ones that can be played today open a room, the others say so
+const _freeTiles = <({String art, String name, String sub, Color color, bool ready})>[
+  (art: 'g-gm-c-ludo', name: 'Ludo', sub: '2-4 players', color: Color(0xFF1D3D7A), ready: true),
+  (art: 'g-gm-c-carrom', name: 'Carrom', sub: '4 players · 2 teams', color: Color(0xFF6B4A06), ready: true),
+  (art: 'g-gm-c-29', name: 'Card 29', sub: '4 players · 2 teams', color: Color(0xFF2A2A6B), ready: false),
+  (art: 'g-gm-c-color', name: 'Rang Cards', sub: '4 players', color: Color(0xFF7A1D3C), ready: false),
+  (art: 'g-gm-c-hazari', name: 'Hazari', sub: '4 players · 1000 points', color: Color(0xFF5A3A12), ready: false),
+];
+
+class GamesLobby extends StatelessWidget {
+  const GamesLobby({super.key, required this.coins, required this.pool, required this.left, required this.onPlay, required this.onFriends, required this.onWallet, required this.onJackpot});
+  final int coins;
+  final int? pool;
+  final int left;
+  final ValueChanged<String> onPlay;
+  final VoidCallback onFriends, onWallet, onJackpot;
+
+  String get _time {
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(left ~/ 3600)}:${two(left % 3600 ~/ 60)}:${two(left % 60)}';
+  }
+
+  Widget _tile(String art, String name, String sub, Color color, String? tag, VoidCallback? onTap) => Semantics(
         button: true,
-        label: game.title,
-        child: GestureDetector(
+        label: name,
+        child: Tap(
           onTap: onTap,
           child: Container(
-            padding: const EdgeInsets.fromLTRB(10, 16, 10, 14),
-            decoration: tint(game.color),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              art(game.image, size: 92),
-              const SizedBox(height: 10),
-              Text(game.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 2),
-              Text(game.short, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.white70)),
+            decoration: BoxDecoration(
+              gradient: cssGradient(160, [color, const Color(0xFF120D18)], const [0, .88]),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: const Color(0x1CFFFFFF)),
+            ),
+            child: Stack(children: [
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 14, 8, 11),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Expanded(child: Opacity(opacity: onTap == null ? .75 : 1, child: Image.asset('assets/ui/$art.webp'))),
+                    const SizedBox(height: 6),
+                    Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(15, FontWeight.w800)),
+                    Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(11, FontWeight.w400, const Color(0xFFE0D8EC))),
+                  ]),
+                ),
+              ),
+              if (tag != null)
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: tag == 'SOON' ? const Color(0x26FFFFFF) : null,
+                      gradient: tag == 'SOON' ? null : const LinearGradient(colors: [Color(0xFFFF7A1A), Color(0xFFFFB23A)]),
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Text(tag, style: jost(9, FontWeight.w900, tag == 'SOON' ? Colors.white : const Color(0xFF2A1300))),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+      );
+
+  Widget _grid(List<Widget> tiles) => LayoutBuilder(builder: (_, box) {
+        final cols = box.maxWidth > 560 ? 3 : 2;
+        final w = (box.maxWidth - (cols - 1) * 10) / cols;
+        return Wrap(spacing: 10, runSpacing: 10, children: [for (final t in tiles) SizedBox(width: w, height: 186, child: t)]);
+      });
+
+  Widget _heading(String title, String sub) => Padding(
+        padding: const EdgeInsets.fromLTRB(2, 22, 2, 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: cinzel(19, U.ink)), Text(sub, style: jost(12, FontWeight.w400, const Color(0xFFE8E0F4)))]),
+      );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: U.bg,
+        body: DecoratedBox(
+          decoration: const BoxDecoration(image: DecorationImage(image: AssetImage('assets/ui/bg.webp'), fit: BoxFit.cover)),
+          child: SafeArea(
+            bottom: false,
+            child: ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 120), children: [
+              Row(children: [
+                Expanded(child: Text('Games', style: cinzel(28, const Color(0xFFFFE3A0)))),
+                Tap(
+                  onTap: onWallet,
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
+                    decoration: BoxDecoration(color: const Color(0x66000000), borderRadius: BorderRadius.circular(99), border: Border.all(color: const Color(0x22FFFFFF))),
+                    child: Row(children: [
+                      Image.asset('assets/ui/x-coin.webp', width: 20, height: 20),
+                      const SizedBox(width: 6),
+                      Text(compact(coins), style: jost(14, FontWeight.w800, U.gold)),
+                    ]),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 12),
+              Tap(
+                onTap: onJackpot,
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
+                  decoration: BoxDecoration(gradient: cssGradient(135, const [Color(0xFF5A3A08), Color(0xFFB07A1E), Color(0xFF4A2A06)]), borderRadius: BorderRadius.circular(26), border: Border.all(color: const Color(0x55FFE9A8))),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('RANKING JACKPOT · VIP', style: jost(11, FontWeight.w800, const Color(0xFFFFF3C4))),
+                        FittedBox(fit: BoxFit.scaleDown, child: Text(pool == null ? '—' : grouped(pool!), style: cinzel(32, U.ink))),
+                        Text('Top 15 share it · ends in $_time', style: jost(12, FontWeight.w400, const Color(0xFFFFF3C4))),
+                      ]),
+                    ),
+                    Image.asset('assets/ui/x-jcrown.webp', width: 84, height: 84),
+                  ]),
+                ),
+              ),
+              _heading('Coin games', 'Play with coins'),
+              _grid([for (final t in _coinTiles) _tile(t.art, t.name, t.sub, t.color, t.tag, () => onPlay(t.key))]),
+              _heading('Free games', 'Play with friends inside a voice room · no coins at stake'),
+              _grid([for (final t in _freeTiles) _tile(t.art, t.name, t.sub, t.color, t.ready ? null : 'SOON', t.ready ? onFriends : null)]),
             ]),
           ),
         ),

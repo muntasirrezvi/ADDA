@@ -8,6 +8,7 @@ import '../services/active_room.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'chicken_road.dart';
 import 'games_kit.dart';
 import 'crash_live.dart';
 import 'greedy_live.dart';
@@ -160,14 +161,15 @@ class LuckyGame {
   /// the server's name for this game (used for today's top winners)
   String get key => const {
         'Fruit 777': 'fruit777', 'Greedy': 'greedy', 'Car Wheel': 'carwheel', 'Luxury Car': 'luxcar', 'Lucky 777': 'slots777', 'Rocket': 'crash', 'Fruit Party': 'fruit', 'Gems': 'mines',
-        'Lucky Wheel': 'bigsix', 'Sic Bo': 'sicbo', 'Super Ace': 'superace', 'Super Gems': 'supergems', 'Fishing': 'fishing',
+        'Lucky Wheel': 'bigsix', 'Sic Bo': 'sicbo', 'Super Ace': 'superace', 'Super Gems': 'supergems', 'Fishing': 'fishing', 'Chicken Road': 'chicken',
       }[title] ?? title.toLowerCase();
 
   /// the game with the sound switch and today's top 3 winners on top
-  Widget open(int minBet, int? roomId) => GameHud(game: key, child: build(minBet, roomId));
+  Widget open(int minBet, int? roomId) => key == 'chicken' ? build(minBet, roomId) : GameHud(game: key, child: build(minBet, roomId));
 }
 
 final luckyGames = <LuckyGame>[
+  LuckyGame('Chicken Road', 'chicken', 'Cash out any time', 'Hop lane by lane and cash out before a car comes', const Color(0xFF1D5A2C), (m, r) => const ChickenRoad()),
   LuckyGame('Fruit 777', 'sym_77', 'Live · x8', 'Live 9-box board: Watermelon x2, 77 x8, Mango x2', const Color(0xFF5A2BB0), (m, r) => Fruit777(minBet: m)),
   LuckyGame('Greedy', 'food_chicken', 'Live · up to x45', 'Live rounds with everyone: bet on foods, the light stops on a winner', const Color(0xFF5A2A8A), (m, r) => GreedyLive(minBet: m)),
   LuckyGame('Luxury Car', 'car_gold', 'Live · up to x100', 'Live luxury car board: bet on a car badge, the light stops on one, pays x2 to x100', const Color(0xFF1E6A3E), (m, r) => LuxuryCar(minBet: m)),
