@@ -9,6 +9,7 @@ import 'package:adda/ui/home_view.dart';
 import 'package:adda/ui/nav.dart';
 import 'package:adda/ui/tokens.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show debugDisableShadows;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,7 +21,7 @@ Future<void> _font(String family, List<String> files) async {
   await l.load();
 }
 
-Face _face(int i) => (size) => ClipOval(child: Image.file(File('test/ui_fixtures/av${i % 6}.webp'), width: size, height: size, fit: BoxFit.cover));
+Face _face(int i) => (size) => ClipOval(child: Image(image: FileImage(File('test/ui_fixtures/av${i % 6}.webp')), width: size, height: size, fit: BoxFit.cover));
 
 void main() {
   testWidgets('home', (t) async {
@@ -29,9 +30,22 @@ void main() {
     final flutterRoot = Platform.environment['FLUTTER_ROOT'] ?? '';
     await _font('MaterialIcons', ['$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']);
 
+    // tests draw shadows as solid blocks unless told not to
+    debugDisableShadows = false;
     t.view.physicalSize = const Size(1170, 2532);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
+
+    await t.pumpWidget(const MaterialApp(home: SizedBox()));
+    await t.runAsync(() async {
+      final ctx = t.element(find.byType(SizedBox).first);
+      for (final n in ['bg', 'mic', 'gems', 'star', 'trophy', 'check', 'checkin', 'shieldfam', 'bag', 'diamond', 'rk-podium', 'rk-f1', 'rk-f2', 'rk-f3', 'i-home', 'i-play', 'i-game', 'i-msg', 'i-user', 'i-search', 'i-bell', 'i-plus']) {
+        await precacheImage(AssetImage('assets/ui/$n.webp'), ctx);
+      }
+      for (var i = 0; i < 6; i++) {
+        await precacheImage(FileImage(File('test/ui_fixtures/av$i.webp')), ctx);
+      }
+    });
 
     RoomTile room(int id, String name, String owner, String lang, String n, String tag, int f, {bool locked = false}) =>
         RoomTile(id: id, name: name, owner: owner, language: lang, count: n, tag: tag, locked: locked, face: _face(f), others: [_face(f + 1), _face(f + 2), _face(f + 3)]);
@@ -83,12 +97,6 @@ void main() {
     });
 
     Future<void> shot(String name) async {
-      // decode the pictures before drawing
-      await t.runAsync(() async {
-        for (final e in find.byType(Image).evaluate().toList()) {
-          await precacheImage((e.widget as Image).image, e);
-        }
-      });
       await t.pump(const Duration(milliseconds: 100));
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('preview_ui/$name.png'));
     }
@@ -105,5 +113,6 @@ void main() {
     await t.pump(const Duration(milliseconds: 100));
     await shot('home_small');
     await t.pumpWidget(const SizedBox());
-  });
+    debugDisableShadows = true;
+  }, timeout: const Timeout(Duration(minutes: 3)));
 }
