@@ -1,3 +1,4 @@
+import 'package:adda/widgets/medals.dart';
 // Lays out every screen on a small phone and reports anything that sticks out.
 // There is no server in a test, so screens show their loading or empty state.
 @Tags(['preview'])
@@ -95,6 +96,7 @@ void main() {
     ('LevelWealthScreen', () => LevelWealthScreen()),
     ('HostCenterScreen', () => HostCenterScreen()),
     ('FamilyNewScreen', () => FamilyNewScreen()),
+    ('MedalsScreen', () => MedalsScreen(userId: 'me')),
     ('ModPanelScreen', () => ModPanelScreen()),
     ('MomentsScreen', () => MomentsScreen(active: false)),
     ('PlusScreen', () => PlusScreen()),

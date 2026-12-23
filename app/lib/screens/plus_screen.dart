@@ -1,6 +1,8 @@
 // Adda Plus: what the plan will include. Buying is not open yet, so nothing here takes money.
 import 'package:flutter/material.dart';
 
+import '../services/api.dart';
+import '../widgets/common.dart';
 import '../ui/auth_kit.dart';
 import '../ui/page_kit.dart';
 import '../ui/tokens.dart';
@@ -13,6 +15,13 @@ class PlusScreen extends StatefulWidget {
 
 class _PlusScreenState extends State<PlusScreen> {
   int _plan = 0;
+
+  bool get _isPlus => DateTime.tryParse('${App.i.me.value?['plus_until'] ?? ''}')?.isAfter(DateTime.now()) ?? false;
+
+  Future<void> _claimFrame() => attempt(context, () async {
+        await App.i.rpc('plus_claim_frame');
+        await App.i.reloadMe();
+      }, ok: 'This month\'s frame is in your backpack');
 
   static const _groups = [
     ('Chat', [('chat', 'Unlimited messages', 'Free: 20 to each person'), ('audio', 'Audio calls', 'Call anyone from inbox'), ('video', 'Video calls', 'See each other live'), ('trans', 'Auto translate', 'Read messages in your language')]),
@@ -63,7 +72,17 @@ class _PlusScreenState extends State<PlusScreen> {
           const SizedBox(height: 6),
           for (final g in _groups) ...[
             PageLabel(g.$1),
-            Group([for (final b in g.$2) SettingRow(icon: b.$1, prefix: 'pl', title: b.$2, sub: b.$3, trailing: Text('Plus', style: jost(11, FontWeight.w800, U.gold)))]),
+            Group([
+              for (final b in g.$2)
+                SettingRow(
+                  icon: b.$1,
+                  prefix: 'pl',
+                  title: b.$2,
+                  sub: b.$3,
+                  onTap: b.$1 == 'fr-heart' && _isPlus ? _claimFrame : null,
+                  trailing: Text(b.$1 == 'fr-heart' && _isPlus ? 'Get' : 'Plus', style: jost(11, FontWeight.w800, U.gold)),
+                )
+            ]),
           ],
         ],
       );

@@ -40,7 +40,7 @@ Future<void> startPartyGame(BuildContext context, {required int roomId, required
       if (g != null) Sfx.play('whoosh');
       return;
     case 'luckybag':
-      final opts = await showModalBottomSheet<Map<String, dynamic>>(context: context, builder: (_) => _LuckyBagSetup(minBet: minBet));
+      final opts = await showModalBottomSheet<Map<String, dynamic>>(context: context, builder: (_) => const _LuckyBagSetup());
       if (opts == null || !context.mounted) return;
       final g = await _call(context, 'party_create', {'p_room': roomId, 'p_kind': 'luckybag', 'p_opts': opts});
       if (g != null) {
@@ -122,42 +122,41 @@ class _TableSetupState extends State<_TableSetup> {
 }
 
 class _LuckyBagSetup extends StatefulWidget {
-  const _LuckyBagSetup({required this.minBet});
-  final int minBet;
+  const _LuckyBagSetup();
   @override
   State<_LuckyBagSetup> createState() => _LuckyBagSetupState();
 }
 
 class _LuckyBagSetupState extends State<_LuckyBagSetup> {
-  late int _total = math.max(widget.minBet, 100000);
-  int _count = 5;
+  int _total = 10000;
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Floaty(child: art('luckybag', size: 64)),
-            const SizedBox(width: 10),
-            Expanded(child: Text('Send a Lucky Bag', style: serif(22))),
-          ]),
-          const Text('People in the room grab a random share. Whatever is left after 10 minutes comes back to you.', style: TextStyle(color: C.mute, fontSize: 12)),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Image.asset('assets/ui/x-luckybag.webp', width: 84, height: 84),
+          const SizedBox(height: 6),
+          Text('Lucky bag', style: serif(22)),
+          const Text('Send coins to the room. 5 people share it.', textAlign: TextAlign.center, style: TextStyle(color: C.mute, fontSize: 12.5)),
           const SizedBox(height: 14),
-          const Text('Total coins', style: TextStyle(color: C.mute)),
-          const SizedBox(height: 6),
-          Wrap(spacing: 8, runSpacing: 6, children: [
-            for (final s in [10000, 50000, 100000, 500000, 1000000, 5000000, 10000000, 20000000].where((c) => c >= widget.minBet))
-              ChoiceChip(label: Text(compact(s)), selected: _total == s, selectedColor: C.gold, onSelected: (_) => setState(() => _total = s)),
+          Row(children: [
+            for (final s in const [10000, 50000, 100000])
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: ChoiceChip(
+                    label: SizedBox(width: double.infinity, child: Text(grouped(s), textAlign: TextAlign.center)),
+                    showCheckmark: false,
+                    selected: _total == s,
+                    selectedColor: C.gold,
+                    onSelected: (_) => setState(() => _total = s),
+                  ),
+                ),
+              ),
           ]),
-          const SizedBox(height: 12),
-          const Text('How many people can grab', style: TextStyle(color: C.mute)),
-          const SizedBox(height: 6),
-          Wrap(spacing: 8, children: [
-            for (final n in const [3, 5, 10, 20, 50]) ChoiceChip(label: Text('$n'), selected: _count == n, selectedColor: C.gold, onSelected: (_) => setState(() => _count = n)),
-          ]),
-          const SizedBox(height: 18),
-          PressButton(label: 'SEND ${compact(_total)}', color: const Color(0xFFE0485A), onTap: () => Navigator.pop(context, {'total': _total, 'count': _count})),
+          const SizedBox(height: 14),
+          PressButton(label: 'Send bag', color: const Color(0xFFE0485A), onTap: () => Navigator.pop(context, {'total': _total, 'count': 5})),
         ]),
       ),
     );

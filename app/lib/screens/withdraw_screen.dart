@@ -4,6 +4,8 @@ import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'profile_screen.dart';
+import '../ui/page_kit.dart';
+import '../ui/tokens.dart';
 
 const _methodNames = {'bkash': 'bKash', 'nagad': 'Nagad', 'rocket': 'Rocket', 'bank': 'Bank'};
 
@@ -19,6 +21,8 @@ class EarningsScreen extends StatefulWidget {
 
 class _EarningsScreenState extends State<EarningsScreen> {
   Map<String, dynamic>? _st;
+  Map<String, dynamic> _month = const {};
+  int _tab = 0;
   final _amount = TextEditingController();
   final _account = TextEditingController();
   final _holder = TextEditingController();
@@ -43,9 +47,13 @@ class _EarningsScreenState extends State<EarningsScreen> {
   Future<void> _load() async {
     try {
       final st = Map<String, dynamic>.from(await App.i.rpc('host_wallet') as Map);
+      final month = Map<String, dynamic>.from(await App.i.rpc('my_earnings') as Map);
       await App.i.refreshWallet();
       if (!mounted) return;
-      setState(() => _st = st);
+      setState(() {
+        _st = st;
+        _month = month;
+      });
     } catch (e) {
       if (mounted) toast(context, errText(e), bad: true);
     }
@@ -86,20 +94,77 @@ class _EarningsScreenState extends State<EarningsScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+  static const _months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
   @override
   Widget build(BuildContext context) {
     final st = _st;
-    if (st == null) return Scaffold(appBar: AppBar(title: const Text('Host earnings')), body: const Center(child: CircularProgressIndicator(color: C.gold)));
+    if (st == null) return const PageShell(title: 'My earnings', children: [Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: C.gold)))]);
     final status = st['host_status'] as String?;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Host earnings')),
-      body: RefreshIndicator(
-        color: C.gold,
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.all(16), children: status == 'active' ? _hostView(st) : _applyView(st, status)),
-      ),
+    final active = status == 'active';
+    final official = _month['role'] == 'bd' || _month['role'] == 'moderator';
+    num v(String k) => (_month[k] as num?) ?? 0;
+    final total = (active ? v('host_bdt') : 0) + (official ? v('referral_bdt') + v('bonus_bdt') : 0);
+    final month = DateTime.tryParse('${_month['month']}') ?? DateTime.now();
+    final requests = List<Map<String, dynamic>>.from(((st['requests'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)));
+    return PageShell(
+      title: 'My earnings',
+      children: [
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(gradient: cssGradient(135, const [Color(0xE60E3B2E), Color(0xE60D0A07)]), borderRadius: BorderRadius.circular(26), border: Border.all(color: const Color(0x552EE6C5))),
+          child: Row(children: [
+            Image.asset('assets/ui/x-cash.webp', width: 72, height: 72),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${_months[month.month - 1].toUpperCase()} · IN TAKA', style: jost(11, FontWeight.w700, U.mute)),
+                FittedBox(fit: BoxFit.scaleDown, child: Text(_tk(total), style: jost(28, FontWeight.w800))),
+                Text('Paid by the Adda team', style: jost(11.5, FontWeight.w400, U.mute)),
+              ]),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        Row(children: [
+          for (final (i, label) in const [(0, 'This month'), (1, 'Payouts')])
+            Expanded(
+              child: Tap(
+                onTap: () => setState(() => _tab = i),
+                child: Container(
+                  height: 38,
+                  alignment: Alignment.center,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  decoration: BoxDecoration(gradient: _tab == i ? U.gg : null, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0x55E8C47C))),
+                  child: Text(label, style: jost(13, FontWeight.w800, _tab == i ? U.dark : U.ink)),
+                ),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 12),
+        if (_tab == 0) ...[
+          Group([
+            if (active) _earnRow('giftbox', 'Host gifts', '30% of gifts paid with bought coins', _tk(v('host_bdt'))),
+            if (official) _earnRow('handshake', 'Referral 10%', "From your users' top-ups · official only", _tk(v('referral_bdt'))),
+            if (official) _earnRow('calendar', 'Monthly bonus 3%', 'On everything your friends bought', _tk(v('bonus_bdt'))),
+            _earnRow('controller', 'Gifts from game coins', 'Shown as diamonds, not paid in taka', '—'),
+          ]),
+          const SizedBox(height: 10),
+          Text("Coins can't be withdrawn. Only official roles (host, BD, moderator, agent) are paid in taka, by hand, by the Adda team. Normal users get referral rewards as coins.",
+              style: jost(11.5, FontWeight.w400, U.mute, 1.5)),
+          const SizedBox(height: 14),
+          ...(active ? _hostView(st) : _applyView(st, status)),
+        ] else ...[
+          if (requests.isEmpty) const EmptyState('No payouts yet', icon: Icons.account_balance),
+          for (final p in requests) _historyRow(p),
+        ],
+      ],
     );
   }
+
+  Widget _earnRow(String icon, String title, String sub, String value) =>
+      SettingRow(icon: icon, title: title, sub: sub, trailing: Text(value, style: jost(14, FontWeight.w800)));
 
   // ---------- not a host yet ----------
   List<Widget> _applyView(Map<String, dynamic> st, String? status) {
@@ -149,7 +214,6 @@ class _EarningsScreenState extends State<EarningsScreen> {
     final next = st['next_unlock_at'] == null ? null : DateTime.tryParse('${st['next_unlock_at']}')?.toLocal();
     final amt = int.tryParse(_amount.text.replaceAll(',', '')) ?? 0;
     final checks = _checks(st).where((c) => c['ok'] != true).toList();
-    final requests = List<Map<String, dynamic>>.from(((st['requests'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)));
     return [
       Container(
         padding: const EdgeInsets.all(20),
@@ -221,9 +285,6 @@ class _EarningsScreenState extends State<EarningsScreen> {
         busy: _busy,
         onTap: can && amt >= min && amt <= maxNow ? () => _withdraw(amt) : null,
       ),
-      const Section('History'),
-      if (requests.isEmpty) const EmptyState('No withdrawals yet', icon: Icons.account_balance),
-      for (final p in requests) _historyRow(p),
     ];
   }
 

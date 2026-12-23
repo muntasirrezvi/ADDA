@@ -121,8 +121,11 @@ class _StoreScreenState extends State<StoreScreen> {
     final wearing = _d?[kind] as String?;
     // premium collection: diamond items, plus items Rezvi marks premium that are bought with coins
     bool isPremium(Map i) => i['currency'] == 'diamonds' || i['premium'] == true;
-    final premium = items.where(isPremium).toList();
-    final normal = items.where((i) => !isPremium(i)).toList();
+    // the approved design's frames (negative sort) come first; the older ones follow
+    final main = kind == 'frame' ? items.where((i) => ((i['sort'] as num?) ?? 0) < 0).toList() : <Map<String, dynamic>>[];
+    final rest = items.where((i) => !main.contains(i)).toList();
+    final premium = rest.where(isPremium).toList();
+    final normal = rest.where((i) => !isPremium(i)).toList();
     return RefreshIndicator(
       color: C.gold,
       onRefresh: _load,
@@ -132,13 +135,14 @@ class _StoreScreenState extends State<StoreScreen> {
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 12, crossAxisSpacing: 10, childAspectRatio: .66),
               delegate: SliverChildBuilderDelegate((_, i) => _ItemCard(item: list[i], wearing: wearing == list[i]['id'], onTap: () => _open(list[i], kind)), childCount: list.length),
             );
-        final featured = kind == 'frame' && items.isNotEmpty ? (premium.isNotEmpty ? premium.first : items.first) : null;
+        final featured = main.isNotEmpty ? main.first : (kind == 'frame' && items.isNotEmpty ? items.first : null);
         return CustomScrollView(slivers: [
           if (featured != null) SliverToBoxAdapter(child: _Featured(item: featured, onTap: () => _open(featured, kind))),
+          if (main.isNotEmpty) SliverPadding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 8), sliver: grid(main)),
           if (premium.isNotEmpty) ...[
             SliverToBoxAdapter(child: _PremiumHeader(diamonds: (_d?['diamonds'] as num? ?? 0).toInt(), onEarn: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DiamondTasksScreen())).then((_) => _load()))),
             SliverPadding(padding: const EdgeInsets.fromLTRB(12, 4, 12, 8), sliver: grid(premium)),
-            const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.fromLTRB(16, 14, 16, 4), child: Text('With coins', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)))),
+            const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.fromLTRB(16, 14, 16, 4), child: Text('More with coins', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)))),
           ],
           SliverPadding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 30), sliver: grid(normal)),
         ]);

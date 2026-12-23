@@ -263,7 +263,7 @@ class _MedalWallCardState extends State<MedalWallCard> {
               label: '${m['name'] ?? ''}',
               stars: (m['stars'] as num? ?? 0).toInt(),
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MedalsScreen(userId: widget.userId))),
-              child: FittedBox(child: MedalView(medal: m, size: 64, label: false, level: (d['level'] as num? ?? 1).toInt())),
+              child: FittedBox(child: MedalView(medal: m, size: 64, label: false)),
             ),
         ]),
       ]),

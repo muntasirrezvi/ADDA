@@ -12,6 +12,7 @@ const aiFrames = {
   'frame_rose', 'frame_sakura', 'frame_seraph', 'frame_serpent', 'frame_peacock', 'frame_rosequeen',
   'frame_phoenix_flame', 'frame_black_dragon', 'frame_galaxy_amethyst', 'frame_neon_pulse', 'frame_frost_sapphire',
   'frame_emerald_wreath', 'frame_rose_love', 'frame_arabian_gold',
+  'frame_golden_wing', 'frame_rose_ring', 'frame_sapphire_crown', 'frame_gold_jewel', 'frame_plus_heart', 'frame_plus_leaf', 'frame_plus_ice',
 };
 
 /// Picture frames now sit close around the photo: the whole thing takes 1.4x the avatar's room (was 1.6x),
@@ -51,6 +52,13 @@ const animatedFrames = {'frame_super_admin', 'frame_official', 'frame_high_rolle
 /// way: its art reaches exactly [frameOuter] × the avatar box (all frames equally big, nothing cut), the hole's
 /// centre sits on the photo's centre and the photo fills the hole, its edge just under the ring.
 const _geo = <String, (double, double, double, double, double)>{
+  'frame_gold_jewel': (0.4985, 0.5006, 0.3257, 0.5006, 1.0000),
+  'frame_golden_wing': (0.4960, 0.5179, 0.2800, 0.4679, 1.0000),
+  'frame_plus_heart': (0.4988, 0.4987, 0.2785, 0.4126, 1.0000),
+  'frame_plus_ice': (0.4988, 0.4987, 0.2785, 0.4831, 1.0000),
+  'frame_plus_leaf': (0.4988, 0.4987, 0.2785, 0.4262, 1.0000),
+  'frame_rose_ring': (0.4854, 0.5127, 0.3180, 0.4785, 1.0000),
+  'frame_sapphire_crown': (0.4973, 0.5274, 0.2627, 0.4941, 1.0000),
   'frame_phoenix_flame': (0.5025, 0.4965, 0.2591, 0.4965, 1.0000),
   'frame_black_dragon': (0.5015, 0.5013, 0.2800, 0.4763, 1.0000),
   'frame_galaxy_amethyst': (0.5010, 0.5006, 0.3000, 0.4944, 1.0000),
