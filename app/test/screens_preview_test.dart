@@ -7,6 +7,8 @@ import 'dart:io';
 
 import 'package:adda/screens/agent_desk.dart';
 import 'package:adda/screens/auth_screens.dart';
+import 'package:adda/screens/bd_screen.dart';
+import 'package:adda/screens/meme.dart';
 import 'package:adda/screens/avatar_studio.dart';
 import 'package:adda/screens/badge_wall.dart';
 import 'package:adda/screens/cp_screen.dart';
@@ -58,6 +60,8 @@ void main() {
   });
 
   final screens = <(String, Widget Function())>[
+    ('BdScreen', () => BdScreen()),
+    ('MemeScreen', () => MemeScreen()),
     // proves the check itself catches something that sticks out
     ('selfcheck', () => const Scaffold(body: Row(children: [SizedBox(width: 900, height: 10)]))),
     ('AgentDeskScreen', () => AgentDeskScreen()),

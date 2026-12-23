@@ -43,6 +43,7 @@ import 'agent_desk.dart';
 import 'mod_panel.dart';
 import 'diamond_tasks.dart';
 import 'social_vip.dart';
+import 'bd_screen.dart';
 
 /// Your own profile tab.
 class MeScreen extends StatelessWidget {
@@ -424,6 +425,10 @@ class _MyMenu extends StatelessWidget {
           tile(Icons.storefront, C.emerald, me['role'] == 'admin' ? 'Admin store' : 'My agent store',
               me['role'] == 'admin' ? 'Send any amount of coins or diamonds to anyone' : 'Send coins and diamonds from your store to users', () => go(const SendScreen(fromStore: true))),
           tile(Icons.receipt_long, const Color(0xFFFFB347), 'Top-up orders', 'Check payments and approve — coins go from your stock', () => go(const AgentDeskScreen())),
+        ]),
+      if (me['role'] == 'bd')
+        group('BD tools', [
+          tile(Icons.handshake, const Color(0xFF22C39A), 'BD dashboard', 'Your referral code and the people you brought', () => go(const BdScreen())),
         ]),
       if (isModRole(me['role']))
         group('Moderator tools', [
