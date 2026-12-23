@@ -161,18 +161,18 @@ class LuckyGame {
 
   /// the server's name for this game (used for today's top winners)
   String get key => const {
-        'Fruit 777': 'fruit777', 'Greedy': 'greedy', 'Car Wheel': 'carwheel', 'Luxury Car': 'luxcar', 'Lucky 777': 'slots777', 'Rocket': 'crash', 'Fruit Party': 'fruit', 'Gems': 'mines',
+        'Lucky 77': 'fruit777', 'Greedy': 'greedy', 'Car Wheel': 'carwheel', 'Luxury Car': 'luxcar', 'Lucky 777': 'slots777', 'Rocket': 'crash', 'Fruit Party': 'fruit', 'Gems': 'mines',
         'Lucky Wheel': 'bigsix', 'Sic Bo': 'sicbo', 'Super Ace': 'superace', 'Super Gems': 'supergems', 'Fishing': 'fishing', 'Chicken Road': 'chicken', 'Treasure Slots': 'treasure',
       }[title] ?? title.toLowerCase();
 
   /// the game with the sound switch and today's top 3 winners on top
-  Widget open(int minBet, int? roomId) => key == 'chicken' || key == 'treasure' ? build(minBet, roomId) : GameHud(game: key, child: build(minBet, roomId));
+  Widget open(int minBet, int? roomId) => key == 'chicken' || key == 'treasure' || key == 'fruit777' ? build(minBet, roomId) : GameHud(game: key, child: build(minBet, roomId));
 }
 
 final luckyGames = <LuckyGame>[
   LuckyGame('Treasure Slots', 'treasure', 'Up to ×250', '10 lines, wilds and free spins', const Color(0xFF6B4A06), (m, r) => const TreasureSlots()),
   LuckyGame('Chicken Road', 'chicken', 'Cash out any time', 'Hop lane by lane and cash out before a car comes', const Color(0xFF1D5A2C), (m, r) => const ChickenRoad()),
-  LuckyGame('Fruit 777', 'sym_77', 'Live · x8', 'Live 9-box board: Watermelon x2, 77 x8, Mango x2', const Color(0xFF5A2BB0), (m, r) => Fruit777(minBet: m)),
+  LuckyGame('Lucky 77', 'sym_77', 'Live · x8', 'Live wheel: 77 x8, Watermelon x2, Grapes x2', const Color(0xFF5A2BB0), (m, r) => Fruit777(minBet: m)),
   LuckyGame('Greedy', 'food_chicken', 'Live · up to x45', 'Live rounds with everyone: bet on foods, the light stops on a winner', const Color(0xFF5A2A8A), (m, r) => GreedyLive(minBet: m)),
   LuckyGame('Luxury Car', 'car_gold', 'Live · up to x100', 'Live luxury car board: bet on a car badge, the light stops on one, pays x2 to x100', const Color(0xFF1E6A3E), (m, r) => LuxuryCar(minBet: m)),
   LuckyGame('Lucky 777', 'sym_77', '5 lines · x500', 'Slot machine: 3 reels, 5 lines, auto spin', const Color(0xFF9A1860), (m, r) => Lucky777(minBet: m)),
