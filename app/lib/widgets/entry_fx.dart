@@ -23,6 +23,7 @@ import 'svga_player.dart';
 ///  5 Falcon Rocket  — a Falcon 9 lifts off through the room, fireworks (premium)
 ///  6 Royal Emperor  — gold R8, crown, real fireworks, gold confetti and fanfare (premium, VIP 3+)
 const entranceTiers = {
+  'ent_p_supercar': 4, 'ent_p_carriage': 5, 'ent_p_jet': 6, 'ent_p_yacht': 5, 'ent_p_chopper': 3, 'ent_p_pink': 4, 'ent_p_balloon': 3, 'ent_p_suv': 4,
   'ent_spark': 2, 'ent_silver': 2, 'ent_ruby': 3, 'ent_fox': 3, 'ent_flame_car': 4, 'ent_black': 4, 'ent_heli': 4, 'ent_jet': 4,
   'ent_yacht': 5, 'ent_gold': 5, 'ent_rocket': 5, 'ent_royal': 6, 'ent_tiger': 5,
   'ent_magic_door': 3, 'ent_city_car': 3, 'ent_super_bike': 4, 'ent_yellow_ferrari': 5, 'ent_premium_3d': 6, 'ent_special_vip': 6,
@@ -30,6 +31,14 @@ const entranceTiers = {
 };
 /// one-picture entrances (AI art): (picture, sound, line under the name, glow colour, effects)
 const _stillEntrances = <String, (String, String, String, Color, List<String>)>{
+  'ent_p_supercar': ('assets/entrance/ent_p_supercar.webp', 'entrance_royal', 'drove in by black supercar', Color(0xFFE8C47C), ['goldrain']),
+  'ent_p_carriage': ('assets/entrance/ent_p_carriage.webp', 'entrance_royal', 'arrived in the royal carriage', Color(0xFFFFD98A), ['goldrain', 'fireworks']),
+  'ent_p_jet': ('assets/entrance/ent_p_jet.webp', 'entrance_royal', 'flew in by private jet', Color(0xFF9FD8FF), ['fireworks']),
+  'ent_p_yacht': ('assets/entrance/ent_p_yacht.webp', 'entrance_star', 'sailed in on a luxury yacht', Color(0xFF7FE3FF), ['goldrain']),
+  'ent_p_chopper': ('assets/entrance/ent_p_chopper.webp', 'entrance_royal', 'rode in on a gold chopper', Color(0xFFFFB347), ['embers']),
+  'ent_p_pink': ('assets/entrance/ent_p_pink.webp', 'entrance_star', 'drove in by pink convertible', Color(0xFFFF8AC8), []),
+  'ent_p_balloon': ('assets/entrance/ent_p_balloon.webp', 'entrance_star', 'floated in by gold balloon', Color(0xFFFFD98A), ['goldrain']),
+  'ent_p_suv': ('assets/entrance/ent_p_suv.webp', 'entrance_royal', 'pulled up in a black SUV', Color(0xFFE8C47C), []),
   'ent_yellow_ferrari': ('assets/entrance/yellow_ferrari.webp', 'entrance_royal', 'roared in by yellow Ferrari', Color(0xFFFFD21A), ['goldrain']),
   'ent_super_bike': ('assets/entrance/super_bike.webp', 'entrance_royal', 'rode in on a super bike', Color(0xFFB06AFF), ['embers']),
   'ent_magic_door': ('assets/entrance/magic_door.webp', 'entrance_star', 'came through the Magic Door', Color(0xFFB06AFF), ['goldrain']),

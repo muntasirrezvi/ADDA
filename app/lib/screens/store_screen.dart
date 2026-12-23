@@ -271,6 +271,7 @@ Map<String, dynamic> _wearing(String kind, String id) {
 }
 
 String _left(String? iso) {
+  if (iso != null && (DateTime.tryParse(iso)?.difference(DateTime.now()).inDays ?? 0) > 3000) return 'Forever';
   final t = DateTime.tryParse(iso ?? '');
   if (t == null) return '';
   final d = t.difference(DateTime.now());
@@ -398,7 +399,7 @@ class _ItemSheetState extends State<_ItemSheet> {
   /// price for 7, 14 or 30 days (same rule as the server's _store_price)
   int _price(Map<String, dynamic> it, int d) {
     final w = (it['price_7'] as num).toDouble();
-    return switch (d) { 3 => (w * .5).ceil(), 14 => (w * 1.9).ceil(), 15 => (w * 2).ceil(), 30 => (it['price_30'] as num).toInt(), _ => w.round() };
+    return switch (d) { 3 => (w * .5).ceil(), 14 => (w * 1.9).ceil(), 15 => (w * 2).ceil(), 30 => (it['price_30'] as num).toInt(), 3650 => (w * 12).round(), _ => w.round() };
   }
 
   bool _canPay(int price, bool premium) {
@@ -530,7 +531,7 @@ class _ItemSheetState extends State<_ItemSheet> {
           if (owned) Padding(padding: const EdgeInsets.only(top: 8), child: Text('You own it · $left', textAlign: TextAlign.center, style: const TextStyle(color: C.emerald, fontWeight: FontWeight.w800))),
           const SizedBox(height: 14),
           Row(children: [
-            for (final d in const [7, 14, 30])
+            for (final d in const [7, 30, 3650])
               Expanded(
                 child: GestureDetector(
                   onTap: () => setState(() => _days = d),
@@ -544,7 +545,7 @@ class _ItemSheetState extends State<_ItemSheet> {
                       border: Border.all(color: _days == d ? C.gold : C.line, width: 1.5),
                     ),
                     child: Column(children: [
-                      Text('$d days', style: const TextStyle(fontWeight: FontWeight.w800)),
+                      Text(d == 3650 ? 'Forever' : '$d days', style: const TextStyle(fontWeight: FontWeight.w800)),
                       const SizedBox(height: 2),
                       CoinText(compact(_price(it, d)), size: 15, diamond: premium),
                     ]),
@@ -557,7 +558,7 @@ class _ItemSheetState extends State<_ItemSheet> {
             Text('Needs VIP $need — buy coins to reach it', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFF8A80), fontWeight: FontWeight.w700))
           else
             GoldButton(
-              label: owned ? 'Add $_days days' : 'Buy for ${compact(price)}${premium ? ' 💎' : ''}',
+              label: owned ? (_days == 3650 ? 'Make it yours forever' : 'Add $_days days') : 'Buy for ${compact(price)}${premium ? ' 💎' : ''}',
               icon: Icons.shopping_bag,
               busy: _busy,
               onTap: () {
