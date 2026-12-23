@@ -5,12 +5,13 @@ import 'package:flutter/material.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
-import '../ui/game_top.dart';
+import '../ui/game_top.dart' show gameShort;
+import '../ui/gx.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import 'casino_fx.dart';
 import 'casino_kit.dart';
-import 'games_kit.dart' show Sfx, showGameTop30;
+import 'games_kit.dart' show Sfx;
 import 'live_round.dart';
 
 /// Lucky 77: a live wheel (77 x8, Watermelon x2, Grapes x2). Rounds run by themselves; the server
@@ -81,57 +82,37 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: const Color(0xFF12063A),
-        body: DecoratedBox(
-          decoration: const BoxDecoration(gradient: RadialGradient(center: Alignment(0, -.6), radius: 1.3, colors: [Color(0xFF5A2BB0), Color(0xFF2A1168), Color(0xFF0C0424)])),
-          child: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 460),
-                child: live == null
-                    ? const Center(child: CircularProgressIndicator(color: C.gold))
-                    : Stack(children: [
-                        ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 20), children: [
-                          GameTop(coins: (live?['coins'] as num? ?? App.i.coins.value).toInt(), onWinners: () => showGameTop30(context, 'fruit777'), onRules: _help),
-                          Image.asset('assets/ui/g-logo77.webp', height: 64),
-                          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                            _pill('Round $round'),
-                            const SizedBox(width: 8),
-                            _pill(phase == 'bet' ? 'Bet · ${secondsLeft}s' : (_winner == null ? 'Spinning' : 'Winner'), hot: true),
-                          ]),
-                          const SizedBox(height: 4),
-                          _wheel(),
-                          const SizedBox(height: 8),
-                          _results(),
-                          const SizedBox(height: 14),
-                          _betCards(),
-                          const SizedBox(height: 6),
-                          chipRow(),
-                          chestRow(),
-                          const SizedBox(height: 6),
-                          Text('Your bet ${compact(phase == 'bet' || roundBet > 0 ? roundBet : myBetTotal)} · Today\'s win ${compact(todayWin)}', textAlign: TextAlign.center, style: jost(12, FontWeight.w700)),
-                          Text('Game coins only, just for fun', textAlign: TextAlign.center, style: jost(11, FontWeight.w400, const Color(0xFFD8CDEE))),
-                        ]),
-                        if (revealed && phase == 'show' && myBetTotal > 0) Positioned(left: 0, right: 0, top: 260, child: _winBanner()),
-                        if (revealed && phase == 'show' && myWin > 0) Positioned.fill(child: CoinBurst(key: ValueKey('fw${history.length}$myWin'), count: 36, origin: const Alignment(0, -.45), big: myWin >= myBetTotal * 5)),
-                      ]),
-              ),
-            ),
-          ),
-        ),
-      );
-
-  Widget _pill(String text, {bool hot = false}) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        decoration: BoxDecoration(
-          color: hot ? null : const Color(0x88000000),
-          gradient: hot ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFE7A8), Color(0xFFC98F34)]) : null,
-          borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: const Color(0x40FFD98A)),
-        ),
-        child: Text(text, style: jost(13, FontWeight.w800, hot ? const Color(0xFF231604) : Colors.white)),
-      );
+  Widget build(BuildContext context) {
+    final coins = (live?['coins'] as num? ?? App.i.coins.value).toInt();
+    return GxStage(
+      bg: 'g-bg-lucky',
+      child: live == null
+          ? const Center(child: CircularProgressIndicator(color: C.gold))
+          : Stack(children: [
+              ListView(padding: const EdgeInsets.fromLTRB(12, 6, 12, 20), children: [
+                GxTop(logo: 'g-logo77', onRules: _help),
+                const SizedBox(height: 10),
+                GxRow(coins: coins, mid: 'Round $round', state: phase == 'bet' ? 'Bet · ${secondsLeft}s' : (_winner == null ? 'Spinning' : 'Winner')),
+                const SizedBox(height: 4),
+                GxBoard(game: 'fruit777', title: 'Lucky 77', aspect: 661 / 650, child: _wheel()),
+                const SizedBox(height: 14),
+                _betCards(),
+                const SizedBox(height: 4),
+                GxInfo(left: 'My bet', leftValue: gameShort(phase == 'bet' || roundBet > 0 ? roundBet : myBetTotal), right: 'Live pool', rightValue: gameShort(total('seven') + total('watermelon') + total('mango'))),
+                const SizedBox(height: 8),
+                GxChips(values: [for (final c in casinoChips) if (c >= minBet) c], selected: chip, onPick: (v) => setState(() => chip = v)),
+                const SizedBox(height: 10),
+                GxHistory(images: [for (final h in history) _art['$h'] ?? 'g-l77']),
+                const SizedBox(height: 8),
+                chestRow(),
+                const SizedBox(height: 6),
+                Text('Today\'s win ${compact(todayWin)} · game coins only, just for fun', textAlign: TextAlign.center, style: jost(11, FontWeight.w500, const Color(0xFFD8CDEE))),
+              ]),
+              if (revealed && phase == 'show' && myBetTotal > 0) Positioned(left: 0, right: 0, top: 260, child: _winBanner()),
+              if (revealed && phase == 'show' && myWin > 0) Positioned.fill(child: CoinBurst(key: ValueKey('fw${history.length}$myWin'), count: 36, origin: const Alignment(0, -.45), big: myWin >= myBetTotal * 5)),
+            ]),
+    );
+  }
 
   Widget _wheel() => AspectRatio(
         aspectRatio: 661 / 650,
@@ -165,30 +146,6 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
         }),
       );
 
-  Widget _results() => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(color: const Color(0x88000000), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0x55E8C47C))),
-        child: Row(children: [
-          Text('Last', style: cinzel(13, const Color(0xFFFFE3A0))),
-          const SizedBox(width: 8),
-          Expanded(
-            child: SizedBox(
-              height: 34,
-              child: ListView(scrollDirection: Axis.horizontal, children: [
-                for (final (i, h) in history.take(15).indexed)
-                  Container(
-                    width: 34,
-                    margin: const EdgeInsets.only(right: 6),
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(color: const Color(0x66000000), borderRadius: BorderRadius.circular(10), border: Border.all(color: i == 0 ? const Color(0xFFFFD36B) : const Color(0x22FFFFFF))),
-                    child: Image.asset('assets/ui/${_art['$h'] ?? 'g-l77'}.webp'),
-                  ),
-              ]),
-            ),
-          ),
-        ]),
-      );
-
   Widget _betCards() => Row(children: [
         for (final (n, id) in const ['seven', 'watermelon', 'mango'].indexed) ...[
           if (n > 0) const SizedBox(width: 8),
@@ -207,7 +164,7 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
           duration: const Duration(milliseconds: 200),
           width: double.infinity,
           margin: const EdgeInsets.only(bottom: 5),
-          padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
+          padding: const EdgeInsets.fromLTRB(4, 6, 4, 4),
           decoration: BoxDecoration(
             gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: gold ? const [Color(0xFFFFD06A), Color(0xFFC98F34)] : const [Color(0xFFC64BFF), Color(0xFF7B1FD1)]),
             borderRadius: BorderRadius.circular(16),
@@ -217,9 +174,9 @@ class _Fruit777State extends State<Fruit777> with TickerProviderStateMixin, Live
           child: Column(children: [
             FittedBox(
               child: Row(children: [
-                Image.asset('assets/ui/${_art[id]}.webp', width: 36, height: 36),
+                Image.asset('assets/ui/${_art[id]}.webp', width: 32, height: 32),
                 const SizedBox(width: 4),
-                Text('×${_mult[id]}', style: cinzel(18, gold ? const Color(0xFF5A1A00) : const Color(0xFFFFE3A0))),
+                Text('×${_mult[id]}', style: cinzel(16, gold ? const Color(0xFF5A1A00) : const Color(0xFFFFE3A0))),
               ]),
             ),
             Text(has ? 'Your bet ${compact(mine(id))}' : 'Tap to bet', maxLines: 1, style: jost(10, FontWeight.w800, gold ? const Color(0xFF3A2404) : Colors.white)),
