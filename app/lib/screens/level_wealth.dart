@@ -5,6 +5,9 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'badge_wall.dart';
 import 'social_vip.dart' show ago;
+import '../ui/auth_kit.dart';
+import '../ui/page_kit.dart';
+import '../ui/tokens.dart';
 
 /// Names of store items (frames, entrances) for reward lists.
 final _itemNames = <String, Map<String, dynamic>>{};
@@ -54,20 +57,58 @@ class _LevelWealthScreenState extends State<LevelWealthScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) => DefaultTabController(
-        length: 2,
-        initialIndex: widget.wealth ? 1 : 0,
-        child: Scaffold(
-          appBar: AppBar(
-            title: const Text('Level'),
-            bottom: const TabBar(indicatorColor: C.gold, labelColor: Colors.white, unselectedLabelColor: C.mute, tabs: [Tab(text: 'Level'), Tab(text: 'Wealth')]),
-          ),
-          body: _lv == null || _w == null
-              ? const Center(child: CircularProgressIndicator())
-              : TabBarView(children: [_levelTab(), _wealthTab()]),
+  late int _tab = widget.wealth ? 1 : 0;
+
+  /// The two rings at the top: user level and wealth level. Tap one to see its rewards.
+  Widget _ring(int tab, int value, String label, double progress, String sub, Color color) => Expanded(
+        child: Tap(
+          onTap: () => setState(() => _tab = tab),
+          child: Column(children: [
+            SizedBox(
+              width: 88,
+              height: 88,
+              child: Stack(alignment: Alignment.center, children: [
+                SizedBox.expand(child: CircularProgressIndicator(value: progress.clamp(0, 1), strokeWidth: 7, color: color, backgroundColor: const Color(0x1FFFFFFF))),
+                Column(mainAxisSize: MainAxisSize.min, children: [Text('$value', style: cinzel(24, U.ink, 1.1)), Text(label, style: jost(9.5, FontWeight.w600, U.mute))]),
+              ]),
+            ),
+            const SizedBox(height: 6),
+            Text(sub, textAlign: TextAlign.center, style: jost(10.5, FontWeight.w500, U.mute)),
+          ]),
         ),
       );
+
+  Widget _rings() {
+    final i = _info!;
+    final xp = (i['xp'] as num).toInt(), a = (i['this_at'] as num).toInt(), b = (i['next_at'] as num).toInt();
+    final wl = (_w!['level'] as num?)?.toInt() ?? 0;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+      decoration: glass(22),
+      child: Row(children: [
+        _ring(0, (i['level'] as num).toInt(), 'User level', b > a ? (xp - a) / (b - a) : 1, '${compact(xp)} / ${compact(b)} XP', const Color(0xFF7FD4FF)),
+        _ring(1, wl, 'Wealth', ((_w!['progress'] as num?) ?? 0).toDouble(), 'Lv $wl', const Color(0xFFFFD66B)),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = _lv != null && _w != null && _info != null;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Levels & medals')),
+      body: !ready
+          ? const Center(child: CircularProgressIndicator(color: U.gold))
+          : Column(children: [
+              Padding(padding: const EdgeInsets.fromLTRB(14, 6, 14, 0), child: Column(children: [
+                _rings(),
+                const SizedBox(height: 10),
+                Seg(const ['Level', 'Wealth'], index: _tab, onChanged: (v) => setState(() => _tab = v)),
+              ])),
+              Expanded(child: _tab == 0 ? _levelTab() : _wealthTab()),
+            ]),
+    );
+  }
 
   // ---------- Level ----------
   Widget _levelTab() {

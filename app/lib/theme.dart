@@ -44,13 +44,30 @@ ThemeData buildTheme() {
     }),
     textTheme: text,
     colorScheme: const ColorScheme.dark(primary: C.gold, secondary: C.emerald, error: C.ruby, surface: C.panel, onPrimary: Color(0xFF1A1206)),
+    // the round glass back button of the approved design, on every page
+    actionIconTheme: ActionIconThemeData(
+      backButtonIconBuilder: (_) => Container(
+        width: 40,
+        height: 40,
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(center: Alignment(-.3, -.5), colors: [Color(0x40FFFFFF), Color(0x10FFFFFF)]),
+          border: Border.fromBorderSide(BorderSide(color: Color(0x30FFFFFF))),
+          boxShadow: [BoxShadow(color: Color(0x66000000), offset: Offset(0, 3))],
+        ),
+        child: const Icon(Icons.chevron_left_rounded, color: C.text, size: 24),
+      ),
+    ),
     appBarTheme: const AppBarTheme(
+      toolbarHeight: 66,
+      titleSpacing: 8,
+      leadingWidth: 64,
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: TextStyle(fontFamily: 'Cinzel', fontSize: 21, fontWeight: FontWeight.w700, color: Color(0xFFFFE2A6)),
+      titleTextStyle: TextStyle(fontFamily: 'Cinzel', fontSize: 23, fontWeight: FontWeight.w700, color: Color(0xFFFFE2A6)),
       foregroundColor: C.text,
     ),
     filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: C.gold, foregroundColor: const Color(0xFF231604), shape: const StadiumBorder(), textStyle: _buttonText)),
