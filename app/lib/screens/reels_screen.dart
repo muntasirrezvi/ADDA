@@ -359,7 +359,7 @@ class _ReelPlayerState extends State<ReelPlayer> {
             ValueListenableBuilder<int>(valueListenable: App.i.coins, builder: (_, c, __) => Text('You have ${grouped(c)} coins', style: const TextStyle(color: C.mute))),
             const SizedBox(height: 14),
             Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
-              for (final v in const [10000, 50000, 100000, 500000, 1000000, 5000000])
+              for (final v in const [2000, 10000, 20000, 100000, 200000, 1000000])
                 ActionChip(avatar: const Icon(Icons.monetization_on, color: C.gold, size: 18), label: Text(compact(v)), onPressed: () => Navigator.pop(ctx, v)),
             ]),
           ]),

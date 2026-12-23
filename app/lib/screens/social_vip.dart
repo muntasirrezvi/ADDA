@@ -20,8 +20,8 @@ import 'party_games.dart' show grabBagById;
 import 'wallet_screen.dart';
 
 // =====================================================================  VIP premium
-const _vipCoins = [5000000, 15000000, 30000000, 60000000, 100000000, 200000000, 400000000, 800000000, 1500000000, 3000000000];
-const _vipDays = [(1000000, 3), (5000000, 5), (15000000, 7), (50000000, 15), (150000000, 30)];
+const _vipCoins = [1000000, 3000000, 6000000, 12000000, 20000000, 40000000, 80000000, 160000000, 300000000, 600000000];
+const _vipDays = [(200000, 3), (1000000, 5), (3000000, 7), (10000000, 15), (30000000, 30)];
 
 class PremiumScreen extends StatefulWidget {
   const PremiumScreen({super.key});
@@ -962,7 +962,7 @@ class BagStrip extends StatelessWidget {
 }
 
 Future<void> showEventBagSetup(BuildContext context, int roomId) async {
-  final total = TextEditingController(text: '1000000');
+  final total = TextEditingController(text: '200000');
   final count = TextEditingController(text: '20');
   final title = TextEditingController(text: 'Welcome party');
   var minutes = 30;

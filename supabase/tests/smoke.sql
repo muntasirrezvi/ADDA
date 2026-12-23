@@ -321,7 +321,7 @@ select user_transfer((select public_id from profiles where id = '00000000-0000-0
 select user_transfer((select public_id from profiles where id = '00000000-0000-0000-0000-00000000000d'), 50000, 0);
 \set ON_ERROR_STOP 1
 select exchange_coins(2);
-select custom_topup_quote('coins', 123456), custom_topup_quote('diamonds', 1);
+select custom_topup_quote('coins', 223456), custom_topup_quote('diamonds', 1);
 select jsonb_array_length((wallet_info())->'recent') as my_transfers;
 reset role;
 update profiles set role = 'user' where id = '00000000-0000-0000-0000-00000000000d';

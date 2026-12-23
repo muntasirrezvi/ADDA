@@ -25,7 +25,7 @@ export default function Dashboard() {
             <Stat k="Payments" v={fmt(s.payments)} sub={`${fmt(s.paying_users)} paying users`} />
             <Stat k="New users" v={fmt(s.new_users)} sub={`${fmt(s.total_users)} total`} />
             <Stat k="Live rooms" v={fmt(s.active_rooms)} />
-            <Stat k="Coins gifted" v={fmt(s.gift_coins)} sub={money(s.gift_coins / 500000) + " value"} />
+            <Stat k="Coins gifted" v={fmt(s.gift_coins)} sub={money(s.gift_coins / 100000) + " value"} />
           </div>
           <div className="grid g2 mb">
             <div className="card"><h3>Revenue per day</h3><Bars rows={s.daily.map((d) => [d.day, Number(d.revenue), money(d.revenue)])} /></div>

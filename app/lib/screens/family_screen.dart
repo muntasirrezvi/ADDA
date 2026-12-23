@@ -103,7 +103,7 @@ class _FamilyListState extends State<FamilyList> {
           TextField(controller: name, maxLength: 20, decoration: const InputDecoration(labelText: 'Family name')),
           TextField(controller: tag, maxLength: 5, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Tag (shown next to names)', hintText: 'e.g. LION')),
           TextField(controller: notice, maxLength: 200, decoration: const InputDecoration(labelText: 'Notice (optional)')),
-          const Text('Creating a family costs 500K coins.', style: TextStyle(color: C.mute, fontSize: 12)),
+          const Text('Creating a family costs 100K coins.', style: TextStyle(color: C.mute, fontSize: 12)),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),

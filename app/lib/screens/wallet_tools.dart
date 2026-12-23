@@ -159,7 +159,7 @@ class _SendScreenState extends State<SendScreen> {
           ]),
           const SizedBox(height: 6),
           Wrap(spacing: 8, children: [
-            for (final v in const [10000, 100000, 1000000, 10000000]) ActionChip(label: Text(compact(v)), onPressed: () => setState(() => _coins.text = '$v')),
+            for (final v in const [2000, 20000, 200000, 2000000]) ActionChip(label: Text(compact(v)), onPressed: () => setState(() => _coins.text = '$v')),
           ]),
           TextField(controller: _note, maxLength: 80, decoration: const InputDecoration(labelText: 'Message (optional)')),
           const SizedBox(height: 6),
@@ -280,7 +280,7 @@ class _ExchangeScreenState extends State<ExchangeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final per = (_info?['coins_per_diamond'] as num?) ?? 2500000;
+    final per = (_info?['coins_per_diamond'] as num?) ?? 500000;
     final d2c = (_info?['diamond_to_coins'] as num?) ?? 1;
     final wantDia = int.tryParse(_toDia.text) ?? 0;
     final giveDia = int.tryParse(_toCoins.text) ?? 0;
@@ -454,7 +454,7 @@ class _CustomSheetState extends State<_CustomSheet> {
             autofocus: true,
             keyboardType: TextInputType.number,
             onChanged: (_) => _changed(),
-            decoration: InputDecoration(labelText: _kind == 'coins' ? 'How many coins? (min ${grouped(widget.info['custom_min_coins'] as num? ?? 10000)})' : 'How many diamonds?'),
+            decoration: InputDecoration(labelText: _kind == 'coins' ? 'How many coins? (min ${grouped(widget.info['custom_min_coins'] as num? ?? 200000)})' : 'How many diamonds?'),
           ),
           const SizedBox(height: 10),
           if (q != null)

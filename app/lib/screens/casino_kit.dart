@@ -137,7 +137,7 @@ class _ChestBarState extends State<ChestBar> {
     final onClaim = widget.onClaim;
     final s = widget.state;
     final bet = (s?['bet'] as num? ?? 0).toInt();
-    final levels = [for (final l in (s?['levels'] as List? ?? const [5000000, 50000000, 250000000, 500000000, 2500000000])) (l as num).toInt()];
+    final levels = [for (final l in (s?['levels'] as List? ?? const [1000000, 10000000, 50000000, 100000000, 500000000])) (l as num).toInt()];
     final rewards = [for (final r in (s?['rewards'] as List? ?? const [])) (r as num).toInt()];
     final opened = {for (final o in (s?['opened'] as List? ?? const [])) (o as num).toInt()};
     // progress across equal steps, so the small chests are easy to see

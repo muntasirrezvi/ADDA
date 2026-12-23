@@ -246,10 +246,10 @@ class _LevelGuideScreenState extends State<LevelGuideScreen> {
   @override
   Widget build(BuildContext context) {
     final rows = <(IconData, String, String, String)>[
-      (Icons.card_giftcard, 'Send gifts', '1 XP for every ${grouped(_n('gift_coins_per_xp', 10000))} coins', 'No limit'),
+      (Icons.card_giftcard, 'Send gifts', '1 XP for every ${grouped(_n('gift_coins_per_xp', 2000))} coins', 'No limit'),
       (Icons.diamond, 'Receive gifts', '1 XP for every ${grouped(_n('received_diamonds_per_xp', 5000))} diamonds', 'No limit'),
-      (Icons.add_card, 'Buy coins', '1 XP for every ${grouped(_n('buy_coins_per_xp', 10000))} coins', 'No limit'),
-      (Icons.casino, 'Play games', '1 XP for every ${grouped(_n('bet_coins_per_xp', 50000))} coins bet', 'Up to ${_n('bet_daily_cap', 500)} XP a day'),
+      (Icons.add_card, 'Buy coins', '1 XP for every ${grouped(_n('buy_coins_per_xp', 2000))} coins', 'No limit'),
+      (Icons.casino, 'Play games', '1 XP for every ${grouped(_n('bet_coins_per_xp', 10000))} coins bet', 'Up to ${_n('bet_daily_cap', 500)} XP a day'),
       (Icons.event_available, 'Daily check-in', '${_n('checkin', 20)} XP', 'Once a day'),
       (Icons.task_alt, 'Diamond tasks', '${_n('diamond_task', 10)} XP each', 'No limit'),
       (Icons.mic, 'Go on mic', '${_n('mic', 5)} XP each time', 'Up to ${_n('mic_daily_cap', 30)} XP a day'),

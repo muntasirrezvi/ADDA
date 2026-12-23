@@ -21,9 +21,9 @@ const _medalArt = {
 
 const medalAbout = {
   'level': 'Reach Lv 10, 50 and 100',
-  'lucky777': 'Win 1M, 10M and 100M coins in Lucky 777 and Fruit 777',
-  'game_master': 'Win 10M, 100M and 1B coins in games',
-  'gift_hero': 'Send 1M, 10M and 100M coins of gifts',
+  'lucky777': 'Win 200K, 2M and 20M coins in Lucky 777 and Fruit 777',
+  'game_master': 'Win 2M, 20M and 200M coins in games',
+  'gift_hero': 'Send 200K, 2M and 20M coins of gifts',
   'gift_star': 'Receive 1M, 10M and 100M diamonds of gifts',
   'charm_master': 'Get gifts from 10, 50 and 200 different people',
   'weekly_top': 'Win a weekly top-3 honour badge 1, 5 and 20 times',

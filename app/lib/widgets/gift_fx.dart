@@ -231,7 +231,7 @@ class _GiftStageState extends State<GiftStage> with TickerProviderStateMixin {
     final g = widget.controller._queue.removeAt(0);
     final id = '${g.gift['id']}';
     final price = (g.gift['price'] as num?)?.toInt() ?? 0;
-    final big = price >= 1000000 || _seqGifts.containsKey(id) || models3d.containsKey(id) || svgaSourceOf(g.gift) != null || id == 'galaxy_rocket' || (g.gift['animation_url'] as String? ?? '').isNotEmpty;
+    final big = price >= 200000 || _seqGifts.containsKey(id) || models3d.containsKey(id) || svgaSourceOf(g.gift) != null || id == 'galaxy_rocket' || (g.gift['animation_url'] as String? ?? '').isNotEmpty;
     _ps = List.generate(big ? 120 : 40, (_) => _P(_rnd));
     _theme = _themeFor(id);
     _big = big;
@@ -664,7 +664,7 @@ const _giftSounds = {
   'royal_carriage': 'g_carriage', 'galaxy_rocket': 'g_rocket', 'dragon': 'g_roar', 'phoenix': 'g_phoenix', 'falcon': 'g_phoenix',
 };
 
-String giftSound(String id, int price) => _giftSounds[id] ?? (price >= 10000000 ? 'g_fanfare' : price >= 1000000 ? 'g_sparkle' : 'g_chime');
+String giftSound(String id, int price) => _giftSounds[id] ?? (price >= 2000000 ? 'g_fanfare' : price >= 200000 ? 'g_sparkle' : 'g_chime');
 
 
 /// Rocket exhaust: a flickering flame with sparks and smoke.
