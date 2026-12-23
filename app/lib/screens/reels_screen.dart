@@ -18,10 +18,12 @@ import 'reel_menu.dart';
 const reelSelect = '*, user:profiles!reels_user_id_fkey(id, username, avatar_url, avatar_preset, role), track:music_tracks(id, title, artist, audio_url)';
 
 class ReelsScreen extends StatefulWidget {
-  const ReelsScreen({super.key, required this.active, this.initial, this.startIndex = 0, this.videosOnly = false, this.title});
+  const ReelsScreen({super.key, required this.active, this.initial, this.startIndex = 0, this.videosOnly = false, this.followingOnly = false, this.title});
   final bool active;
   /// only video reels (photo and text posts live in Moments → Posts)
   final bool videosOnly;
+  /// only reels from people you follow
+  final bool followingOnly;
   /// replaces the "Reels" title (Moments puts its Posts / Reels switch here)
   final Widget? title;
   final List<Map<String, dynamic>>? initial;
@@ -35,6 +37,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
   final List<Map<String, dynamic>> _reels = [];
   final Set<String> _liked = {};
   Set<String>? _hidden;
+  List<String>? _following;
   int _index = 0;
   int _fetched = 0;
   bool _loading = false;
@@ -106,6 +109,10 @@ class _ReelsScreenState extends State<ReelsScreen> {
       var q = db.from('reels').select(reelSelect).eq('status', 'active');
       if (topic != null) q = q.eq('topic', topic);
       if (widget.videosOnly) q = q.eq('media_type', 'video');
+      if (widget.followingOnly) {
+        _following ??= (await db.from('user_follows').select('followee_id').eq('follower_id', myId!).limit(300)).map((r) => r['followee_id'] as String).toList();
+        q = q.inFilter('user_id', _following!);
+      }
       final rows = await q.order('created_at', ascending: false).range(_fetched, _fetched + 14);
       if (topic != _topic) {
         // the filter changed while loading: start again for the new one
@@ -136,6 +143,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
 
   Future<void> _refresh() async {
     _reels.clear();
+    _following = null;
     _fetched = 0;
     _done = false;
     await _more();
@@ -159,7 +167,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
                   onRefresh: _refresh,
                   child: ListView(children: [
                     const SizedBox(height: 200),
-                    EmptyState(_topic == null ? 'No reels yet. Be the first!' : 'No posts in #${Topics.nameOf(_topic) ?? _topic} yet', icon: Icons.videocam),
+                    EmptyState(widget.followingOnly && _topic == null ? 'Follow people to see their reels here' : _topic == null ? 'No reels yet. Be the first!' : 'No posts in #${Topics.nameOf(_topic) ?? _topic} yet', icon: Icons.videocam),
                   ]),
                 )
         else
@@ -192,17 +200,31 @@ class _ReelsScreenState extends State<ReelsScreen> {
           ),
         SafeArea(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(children: [
-                if (widget.initial != null) const BackButton(color: Colors.white),
-                widget.title ?? Text('Reels', style: serif(24, color: Colors.white)),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(Icons.add_box_outlined, color: Colors.white),
-                  onPressed: () => widget.videosOnly
-                      ? Navigator.push(context, MaterialPageRoute(builder: (_) => const ReelCreateScreen()))
-                      : showCreatePost(context, () => const ReelCreateScreen()),
+            SizedBox(
+              height: 52,
+              child: Stack(alignment: Alignment.center, children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 52),
+                  child: widget.title ?? Text('Reels', style: serif(24, color: Colors.white)),
+                ),
+                if (widget.initial != null) const Positioned(left: 4, child: BackButton(color: Colors.white)),
+                Positioned(
+                  right: 12,
+                  child: Tooltip(
+                    message: 'New reel',
+                    child: GestureDetector(
+                      onTap: () => widget.videosOnly
+                          ? Navigator.push(context, MaterialPageRoute(builder: (_) => const ReelCreateScreen()))
+                          : showCreatePost(context, () => const ReelCreateScreen()),
+                      child: Container(
+                        width: 42,
+                        height: 42,
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0x66000000), border: Border.all(color: const Color(0x33FFFFFF))),
+                        child: Image.asset('assets/ui/p-upload.webp'),
+                      ),
+                    ),
+                  ),
                 ),
               ]),
             ),
@@ -425,6 +447,7 @@ class _ReelPlayerState extends State<ReelPlayer> {
               setState(() {});
               widget.onMenu?.call(res);
             }),
+            if (_track != null) const _Disc(),
           ]),
         ),
         Positioned(
@@ -447,11 +470,15 @@ class _ReelPlayerState extends State<ReelPlayer> {
             if (r['edited_at'] != null) const Text('Edited', style: TextStyle(fontSize: 11, color: Colors.white54)),
             if (_track != null) ...[
               const SizedBox(height: 8),
-              Row(children: [
-                const Icon(Icons.music_note, size: 15, color: C.gold),
-                const SizedBox(width: 4),
-                Flexible(child: Text('${_track!['title']} · ${_track!['artist']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
-              ]),
+              Container(
+                padding: const EdgeInsets.fromLTRB(8, 4, 12, 4),
+                decoration: BoxDecoration(color: const Color(0x14FFFFFF), borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0x2EFFFFFF))),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Image.asset('assets/ui/p-music.webp', width: 18, height: 18),
+                  const SizedBox(width: 6),
+                  Flexible(child: Text('${_track!['title']} · ${_track!['artist']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11))),
+                ]),
+              ),
             ],
           ]),
         ),
@@ -468,6 +495,37 @@ class _ReelPlayerState extends State<ReelPlayer> {
             const SizedBox(height: 2),
             Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, shadows: [Shadow(blurRadius: 6)])),
           ]),
+        ),
+      );
+}
+
+/// The little record that turns while the reel's music plays.
+class _Disc extends StatefulWidget {
+  const _Disc();
+  @override
+  State<_Disc> createState() => _DiscState();
+}
+
+class _DiscState extends State<_Disc> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(seconds: 4))..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RotationTransition(
+        turns: _c,
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: const Color(0xFF111111), width: 8),
+            gradient: const SweepGradient(colors: [Color(0xFF222222), Color(0xFF555555), Color(0xFF222222), Color(0xFF555555), Color(0xFF222222)]),
+          ),
         ),
       );
 }

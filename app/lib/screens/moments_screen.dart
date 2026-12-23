@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../ui/moment_tabs.dart';
 import '../widgets/topics.dart';
 import 'post_create.dart';
 import 'profile_screen.dart';
@@ -19,28 +20,16 @@ class MomentsScreen extends StatefulWidget {
 }
 
 class _MomentsScreenState extends State<MomentsScreen> {
-  int _tab = 0; // 0 posts, 1 reels
+  int _tab = 0; // 0 posts, 1 reels, 2 reels of people you follow
+  bool _seenFollowing = false;
   final _postsKey = GlobalKey<_PostsFeedState>();
 
-  Widget _switch({bool onDark = false}) => Container(
-        padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(color: onDark ? Colors.black45 : Colors.white.withValues(alpha: .06), borderRadius: BorderRadius.circular(22)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          for (final (i, label, icon) in [(0, 'Posts', Icons.dynamic_feed), (1, 'Reels', Icons.play_circle)])
-            GestureDetector(
-              onTap: () => setState(() => _tab = i),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                decoration: BoxDecoration(color: _tab == i ? C.gold : Colors.transparent, borderRadius: BorderRadius.circular(19)),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(icon, size: 16, color: _tab == i ? Colors.black : Colors.white70),
-                  const SizedBox(width: 5),
-                  Text(label, style: TextStyle(fontWeight: FontWeight.w800, color: _tab == i ? Colors.black : Colors.white70)),
-                ]),
-              ),
-            ),
-        ]),
+  Widget _tabs() => MomentTabs(
+        index: _tab,
+        onTap: (i) => setState(() {
+          _tab = i;
+          if (i == 2) _seenFollowing = true;
+        }),
       );
 
   Future<void> _sharePost() async {
@@ -55,14 +44,16 @@ class _MomentsScreenState extends State<MomentsScreen> {
         appBar: AppBar(
           automaticallyImplyLeading: false,
           titleSpacing: 12,
-          title: Row(children: [Text('Moments', style: serif(24)), const SizedBox(width: 10), _switch()]),
+          centerTitle: true,
+          title: _tabs(),
           actions: [
             IconButton(tooltip: 'Share a post', icon: const Icon(Icons.add_photo_alternate_outlined, color: C.gold), onPressed: _sharePost),
           ],
         ),
         body: _PostsFeed(key: _postsKey, onShare: _sharePost),
       ),
-      ReelsScreen(active: widget.active && _tab == 1, videosOnly: true, title: _switch(onDark: true)),
+      ReelsScreen(active: widget.active && _tab == 1, videosOnly: true, title: _tabs()),
+      if (_seenFollowing) ReelsScreen(active: widget.active && _tab == 2, videosOnly: true, followingOnly: true, title: _tabs()) else const SizedBox(),
     ]);
   }
 }
