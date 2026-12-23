@@ -25,6 +25,16 @@ const devices = <String, Size>{
 };
 
 void main() {
+  // the real app font, so text is as wide as on a phone
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final font = FontLoader('Jost');
+    for (final w in [400, 500, 600, 700, 800]) {
+      font.addFont(Future.value(ByteData.sublistView(File('assets/fonts/Jost-$w.ttf').readAsBytesSync())));
+    }
+    await font.load();
+  });
+
   test('every device gets a drawing area that fits', () {
     for (final d in devices.entries) {
       final f = FitSpec.of(d.value);
@@ -39,11 +49,6 @@ void main() {
 
   for (final d in devices.entries) {
     testWidgets('day writer on ${d.key}', (t) async {
-      final font = FontLoader('Jost');
-      for (final w in [400, 500, 600, 700, 800]) {
-        font.addFont(Future.value(ByteData.sublistView(File('assets/fonts/Jost-$w.ttf').readAsBytesSync())));
-      }
-      await font.load();
       t.view.physicalSize = d.value;
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
