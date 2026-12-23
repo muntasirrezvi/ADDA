@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../services/api.dart';
@@ -87,7 +89,7 @@ class _LevelWealthScreenState extends State<LevelWealthScreen> {
       decoration: glass(22),
       child: Row(children: [
         _ring(0, (i['level'] as num).toInt(), 'User level', b > a ? (xp - a) / (b - a) : 1, '${compact(xp)} / ${compact(b)} XP', const Color(0xFF7FD4FF)),
-        _ring(1, wl, 'Wealth', ((_w!['progress'] as num?) ?? 0).toDouble(), 'Lv $wl', const Color(0xFFFFD66B)),
+        _ring(1, wl, 'Wealth', ((_w!['spent'] as num) - (_w!['this_level_at'] as num)) / math.max(1, (_w!['next_level_at'] as num) - (_w!['this_level_at'] as num)), '${compact(_w!['spent'] as num)} / ${compact(_w!['next_level_at'] as num)} coins', const Color(0xFFFFD66B)),
       ]),
     );
   }
