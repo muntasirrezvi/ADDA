@@ -21,6 +21,7 @@ import 'package:adda/screens/family_screen.dart';
 import 'package:adda/screens/gift_wall.dart';
 import 'package:adda/screens/history_screen.dart';
 import 'package:adda/screens/home_screen.dart';
+import 'package:adda/screens/host_center.dart';
 import 'package:adda/screens/host_salary.dart';
 import 'package:adda/screens/inbox_screen.dart';
 import 'package:adda/screens/leaderboard_screen.dart';
@@ -91,6 +92,7 @@ void main() {
     ('NotificationsScreen', () => NotificationsScreen()),
     ('LeaderboardScreen', () => LeaderboardScreen()),
     ('LevelWealthScreen', () => LevelWealthScreen()),
+    ('HostCenterScreen', () => HostCenterScreen()),
     ('ModPanelScreen', () => ModPanelScreen()),
     ('MomentsScreen', () => MomentsScreen(active: false)),
     ('PlusScreen', () => PlusScreen()),
