@@ -455,39 +455,10 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
 
   int get _myOpen => ((_s?['my_bets'] as Map?)?.values ?? const []).fold<int>(0, (a, v) => a + (v as num).toInt());
 
-  Future<void> _withdraw([String? item]) async {
-    if (_phase != 'bet') return toast(context, 'Betting is closed — bets can only be taken back before the timer ends');
-    final total = item == null ? _myOpen : ((_s?['my_bets'] as Map?)?[item] as num? ?? 0).toInt();
-    if (total <= 0) return toast(context, 'You have no bets here');
-    final yes = await confirm(context, item == null ? 'Take back all your bets?' : 'Take back this bet?', '${item == null ? 'Tip: hold down on one item to take back only that bet. ' : ''}You get ${grouped(total)} coins back. Bets that opened a reward chest today take that chest back too.', yes: 'Take back');
-    if (!yes || !mounted) return;
-    try {
-      final r = Map<String, dynamic>.from(await App.i.rpc('wheel_withdraw', {'p_game': widget.cfg.game, 'p_item': item}) as Map);
-      App.i.coins.value = (r['coins'] as num).toInt();
-      Sfx.play('coin');
-      if (!mounted) return;
-      setState(() => _s = {...?_s, 'my_bets': r['my_bets'], 'chests': r['chests']});
-      toast(context, '${grouped((r['refunded'] as num).toInt())} coins back');
-    } catch (e) {
-      if (mounted) toast(context, errText(e), bad: true);
-    }
-  }
 
   /// coins on the table this round, including taps still on their way to the server
   int get _roundTotal => _myOpen + _pending.values.fold<int>(0, (a, v) => a + v);
 
-  Future<void> _undo() async {
-    if (_phase != 'bet') return toast(context, 'Betting is closed — bets can only be taken back before the timer ends');
-    try {
-      final r = Map<String, dynamic>.from(await App.i.rpc('wheel_undo', {'p_game': widget.cfg.game}) as Map);
-      App.i.coins.value = (r['coins'] as num).toInt();
-      Sfx.play('coin', volume: .6);
-      if (!mounted) return;
-      setState(() => _s = {...?_s, 'my_bets': r['my_bets'], 'chests': r['chests']});
-    } catch (e) {
-      if (mounted) toast(context, errText(e), bad: true);
-    }
-  }
 
   /// my bets on a spot: placed + on the way to the server
   int _mine(String id) => ((_s?['my_bets'] as Map?)?[id] as num? ?? 0).toInt() + (_pending[id] ?? 0);
@@ -546,7 +517,6 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
                       SizedBox(
                         height: 70,
                         child: ListView(scrollDirection: Axis.horizontal, children: [
-                          if (_phase == 'bet' && _myOpen > 0) UndoBetChip(onUndo: _undo, onAll: () => _withdraw()),
                           for (final c in casinoChips.where((c) => c >= widget.minBet))
                             GestureDetector(
                               onTap: () {
@@ -854,7 +824,6 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
                 height: slot,
                 child: GestureDetector(
                   onTap: () => _bet(widget.cfg.items[i].id),
-                  onLongPress: () => _withdraw(widget.cfg.items[i].id),
                   child: AnimatedBuilder(
                     animation: _pulse,
                     builder: (_, __) => _Medallion(
@@ -952,7 +921,6 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
     final win = _phase == 'show' && _showPopup && _groupWins(f);
     return GestureDetector(
       onTap: () => _bet(f.id),
-      onLongPress: () => _withdraw(f.id),
       child: Stack(clipBehavior: Clip.none, children: [
         AnimatedContainer(
           duration: const Duration(milliseconds: 200),
@@ -1029,8 +997,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
   }
 
   Widget _chipTray() {
-    final canUndo = _phase == 'bet' && _myOpen > 0;
-    final canRepeat = _phase == 'bet' && !canUndo && (_last?.isNotEmpty ?? false);
+    final canRepeat = _phase == 'bet' && _myOpen == 0 && (_last?.isNotEmpty ?? false);
     return Container(
       margin: const EdgeInsets.fromLTRB(10, 6, 10, 0),
       padding: const EdgeInsets.all(8),
@@ -1061,10 +1028,9 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
         ),
         const SizedBox(width: 8),
         GestureDetector(
-          onTap: canUndo ? _undo : (canRepeat ? _repeat : null),
-          onLongPress: canUndo ? () => _withdraw() : null,
+          onTap: canRepeat ? _repeat : null,
           child: Opacity(
-            opacity: canUndo || canRepeat ? 1 : .55,
+            opacity: canRepeat ? 1 : .55,
             child: Container(
               height: 52,
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -1073,12 +1039,12 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: canUndo || canRepeat ? const [Color(0xFFFFCF3F), Color(0xFFD98A0B)] : const [Color(0xFF9A9A9A), Color(0xFF6A6A6A)],
+                  colors: canRepeat ? const [Color(0xFFFFCF3F), Color(0xFFD98A0B)] : const [Color(0xFF9A9A9A), Color(0xFF6A6A6A)],
                 ),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: canUndo || canRepeat ? const Color(0xFFFFE08A) : const Color(0xFFBDBDBD), width: 2),
+                border: Border.all(color: canRepeat ? const Color(0xFFFFE08A) : const Color(0xFFBDBDBD), width: 2),
               ),
-              child: Text(canUndo ? 'Undo\nbet' : 'Repeat\nbet', textAlign: TextAlign.center, style: _lil(16, const Color(0xFF5A2A00), height: 1.05)),
+              child: Text('Repeat\nbet', textAlign: TextAlign.center, style: _lil(16, const Color(0xFF5A2A00), height: 1.05)),
             ),
           ),
         ),
@@ -1301,7 +1267,6 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
               width: item,
               height: item,
               child: GestureDetector(
-                onLongPress: () => _withdraw(widget.cfg.items[i].id),
                 child: _FoodButton(
                 food: widget.cfg.items[i],
                 mine: _mine(widget.cfg.items[i].id),
@@ -1369,8 +1334,8 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
           if (hudPlacedByGame.contains(widget.cfg.game))
             Positioned(left: w * .26, right: w * .26, bottom: w * .02, child: Center(child: GameHudBar(game: widget.cfg.game, maxText: w * .3))),
           // group bets
-          Positioned(left: 0, bottom: 0, width: w * .25, child: GestureDetector(onLongPress: () => _withdraw(widget.cfg.left.id), child: _GroupButton(food: widget.cfg.left, label: widget.cfg.leftLabel, mine: _mine(widget.cfg.left.id), onTap: () => _bet(widget.cfg.left.id)))),
-          Positioned(right: 0, bottom: 0, width: w * .25, child: GestureDetector(onLongPress: () => _withdraw(widget.cfg.right.id), child: _GroupButton(food: widget.cfg.right, label: widget.cfg.rightLabel, mine: _mine(widget.cfg.right.id), onTap: () => _bet(widget.cfg.right.id)))),
+          Positioned(left: 0, bottom: 0, width: w * .25, child: _GroupButton(food: widget.cfg.left, label: widget.cfg.leftLabel, mine: _mine(widget.cfg.left.id), onTap: () => _bet(widget.cfg.left.id))),
+          Positioned(right: 0, bottom: 0, width: w * .25, child: _GroupButton(food: widget.cfg.right, label: widget.cfg.rightLabel, mine: _mine(widget.cfg.right.id), onTap: () => _bet(widget.cfg.right.id))),
           Positioned(
             left: 0,
             top: 0,

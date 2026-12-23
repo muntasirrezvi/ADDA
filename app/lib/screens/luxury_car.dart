@@ -389,7 +389,6 @@ class _LuxuryCarState extends State<LuxuryCar> with TickerProviderStateMixin, Li
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => placeBet(c.id),
-      onLongPress: () => withdrawBets(c.id),
       child: AnimatedBuilder(
         animation: _glow,
         builder: (_, child) => Container(
@@ -465,7 +464,6 @@ class _LuxuryCarState extends State<LuxuryCar> with TickerProviderStateMixin, Li
           border: Border.all(color: const Color(0x88FFD36B), width: 1.5),
         ),
         child: Row(children: [
-          if (phase == 'bet' && myOpenBets > 0) UndoBetChip(onUndo: undoBet, onAll: withdrawBets),
           Expanded(
             child: SizedBox(
               height: 70,
