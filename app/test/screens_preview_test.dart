@@ -58,6 +58,8 @@ void main() {
   });
 
   final screens = <(String, Widget Function())>[
+    // proves the check itself catches something that sticks out
+    ('selfcheck', () => const Scaffold(body: Row(children: [SizedBox(width: 900, height: 10)]))),
     ('AgentDeskScreen', () => AgentDeskScreen()),
     ('LoginScreen', () => LoginScreen()),
     ('SignupScreen', () => SignupScreen()),
@@ -109,7 +111,12 @@ void main() {
       // only "something sticks out" matters here; missing server and plugins are expected
       FlutterError.onError = (d) {
         final text = d.toString();
-        if (text.contains('overflowed')) out.add(text.split('\n').where((l) => l.contains('overflowed') || l.contains('.dart:')).take(3).join(' | '));
+        if (!text.contains('overflowed')) return;
+        final line = text.split('\n').where((l) => l.contains('overflowed') || l.contains('.dart:')).take(3).join(' | ');
+        if (!out.contains(line)) {
+          out.add(line);
+          stdout.writeln('OVERFLOW ${s.$1}: $line');
+        }
       };
       await t.pumpWidget(MaterialApp(theme: buildTheme(), builder: (_, c) => FitScreen(child: c!), home: s.$2()));
       for (var i = 0; i < 4; i++) {
@@ -119,9 +126,6 @@ void main() {
       await t.pump(const Duration(seconds: 30));
       FlutterError.onError = old;
       t.takeException();
-      for (final line in out.toSet()) {
-        debugPrint('OVERFLOW ${s.$1}: $line');
-      }
     }, timeout: const Timeout(Duration(seconds: 40)));
   }
 }
