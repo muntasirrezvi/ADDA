@@ -51,7 +51,8 @@ class Group extends StatelessWidget {
 
 /// Picture, title, small line, then a switch, a value or an arrow.
 class SettingRow extends StatelessWidget {
-  const SettingRow({super.key, required this.icon, required this.title, this.sub, this.trailing, this.onTap, this.danger = false});
+  const SettingRow({super.key, required this.icon, required this.title, this.sub, this.trailing, this.onTap, this.danger = false, this.prefix = 'x'});
+  final String prefix;
   final String icon;
   final String title;
   final String? sub;
@@ -66,7 +67,7 @@ class SettingRow extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(children: [
-              Image.asset('assets/ui/x-$icon.webp', width: 34, height: 34),
+              Image.asset('assets/ui/$prefix-$icon.webp', width: 34, height: 34),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -23,7 +23,7 @@ class CheckinView extends StatelessWidget {
   final String waitText;
   final VoidCallback? onClaim;
 
-  static const _art = ['coin', 'coin', 'coin', 'coinstack', 'coinstack', 'bag', 'chest'];
+  static const _art = ['coin', 'coin', 'coin', 'coinstack', 'coinstack', 'luckybag', 'chest'];
 
   Widget _card(CheckinDay d, {bool wide = false}) {
     final got = d.state == 'claimed';

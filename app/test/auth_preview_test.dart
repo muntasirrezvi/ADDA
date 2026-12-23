@@ -5,6 +5,8 @@ library;
 import 'dart:io';
 
 import 'package:adda/screens/auth_screens.dart';
+import 'package:adda/screens/intro_screen.dart';
+import 'package:adda/screens/plus_screen.dart';
 import 'package:adda/ui/checkin_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show debugDisableShadows;
@@ -21,7 +23,7 @@ Future<void> _font(String family, List<String> files) async {
 }
 
 void main() {
-  for (final (name, screen) in <(String, Widget)>[('login', const LoginScreen()), ('signup', const SignupScreen()), ('forgot', const ForgotScreen()), ('checkin', const CheckinView(days: [CheckinDay(1, 500, 'claimed'), CheckinDay(2, 750, 'claimed'), CheckinDay(3, 1000, 'claimed'), CheckinDay(4, 1250, 'today'), CheckinDay(5, 1500, 'upcoming'), CheckinDay(6, 1750, 'upcoming'), CheckinDay(7, 2000, 'upcoming')], claimed: false, busy: false, waitText: ''))]) {
+  for (final (name, screen) in <(String, Widget)>[('login', const LoginScreen()), ('signup', const SignupScreen()), ('forgot', const ForgotScreen()), ('checkin', const CheckinView(days: [CheckinDay(1, 500, 'claimed'), CheckinDay(2, 750, 'claimed'), CheckinDay(3, 1000, 'claimed'), CheckinDay(4, 1250, 'today'), CheckinDay(5, 1500, 'upcoming'), CheckinDay(6, 1750, 'upcoming'), CheckinDay(7, 2000, 'upcoming')], claimed: false, busy: false, waitText: '')), ('intro', IntroSlides(onDone: () {})), ('plus', const PlusScreen())]) {
     testWidgets(name, (t) async {
       SharedPreferences.setMockInitialValues({});
       await _font('Jost', [for (final w in [400, 500, 600, 700, 800, 900]) 'assets/fonts/Jost-$w.ttf']);
@@ -36,7 +38,7 @@ void main() {
       await t.pumpWidget(const MaterialApp(home: SizedBox()));
       await t.runAsync(() async {
         final ctx = t.element(find.byType(SizedBox).first);
-        for (final n in ['bg', 'a-mic', 'a-lock', 'a-gift', 'a-shield18', 'a-av0', 'a-av1', 'a-av2', 'a-av3', 'a-av4', 'a-av5', 'x-check', 'x-checkin', 'x-coin', 'x-coinstack', 'x-bag', 'x-chest']) {
+        for (final n in ['bg', 'a-mic', 'a-lock', 'a-gift', 'a-shield18', 'a-av0', 'a-av1', 'a-av2', 'a-av3', 'a-av4', 'a-av5', 'x-check', 'x-checkin', 'x-coin', 'x-coinstack', 'x-luckybag', 'x-chest', 'a-hero1', 'pl-badge', 'pl-chat', 'pl-audio', 'pl-video', 'pl-trans', 'pl-seen', 'pl-ghost']) {
           await precacheImage(AssetImage('assets/ui/$n.webp'), ctx);
         }
       });

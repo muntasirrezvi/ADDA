@@ -12,6 +12,7 @@ import '../services/background.dart';
 import '../services/calls.dart';
 import '../services/presence.dart';
 import '../theme.dart';
+import 'plus_screen.dart';
 import '../ui/auth_kit.dart';
 import '../ui/page_kit.dart';
 import '../ui/tokens.dart';
@@ -434,6 +435,7 @@ class _MyMenu extends StatelessWidget {
         if (me['verified'] != true) tile(Icons.verified_user, C.emerald, 'Verify my identity', 'Get the verified badge on your profile', () => go(const VerifyScreen())),
         tile(Icons.bookmark, const Color(0xFFFFB347), 'Saved reels', 'Reels you saved from the ⋯ menu', () => go(const SavedReelsScreen())),
         tile(Icons.receipt_long, C.mute, 'Coin & diamond history', 'Purchases, gifts, games and transfers', () => go(const HistoryScreen())),
+        tile(Icons.diamond, C.gold, 'Adda Plus', 'Calls, unlimited messages and more', () => go(const PlusScreen())),
         tile(Icons.settings, C.mute, 'Settings & privacy', 'Last seen, background voice, help, sign out', () => go(const SettingsScreen())),
       ]),
     ]);

@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'screens/intro_screen.dart';
 import 'screens/auth_screens.dart';
 import 'screens/shell.dart';
 import 'screens/terms_consent.dart';
@@ -221,7 +222,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
     }
     if (_clockOff != null) return _WrongClock(off: _clockOff!, onRetry: () => unawaited(db.auth.refreshSession().then((_) {}, onError: (_) {})));
     if (_loading) return const _Splash();
-    if (db.auth.currentSession == null) return const LoginScreen();
+    if (db.auth.currentSession == null) return const IntroGate(child: LoginScreen());
     if (_error != null) {
       return Scaffold(
         body: Center(
