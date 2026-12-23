@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
+import '../ui/tokens.dart';
 import 'badges.dart';
 import 'frame_fx.dart';
 import 'svga_player.dart';
@@ -212,7 +213,7 @@ class GoldButton extends StatelessWidget {
       opacity: enabled ? 1 : .55,
       // the glow is painted outside the Material, which would cut it into a box
       child: DecoratedBox(
-          decoration: BoxDecoration(gradient: C.goldGrad, borderRadius: BorderRadius.circular(999), boxShadow: const [BoxShadow(color: Color(0x80E8C47C), offset: Offset(0, 10), blurRadius: 24, spreadRadius: -10)]),
+          decoration: BoxDecoration(gradient: U.gbtn, borderRadius: BorderRadius.circular(999), boxShadow: U.gbtnShadow),
           child: Material(
           color: Colors.transparent,
           child: InkWell(

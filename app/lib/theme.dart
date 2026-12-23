@@ -21,7 +21,7 @@ TextStyle serif(double size, {Color color = C.text, FontWeight weight = FontWeig
 /// The purple glow behind every page of the approved design.
 const pageBackground = BoxDecoration(
   color: C.bg,
-  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1B0B38), Color(0xFF0E0819), C.bg], stops: [0, .3, .62]),
+  image: DecorationImage(image: AssetImage('assets/ui/bg.webp'), fit: BoxFit.cover, alignment: Alignment.topCenter),
 );
 
 /// Puts [pageBackground] behind each route, so plain screens get it without changing them.
@@ -50,7 +50,7 @@ ThemeData buildTheme() {
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: TextStyle(fontFamily: 'Jost', fontSize: 19, fontWeight: FontWeight.w800, color: Color(0xFFFFE2A6)),
+      titleTextStyle: TextStyle(fontFamily: 'Cinzel', fontSize: 21, fontWeight: FontWeight.w700, color: Color(0xFFFFE2A6)),
       foregroundColor: C.text,
     ),
     filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: C.gold, foregroundColor: const Color(0xFF231604), shape: const StadiumBorder(), textStyle: _buttonText)),
