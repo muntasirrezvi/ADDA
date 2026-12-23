@@ -4,6 +4,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
+import '../ui/auth_kit.dart';
+import '../ui/kit.dart';
+import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import '../services/phone_rules.dart';
 import 'legal_screen.dart';
@@ -18,7 +21,6 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   bool _phone = false;
   bool _busy = false;
-  bool _hide = true;
   final _id = TextEditingController();
   final _pw = TextEditingController();
   bool _remember = true;
@@ -83,107 +85,75 @@ class _LoginScreenState extends State<LoginScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
-  /// Forgot password: by email, or by phone (we find the email on that account and send the link there).
-  Future<void> _forgot() async {
-    final v = (await askText(context, 'Forgot password', hint: 'Your email or phone number', initial: _id.text.trim()))?.trim();
-    if (v == null || v.isEmpty || !mounted) return;
-    final isEmail = v.contains('@');
-    try {
-      final r = await App.i.fn('account-help', {'action': 'forgot', if (isEmail) 'email': v else 'phone': v});
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text('Check your email', style: serif(20)),
-          content: Text('We sent a reset link to ${(r as Map)['to'] ?? 'your email'}.\n\nOpen it, choose a new password, then come back and sign in with your email or phone.'),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK', style: TextStyle(color: C.gold)))],
-        ),
-      );
-    } catch (e) {
-      if (mounted) toast(context, errText(e), bad: true);
-    }
-  }
+  Widget _link(String text, VoidCallback onTap, {double size = 13}) => Tap(onTap: onTap, child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(text, style: jost(size, FontWeight.w700, U.gold))));
 
   @override
   Widget build(BuildContext context) {
+    final h = MediaQuery.sizeOf(context).height;
+    final k = ((h - 540) / 300).clamp(.55, 1.0).toDouble();
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(gradient: RadialGradient(center: Alignment(-.6, -.8), radius: 1.2, colors: [Color(0xFF2A1F13), C.bg])),
-        child: SafeArea(
-          child: ListView(padding: const EdgeInsets.fromLTRB(24, 48, 24, 24), children: [
-            Row(children: [
-              Image.asset('assets/brand/logo_icon.webp', width: 64, height: 64),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  ShaderMask(shaderCallback: (r) => C.goldGrad.createShader(r), child: Text('Adda', style: serif(48, color: Colors.white))),
-                  const Text('Voice rooms, gifts and friends worldwide', style: TextStyle(color: C.mute)),
-                ]),
-              ),
-            ]),
-            const SizedBox(height: 36),
-            SegmentedButton<bool>(
-              segments: const [ButtonSegment(value: false, label: Text('Email'), icon: Icon(Icons.mail_outline)), ButtonSegment(value: true, label: Text('Phone'), icon: Icon(Icons.phone_iphone))],
-              selected: {_phone},
-              onSelectionChanged: (s) => setState(() {
-                _phone = s.first;
-                _id.clear();
-              }),
-              style: ButtonStyle(
-                backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? const Color(0xFF3A2E17) : C.card),
-                foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? C.gold : C.mute),
-              ),
+      backgroundColor: U.bg,
+      body: AuthBg(
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 20, 16, 24), children: [
+          Center(child: MicOrbit(scale: k)),
+          const SizedBox(height: 12),
+          Center(
+            child: ShaderMask(
+              shaderCallback: (r) => cssGradient(180, const [Color(0xFFFFF4D1), U.gold, Color(0xFF9C6A24)]).createShader(r),
+              child: Text('Adda', style: cinzel(64, Colors.white, 1)),
             ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _id,
-              keyboardType: _phone ? TextInputType.phone : TextInputType.emailAddress,
-              autofillHints: [_phone ? AutofillHints.telephoneNumber : AutofillHints.email],
-              decoration: InputDecoration(labelText: _phone ? 'Phone number (with country code)' : 'Email', hintText: _phone ? '+8801712345678' : 'you@example.com', prefixIcon: Icon(_phone ? Icons.phone : Icons.alternate_email)),
+          ),
+          const SizedBox(height: 4),
+          Text('Voice rooms, gifts and friends worldwide', textAlign: TextAlign.center, style: jost(15, FontWeight.w400, U.mute)),
+          const SizedBox(height: 20),
+          AuthSeg(
+            labels: const ['Email', 'Phone'],
+            index: _phone ? 1 : 0,
+            onChanged: (i) => setState(() {
+              _phone = i == 1;
+              _id.clear();
+            }),
+          ),
+          const SizedBox(height: 12),
+          AuthField(
+            controller: _id,
+            icon: _phone ? Icons.phone_iphone : Icons.mail_outline,
+            hint: _phone ? '+8801712345678' : 'Email address',
+            keyboard: _phone ? TextInputType.phone : TextInputType.emailAddress,
+            autofill: [_phone ? AutofillHints.telephoneNumber : AutofillHints.email],
+          ),
+          const SizedBox(height: 12),
+          AuthField(controller: _pw, icon: Icons.lock_outline, hint: 'Password', password: true, onSubmitted: (_) => _login()),
+          const SizedBox(height: 10),
+          Row(children: [
+            Tap(
+              onTap: () => setState(() => _remember = !_remember),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                TickBox(_remember),
+                const SizedBox(width: 8),
+                Text('Remember me', style: jost(13, FontWeight.w400, U.mute)),
+              ]),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _pw,
-              obscureText: _hide,
-              onSubmitted: (_) => _login(),
-              decoration: InputDecoration(
-                labelText: 'Password',
-                prefixIcon: const Icon(Icons.lock_outline),
-                suffixIcon: IconButton(icon: Icon(_hide ? Icons.visibility_off : Icons.visibility), onPressed: () => setState(() => _hide = !_hide)),
-              ),
-            ),
-            Row(children: [
-              SizedBox(
-                width: 28,
-                height: 28,
-                child: Checkbox(value: _remember, activeColor: C.gold, checkColor: Colors.black, onChanged: (v) => setState(() => _remember = v ?? true)),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => setState(() => _remember = !_remember),
-                  child: const Text('Remember me', style: TextStyle(color: C.text)),
-                ),
-              ),
-              TextButton(onPressed: _forgot, child: const Text('Forgot password?', style: TextStyle(color: C.mute))),
-            ]),
-            const SizedBox(height: 8),
-            GoldButton(label: 'Sign in', busy: _busy, onTap: _login),
-            const SizedBox(height: 18),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              const Text('New here? ', style: TextStyle(color: C.mute)),
-              GestureDetector(
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SignupScreen())),
-                child: const Text('Create an account', style: TextStyle(color: C.gold, fontWeight: FontWeight.w700)),
-              ),
-            ]),
-            const SizedBox(height: 28),
-            const LegalLinks(),
+            const Spacer(),
+            _link('Forgot password?', _forgot),
           ]),
-        ),
+          const SizedBox(height: 12),
+          AuthButton('Sign in', busy: _busy, onTap: _login),
+          const SizedBox(height: 8),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text('New here? ', style: jost(13, FontWeight.w400, U.mute)),
+            _link('Create an account', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SignupScreen()))),
+          ]),
+          const SizedBox(height: 14),
+          Text('18+ only. By continuing you agree to the Terms and Privacy Policy.', textAlign: TextAlign.center, style: jost(11, FontWeight.w400, U.mute)),
+          const LegalLinks(),
+        ]),
       ),
     );
   }
+
+  /// Forgot password: by email, or by phone (we find the email on that account and send the link there).
+  void _forgot() => Navigator.push(context, MaterialPageRoute(builder: (_) => ForgotScreen(initial: _id.text.trim())));
 }
 
 const countries = [
@@ -253,48 +223,166 @@ class _SignupScreenState extends State<SignupScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+  Widget _label(String t) => Padding(padding: const EdgeInsets.fromLTRB(2, 16, 2, 8), child: Text(t, style: jost(12, FontWeight.w700, const Color(0xFFE9DFCC))));
+
+  Widget _check(bool on, ValueChanged<bool> set, Widget label) => Tap(
+        onTap: () => setState(() => set(!on)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+          child: Row(children: [TickBox(on), const SizedBox(width: 10), Expanded(child: label)]),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Create account')),
-      body: ListView(padding: const EdgeInsets.all(20), children: [
-        TextField(controller: _name, maxLength: 20, decoration: const InputDecoration(labelText: 'Username', prefixIcon: Icon(Icons.person_outline))),
-        const SizedBox(height: 6),
-        TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.alternate_email))),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<(String, String, String)>(
-          value: _country,
-          isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Country', prefixIcon: Icon(Icons.public)),
-          items: [for (final c in countries) DropdownMenuItem(value: c, child: Text('${c.$2}  ${c.$3}'))],
-          onChanged: (v) => setState(() => _country = v ?? _country),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _phone,
-          keyboardType: TextInputType.phone,
-          decoration: InputDecoration(labelText: 'Phone number', prefixText: '${_country.$3} ', helperText: phoneRules[_country.$3] == null ? 'Full number with country code' : 'Mobile number: ${phoneRules[_country.$3]!.$2}', prefixIcon: const Icon(Icons.phone)),
-        ),
-        const SizedBox(height: 12),
-        TextField(controller: _pw, obscureText: true, decoration: const InputDecoration(labelText: 'Password (8+ characters)', prefixIcon: Icon(Icons.lock_outline))),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _ref,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Referral code (optional)', hintText: 'ID of the friend who invited you', prefixIcon: Icon(Icons.card_giftcard)),
-        ),
-        const SizedBox(height: 8),
-        const SizedBox(height: 4),
-        Text('Rules of Adda', style: serif(18)),
-        const SizedBox(height: 8),
-        const TermsRules(),
-        const SizedBox(height: 4),
-        ConsentBoxes(agree: _agree, adult: _adult, onAgree: (v) => setState(() => _agree = v), onAdult: (v) => setState(() => _adult = v)),
-        const SizedBox(height: 12),
-        GoldButton(label: 'Create account', busy: _busy, onTap: _agree && _adult ? _signup : null),
-        const SizedBox(height: 12),
-        const Text('You will sign in with your email or phone number and this password.', textAlign: TextAlign.center, style: TextStyle(color: C.mute, fontSize: 12)),
-      ]),
+      backgroundColor: U.bg,
+      body: AuthBg(
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 24), children: [
+          const AuthHeader('Create account'),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: cssGradient(135, const [Color(0xE63A2410), Color(0xE6140D1A)]),
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(color: const Color(0x22FFFFFF)),
+              boxShadow: const [BoxShadow(color: Color(0x66E8C47C), blurRadius: 30, offset: Offset(0, 16), spreadRadius: -18)],
+            ),
+            child: Row(children: [
+              Image.asset('assets/ui/a-gift.webp', width: 76, height: 76),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('WELCOME GIFT', style: jost(11, FontWeight.w400, const Color(0xFFD9CDB5))),
+                  Text('Free coins', style: cinzel(20, U.ink, 1.3)),
+                  Text('Added when you join', style: jost(11, FontWeight.w400, const Color(0xFFD9CDB5))),
+                ]),
+              ),
+            ]),
+          ),
+          _label('Name'),
+          AuthField(controller: _name, hint: 'Your name', maxLength: 20, height: 52),
+          _label('Email'),
+          AuthField(controller: _email, hint: 'you@mail.com', keyboard: TextInputType.emailAddress, height: 52),
+          _label('Country'),
+          Container(
+            height: 52,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: glass(16),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<(String, String, String)>(
+                value: _country,
+                isExpanded: true,
+                dropdownColor: const Color(0xFF1B0F30),
+                style: jost(16),
+                items: [for (final c in countries) DropdownMenuItem(value: c, child: Text('${c.$2}  ${c.$3}'))],
+                onChanged: (v) => setState(() => _country = v ?? _country),
+              ),
+            ),
+          ),
+          _label('Phone number'),
+          AuthField(controller: _phone, hint: phoneRules[_country.$3]?.$2 ?? 'Full number with country code', keyboard: TextInputType.phone, height: 52, prefix: Text(_country.$3, style: jost(16, FontWeight.w700, U.gold))),
+          _label('Password'),
+          AuthField(controller: _pw, hint: 'At least 8 characters', password: true, height: 52),
+          _label('Referral code (optional)'),
+          AuthField(controller: _ref, hint: 'ID of the friend who invited you', keyboard: TextInputType.number, height: 52),
+          _label('Rules of Adda'),
+          const TermsRules(),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: panel(24),
+            child: Column(children: [
+              _check(
+                _agree,
+                (v) => _agree = v,
+                Text.rich(TextSpan(style: jost(13, FontWeight.w400, const Color(0xFFE9DFCC)), children: [
+                  const TextSpan(text: 'I agree to the Adda '),
+                  TextSpan(text: 'Terms', style: jost(13, FontWeight.w700, U.gold)),
+                  const TextSpan(text: ' and '),
+                  TextSpan(text: 'Privacy Policy', style: jost(13, FontWeight.w700, U.gold)),
+                ])),
+              ),
+              _check(
+                _adult,
+                (v) => _adult = v,
+                Row(children: [
+                  Image.asset('assets/ui/a-shield18.webp', width: 26, height: 26),
+                  const SizedBox(width: 8),
+                  Flexible(child: Text('I am 18 years or older', style: jost(13, FontWeight.w400, const Color(0xFFE9DFCC)))),
+                ]),
+              ),
+            ]),
+          ),
+          const LegalLinks(),
+          const SizedBox(height: 8),
+          AuthButton('Create account', busy: _busy, onTap: _agree && _adult ? _signup : null),
+          const SizedBox(height: 14),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text('Have an account? ', style: jost(13, FontWeight.w400, U.mute)),
+            Tap(onTap: () => Navigator.pop(context), child: Text('Sign in', style: jost(13, FontWeight.w700, U.gold))),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+class ForgotScreen extends StatefulWidget {
+  const ForgotScreen({super.key, this.initial = ''});
+  final String initial;
+  @override
+  State<ForgotScreen> createState() => _ForgotScreenState();
+}
+
+class _ForgotScreenState extends State<ForgotScreen> {
+  late final _id = TextEditingController(text: widget.initial);
+  bool _busy = false;
+  String? _sentTo;
+
+  Future<void> _send() async {
+    final v = _id.text.trim();
+    if (v.isEmpty) return toast(context, 'Enter your email or phone number', bad: true);
+    setState(() => _busy = true);
+    try {
+      final r = await App.i.fn('account-help', {'action': 'forgot', if (v.contains('@')) 'email': v else 'phone': v});
+      if (mounted) setState(() => _sentTo = '${(r as Map)['to'] ?? 'your email'}');
+    } catch (e) {
+      if (mounted) toast(context, errText(e), bad: true);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sent = _sentTo != null;
+    return Scaffold(
+      backgroundColor: U.bg,
+      body: AuthBg(
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 24), children: [
+          const AuthHeader('Reset password'),
+          Row(children: [
+            for (var i = 0; i < 2; i++) ...[
+              if (i > 0) const SizedBox(width: 6),
+              Expanded(child: Container(height: 5, decoration: BoxDecoration(borderRadius: BorderRadius.circular(9), gradient: i == 0 || sent ? U.gg : null, color: i == 0 || sent ? null : const Color(0x18FFFFFF)))),
+            ],
+          ]),
+          const SizedBox(height: 14),
+          AuthArt(sent ? 'assets/ui/a-shield.webp' : 'assets/ui/a-lock.webp', color: sent ? const Color(0xFF2EE6C5) : U.gold),
+          const SizedBox(height: 10),
+          Text(sent ? 'Check your email' : 'Forgot your password?', textAlign: TextAlign.center, style: cinzel(24, U.ink, 1.2)),
+          const SizedBox(height: 6),
+          Text(
+            sent ? 'We sent a link to $_sentTo. Open it, make a new password, then sign in.' : 'Enter the email or phone number you used to sign up.',
+            textAlign: TextAlign.center,
+            style: jost(13, FontWeight.w400, U.mute, 1.5),
+          ),
+          const SizedBox(height: 18),
+          if (!sent) AuthField(controller: _id, hint: '01XXXXXXXXX or you@mail.com', height: 52, onSubmitted: (_) => _send()),
+          const SizedBox(height: 16),
+          AuthButton(sent ? 'Back to sign in' : 'Send link', busy: _busy, onTap: sent ? () => Navigator.pop(context) : _send),
+        ]),
+      ),
     );
   }
 }
