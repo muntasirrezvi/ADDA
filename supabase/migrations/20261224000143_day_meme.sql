@@ -139,3 +139,7 @@ revoke execute on function public._day_visible(public.day_items, uuid), public.d
   public.meme_pay(boolean, boolean) from public, anon;
 grant execute on function public.day_add(text, text, text, int, text, text), public.day_feed(), public.day_seen(bigint, boolean),
   public.day_viewers(bigint), public.day_delete(bigint), public.day_mute(uuid, boolean), public.meme_pay(boolean, boolean) to authenticated;
+
+-- memes are posted to Moments as PNG pictures
+update storage.buckets set allowed_mime_types = array_append(allowed_mime_types, 'image/png')
+ where id = 'reels' and allowed_mime_types is not null and not ('image/png' = any(allowed_mime_types));

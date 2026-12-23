@@ -7,6 +7,7 @@ import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/topics.dart';
+import 'meme.dart';
 
 /// Backgrounds for text posts (key is stored in reels.bg).
 const postBackgrounds = <String, List<Color>>{
@@ -62,6 +63,7 @@ Future<void> showCreatePost(BuildContext context, Widget Function() videoScreen)
               (Icons.videocam, 'Video', () => videoScreen()),
               (Icons.photo, 'Photo', () => const PostCreateScreen(photo: true)),
               (Icons.text_fields, 'Text', () => const PostCreateScreen(photo: false)),
+              (Icons.theater_comedy, 'Meme', () => const MemeScreen()),
             ])
               Expanded(
                 child: GestureDetector(

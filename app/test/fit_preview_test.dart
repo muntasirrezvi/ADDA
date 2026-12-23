@@ -4,6 +4,7 @@
 library;
 
 import 'package:adda/screens/day.dart';
+import 'package:adda/screens/meme.dart';
 import 'package:adda/theme.dart';
 import 'package:adda/ui/fit.dart';
 import 'dart:io';
@@ -53,6 +54,17 @@ void main() {
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
       await t.pumpWidget(MaterialApp(theme: buildTheme(), builder: (_, c) => FitScreen(child: c!), home: const DayComposer(kind: 'txt')));
+      await t.pump(const Duration(seconds: 1));
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  for (final d in devices.entries) {
+    testWidgets('meme maker on ${d.key}', (t) async {
+      t.view.physicalSize = d.value;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(MaterialApp(theme: buildTheme(), builder: (_, c) => FitScreen(child: c!), home: const MemeScreen()));
       await t.pump(const Duration(seconds: 1));
       expect(t.takeException(), isNull);
     });

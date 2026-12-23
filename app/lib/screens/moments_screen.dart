@@ -10,6 +10,7 @@ import 'post_create.dart';
 import 'profile_screen.dart';
 import 'reels_screen.dart';
 import 'social_vip.dart' show ago;
+import 'meme.dart';
 
 /// The Moments tab: Posts (photo and text posts in an easy feed) and Reels (full-screen videos).
 class MomentsScreen extends StatefulWidget {
@@ -47,6 +48,7 @@ class _MomentsScreenState extends State<MomentsScreen> {
           centerTitle: true,
           title: _tabs(),
           actions: [
+            IconButton(tooltip: 'Meme maker', icon: Image.asset('assets/ui/mm-mask.webp', width: 26, height: 26), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MemeScreen()))),
             IconButton(tooltip: 'Share a post', icon: const Icon(Icons.add_photo_alternate_outlined, color: C.gold), onPressed: _sharePost),
           ],
         ),

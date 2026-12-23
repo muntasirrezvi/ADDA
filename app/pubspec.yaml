@@ -12,6 +12,7 @@ dependencies:
   supabase_flutter: ^2.8.0
   agora_rtc_engine: ^6.5.0
   permission_handler: ^11.3.1
+  gal: ^2.3.0
   image_picker: ^1.1.2
   camera: ^0.11.0
   video_player: ^2.9.2
