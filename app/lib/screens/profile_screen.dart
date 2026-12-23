@@ -459,6 +459,32 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final _name = TextEditingController(text: '${_p['username'] ?? ''}');
   late final _bio = TextEditingController(text: '${_p['bio'] ?? ''}');
   bool _busy = false;
+  late String? _gender = _p['gender'] as String?;
+  late String? _country = _p['country'] as String?;
+  late final Set<String> _langs = {for (final l in (_p['languages'] as List?) ?? const []) '$l'};
+  String? _birthday;
+
+  static const _countries = [('🇧🇩', 'Bangladesh'), ('🇦🇪', 'UAE'), ('🇸🇦', 'Saudi Arabia'), ('🇮🇳', 'India'), ('🇵🇰', 'Pakistan'), ('🇲🇾', 'Malaysia'), ('🇮🇩', 'Indonesia')];
+  static const _languages = ['Bangla', 'English', 'Arabic', 'Hindi', 'Urdu', 'Malay'];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBirthday();
+  }
+
+  Future<void> _loadBirthday() async {
+    try {
+      final r = await db.from('profile_private').select('birthday').eq('user_id', myId!).maybeSingle();
+      if (mounted && r?['birthday'] != null) setState(() => _birthday = '${r!['birthday']}');
+    } catch (_) {}
+  }
+
+  Future<void> _pickBirthday() async {
+    final now = DateTime.now();
+    final d = await showDatePicker(context: context, initialDate: DateTime.tryParse(_birthday ?? '') ?? DateTime(now.year - 20), firstDate: DateTime(1920), lastDate: DateTime(now.year - 13, now.month, now.day));
+    if (d != null && mounted) setState(() => _birthday = d.toIso8601String().substring(0, 10));
+  }
 
   Future<String?> _pick(String bucket, int maxWidth) async {
     final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: maxWidth.toDouble(), imageQuality: 85);
@@ -478,7 +504,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         'avatar_url': _p['avatar_url'],
         'avatar_preset': _p['avatar_preset'] ?? 0,
         'cover_url': _p['cover_url'],
+        'country': _country,
       }).eq('id', myId!);
+      await db.from('profiles').update({'gender': _gender, 'languages': _langs.toList()}).eq('id', myId!);
+      if (_birthday != null) await db.from('profile_private').upsert({'user_id': myId!, 'birthday': _birthday});
       await App.i.loadMe();
     }, ok: 'Profile saved');
     if (!mounted) return;
@@ -486,76 +515,130 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (ok) Navigator.pop(context);
   }
 
+  Future<void> _changePhoto() => attempt(context, () async {
+        final u = await _pick('avatars', 600);
+        if (u != null) setState(() => _p['avatar_url'] = u);
+      });
+
+  Widget _chip(String label, bool on, VoidCallback onTap) => Tap(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), gradient: on ? U.gbtn : null, color: on ? null : const Color(0x14FFFFFF)),
+          child: Text(label, style: jost(12, FontWeight.w800, on ? U.dark : U.mute)),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Edit profile')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        GestureDetector(
-          onTap: () => attempt(context, () async {
-            final u = await _pick('covers', 1600);
-            if (u != null) setState(() => _p['cover_url'] = u);
-          }),
-          child: AspectRatio(
-            aspectRatio: 2.4,
-            child: Container(
-              decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.line)),
-              clipBehavior: Clip.antiAlias,
-              child: Stack(fit: StackFit.expand, children: [
-                if (_p['cover_url'] != null) CachedNetworkImage(imageUrl: _p['cover_url'] as String, fit: BoxFit.cover),
-                const Center(child: Chip(avatar: Icon(Icons.photo, size: 16, color: C.gold), label: Text('Change cover photo'))),
-              ]),
-            ),
-          ),
+    const genders = ['male', 'female', 'other'];
+    return PageShell(
+      title: 'Edit profile',
+      trailing: Tap(
+        onTap: _busy ? null : _save,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), color: const Color(0xFF22C39A)),
+          child: Text(_busy ? '…' : 'Save', style: jost(13, FontWeight.w800, Colors.white)),
         ),
-        const SizedBox(height: 16),
-        Row(children: [
-          Avatar(profile: _p, size: 80, ring: C.gold),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              OutlinedButton.icon(
-                onPressed: () => attempt(context, () async {
-                  final u = await _pick('avatars', 600);
-                  if (u != null) setState(() => _p['avatar_url'] = u);
-                }),
-                icon: const Icon(Icons.photo_camera, color: C.gold, size: 18),
-                label: const Text('Upload photo', style: TextStyle(color: C.text)),
+      ),
+      children: [
+        Center(
+          child: SizedBox(
+            width: 128,
+            height: 120,
+            child: Stack(alignment: Alignment.center, children: [
+              Avatar(profile: _p, size: 100, ring: U.gold, decor: false),
+              Positioned(
+                right: 4,
+                bottom: 4,
+                child: Semantics(
+                  label: 'Change photo',
+                  child: Tap(
+                    onTap: _changePhoto,
+                    child: Container(width: 38, height: 38, decoration: const BoxDecoration(shape: BoxShape.circle, gradient: U.gg), child: const Icon(Icons.photo_camera, color: U.dark, size: 18)),
+                  ),
+                ),
               ),
-              if (_p['avatar_url'] != null)
-                TextButton(onPressed: () => setState(() => _p['avatar_url'] = null), child: const Text('Use an avatar instead', style: TextStyle(color: C.mute))),
             ]),
           ),
+        ),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          TextButton(onPressed: _changePhoto, child: const Text('Change photo')),
+          TextButton(
+            onPressed: () => attempt(context, () async {
+              final u = await _pick('covers', 1600);
+              if (u != null) setState(() => _p['cover_url'] = u);
+            }),
+            child: const Text('Change cover'),
+          ),
+          if (_p['avatar_url'] != null) TextButton(onPressed: () => setState(() => _p['avatar_url'] = null), child: const Text('Remove photo')),
         ]),
-        const SizedBox(height: 14),
-        GestureDetector(
+        if (_p['cover_url'] != null)
+          ClipRRect(borderRadius: BorderRadius.circular(18), child: AspectRatio(aspectRatio: 2.4, child: CachedNetworkImage(imageUrl: _p['cover_url'] as String, fit: BoxFit.cover))),
+        const SizedBox(height: 12),
+        PCard(
           onTap: () async {
             final url = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const AvatarStudio()));
             if (url != null && mounted) setState(() => _p['avatar_url'] = url);
           },
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF8A3AE0), Color(0xFFE0485A), Color(0xFFFFB347)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: const [BoxShadow(color: Color(0x668A3AE0), blurRadius: 16, offset: Offset(0, 6))],
+          child: Row(children: [
+            Image.asset('assets/ui/x-crystal.webp', width: 48, height: 48),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('AI avatar', style: jost(14, FontWeight.w800)),
+                Text('Turn your photo into a 3D avatar', style: jost(11.5, FontWeight.w400, U.mute)),
+              ]),
             ),
-            child: const Row(children: [
-              Icon(Icons.auto_awesome, color: Colors.white, size: 30),
-              SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Create my AI avatar', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-                  Text('Turn your photo into a fancy cartoon you', style: TextStyle(fontSize: 12, color: Colors.white70)),
-                ]),
-              ),
-              Icon(Icons.chevron_right, color: Colors.white),
+            const Icon(Icons.chevron_right_rounded, color: U.mute),
+          ]),
+        ),
+        const PageLabel('Name'),
+        TextField(controller: _name, maxLength: 20),
+        const PageLabel('Bio'),
+        TextField(controller: _bio, maxLength: 120, maxLines: 3),
+        const PageLabel('Gender'),
+        Seg(const ['Male', 'Female', 'Other'], index: genders.indexOf(_gender ?? ''), onChanged: (i) => setState(() => _gender = genders[i])),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const PageLabel('Birthday'),
+              PCard(onTap: _pickBirthday, child: Text(_birthday ?? 'Choose', style: jost(13, FontWeight.w600, _birthday == null ? U.mute : U.ink))),
             ]),
           ),
-        ),
-        const Section('Or pick an avatar'),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const PageLabel('Country'),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: glass(22),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    isExpanded: true,
+                    value: _country,
+                    hint: Text('Choose', style: jost(13, FontWeight.w600, U.mute)),
+                    dropdownColor: const Color(0xFF1B0F30),
+                    items: [
+                      for (final (flag, name) in _countries) DropdownMenuItem(value: name, child: Text('$flag $name', overflow: TextOverflow.ellipsis, style: jost(13, FontWeight.w600))),
+                      if (_country != null && !_countries.any((x) => x.$2 == _country)) DropdownMenuItem(value: _country, child: Text(_country!, overflow: TextOverflow.ellipsis, style: jost(13, FontWeight.w600))),
+                    ],
+                    onChanged: (v) => setState(() => _country = v),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        ]),
+        const PageLabel('Languages'),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final l in _languages) _chip(l, _langs.contains(l), () => setState(() => _langs.contains(l) ? _langs.remove(l) : _langs.add(l))),
+        ]),
+        const PageLabel('Or pick an avatar'),
         GridView.count(
           crossAxisCount: 6,
+          padding: EdgeInsets.zero,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 8,
@@ -567,16 +650,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   _p['avatar_url'] = null;
                   _p['avatar_preset'] = i;
                 }),
-                child: Avatar(profile: {'username': _p['username'], 'avatar_preset': i}, size: 48, ring: _p['avatar_url'] == null && _p['avatar_preset'] == i ? C.gold : null),
+                child: Avatar(profile: {'username': _p['username'], 'avatar_preset': i}, size: 48, ring: _p['avatar_url'] == null && _p['avatar_preset'] == i ? U.gold : null, decor: false),
               ),
           ],
         ),
-        const SizedBox(height: 18),
-        TextField(controller: _name, maxLength: 20, decoration: const InputDecoration(labelText: 'Username')),
-        TextField(controller: _bio, maxLength: 120, maxLines: 3, decoration: const InputDecoration(labelText: 'Bio')),
-        const SizedBox(height: 12),
-        GoldButton(label: 'Save', busy: _busy, onTap: _save),
-      ]),
+      ],
     );
   }
 }
