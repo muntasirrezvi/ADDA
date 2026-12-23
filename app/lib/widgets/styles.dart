@@ -76,6 +76,8 @@ class _MicLook {
 }
 
 const _mics = <String, _MicLook>{
+  'mic_neon': _MicLook([Color(0xFF7CF9FF), Color(0xFFFF3DF2), Color(0xFF6A1BFF)], Icons.bolt, Color(0xFFFF3DF2), _MicKind.galaxy),
+  'mic_emerald': _MicLook([Color(0xFFD6FFE8), Color(0xFF2EE68A), Color(0xFF0B6B45)], Icons.spa, Color(0xFF2EE68A), _MicKind.ice),
   'mic_phoenix': _MicLook([Color(0xFFFFE08A), Color(0xFFFF7A1A), Color(0xFFC2185B)], Icons.local_fire_department, Color(0xFFFF8A00), _MicKind.flame),
   'mic_crystal': _MicLook([Color(0xFFE0F7FF), Color(0xFF64C8FF), Color(0xFF3A6BFF)], Icons.ac_unit, Color(0xFF64C8FF), _MicKind.ice),
   'mic_rose': _MicLook([Color(0xFFFFB3C7), Color(0xFFE91E63), Color(0xFF8E0F3A)], Icons.local_florist, Color(0xFFFF4D8D), _MicKind.rose),
