@@ -28,7 +28,6 @@ void main() {
     await _font('Lilita', ['$dir/LilitaOne-Regular.ttf']);
     final flutterRoot = Platform.environment['FLUTTER_ROOT'] ?? '';
     await _font('MaterialIcons', ['$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']);
-    greedyFontOverride = 'Lilita';
     App.i.coins.value = 1081429836300563;
 
     t.view.physicalSize = const Size(1080, 2340);

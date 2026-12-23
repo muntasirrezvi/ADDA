@@ -1,15 +1,13 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
 import '../ui/game_top.dart' show gameShort;
 import '../ui/gx.dart';
-import '../ui/tokens.dart' show cinzel;
+import '../ui/tokens.dart' show cinzel, jost;
 import '../widgets/common.dart';
 import 'casino_fx.dart' show CoinBurst;
 import 'casino_kit.dart';
@@ -1480,14 +1478,10 @@ class _GroupButton extends StatelessWidget {
 // ───────────────────────── Greedy red-stage pieces ─────────────────────────
 
 const _gold = Color(0xFFF7C948);
-const _gold2 = Color(0xFFB8821C);
 
-/// The preview test sets this to a locally loaded font; the app uses Lilita One from Google Fonts.
-String? greedyFontOverride;
 
-TextStyle _lil(double size, Color color, {double? height, List<Shadow>? shadows}) => greedyFontOverride != null
-    ? TextStyle(fontFamily: greedyFontOverride, fontSize: size, color: color, height: height, shadows: shadows, letterSpacing: .3)
-    : GoogleFonts.lilitaOne(fontSize: size, color: color, height: height, shadows: shadows, letterSpacing: .3);
+TextStyle _lil(double size, Color color, {double? height, List<Shadow>? shadows}) =>
+    jost(size, FontWeight.w900, color, height ?? 1.2).copyWith(shadows: shadows);
 
 const _protoChips = [1000, 10000, 50000, 100000, 500000, 1000000];
 
@@ -1502,9 +1496,6 @@ Color _protoColor(int v) => switch (v) {
       _ => chipColor(v),
     };
 
-/// how big each food sits inside its medallion, so long or flat art (lemon, fish, pizza slice)
-/// looks the same size as round art (apple, burger)
-const _artScale = {'fruit_lemon': .9, 'food_fish': .95, 'food_pizza': 1.1, 'food_mango': .96};
 
 class _Fly {
   _Fly(this.id, this.from, this.to, this.value);
