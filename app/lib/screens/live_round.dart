@@ -9,6 +9,9 @@ import 'games_kit.dart' show Sfx;
 
 /// Shared engine for "live" coin games: everyone bets in the same 35 s round
 /// (25 s betting, 10 s show) and the server picks one result.
+/// only the preview test sets this
+Future<dynamic> Function(String fn)? liveRpcForTests;
+
 mixin LiveRound<T extends StatefulWidget> on State<T> {
   String get liveGame;
   int get minBet;
@@ -63,7 +66,7 @@ mixin LiveRound<T extends StatefulWidget> on State<T> {
     if (quiet && DateTime.now().isBefore(_retryAt)) return;
     _busy = true;
     try {
-      final s = Map<String, dynamic>.from(await App.i.rpc('wheel_state', {'p_game': liveGame}) as Map);
+      final s = Map<String, dynamic>.from(await (liveRpcForTests?.call('wheel_state') ?? App.i.rpc('wheel_state', {'p_game': liveGame})) as Map);
       _fails = 0;
       if (!mounted) return;
       _offset = (s['now_ms'] as num).toInt() - DateTime.now().millisecondsSinceEpoch;
@@ -236,7 +239,6 @@ mixin LiveRound<T extends StatefulWidget> on State<T> {
         height: 74,
         child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), children: [
           Center(child: Padding(padding: const EdgeInsets.only(right: 4), child: RoundBetPill(total: roundTotal))),
-          if (phase == 'bet' && myOpenBets > 0) UndoBetChip(onUndo: undoBet, onAll: withdrawBets),
           for (final c in casinoChips.where((c) => c >= minBet))
             GestureDetector(
               onTap: () {

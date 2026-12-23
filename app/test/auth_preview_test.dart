@@ -8,6 +8,8 @@ import 'package:adda/screens/auth_screens.dart';
 import 'package:adda/screens/chicken_road.dart';
 import 'package:adda/screens/games_tab.dart';
 import 'package:adda/screens/treasure_slots.dart';
+import 'package:adda/screens/fruit777.dart';
+import 'package:adda/screens/live_round.dart';
 import 'package:adda/screens/intro_screen.dart';
 import 'package:adda/screens/plus_screen.dart';
 import 'package:adda/ui/checkin_view.dart';
@@ -26,7 +28,12 @@ Future<void> _font(String family, List<String> files) async {
 }
 
 void main() {
-  for (final (name, screen) in <(String, Widget)>[('login', const LoginScreen()), ('signup', const SignupScreen()), ('forgot', const ForgotScreen()), ('checkin', const CheckinView(days: [CheckinDay(1, 500, 'claimed'), CheckinDay(2, 750, 'claimed'), CheckinDay(3, 1000, 'claimed'), CheckinDay(4, 1250, 'today'), CheckinDay(5, 1500, 'upcoming'), CheckinDay(6, 1750, 'upcoming'), CheckinDay(7, 2000, 'upcoming')], claimed: false, busy: false, waitText: '')), ('intro', IntroSlides(onDone: () {})), ('plus', const PlusScreen()), ('treasure', TreasureSlots(wallet: ValueNotifier(4000000), rpc: (f, [a]) async => {'free': 0, 'line': 0})), ('games', GamesLobby(coins: 4000000, pool: 20750000, left: 15669, onPlay: (_) {}, onFriends: () {}, onComputer: (_) {}, onWallet: () {}, onJackpot: () {})), ('chicken', ChickenRoad(wallet: ValueNotifier(4000000), rpc: (f, [a]) async => {'game': null, 'history': [{'mult': 1.27}, {'mult': 0}]}))]) {
+  liveRpcForTests = (_) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return {'phase': 'bet', 'round': 2224, 'now_ms': now, 'bet_until_ms': now + 15000, 'ends_ms': now + 25000, 'coins': 4000000,
+      'history': ['watermelon', 'seven', 'mango', 'mango'], 'all_bets': {'seven': 650000, 'watermelon': 800000, 'mango': 350000}, 'my_bets': {}};
+  };
+  for (final (name, screen) in <(String, Widget)>[('login', const LoginScreen()), ('signup', const SignupScreen()), ('forgot', const ForgotScreen()), ('checkin', const CheckinView(days: [CheckinDay(1, 500, 'claimed'), CheckinDay(2, 750, 'claimed'), CheckinDay(3, 1000, 'claimed'), CheckinDay(4, 1250, 'today'), CheckinDay(5, 1500, 'upcoming'), CheckinDay(6, 1750, 'upcoming'), CheckinDay(7, 2000, 'upcoming')], claimed: false, busy: false, waitText: '')), ('intro', IntroSlides(onDone: () {})), ('plus', const PlusScreen()), ('lucky77', const Fruit777(minBet: 1000)), ('treasure', TreasureSlots(wallet: ValueNotifier(4000000), rpc: (f, [a]) async => {'free': 0, 'line': 0})), ('games', GamesLobby(coins: 4000000, pool: 20750000, left: 15669, onPlay: (_) {}, onFriends: () {}, onComputer: (_) {}, onWallet: () {}, onJackpot: () {})), ('chicken', ChickenRoad(wallet: ValueNotifier(4000000), rpc: (f, [a]) async => {'game': null, 'history': [{'mult': 1.27}, {'mult': 0}]}))]) {
     testWidgets(name, (t) async {
       SharedPreferences.setMockInitialValues({});
       await _font('Jost', [for (final w in [400, 500, 600, 700, 800, 900]) 'assets/fonts/Jost-$w.ttf']);
@@ -41,7 +48,7 @@ void main() {
       await t.pumpWidget(const MaterialApp(home: SizedBox()));
       await t.runAsync(() async {
         final ctx = t.element(find.byType(SizedBox).first);
-        for (final n in ['bg', 'a-mic', 'a-lock', 'a-gift', 'a-shield18', 'a-av0', 'a-av1', 'a-av2', 'a-av3', 'a-av4', 'a-av5', 'x-check', 'x-checkin', 'x-coin', 'x-coinstack', 'x-luckybag', 'x-chest', 'a-hero1', 'pl-badge', 'pl-chat', 'pl-audio', 'pl-video', 'pl-trans', 'pl-seen', 'pl-ghost', 'x-jcrown', 'g-bg-slots', 'g-slotframe', 'g-logoslots', 'g-schest', 'g-swild', 'g-scompass', 'g-spistol', 'g-sswords', 'g-smap', 'x-coin', 'g-t-rocket', 'g-gcloche', 'g-ck-idle', 'g-l77', 'g-fr-straw', 'g-schest', 'g-ck-grass', 'g-ck-lane', 'g-ck-lock', 'g-ui-coins', 'g-ui-snd', 'g-ui-trophy', 'g-ui-rules', 'g-ui-minus', 'g-ui-plus', 'g-ui-play']) {
+        for (final n in ['bg', 'a-mic', 'a-lock', 'a-gift', 'a-shield18', 'a-av0', 'a-av1', 'a-av2', 'a-av3', 'a-av4', 'a-av5', 'x-check', 'x-checkin', 'x-coin', 'x-coinstack', 'x-luckybag', 'x-chest', 'a-hero1', 'pl-badge', 'pl-chat', 'pl-audio', 'pl-video', 'pl-trans', 'pl-seen', 'pl-ghost', 'x-jcrown', 'g-logo77', 'g-wheel77', 'g-l77', 'g-lmelon', 'g-lgrape', 'g-bg-slots', 'g-slotframe', 'g-logoslots', 'g-schest', 'g-swild', 'g-scompass', 'g-spistol', 'g-sswords', 'g-smap', 'x-coin', 'g-t-rocket', 'g-gcloche', 'g-ck-idle', 'g-l77', 'g-fr-straw', 'g-schest', 'g-ck-grass', 'g-ck-lane', 'g-ck-lock', 'g-ui-coins', 'g-ui-snd', 'g-ui-trophy', 'g-ui-rules', 'g-ui-minus', 'g-ui-plus', 'g-ui-play']) {
           await precacheImage(AssetImage('assets/ui/$n.webp'), ctx);
         }
       });
