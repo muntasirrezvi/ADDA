@@ -64,11 +64,21 @@ class _InboxScreenState extends State<InboxScreen> {
       }
       final req = await App.i.rpc('dm_requests_in');
       final requests = req is List ? req.map((e) => Map<String, dynamic>.from(e as Map)).toList() : <Map<String, dynamic>>[];
-      await Profiles.load([...threads.map((t) => t['other'] as String), ...requests.map((r) => r['from_id'] as String)]);
+      var online = <String>[];
+      try {
+        final f = await db.from('user_follows').select('followee_id').eq('follower_id', me).limit(60);
+        final ids = {...threads.map((t) => t['other'] as String), ...f.map((r) => r['followee_id'] as String)}.take(60).toList();
+        if (ids.isNotEmpty) {
+          final p = await App.i.rpc('user_presence', {'p_ids': ids}) as List;
+          online = [for (var i = 0; i < p.length && i < ids.length; i++) if ((p[i] as Map)['online'] == true) '${(p[i] as Map)['user_id']}'];
+        }
+      } catch (_) {}
+      await Profiles.load([...threads.map((t) => t['other'] as String), ...requests.map((r) => r['from_id'] as String), ...online]);
       if (mounted) {
         setState(() {
           _threads = threads;
           _requests = requests;
+          _online = online;
         });
       }
     } catch (_) {}
@@ -99,6 +109,80 @@ class _InboxScreenState extends State<InboxScreen> {
         ),
       );
 
+  List<String> _online = [];
+
+  /// "Online now" faces, then the Alerts and Requests buttons.
+  Widget _top() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (_online.isNotEmpty) ...[
+          const Padding(padding: EdgeInsets.fromLTRB(2, 0, 0, 8), child: Text('Online now', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800))),
+          SizedBox(
+            height: 82,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _online.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 14),
+              itemBuilder: (_, i) {
+                final p = Profiles.get(_online[i]);
+                return GestureDetector(
+                  onTap: () async {
+                    await Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(userId: _online[i])));
+                    _load();
+                  },
+                  child: SizedBox(
+                    width: 62,
+                    child: Column(children: [
+                      Stack(children: [
+                        Avatar(profile: p, size: 56, ring: C.gold),
+                        Positioned(right: 1, bottom: 1, child: Container(width: 14, height: 14, decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF2ADB7F), border: Border.all(color: C.bg, width: 2)))),
+                      ]),
+                      const SizedBox(height: 5),
+                      Text('${p?['username'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                    ]),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        Row(children: [
+          Expanded(
+            child: ValueListenableBuilder<int>(
+              valueListenable: App.i.unread,
+              builder: (_, n, __) => _chip(Icons.notifications, 'Alerts', n, C.ruby, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _chip(Icons.handshake, 'Requests', _requests.length, const Color(0xFF7C4DFF), () async {
+              await _showRequests();
+              _load();
+            }),
+          ),
+        ]),
+        const SizedBox(height: 12),
+      ]);
+
+  Widget _chip(IconData icon, String label, int count, Color badge, VoidCallback onTap) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 46,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: panel(18),
+          child: Row(children: [
+            Icon(icon, color: C.gold, size: 18),
+            const SizedBox(width: 8),
+            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5))),
+            if (count > 0)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(color: badge, borderRadius: BorderRadius.circular(10)),
+                child: Text('$count', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+              ),
+          ]),
+        ),
+      );
+
   String _preview(Map<String, dynamic> m) {
     switch (m['kind']) {
       case 'call':
@@ -121,38 +205,20 @@ class _InboxScreenState extends State<InboxScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Inbox'), actions: [
-        IconButton(
-          icon: ValueListenableBuilder<int>(valueListenable: App.i.unread, builder: (_, n, __) => Badge(isLabelVisible: n > 0, label: Text('$n'), child: const Icon(Icons.notifications_none))),
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())),
-        ),
-      ]),
+      appBar: AppBar(title: const Text('Inbox')),
       body: RefreshIndicator(
         color: C.gold,
         onRefresh: _load,
         child: _loading
             ? const Center(child: CircularProgressIndicator(color: C.gold))
-            : _threads.isEmpty && _requests.isEmpty
-                ? ListView(children: const [EmptyState('No messages yet. Say hi to someone from their profile.', icon: Icons.chat_bubble_outline)])
-                : ListView.separated(
+            : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(14, 6, 14, 110),
-                    itemCount: _threads.length + (_requests.isEmpty ? 0 : 1),
+                    itemCount: 1 + (_threads.isEmpty ? 1 : _threads.length),
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (_, j) {
-                      if (_requests.isNotEmpty && j == 0) {
-                        return _card(ListTile(
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                          leading: const CircleAvatar(radius: 24, backgroundColor: Color(0xFF3A2E17), child: Icon(Icons.mark_email_unread, color: C.gold)),
-                          title: Text('Message requests (${_requests.length})', style: const TextStyle(fontWeight: FontWeight.w800)),
-                          subtitle: Text('From ${_requests.map((r) => Profiles.get(r['from_id'] as String?)?['username'] ?? '').where((n) => '$n'.isNotEmpty).take(3).join(', ')}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.mute)),
-                          trailing: const Icon(Icons.chevron_right, color: C.mute),
-                          onTap: () async {
-                            await _showRequests();
-                            _load();
-                          },
-                        ));
-                      }
-                      final i = j - (_requests.isEmpty ? 0 : 1);
+                      if (j == 0) return _top();
+                      if (_threads.isEmpty) return const EmptyState('No messages yet. Say hi to someone from their profile.', icon: Icons.chat_bubble_outline);
+                      final i = j - 1;
                       final t = _threads[i];
                       final p = Profiles.get(t['other'] as String);
                       final unread = t['unread'] as int;

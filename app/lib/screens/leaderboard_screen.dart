@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
+import '../ui/kit.dart';
 import '../widgets/common.dart';
 import '../widgets/home_fx.dart' show PremiumCard;
 import 'profile_screen.dart';
@@ -35,7 +36,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF3A2A12), C.bg], begin: Alignment.topCenter, end: Alignment.center)),
+        decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF2A1452), C.bg], begin: Alignment.topCenter, end: Alignment.center)),
         child: SafeArea(
           child: Column(children: [
             Row(children: [
@@ -96,44 +97,43 @@ class _Podium extends StatelessWidget {
   final String kind;
   @override
   Widget build(BuildContext context) {
-    Widget spot(int i, double h, Color c) {
+    // first in the middle and higher, second on the left, third on the right
+    Widget spot(int i, double lift, double size, Color c, String frame) {
       if (i >= top.length) return const Expanded(child: SizedBox());
       final r = top[i];
       return Expanded(
         child: GestureDetector(
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProfileScreen(userId: r['user_id'] as String))),
-          child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-            Text(i == 0 ? '👑' : i == 1 ? '🥈' : '🥉', style: TextStyle(fontSize: i == 0 ? 34 : 26)),
-            Avatar(profile: {'username': r['username'], 'avatar_url': r['avatar_url'], 'avatar_preset': r['avatar_preset']}, size: i == 0 ? 82 : 64, ring: c),
-            const SizedBox(height: 6),
-            Text('${r['username']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
-            CoinText(compact(r['score'] as num), size: 12),
-            const SizedBox(height: 6),
-            Container(
-              height: h,
-              margin: const EdgeInsets.symmetric(horizontal: 6),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: [c, c.withValues(alpha: .25)], begin: Alignment.topCenter, end: Alignment.bottomCenter),
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+          child: Padding(
+            padding: EdgeInsets.only(bottom: lift),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              SizedBox(
+                width: size * 1.45,
+                height: size * 1.45,
+                child: Stack(alignment: Alignment.center, children: [
+                  Avatar(profile: {'username': r['username'], 'avatar_url': r['avatar_url'], 'avatar_preset': r['avatar_preset']}, size: size, ring: c, decor: false),
+                  IgnorePointer(child: Image.asset('assets/ui/$frame.webp', fit: BoxFit.contain)),
+                ]),
               ),
-              alignment: Alignment.center,
-              child: Text('${i + 1}', style: serif(30, color: Colors.white)),
-            ),
-          ]),
+              const SizedBox(height: 4),
+              Text('${r['username']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+              CoinText(compact(r['score'] as num), size: 12),
+            ]),
+          ),
         ),
       );
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 16, 10, 8),
-      child: SizedBox(
-        height: 290,
-        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          spot(1, 80, const Color(0xFFC0C6D0)),
-          spot(0, 110, C.gold),
-          spot(2, 60, const Color(0xFFCD8B5A)),
+      padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
+      child: Column(children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          spot(1, 0, 62, const Color(0xFFC0C6D0), 'rk-f2'),
+          spot(0, 28, 76, C.gold, 'rk-f1'),
+          spot(2, 0, 62, const Color(0xFFCD8B5A), 'rk-f3'),
         ]),
-      ),
+        Image.asset('assets/ui/rk-podium.webp', fit: BoxFit.contain, height: 80),
+      ]),
     );
   }
 }
@@ -142,7 +142,12 @@ class _Row extends StatelessWidget {
   const _Row({required this.r});
   final Map<String, dynamic> r;
   @override
-  Widget build(BuildContext context) => ListTile(
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+        decoration: panel(18),
+        child: Material(
+          type: MaterialType.transparency,
+          child: ListTile(
         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProfileScreen(userId: r['user_id'] as String))),
         leading: SizedBox(
           width: 86,
@@ -157,6 +162,8 @@ class _Row extends StatelessWidget {
           LevelBadge(levelOf(r)),
         ]),
         trailing: CoinText(compact(r['score'] as num), size: 13),
+          ),
+        ),
       );
 }
 
