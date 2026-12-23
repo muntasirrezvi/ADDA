@@ -17,29 +17,67 @@ class C {
 TextStyle serif(double size, {Color color = C.text, FontWeight weight = FontWeight.w700}) =>
     TextStyle(fontFamily: 'Cinzel', fontSize: size, color: color, fontWeight: weight);
 
+/// The purple glow behind every page of the approved design.
+const pageBackground = BoxDecoration(
+  color: C.bg,
+  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1B0B38), Color(0xFF0E0819), C.bg], stops: [0, .3, .62]),
+);
+
+/// Puts [pageBackground] behind each route, so plain screens get it without changing them.
+class _PageWithBackground extends PageTransitionsBuilder {
+  const _PageWithBackground(this.motion);
+  final PageTransitionsBuilder motion;
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) =>
+      motion.buildTransitions(route, context, animation, secondaryAnimation, DecoratedBox(decoration: pageBackground, child: child));
+}
+
 ThemeData buildTheme() {
   final base = ThemeData(brightness: Brightness.dark, useMaterial3: true, fontFamily: 'Jost');
   final text = base.textTheme.apply(bodyColor: C.text, displayColor: C.text);
   return base.copyWith(
-    scaffoldBackgroundColor: C.bg,
+    scaffoldBackgroundColor: Colors.transparent,
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      TargetPlatform.android: _PageWithBackground(FadeUpwardsPageTransitionsBuilder()),
+      TargetPlatform.iOS: _PageWithBackground(CupertinoPageTransitionsBuilder()),
+    }),
     textTheme: text,
     colorScheme: const ColorScheme.dark(primary: C.gold, secondary: C.emerald, error: C.ruby, surface: C.panel, onPrimary: Color(0xFF1A1206)),
-    appBarTheme: AppBarTheme(backgroundColor: C.bg, elevation: 0, centerTitle: false, titleTextStyle: serif(22), foregroundColor: C.text),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      titleTextStyle: TextStyle(fontFamily: 'Jost', fontSize: 19, fontWeight: FontWeight.w800, color: Color(0xFFFFE2A6)),
+      foregroundColor: C.text,
+    ),
+    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: C.gold, foregroundColor: const Color(0xFF231604), shape: const StadiumBorder(), textStyle: _buttonText)),
+    elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(backgroundColor: C.gold, foregroundColor: const Color(0xFF231604), shape: const StadiumBorder(), textStyle: _buttonText)),
+    outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(foregroundColor: C.text, side: const BorderSide(color: Color(0x59E8C47C)), shape: const StadiumBorder(), textStyle: _buttonText)),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: C.gold, shape: const StadiumBorder(), textStyle: _buttonText)),
+    cardTheme: CardThemeData(color: const Color(0xE6170F24), elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: const BorderSide(color: Color(0x2EB27CFF)))),
+    listTileTheme: ListTileThemeData(iconColor: C.gold, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(color: C.gold),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? const Color(0xFF231604) : C.mute),
+      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? C.gold : const Color(0x14FFFFFF)),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: const Color(0xFF0D0916),
+      fillColor: const Color(0x0AFFFFFF),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: C.line)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: C.line)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: C.gold)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: C.line)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: C.line)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: C.gold)),
       labelStyle: const TextStyle(color: C.mute),
       hintStyle: const TextStyle(color: C.mute),
     ),
-    bottomSheetTheme: const BottomSheetThemeData(backgroundColor: C.panel, showDragHandle: true, shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24)))),
-    dialogTheme: DialogThemeData(backgroundColor: C.panel, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
+    bottomSheetTheme: const BottomSheetThemeData(backgroundColor: Color(0xFF140F18), showDragHandle: true, shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30)), side: BorderSide(color: Color(0x1AFFFFFF)))),
+    dialogTheme: DialogThemeData(backgroundColor: C.panel, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24), side: const BorderSide(color: Color(0x2EB27CFF)))),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating, backgroundColor: C.card, contentTextStyle: TextStyle(color: C.text)),
     dividerColor: C.line,
-    chipTheme: base.chipTheme.copyWith(backgroundColor: C.card, selectedColor: const Color(0xFF3A2E17), side: const BorderSide(color: C.line), labelStyle: const TextStyle(color: C.text)),
+    chipTheme: base.chipTheme.copyWith(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), backgroundColor: C.card, selectedColor: const Color(0xFF3A2E17), side: const BorderSide(color: C.line), labelStyle: const TextStyle(color: C.text)),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: C.panel,
       indicatorColor: const Color(0xFF3A2E17),
@@ -49,3 +87,5 @@ ThemeData buildTheme() {
     tabBarTheme: const TabBarThemeData(labelColor: C.gold, unselectedLabelColor: C.mute, indicatorColor: C.gold, dividerColor: Colors.transparent),
   );
 }
+
+const _buttonText = TextStyle(fontFamily: 'Jost', fontWeight: FontWeight.w800, fontSize: 14);

@@ -213,9 +213,9 @@ class GoldButton extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: Ink(
-          decoration: BoxDecoration(gradient: C.goldGrad, borderRadius: BorderRadius.circular(14)),
+          decoration: BoxDecoration(gradient: C.goldGrad, borderRadius: BorderRadius.circular(999), boxShadow: const [BoxShadow(color: Color(0x80E8C47C), offset: Offset(0, 10), blurRadius: 24, spreadRadius: -10)]),
           child: InkWell(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(999),
             onTap: enabled ? onTap : null,
             child: Container(
               height: 50,
@@ -226,7 +226,7 @@ class GoldButton extends StatelessWidget {
                   ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Color(0xFF1A1206)))
                   : Row(mainAxisSize: MainAxisSize.min, children: [
                       if (icon != null) ...[Icon(icon, color: const Color(0xFF1A1206), size: 20), const SizedBox(width: 8)],
-                      Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF1A1206), fontWeight: FontWeight.w700, fontSize: 15))),
+                      Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF1A1206), fontWeight: FontWeight.w800, fontSize: 15))),
                     ]),
             ),
           ),

@@ -5,7 +5,9 @@ library;
 
 import 'dart:io';
 
+import 'package:adda/theme.dart';
 import 'package:adda/ui/home_view.dart';
+import 'package:adda/widgets/common.dart' show GoldButton, EmptyState;
 import 'package:adda/ui/nav.dart';
 import 'package:adda/ui/room_view.dart';
 import 'package:adda/ui/tokens.dart';
@@ -234,4 +236,42 @@ void main() {
     await t.pumpWidget(const SizedBox());
     debugDisableShadows = true;
   }, timeout: const Timeout(Duration(minutes: 3)));
+
+  // the shared look every other screen gets from the theme
+  testWidgets('theme', (t) async {
+    await _font('Jost', [for (final w in [400, 500, 600, 700, 800, 900]) 'assets/fonts/Jost-$w.ttf']);
+    final flutterRoot = Platform.environment['FLUTTER_ROOT'] ?? '';
+    await _font('MaterialIcons', ['$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']);
+    debugDisableShadows = false;
+    t.view.physicalSize = const Size(1080, 2280);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(),
+      home: DefaultTabController(
+        length: 3,
+        child: Scaffold(
+          appBar: AppBar(title: const Text('Wallet'), bottom: const TabBar(tabs: [Tab(text: 'Coins'), Tab(text: 'Diamonds'), Tab(text: 'History')])),
+          body: ListView(padding: const EdgeInsets.all(16), children: [
+            const Card(child: Column(children: [ListTile(leading: Icon(Icons.wallet), title: Text('Balance'), subtitle: Text('12,500 coins'), trailing: Icon(Icons.chevron_right))])),
+            const SizedBox(height: 12),
+            const TextField(decoration: InputDecoration(labelText: 'Amount')),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, children: [ChoiceChip(label: const Text('bKash'), selected: true, onSelected: (_) {}), ChoiceChip(label: const Text('Nagad'), selected: false, onSelected: (_) {})]),
+            SwitchListTile(value: true, onChanged: (_) {}, title: const Text('Notifications')),
+            GoldButton(label: 'Buy coins', onTap: () {}),
+            const SizedBox(height: 10),
+            FilledButton(onPressed: () {}, child: const Text('Continue')),
+            const SizedBox(height: 10),
+            OutlinedButton(onPressed: () {}, child: const Text('Cancel')),
+            const EmptyState('No history yet'),
+          ]),
+        ),
+      ),
+    ));
+    await t.pump(const Duration(seconds: 1));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('preview_ui/theme.png'));
+    debugDisableShadows = true;
+  });
 }
