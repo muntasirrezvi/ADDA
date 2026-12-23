@@ -1,26 +1,25 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class C {
-  static const bg = Color(0xFF0C0A09);
-  static const panel = Color(0xFF151210);
-  static const card = Color(0xFF1B1714);
-  static const line = Color(0xFF2C2620);
-  static const text = Color(0xFFF4EDE1);
-  static const mute = Color(0xFFA39886);
-  static const gold = Color(0xFFD8B77A);
-  static const gold2 = Color(0xFFB8924F);
+  static const bg = Color(0xFF07060A);
+  static const panel = Color(0xFF120D1C);
+  static const card = Color(0xFF1A1228);
+  static const line = Color(0x1FFFFFFF);
+  static const text = Color(0xFFF6EFE3);
+  static const mute = Color(0xFFA69B8B);
+  static const gold = Color(0xFFE8C47C);
+  static const gold2 = Color(0xFFA8792F);
   static const emerald = Color(0xFF2A9D7F);
-  static const ruby = Color(0xFFC9506C);
-  static const goldGrad = LinearGradient(colors: [Color(0xFFF0D9A6), Color(0xFFB8924F)], begin: Alignment.topLeft, end: Alignment.bottomRight);
+  static const ruby = Color(0xFFFF4F7B);
+  static const goldGrad = LinearGradient(colors: [Color(0xFFFFF1C9), Color(0xFFE8C47C), Color(0xFFA8792F)], stops: [0, .45, 1], begin: Alignment.topLeft, end: Alignment.bottomRight);
 }
 
 TextStyle serif(double size, {Color color = C.text, FontWeight weight = FontWeight.w700}) =>
-    GoogleFonts.bodoniModa(fontSize: size, color: color, fontWeight: weight);
+    TextStyle(fontFamily: 'Cinzel', fontSize: size, color: color, fontWeight: weight);
 
 ThemeData buildTheme() {
-  final base = ThemeData(brightness: Brightness.dark, useMaterial3: true);
-  final text = GoogleFonts.plusJakartaSansTextTheme(base.textTheme).apply(bodyColor: C.text, displayColor: C.text);
+  final base = ThemeData(brightness: Brightness.dark, useMaterial3: true, fontFamily: 'Jost');
+  final text = base.textTheme.apply(bodyColor: C.text, displayColor: C.text);
   return base.copyWith(
     scaffoldBackgroundColor: C.bg,
     textTheme: text,
@@ -28,7 +27,7 @@ ThemeData buildTheme() {
     appBarTheme: AppBarTheme(backgroundColor: C.bg, elevation: 0, centerTitle: false, titleTextStyle: serif(22), foregroundColor: C.text),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: const Color(0xFF100D0B),
+      fillColor: const Color(0xFF0D0916),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: C.line)),
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: C.line)),
@@ -44,7 +43,7 @@ ThemeData buildTheme() {
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: C.panel,
       indicatorColor: const Color(0xFF3A2E17),
-      labelTextStyle: WidgetStatePropertyAll(GoogleFonts.plusJakartaSans(fontSize: 11, color: C.mute)),
+      labelTextStyle: WidgetStatePropertyAll(const TextStyle(fontFamily: 'Jost', fontSize: 11, color: C.mute)),
       iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(color: s.contains(WidgetState.selected) ? C.gold : C.mute)),
     ),
     tabBarTheme: const TabBarThemeData(labelColor: C.gold, unselectedLabelColor: C.mute, indicatorColor: C.gold, dividerColor: Colors.transparent),

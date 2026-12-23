@@ -1,0 +1,31 @@
+name: ui preview
+# Renders the redesigned screens to PNG (widget test, no emulator) so they can be compared with the
+# approved prototype. The pictures and logs go to the ci-preview-ui branch.
+on:
+  push:
+    branches: [ui-redesign]
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions: { contents: write }
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: bash tool/setup.sh
+      - run: flutter pub get
+      - name: Analyze
+        run: mkdir -p /tmp/pv && { flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tail -80 > /tmp/pv/analyze.txt; } || true
+      - name: Render
+        run: flutter test --update-goldens test/ui_preview_test.dart > /tmp/pv/test.txt 2>&1 || true
+      - name: Save to the ci-preview-ui branch
+        if: always()
+        run: |
+          cp test/preview_ui/*.png /tmp/pv/ || true
+          cd /tmp/pv
+          git init -q && git checkout -q -b ci-preview-ui
+          git config user.name "adda-bot"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "Preview from ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-preview-ui

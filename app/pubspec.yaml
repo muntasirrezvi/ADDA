@@ -40,6 +40,29 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Jost
+      fonts:
+        - asset: assets/fonts/Jost-400.ttf
+          weight: 400
+        - asset: assets/fonts/Jost-500.ttf
+          weight: 500
+        - asset: assets/fonts/Jost-600.ttf
+          weight: 600
+        - asset: assets/fonts/Jost-700.ttf
+          weight: 700
+        - asset: assets/fonts/Jost-800.ttf
+          weight: 800
+        - asset: assets/fonts/Jost-900.ttf
+          weight: 900
+    - family: Cinzel
+      fonts:
+        - asset: assets/fonts/Cinzel-600.ttf
+          weight: 600
+        - asset: assets/fonts/Cinzel-700.ttf
+          weight: 700
+        - asset: assets/fonts/Cinzel-800.ttf
+          weight: 800
   assets:
     - assets/brand/
     - assets/games/
@@ -63,6 +86,7 @@ flutter:
     - assets/3d/
     - assets/svga/
     - assets/home/
+    - assets/ui/
     - assets/levels/
     - assets/badges/
     - assets/fx/hearts/

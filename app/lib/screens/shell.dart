@@ -1,11 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import '../services/active_room.dart';
 import '../services/api.dart';
 import '../theme.dart';
+import '../ui/home_view.dart' show GoLiveButton;
+import '../ui/nav.dart';
 import '../widgets/level_up.dart';
 import 'create_room.dart';
 import 'games_tab.dart';
@@ -24,7 +25,6 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   int _tab = 0;
-  bool _fabWide = true;
   StreamSubscription<Map<String, dynamic>>? _sub;
 
   @override
@@ -114,52 +114,22 @@ class _ShellState extends State<Shell> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      const HomeScreen(),
+      HomeScreen(onGoLive: _create),
       MomentsScreen(active: _tab == 1),
       GamesTab(openRooms: () => setState(() => _tab = 0)),
       const InboxScreen(),
       const MeScreen(),
     ];
+    // Home runs under the floating bar; the other tabs stop above it so nothing is covered.
     return Scaffold(
-      body: NotificationListener<UserScrollNotification>(
-        // the Create button shrinks to a round + while scrolling down, so it does not cover room cards
-        onNotification: (n) {
-          final down = n.direction == ScrollDirection.reverse;
-          final up = n.direction == ScrollDirection.forward;
-          if ((down && _fabWide) || (up && !_fabWide)) setState(() => _fabWide = up);
-          return false;
-        },
-        child: IndexedStack(index: _tab, children: pages),
-      ),
-      floatingActionButton: _tab == 0
-          ? FloatingActionButton.extended(
-              onPressed: _create,
-              backgroundColor: C.gold,
-              foregroundColor: const Color(0xFF1A1206),
-              isExtended: _fabWide,
-              icon: const Icon(Icons.add),
-              label: const Text('Create', style: TextStyle(fontWeight: FontWeight.w900)),
-            )
-          : null,
+      extendBody: _tab == 0,
+      body: Stack(children: [
+        Positioned.fill(child: IndexedStack(index: _tab, children: pages)),
+        if (_tab == 0) Positioned(right: 18, bottom: 104 + MediaQuery.paddingOf(context).bottom, child: GoLiveButton(onTap: _create)),
+      ]),
       bottomNavigationBar: ValueListenableBuilder<int>(
         valueListenable: App.i.unread,
-        builder: (context, unread, _) => NavigationBar(
-          selectedIndex: _tab,
-          height: 66,
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-          onDestinationSelected: (i) => setState(() => _tab = i),
-          destinations: [
-            const NavigationDestination(icon: Icon(Icons.mic_none), selectedIcon: Icon(Icons.mic), label: 'Rooms'),
-            const NavigationDestination(icon: Icon(Icons.auto_awesome_mosaic_outlined), selectedIcon: Icon(Icons.auto_awesome_mosaic), label: 'Moments'),
-            const NavigationDestination(icon: Icon(Icons.sports_esports_outlined), selectedIcon: Icon(Icons.sports_esports), label: 'Games'),
-            NavigationDestination(
-              icon: Badge(isLabelVisible: unread > 0, label: Text(unread > 99 ? '99+' : '$unread'), child: const Icon(Icons.chat_bubble_outline)),
-              selectedIcon: const Icon(Icons.chat_bubble),
-              label: 'Inbox',
-            ),
-            const NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Me'),
-          ],
-        ),
+        builder: (context, unread, _) => AddaNav(index: _tab, unread: unread, onTap: (i) => setState(() => _tab = i)),
       ),
     );
   }

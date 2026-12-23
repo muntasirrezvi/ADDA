@@ -7,6 +7,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/api.dart';
 import '../services/tour.dart' show tourEnabled;
 import '../theme.dart';
+import '../ui/home_view.dart';
+import '../ui/search.dart';
+import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/home_fx.dart';
 import 'social_vip.dart';
@@ -15,6 +18,7 @@ import 'inbox_screen.dart';
 import 'leaderboard_screen.dart';
 import 'rewards.dart';
 import 'events_screen.dart';
+import 'profile_screen.dart';
 import 'room_screen.dart';
 import 'wallet_screen.dart';
 
@@ -31,28 +35,28 @@ class HomeData {
 }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.onGoLive});
+  final VoidCallback? onGoLive;
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 3, vsync: this);
+class _HomeScreenState extends State<HomeScreen> {
   final _rooms = <String, List<Map<String, dynamic>>>{};
-  bool _loading = true;
-  int _refreshes = 0;
+  int _tab = 0;
+  List<Map<String, dynamic>> _stars = [];
+  List<Map> _eventSlides = [];
   Timer? _auto;
 
-  static const _tabKeys = ['hot', 'new', 'following'];
+  static const _tabNames = ['Popular', 'New', 'Following', 'Bangla', 'Arabic', 'Music'];
+  // the server tab behind each chip; Bangla, Arabic and Music filter the popular list
+  static const _tabKeys = ['hot', 'new', 'following', 'hot', 'hot', 'hot'];
 
   @override
   void initState() {
     super.initState();
-    _tabs.addListener(() {
-      if (!_tabs.indexIsChanging) _loadRooms(_tabKeys[_tabs.index]);
-    });
     _load();
-    _auto = Timer.periodic(const Duration(seconds: 45), (_) => _loadRooms(_tabKeys[_tabs.index], quiet: true));
+    _auto = Timer.periodic(const Duration(seconds: 45), (_) => _loadRooms(_tabKeys[_tab], quiet: true));
     // pop the reward calendar once per app start when today's reward is waiting
     if (!_rewardShown) {
       _rewardShown = true;
@@ -67,17 +71,23 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   @override
   void dispose() {
     _auto?.cancel();
-    _tabs.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
-    _refreshes++;
     try {
       await HomeData.load();
     } catch (_) {}
-    await _loadRooms('hot');
-    if (mounted) setState(() => _loading = false);
+    if (mounted) setState(() {});
+    await _loadRooms(_tabKeys[_tab]);
+    try {
+      final r = await fetchLeaderboard('charm', 'week', limit: 3);
+      if (mounted) setState(() => _stars = r);
+    } catch (_) {}
+    try {
+      final v = await App.i.rpc('event_banners');
+      if (mounted && v is List) setState(() => _eventSlides = List<Map>.from(v));
+    } catch (_) {}
   }
 
   Future<void> _loadRooms(String tab, {bool quiet = false}) async {
@@ -90,7 +100,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
   }
 
-  Future<void> _checkin() => showDailyRewards(context);
+  void _open(Widget page) => Navigator.push(context, MaterialPageRoute(builder: (_) => page));
 
   void _banner(Map<String, dynamic> b) {
     final a = (b['action'] as String?) ?? '';
@@ -98,189 +108,147 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       final id = int.tryParse(a.substring(5));
       if (id != null) openRoom(context, id);
     } else if (a.startsWith('topup')) {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()));
+      _open(const WalletScreen());
     } else if (a.startsWith('url:')) {
       launchUrl(Uri.parse(a.substring(4)), mode: LaunchMode.externalApplication);
     } else if (a == 'leaderboard') {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const LeaderboardScreen()));
+      _open(const LeaderboardScreen());
     } else if (a == 'events') {
-      _tabs.animateTo(0);
-    } else if (const {'wheel', 'tasks', 'family', 'vip', 'store'}.contains(a)) {
+      setState(() => _tab = 0);
+    } else if (a == 'rooms') {
+      toast(context, 'Join any room and send gifts to take part!');
+    } else if (const {'wheel', 'tasks', 'family', 'vip', 'store', 'recharge', 'jackpot'}.contains(a)) {
       openEventAction(context, a);
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final layout = List<String>.from(HomeData.feed['layout'] ?? const ['banners', 'events', 'rooms']);
-    final banners = List<Map<String, dynamic>>.from(HomeData.feed['banners'] ?? const []);
-    final events = List<Map<String, dynamic>>.from(HomeData.feed['events'] ?? const []);
-    final tab = _tabKeys[_tabs.index];
-    final rooms = _rooms[tab];
-
-    final top = <Widget>[];
-    for (final s in layout) {
-      if (s == 'banners' && banners.isNotEmpty) top.add(SliverToBoxAdapter(child: HomeBanners(banners: banners, onTap: _banner)));
-      if (s == 'banners') top.add(const SliverToBoxAdapter(child: EventCarousel()));
-      if (s == 'banners') top.add(const SliverToBoxAdapter(child: LiveBagsStrip()));
-      if (s == 'banners') top.add(SliverToBoxAdapter(child: LeaderboardStrip(key: ValueKey(_refreshes))));
-      if (s == 'events' && events.isNotEmpty) top.add(SliverToBoxAdapter(child: _Events(events: events, onChanged: _load)));
-    }
-
-    return Scaffold(
-      body: FxClockHost(
-        child: Stack(children: [
-          const Positioned.fill(child: AmbientBackdrop()),
-          SafeArea(
-        bottom: false,
-        child: RefreshIndicator(
-          color: C.gold,
-          onRefresh: _load,
-          child: NestedScrollView(
-            headerSliverBuilder: (context, _) => [
-              SliverAppBar(
-                floating: true,
-                titleSpacing: 12,
-                backgroundColor: C.bg.withValues(alpha: .9),
-                surfaceTintColor: Colors.transparent,
-                title: Row(mainAxisSize: MainAxisSize.min, children: [
-                  FxFloat(amp: 2, child: Image.asset('assets/brand/logo_mark.webp', width: 34, height: 34)),
-                  const SizedBox(width: 6),
-                  ShimmerText('Adda', style: serif(30)),
-                ]),
-                actions: [
-                  IconButton(tooltip: 'Daily reward', onPressed: _checkin, icon: Floaty(amp: 2, child: art('coins_pile', size: 30))),
-                  ValueListenableBuilder<int>(
-                    valueListenable: App.i.coins,
-                    builder: (_, c, __) => GestureDetector(
-                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen())),
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(vertical: 12),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(20), border: Border.all(color: C.line)),
-                        child: Row(children: [CoinText(compact(c), size: 13), const SizedBox(width: 4), const Icon(Icons.add_circle, size: 16, color: C.gold)]),
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())),
-                    icon: ValueListenableBuilder<int>(
-                      valueListenable: App.i.unread,
-                      builder: (_, n, __) => Badge(isLabelVisible: n > 0, label: Text('$n'), child: const Icon(Icons.notifications_none)),
-                    ),
-                  ),
-                ],
-              ),
-              ...top,
-              SliverPersistentHeader(pinned: true, delegate: _TabHeader(TabBar(controller: _tabs, isScrollable: true, tabAlignment: TabAlignment.start, tabs: const [Tab(text: 'Popular'), Tab(text: 'New'), Tab(text: 'Following')]))),
-            ],
-            body: _loading && rooms == null
-                ? const Center(child: CircularProgressIndicator(color: C.gold))
-                : (rooms == null || rooms.isEmpty)
-                    ? ListView(children: [EmptyState(tab == 'following' ? 'Follow rooms you like and they show up here' : 'No live rooms yet. Start one!', icon: Icons.mic_none)])
-                    : GridView.builder(
-                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 100),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: .78),
-                        itemCount: rooms.length,
-                        itemBuilder: (_, i) => FadeSlideIn(key: ValueKey('$tab-${rooms[i]['id']}'), index: i, child: RoomCard(room: rooms[i])),
-                      ),
-          ),
-        ),
-      ),
-        ]),
-      ),
-    );
-  }
-}
-
-class _TabHeader extends SliverPersistentHeaderDelegate {
-  _TabHeader(this.tabBar);
-  final TabBar tabBar;
-  @override
-  double get minExtent => 46;
-  @override
-  double get maxExtent => 46;
-  @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) => Container(color: C.bg.withValues(alpha: .94), child: tabBar);
-  @override
-  bool shouldRebuild(covariant _TabHeader old) => old.tabBar != tabBar;
-}
-
-class RoomCard extends StatelessWidget {
-  const RoomCard({super.key, required this.room});
-  final Map<String, dynamic> room;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = room;
-    final listeners = (r['listeners'] as num?)?.toInt() ?? 0;
-    final featured = r['featured'] == true;
-    final id = (r['id'] as num).toInt();
-    return PressScale(
-      onTap: () => openRoom(context, id),
-      child: Stack(children: [
-        Positioned.fill(child: Container(
-        decoration: BoxDecoration(
-          color: C.card,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: featured ? C.gold2 : C.line),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-            child: Stack(fit: StackFit.expand, children: [
-              CoverArt(imageUrl: r['cover_image'] as String?, template: (r['cover_template'] as String?) ?? 'lantern', radius: 17),
-              const DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.vertical(top: Radius.circular(17)), gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black87], stops: [.45, 1]))),
-              Positioned(
-                left: 8,
-                top: 8,
-                child: Row(children: [
-                  if (r['featured'] == true) _chip('TOP', gold: true),
-                  if (r['locked'] == true) _chip('', icon: Icons.lock),
-                ]),
-              ),
-              Positioned(
-                right: 8,
-                top: 8,
-                child: _chip(compact(listeners), live: listeners > 0 ? LiveBars(size: 11, seed: id % 7) : null, icon: listeners > 0 ? null : Icons.graphic_eq),
-              ),
-              Positioned(
-                left: 10,
-                right: 10,
-                bottom: 8,
-                child: Row(children: [
-                  Avatar(profile: {'username': r['owner_name'], 'avatar_url': r['owner_avatar'], 'avatar_preset': r['owner_preset']}, size: 24),
-                  const SizedBox(width: 6),
-                  Expanded(child: Text('${r['owner_name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.white70))),
-                ]),
-              ),
-            ]),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${r['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 2),
-              Text('${r['topic']} · ${r['language']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.mute, fontSize: 11)),
-            ]),
-          ),
-        ]),
-        )),
-        if (featured) const Positioned.fill(child: GlowBorder(radius: 18)),
-      ]),
-    );
+  static Color _hex(Object? h, Color f) {
+    if (h is! String || !h.startsWith('#') || h.length != 7) return f;
+    return Color(int.parse('FF${h.substring(1)}', radix: 16));
   }
 
-  Widget _chip(String text, {IconData? icon, Widget? live, bool gold = false}) => Container(
-        margin: const EdgeInsets.only(right: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-        decoration: BoxDecoration(gradient: gold ? C.goldGrad : null, color: gold ? null : Colors.black54, borderRadius: BorderRadius.circular(20)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (live != null) live,
-          if (icon != null) Icon(icon, size: 12, color: gold ? const Color(0xFF1A1206) : Colors.white),
-          if ((icon != null || live != null) && text.isNotEmpty) const SizedBox(width: 3),
-          if (text.isNotEmpty) Text(text, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: gold ? const Color(0xFF1A1206) : Colors.white)),
-        ]),
+  Slide _colored(Color from, Color to, {required String tag, required String title, required String button, String? art, ImageProvider? image, VoidCallback? onTap}) => Slide(
+        tag: tag,
+        title: title,
+        button: button,
+        colors: [Color.lerp(to, Colors.black, .55)!, from, Color.lerp(to, Colors.white, .15)!],
+        shadow: from,
+        art: art,
+        image: image,
+        onTap: onTap,
       );
+
+  List<Slide> _slides() {
+    final banners = List<Map<String, dynamic>>.from(HomeData.feed['banners'] ?? const []);
+    final out = <Slide>[
+      for (final b in banners)
+        _colored(
+          _hex(b['color_from'], const Color(0xFF5B2C86)),
+          _hex(b['color_to'], const Color(0xFFC48A3A)),
+          tag: noEmoji('${b['subtitle'] ?? ''}'),
+          title: noEmoji('${b['title'] ?? ''}'),
+          button: '${b['cta_label'] ?? 'Open'}',
+          art: (b['image_url'] as String?)?.isNotEmpty == true ? null : homeArtFor('${b['action'] ?? ''}', '${b['title']}'),
+          image: (b['image_url'] as String?)?.isNotEmpty == true ? CachedNetworkImageProvider(b['image_url'] as String) : null,
+          onTap: () => _banner(b),
+        ),
+      for (final e in _eventSlides)
+        _colored(
+          _hex((e['colors'] as List?)?.firstOrNull, const Color(0xFF2A3FD6)),
+          _hex((e['colors'] as List?)?.lastOrNull, const Color(0xFF7B2FF0)),
+          tag: noEmoji('${e['sub'] ?? ''}'),
+          title: noEmoji('${e['title'] ?? ''}'),
+          button: 'Open',
+          art: homeArtFor('${e['action'] ?? ''}', '${e['title']}'),
+          onTap: () => _banner({'action': e['action']}),
+        ),
+    ];
+    if (out.isNotEmpty) return out;
+    return [
+      Slide(tag: 'RECHARGE EVENT', title: 'Recharge today, open free chests', button: 'Recharge now', colors: const [Color(0xFF3A2208), Color(0xFF9B6B1F), Color(0xFFFFD98A)], shadow: U.gold, art: 'assets/ui/gems.webp', onTap: () => _open(const WalletScreen())),
+    ];
+  }
+
+  Face _face(Object? name, Object? url, Object? preset) => (size) => Avatar(profile: {'username': name, 'avatar_url': url, 'avatar_preset': preset}, size: size, decor: false);
+
+  RoomTile _tile(Map<String, dynamic> r) {
+    final id = (r['id'] as num).toInt();
+    final image = r['cover_image'] as String? ?? HomeData.templateImage(r['cover_template'] as String?);
+    return RoomTile(
+      id: id,
+      name: '${r['name']}',
+      owner: '${r['owner_name']}',
+      language: '${r['language']}',
+      count: compact((r['listeners'] as num?) ?? 0),
+      tag: r['featured'] == true ? 'TOP' : r['topic'] as String?,
+      locked: r['locked'] == true,
+      cover: image != null && image.startsWith('http') ? CachedNetworkImageProvider(image) : null,
+      face: _face(r['owner_name'], r['owner_avatar'], r['owner_preset']),
+      onTap: () => openRoom(context, id),
+    );
+  }
+
+  List<Map<String, dynamic>>? get _list {
+    final all = _rooms[_tabKeys[_tab]];
+    if (all == null) return null;
+    return switch (_tabNames[_tab]) {
+      'Bangla' => all.where((r) => r['language'] == 'বাংলা').toList(),
+      'Arabic' => all.where((r) => r['language'] == 'العربية').toList(),
+      'Music' => all.where((r) => r['topic'] == 'Music').toList(),
+      _ => all,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final events = List<Map<String, dynamic>>.from(HomeData.feed['events'] ?? const []);
+    final hot = _rooms['hot'] ?? const <Map<String, dynamic>>[];
+    return Scaffold(
+      backgroundColor: U.bg,
+      body: ListenableBuilder(
+        listenable: Listenable.merge([App.i.coins, App.i.unread]),
+        builder: (context, _) => HomeView(
+          coins: compact(App.i.coins.value),
+          unread: App.i.unread.value > 0,
+          slides: _slides(),
+          quick: [
+            Quick('assets/ui/trophy.webp', 'Ranking', () => _open(const LeaderboardScreen())),
+            Quick('assets/ui/check.webp', 'Tasks', () => openEventAction(context, 'tasks')),
+            Quick('assets/ui/checkin.webp', 'Check-in', () => showDailyRewards(context)),
+            Quick('assets/ui/shieldfam.webp', 'Family', () => openEventAction(context, 'family')),
+            Quick('assets/ui/bag.webp', 'Store', () => openEventAction(context, 'store')),
+          ],
+          extra: [
+            const LiveBagsStrip(),
+            if (events.isNotEmpty) _Events(events: events, onChanged: _load),
+          ],
+          stars: [
+            for (final r in _stars)
+              Star('${r['username']}', compact(r['score'] as num), _face(r['username'], r['avatar_url'], r['avatar_preset']),
+                  () => _open(ProfileScreen(userId: r['user_id'] as String))),
+          ],
+          live: [
+            for (final r in hot.take(12)) LiveFace('${r['owner_name']}', _face(r['owner_name'], r['owner_avatar'], r['owner_preset']), () => openRoom(context, (r['id'] as num).toInt())),
+          ],
+          tabs: _tabNames,
+          tab: _tab,
+          onTab: (i) {
+            setState(() => _tab = i);
+            _loadRooms(_tabKeys[i]);
+          },
+          rooms: _list?.map(_tile).toList(),
+          emptyText: _tabNames[_tab] == 'Following' ? 'Follow rooms you like and they show up here' : 'No live rooms yet. Start one!',
+          onWallet: () => _open(const WalletScreen()),
+          onSearch: () => _open(SearchScreen(rooms: hot)),
+          onBell: () => _open(const NotificationsScreen()),
+          onRanking: () => _open(const LeaderboardScreen(kind: 'charm')),
+          onGoLive: widget.onGoLive,
+          onSeeAll: () => setState(() => _tab = 0),
+          onRefresh: _load,
+        ),
+      ),
+    );
+  }
 }
 
 class HomeBanners extends StatefulWidget {
