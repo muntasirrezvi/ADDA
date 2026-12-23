@@ -87,7 +87,7 @@ const _coinTiles = <_Tile>[
   (key: 'fruit777', art: 'g-l77', name: 'Lucky 77', sub: 'Up to ×8', color: Color(0xFF4A1D86), tag: null),
   (key: 'fruit', art: 'g-fr-straw', name: 'Fruit Party', sub: 'Up to ×45', color: Color(0xFF7A1D3C), tag: null),
   (key: 'slots777', art: 'x-coinstack', name: 'Lucky 777', sub: 'Up to ×500', color: Color(0xFF6B4A06), tag: null),
-  (key: 'luxcar', art: 'g-car-red', name: 'Luxury Car', sub: 'Up to ×100', color: Color(0xFF5A4012), tag: null),
+  (key: 'car8', art: 'g-car-red', name: 'Luxury Car', sub: 'Up to ×40', color: Color(0xFF5A4012), tag: null),
   (key: 'mines', art: 'g-t-gems', name: 'Gems', sub: 'Cash out', color: Color(0xFF144A7A), tag: null),
   (key: 'sicbo', art: 'g-t-sicbo', name: 'Sic Bo', sub: 'Big · Small', color: Color(0xFF3D2580), tag: null),
   (key: 'superace', art: 'x-gems', name: 'Super Ace', sub: 'Up to ×5', color: Color(0xFF0E6A3A), tag: null),

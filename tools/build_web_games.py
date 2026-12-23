@@ -42,6 +42,15 @@ assert html.count(hook) == 1
 html = html.replace(hook, """window.addaPlay=k=>{tgMode='ai';window.ADDA=null;go(k);window.ADDA=k;
  ({ludo:()=>luStart(),carrom:()=>crStart(),c29:()=>c9Start(true),rang:()=>rcStart(),hazari:()=>hzStart(true)})[k]()};
 """ + hook)
+# Carrom: fixes and easier controls on top of the prototype's game
+here = os.path.dirname(os.path.abspath(__file__))
+html += '<style>#crGo{display:none;flex:none;height:34px;padding:0 16px;border:0;border-radius:17px;font:800 13px Jost,sans-serif;letter-spacing:.6px;background:var(--gg);color:#231604;box-shadow:0 0 14px -2px #ffd666}#crGo.on{display:block}.cr9 .cr_pwb{height:16px;border-radius:9px;touch-action:none;cursor:pointer}</style>'
+plus = open(os.path.join(here, 'carrom_plus.js'), encoding='utf-8').read()
+# at the very end of the prototype's script block: after the game, and able to replace its functions
+end = list(re.finditer(r'\n\}\s*</script>', html))
+assert end, 'end of the prototype script not found'
+at = end[-1].start()
+html = html[:at] + '\n' + plus + html[at:]
 # none of the prototype's pop-ups belong here
 html += '<style>#wel,#tm4{display:none!important}</style>'
 open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(html)

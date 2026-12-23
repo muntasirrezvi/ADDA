@@ -22,7 +22,7 @@ import 'super_gems.dart';
 import 'lucky777.dart';
 import 'carrom.dart' show startCarrom;
 import 'party_games.dart';
-import 'luxury_car.dart';
+import 'car_wheel8.dart';
 
 /// Checks games are on and the person has confirmed they are 18+. Returns the minimum bet, or null.
 Future<int?> gamesGate(BuildContext context) async {
@@ -162,12 +162,12 @@ class LuckyGame {
 
   /// the server's name for this game (used for today's top winners)
   String get key => const {
-        'Lucky 77': 'fruit777', 'Greedy': 'greedy', 'Car Wheel': 'carwheel', 'Luxury Car': 'luxcar', 'Lucky 777': 'slots777', 'Rocket': 'crash', 'Fruit Party': 'fruit', 'Gems': 'mines',
+        'Lucky 77': 'fruit777', 'Greedy': 'greedy', 'Car Wheel': 'carwheel', 'Luxury Car': 'car8', 'Lucky 777': 'slots777', 'Rocket': 'crash', 'Fruit Party': 'fruit', 'Gems': 'mines',
         'Lucky Wheel': 'bigsix', 'Sic Bo': 'sicbo', 'Super Ace': 'superace', 'Super Gems': 'supergems', 'Fishing': 'fishing', 'Chicken Road': 'chicken', 'Treasure Slots': 'treasure',
       }[title] ?? title.toLowerCase();
 
   /// the game with the sound switch and today's top 3 winners on top
-  Widget open(int minBet, int? roomId) => key == 'chicken' || key == 'treasure' || key == 'fruit777' ? build(minBet, roomId) : GameHud(game: key, child: build(minBet, roomId));
+  Widget open(int minBet, int? roomId) => key == 'chicken' || key == 'treasure' || key == 'fruit777' || key == 'car8' ? build(minBet, roomId) : GameHud(game: key, child: build(minBet, roomId));
 }
 
 final luckyGames = <LuckyGame>[
@@ -175,7 +175,7 @@ final luckyGames = <LuckyGame>[
   LuckyGame('Chicken Road', 'chicken', 'Cash out any time', 'Hop lane by lane and cash out before a car comes', const Color(0xFF1D5A2C), (m, r) => const ChickenRoad()),
   LuckyGame('Lucky 77', 'sym_77', 'Live · x8', 'Live wheel: 77 x8, Watermelon x2, Grapes x2', const Color(0xFF5A2BB0), (m, r) => Fruit777(minBet: m)),
   LuckyGame('Greedy', 'food_chicken', 'Live · up to x45', 'Live rounds with everyone: bet on foods, the light stops on a winner', const Color(0xFF5A2A8A), (m, r) => GreedyLive(minBet: m)),
-  LuckyGame('Luxury Car', 'car_gold', 'Live · up to x100', 'Live luxury car board: bet on a car badge, the light stops on one, pays x2 to x100', const Color(0xFF1E6A3E), (m, r) => LuxuryCar(minBet: m)),
+  LuckyGame('Luxury Car', 'car_gold', 'Live · up to x40', 'Bet on a car, the light stops on one, pays x4 to x40', const Color(0xFF1E6A3E), (m, r) => CarWheel8(minBet: m)),
   LuckyGame('Lucky 777', 'sym_77', '5 lines · x500', 'Slot machine: 3 reels, 5 lines, auto spin', const Color(0xFF9A1860), (m, r) => Lucky777(minBet: m)),
   LuckyGame('Rocket', 'rocket', 'Live · cash out', 'Live crash game: cash out before the rocket explodes', const Color(0xFF3A2A9A), (m, r) => CrashLive(minBet: m)),
   LuckyGame('Fruit Party', 'fruit_watermelon', 'Live · up to x45', 'Live fruit wheel with everyone, Small and Big bets', const Color(0xFF1E7A3A), (m, r) => FruitParty(minBet: m)),

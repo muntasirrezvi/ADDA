@@ -364,6 +364,10 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
   // aiming
   double _slider = .5; // striker position on my line, 0..1 from my left
   Offset? _drag; // finger position in board units while pulling back
+  double? _lockAng; // aim set by touching where to shoot; fired with STRIKE
+  double _power = .55;
+  Offset _down = Offset.zero;
+  String? _mode; // what this touch is doing: start, slide, aim or pull
   // animation of a shot
   late final Ticker _ticker = createTicker(_onTick);
   CarromShot? _anim;
@@ -447,7 +451,11 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
           _ => 'Cover the queen before your last coin',
         });
       }
-      setState(() => _g = row);
+      final newTurn = (row['state'] as Map?)?['seq'] != _st['seq'];
+      setState(() {
+        _g = row;
+        if (newTurn) _lockAng = _drag = null;
+      });
       if (row['status'] == 'done' && !_celebrated) {
         _celebrated = true;
         Sfx.play(row['winner'] == myId ? 'win' : 'lose');
@@ -549,9 +557,32 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
     if (f != _frame) setState(() => _frame = f);
   }
 
+  /// Where the striker stands: the chosen place, or the nearest one on my line that is not on top of a coin.
   double get _sx {
     final s = kLineFrom + (kLineTo - kLineFrom) * _slider;
-    return _flip ? 1 - s : s;
+    final want = _flip ? 1 - s : s;
+    final y = strikerY(_me);
+    final coins = _coins;
+    bool free(double x) => coins.every((c) => (Offset(x, y) - Offset((c['x'] as num).toDouble(), (c['y'] as num).toDouble())).distance >= kStrikerR + kCoinR + .001);
+    if (free(want)) return want;
+    for (var d = .003; d <= kLineTo - kLineFrom; d += .003) {
+      if (want - d >= kLineFrom && free(want - d)) return want - d;
+      if (want + d <= kLineTo && free(want + d)) return want + d;
+    }
+    return want;
+  }
+
+  /// In front of my striker, towards the middle of the board.
+  bool _ahead(Offset p) => _flip ? p.dy > strikerY(_me) + .03 : p.dy < strikerY(_me) - .03;
+
+  void _aimAt(Offset p) {
+    final v = p - Offset(_sx, strikerY(_me));
+    if (v.distance > .04) setState(() => _lockAng = math.atan2(v.dy, v.dx));
+  }
+
+  void _slideTo(double x) {
+    final s = _flip ? 1 - x : x;
+    setState(() => _slider = ((s - kLineFrom) / (kLineTo - kLineFrom)).clamp(0.0, 1.0));
   }
 
   Offset _toBoard(Offset local, double size) {
@@ -564,7 +595,10 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
     final seq = (_st['seq'] as num?)?.toInt() ?? 0;
     final before = _coins;
     final (vx, vy) = shotVelocity(ang, pow);
-    final shot = simulateCarrom(before, _me, _sx, vx, vy);
+    final sx = _sx;
+    final shot = simulateCarrom(before, _me, sx, vx, vy);
+    _lockAng = null;
+    _drag = null;
     _shownSeq = seq;
     final done = Completer<void>();
     final sentAt = DateTime.now();
@@ -574,7 +608,7 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
     String? err;
     try {
       // the server works the shot out itself; this phone only plays it while waiting
-      res = Map<String, dynamic>.from(await App.i.fn('carrom-shot', {'id': widget.gameId, 'seq': seq, 'sx': _sx, 'vx': vx, 'vy': vy}) as Map);
+      res = Map<String, dynamic>.from(await App.i.fn('carrom-shot', {'id': widget.gameId, 'seq': seq, 'sx': sx, 'vx': vx, 'vy': vy}) as Map);
     } catch (e) {
       err = errText(e);
     }
@@ -692,18 +726,23 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
         _playerBar(players, bottom, score, st),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
-          child: _myTurn
-              ? Row(children: [
-                  const Icon(Icons.swap_horiz, color: C.gold),
-                  Expanded(
-                    child: Slider(
-                      value: _slider,
-                      activeColor: C.gold,
-                      onChanged: (v) => setState(() => _slider = v),
-                    ),
-                  ),
-                ])
-              : const SizedBox(height: 48),
+          child: !_myTurn
+              ? const SizedBox(height: 48)
+              : _lockAng == null
+                  ? Row(children: [
+                      const Icon(Icons.swap_horiz, color: C.gold),
+                      Expanded(child: Slider(value: _slider, activeColor: C.gold, onChanged: (v) => setState(() => _slider = v))),
+                    ])
+                  : Row(children: [
+                      IconButton(tooltip: 'Cancel aim', icon: const Icon(Icons.close, color: C.mute), onPressed: () => setState(() => _lockAng = null)),
+                      const Icon(Icons.bolt, color: C.gold),
+                      Expanded(child: Slider(value: _power, min: .12, activeColor: Color.lerp(const Color(0xFF7CF5B5), const Color(0xFFFF4A3A), _power), onChanged: (v) => setState(() => _power = v))),
+                      FilledButton(
+                        style: FilledButton.styleFrom(backgroundColor: C.gold, foregroundColor: const Color(0xFF231604), textStyle: const TextStyle(fontWeight: FontWeight.w900)),
+                        onPressed: _busy ? null : () => _shoot(_lockAng!, _power),
+                        child: const Text('STRIKE'),
+                      ),
+                    ]),
         ),
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
@@ -713,7 +752,7 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
                 : _anim != null
                     ? ''
                     : _myTurn
-                        ? 'Your turn · ${left}s — move the striker, pull back and let go${turnMisses > 0 ? '\nMissed $turnMisses/3 — miss 3 turns and you lose' : ''}'
+                        ? 'Your turn · ${left}s — pull back, or tap where to shoot${turnMisses > 0 ? '\nMissed $turnMisses/3 — miss 3 turns and you lose' : ''}'
                         : "${_name(players.length > _turn ? players[_turn] : null)} is aiming… ${left}s${turnMisses > 0 ? ' · missed $turnMisses/3' : ''}",
             textAlign: TextAlign.center,
             style: TextStyle(color: _myTurn ? C.gold : Colors.white70, fontWeight: FontWeight.w700),
@@ -792,26 +831,51 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
       final v = s - _drag!;
       aimPow = (v.distance / .32).clamp(0.0, 1.0);
       aimAng = math.atan2(v.dy, v.dx);
+    } else if (_myTurn && _lockAng != null) {
+      aimAng = _lockAng;
+      aimPow = _power;
     }
     return GestureDetector(
-      onPanStart: _myTurn
+      onTapUp: _myTurn
           ? (d) {
               final p = _toBoard(d.localPosition, size);
+              if (_ahead(p)) _aimAt(p);
+            }
+          : null,
+      onPanDown: _myTurn ? (d) => _down = _toBoard(d.localPosition, size) : null,
+      onPanStart: _myTurn
+          ? (_) {
               final s = Offset(_sx, strikerY(_me));
-              // put the finger down anywhere near your striker (a big, easy target) and pull back
-              if ((p - s).distance < .22) {
-                _grab = p - s; // the pull is measured from where the finger went down
-                setState(() => _drag = s);
+              _mode = (_down - s).distance < .1 ? 'start' : (_ahead(_down) ? 'aim' : 'pull');
+              _grab = _down - s; // the pull is measured from where the finger went down
+              if (_mode != 'aim') _lockAng = null;
+            }
+          : null,
+      onPanUpdate: _myTurn
+          ? (d) {
+              final p = _toBoard(d.localPosition, size);
+              if (_mode == 'start') {
+                final m = p - _down;
+                if (m.distance < .02) return;
+                _mode = m.dx.abs() > m.dy.abs() * 2.2 ? 'slide' : 'pull';
+              }
+              if (_mode == 'slide') {
+                _slideTo(p.dx);
+              } else if (_mode == 'aim') {
+                _aimAt(p);
+              } else if (_mode == 'pull') {
+                setState(() => _drag = p - _grab);
               }
             }
           : null,
-      onPanUpdate: _myTurn ? (d) => setState(() => _drag = _drag == null ? null : _toBoard(d.localPosition, size) - _grab) : null,
       onPanEnd: _myTurn
           ? (_) {
               final s = Offset(_sx, strikerY(_me));
               final d = _drag;
+              final mode = _mode;
+              _mode = null;
               setState(() => _drag = null);
-              if (d == null) return;
+              if (mode != 'pull' || d == null) return;
               final v = s - d;
               final pow = (v.distance / .32).clamp(0.0, 1.0);
               if (pow < .06) return;
@@ -836,14 +900,14 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Carrom'),
-          content: const Text('White shoots first. Move the striker along your line with the slider, then put your finger on the striker, pull back and let go — the further you pull, the harder the shot.\n\n'
+          content: const Text('White shoots first. Move the striker along your line: slide it with your finger or use the slider. Then either pull back and let go (the further you pull, the harder the shot), or tap where you want to shoot, set the power and press STRIKE.\n\n'
               '• Pocket one of your own coins (or the red queen) and you shoot again.\n'
               '• Pocket the other colour and it counts for them.\n'
               '• Queen: pocket one of your own coins in the same shot or the next one to cover it, or it goes back to the middle.\n'
               '• Your last coin only counts after the queen is covered.\n'
               '• Striker in a pocket is a foul: your turn ends and one of your coins goes back to the middle.\n'
               '• First to pocket all 9 of their colour wins.\n\n'
-              'Each turn has 20 seconds. Miss 3 turns in a row and you lose.\n'
+              'Each turn has a time limit. Miss 3 turns in a row and you lose.\n'
               'Playing for coins: both stakes are held until the end; the winner gets both minus a 5% fee. Leaving counts as a loss.'),
           actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK', style: TextStyle(color: C.gold)))],
         ),
@@ -998,12 +1062,43 @@ class _BoardPainter extends CustomPainter {
     if (striker != null) {
       final o = at(striker!);
       if (aimAng != null && aimPow != null) {
-        // aim line forwards, power shown by its length and colour
+        // aim line forwards (up to the first coin in the way), power shown by its colour
         final dir = Offset(math.cos(aimAng!), math.sin(aimAng!));
-        final len = scale * (.15 + .55 * aimPow!);
         final col = Color.lerp(const Color(0xFF7CF5B5), const Color(0xFFFF4A3A), aimPow!)!;
+        var t = double.infinity;
+        Offset? hit;
+        for (final (p, _) in pieces) {
+          final m = striker! - p;
+          final bb = m.dx * dir.dx + m.dy * dir.dy;
+          final cc = m.distanceSquared - (kCoinR + kStrikerR) * (kCoinR + kStrikerR);
+          final ds = bb * bb - cc;
+          if (ds < 0) continue;
+          final tt = -bb - math.sqrt(ds);
+          if (tt > 0 && tt < t) {
+            t = tt;
+            hit = p;
+          }
+        }
+        final len = hit != null ? t * scale : scale * (.15 + .55 * aimPow!);
         for (var d = kStrikerR * scale * 1.3; d < len; d += scale * .03) {
-          c.drawCircle(o + dir * d, scale * .006, Paint()..color = col.withValues(alpha: 1 - d / len * .6));
+          c.drawCircle(o + dir * d, scale * .006, Paint()..color = col.withValues(alpha: (1 - d / len * .4).clamp(0.0, 1.0)));
+        }
+        if (hit != null) {
+          // where the striker will meet the coin, and where that coin will go
+          final ghost = striker! + dir * t;
+          c.drawCircle(at(ghost), kStrikerR * scale, Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5
+            ..color = Colors.white70);
+          final go = (hit - ghost) / (hit - ghost).distance;
+          final from = at(hit) + go * (kCoinR * scale), to = at(hit) + go * (scale * .17);
+          final green = Paint()
+            ..color = const Color(0xFF1B7F4A)
+            ..strokeWidth = 3
+            ..strokeCap = StrokeCap.round;
+          c.drawLine(from, to, green);
+          final side = Offset(-go.dy, go.dx) * (scale * .014);
+          c.drawPath(Path()..addPolygon([to + go * (scale * .022), to + side, to - side], true), green);
         }
         c.drawCircle(o, kStrikerR * scale * (1.4 + aimPow! * .6), Paint()
           ..style = PaintingStyle.stroke
