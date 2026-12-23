@@ -281,10 +281,10 @@ class App {
   }
   // bets and spins (not the game screens' read-only status calls)
   static final _gameLane = RegExp(
-      r'^(wheel_bet_many|wheel_bet|wheel_undo|wheel_withdraw|wheel_spin|bigsix_spin|crash_bet|crash_cashout|fish_shoot|mines_start|mines_pick|mines_cashout|play_game|slot_spin|slot_ace_spin|slot_gems_spin|sicbo_roll|carrom_move|chicken_start|chicken_step|chicken_cashout)$');
+      r'^(wheel_bet_many|wheel_bet|wheel_undo|wheel_withdraw|wheel_spin|bigsix_spin|crash_bet|crash_cashout|fish_shoot|mines_start|mines_pick|mines_cashout|play_game|slot_spin|slot_ace_spin|slot_gems_spin|sicbo_roll|carrom_move|chicken_start|chicken_step|chicken_cashout|treasure_spin)$');
   // calls that change my coins or diamonds
   static final _coinCalls = RegExp(
-      r'^(wheel_bet_many|wheel_bet|wheel_undo|wheel_withdraw|wheel_spin|bigsix_spin|crash_bet|crash_cashout|fish_shoot|mines_start|mines_cashout|play_game|slot_spin|slot_ace_spin|slot_gems_spin|sicbo_roll|chicken_start|chicken_step|chicken_cashout|send_gift|store_purchase|store_send|buy_theme|fancy_buy|daily_checkin|diamond_claim|donate_reel|event_bag_create|family_create|party_move|points_chest_open|recharge_claim|reel_shared|room_box_claim|room_support_claim|luckybag_grab|host_salary_claim|host_withdraw|game_chest_claim|game_jackpot_claim|task_claim|approve_topup|create_room_mics|room_set_mics|room_set_theme|rel_request|rel_answer|start_call|dm_request)$');
+      r'^(wheel_bet_many|wheel_bet|wheel_undo|wheel_withdraw|wheel_spin|bigsix_spin|crash_bet|crash_cashout|fish_shoot|mines_start|mines_cashout|play_game|slot_spin|slot_ace_spin|slot_gems_spin|sicbo_roll|chicken_start|chicken_step|chicken_cashout|treasure_spin|send_gift|store_purchase|store_send|buy_theme|fancy_buy|daily_checkin|diamond_claim|donate_reel|event_bag_create|family_create|party_move|points_chest_open|recharge_claim|reel_shared|room_box_claim|room_support_claim|luckybag_grab|host_salary_claim|host_withdraw|game_chest_claim|game_jackpot_claim|task_claim|approve_topup|create_room_mics|room_set_mics|room_set_theme|rel_request|rel_answer|start_call|dm_request)$');
 
   Future<dynamic> fn(String name, Map<String, dynamic> body) async {
     final r = await db.functions.invoke(name, body: body);
