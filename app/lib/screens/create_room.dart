@@ -3,6 +3,8 @@ import 'package:image_picker/image_picker.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
+import '../ui/page_kit.dart';
+import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/mic_count.dart';
 import 'home_screen.dart';
@@ -116,112 +118,152 @@ class _RoomEditorState extends State<RoomEditor> {
     }, ok: 'Theme unlocked');
   }
 
+  Widget _chip(String label, bool on, VoidCallback onTap) => Tap(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), gradient: on ? U.gbtn : null, color: on ? null : const Color(0x14FFFFFF)),
+          child: Text(label, style: jost(12, FontWeight.w800, on ? U.dark : U.mute)),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final templates = HomeData.templates.where((t) => (t['price'] as num? ?? 0) == 0).toList();
     final themes = HomeData.themes;
     final previewImg = _cover ?? HomeData.templateImage(_template);
-    return Scaffold(
-      appBar: AppBar(title: Text(_editing ? 'Edit room' : 'New voice room')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
+    final go = _editing ? 'Save changes' : 'Go live now';
+    return PageShell(
+      title: _editing ? 'Edit room' : 'Start a room',
+      bottom: Tap(
+        onTap: _busy || _uploading ? null : _save,
+        child: Container(
+          height: 54,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(27), gradient: U.gbtn, boxShadow: U.gbtnShadow),
+          child: _busy
+              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: U.dark))
+              : Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.mic, size: 20, color: U.dark), const SizedBox(width: 8), Text(go, style: jost(15, FontWeight.w800, U.dark))]),
+        ),
+      ),
+      children: [
         AspectRatio(
           aspectRatio: 16 / 9,
           child: Stack(fit: StackFit.expand, children: [
-            CoverArt(imageUrl: previewImg, template: _template, radius: 20, iconSize: 60),
+            CoverArt(imageUrl: previewImg, template: _template, radius: 26, iconSize: 60),
             Positioned(
-              right: 10,
-              bottom: 10,
-              child: Row(children: [
-                if (_cover != null)
-                  _pill('Use template', Icons.close, () => setState(() => _cover = null)),
-                const SizedBox(width: 8),
-                _pill(_uploading ? 'Uploading…' : (_cover == null ? 'Upload cover' : 'Change photo'), Icons.photo_camera, _uploading ? null : _pickCover),
-              ]),
+              right: 14,
+              top: 14,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: const Color(0x66000000), borderRadius: BorderRadius.circular(8)),
+                child: Text('PREVIEW', style: jost(10, FontWeight.w800)),
+              ),
+            ),
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 12,
+              child: ValueListenableBuilder(
+                valueListenable: _name,
+                builder: (_, v, __) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(v.text.isEmpty ? 'My room' : v.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(18, FontWeight.w800).copyWith(shadows: const [Shadow(blurRadius: 8)])),
+                  Text('$_topic · $_lang · $_seats seats', maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(11.5, FontWeight.w600).copyWith(shadows: const [Shadow(blurRadius: 6)])),
+                ]),
+              ),
             ),
           ]),
         ),
-        const SizedBox(height: 6),
-        const Text('This image shows on the homepage. Upload your own or pick a template.', style: TextStyle(color: C.mute, fontSize: 12)),
-        const Section('Cover template'),
+        const PageLabel('Room name'),
+        TextField(controller: _name, maxLength: 30, decoration: const InputDecoration(hintText: 'Give your room a name')),
+        if (_editing) ...[
+          const PageLabel('Announcement'),
+          TextField(controller: _announce, maxLength: 120, maxLines: 2),
+        ],
+        const PageLabel('Cover'),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
+            _pill(_uploading ? 'Uploading…' : (_cover == null ? 'Upload cover' : 'Change photo'), Icons.photo_camera, _uploading ? null : _pickCover),
+            if (_cover != null) _pill('Use template', Icons.close, () => setState(() => _cover = null)),
+          ]),
+        ),
+        const SizedBox(height: 8),
         SizedBox(
-          height: 82,
+          height: 60,
           child: ListView(scrollDirection: Axis.horizontal, children: [
             for (final t in (templates.isEmpty ? coverTemplates.keys.map((k) => <String, dynamic>{'id': k, 'name': k, 'image_url': null}) : templates))
-              GestureDetector(
+              Tap(
                 onTap: () => setState(() {
                   _template = t['id'] as String;
                   _cover = null;
                 }),
-                child: Container(
-                  width: 108,
-                  margin: const EdgeInsets.only(right: 8),
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: _template == t['id'] && _cover == null ? C.gold : Colors.transparent, width: 2)),
-                  child: Stack(fit: StackFit.expand, children: [
-                    CoverArt(imageUrl: t['image_url'] as String?, template: t['id'] as String, radius: 11, iconSize: 26),
-                    Positioned(left: 6, bottom: 4, child: Text('${t['name']}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, shadows: [Shadow(blurRadius: 4)]))),
-                  ]),
+                child: Semantics(
+                  label: '${t['name']}',
+                  child: Container(
+                    width: 60,
+                    margin: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.all(2),
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: _template == t['id'] && _cover == null ? U.gold : const Color(0x22FFFFFF), width: 2)),
+                    child: CoverArt(imageUrl: t['image_url'] as String?, template: t['id'] as String, radius: 12, iconSize: 26),
+                  ),
                 ),
               ),
           ]),
         ),
-        const SizedBox(height: 16),
-        TextField(controller: _name, maxLength: 30, decoration: const InputDecoration(labelText: 'Room name')),
-        if (_editing) TextField(controller: _announce, maxLength: 120, maxLines: 2, decoration: const InputDecoration(labelText: 'Announcement')),
-        const Section('Topic'),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final t in topics) ChoiceChip(label: Text(t), selected: _topic == t, onSelected: (_) => setState(() => _topic = t)),
-        ]),
-        const SizedBox(height: 16),
-        DropdownButtonFormField<String>(
-          value: languages.contains(_lang) ? _lang : 'Other',
-          decoration: const InputDecoration(labelText: 'Language'),
-          items: [for (final l in languages) DropdownMenuItem(value: l, child: Text(l))],
-          onChanged: (v) => setState(() => _lang = v ?? _lang),
-        ),
-        if (!_editing) ...[
-          const Section('Mic count'),
-          MicCountPicker(value: _seats, onChanged: (n) => setState(() => _seats = n)),
-        ],
-        const Section('Room theme'),
-        SizedBox(
-          height: 96,
-          child: ListView(scrollDirection: Axis.horizontal, children: [
+        const PageLabel('Room theme'),
+        GridView.count(
+          crossAxisCount: 3,
+          childAspectRatio: 1.45,
+          padding: EdgeInsets.zero,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          children: [
             for (final t in themes)
-              GestureDetector(
+              Tap(
                 onTap: () => t['owned'] == true ? setState(() => _theme = t['id'] as String) : _buyTheme(t),
                 child: Container(
-                  width: 84,
-                  margin: const EdgeInsets.only(right: 8),
-                  child: Column(children: [
-                    Container(
-                      height: 64,
-                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: _theme == t['id'] ? C.gold : C.line, width: 2)),
-                      child: Stack(fit: StackFit.expand, children: [
-                        ClipRRect(borderRadius: BorderRadius.circular(10), child: RoomBackground(themeId: t['id'] as String, image: t['image_url'] as String?)),
-                        if (t['owned'] != true) const Center(child: Icon(Icons.lock, size: 18, color: C.gold)),
-                      ]),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(t['owned'] == true ? '${t['name']}' : compact(t['price'] as num), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: t['owned'] == true ? C.text : C.gold)),
-                  ]),
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: _theme == t['id'] ? U.gold : const Color(0x22FFFFFF), width: 2)),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Stack(fit: StackFit.expand, children: [
+                      RoomBackground(themeId: t['id'] as String, image: t['image_url'] as String?),
+                      if (t['owned'] != true)
+                        Positioned(
+                          right: 5,
+                          top: 5,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(color: const Color(0xAA000000), borderRadius: BorderRadius.circular(8)),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.lock, size: 10, color: U.gold), const SizedBox(width: 3), Text(compact(t['price'] as num), style: jost(9.5, FontWeight.w800, U.gold))]),
+                          ),
+                        ),
+                      Positioned(left: 8, right: 8, bottom: 5, child: Text('${t['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(10.5, FontWeight.w800).copyWith(shadows: const [Shadow(blurRadius: 6)]))),
+                    ]),
+                  ),
                 ),
               ),
-          ]),
+          ],
         ),
+        const PageLabel('Topic'),
+        Wrap(spacing: 8, runSpacing: 8, children: [for (final t in topics) _chip(t, _topic == t, () => setState(() => _topic = t))]),
+        const PageLabel('Language'),
+        Wrap(spacing: 8, runSpacing: 8, children: [for (final l in languages) _chip(l, (languages.contains(_lang) ? _lang : 'Other') == l, () => setState(() => _lang = l))]),
         if (!_editing) ...[
-          SwitchListTile(
-            value: _locked,
-            onChanged: (v) => setState(() => _locked = v),
-            contentPadding: EdgeInsets.zero,
-            activeColor: C.gold,
-            title: const Text('Private room (password)'),
-          ),
-          if (_locked) TextField(controller: _pw, keyboardType: TextInputType.number, maxLength: 8, decoration: const InputDecoration(labelText: '4 to 8 digit password')),
+          const PageLabel('Seats on stage'),
+          MicCountPicker(value: _seats, onChanged: (n) => setState(() => _seats = n)),
+          const PageLabel('Room settings'),
+          Group([
+            SettingRow(icon: 'lock', title: 'Private room', sub: 'People need a password to come in', trailing: GoldSwitch(on: _locked, onChanged: (v) => setState(() => _locked = v)), onTap: () => setState(() => _locked = !_locked)),
+          ]),
+          if (_locked) ...[
+            const SizedBox(height: 8),
+            TextField(controller: _pw, keyboardType: TextInputType.number, maxLength: 8, decoration: const InputDecoration(labelText: '4 to 8 digit password')),
+          ],
         ],
-        const SizedBox(height: 16),
-        GoldButton(label: _editing ? 'Save changes' : 'Go live', icon: _editing ? Icons.check : Icons.mic, busy: _busy, onTap: _uploading ? null : _save),
-      ]),
+      ],
     );
   }
 
