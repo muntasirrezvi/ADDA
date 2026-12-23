@@ -265,7 +265,7 @@ class _RoomScreenState extends State<RoomScreen> {
 
   void _toBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) _scroll.animateTo(_scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+      if (_scroll.hasClients) _scroll.animateTo(_scroll.position.minScrollExtent, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
     });
   }
 
@@ -1544,10 +1544,23 @@ class _RoomScreenState extends State<RoomScreen> {
       blendMode: BlendMode.dstIn,
       child: ListView.builder(
         controller: _scroll,
+        reverse: true,
+        // lines keep their state (badges, combo pop) when a new one arrives underneath
+        findChildIndexCallback: (key) {
+          final i = _msgs.indexWhere((m) => ValueKey('msg${m['id']}') == key);
+          return i < 0 ? null : _msgs.length - 1 - i;
+        },
         padding: const EdgeInsets.fromLTRB(12, 14, 68, 6),
         itemCount: _msgs.length,
         itemBuilder: (_, i) {
-          final m = _msgs[i];
+          final m = _msgs[_msgs.length - 1 - i];
+          return KeyedSubtree(key: ValueKey('msg${m['id']}'), child: _chatLine(m));
+        },
+      ),
+    );
+  }
+
+  Widget _chatLine(Map<String, dynamic> m) {
           final p = Profiles.get(m['user_id'] as String?);
           if (m['kind'] == 'system' && m['body'] == 'joined the room') return _joinBubble(m, p);
           if (m['kind'] == 'welcome') return _welcomeBubble(m, p);
@@ -1583,9 +1596,6 @@ class _RoomScreenState extends State<RoomScreen> {
             name: '${p?['username'] ?? '…'}',
             body: bought == null ? '${m['body'] ?? ''}' : '${m['body'] ?? ''} ${bought.icon}',
           );
-        },
-      ),
-    );
   }
 
   /// Gift message: "sent 🎁 <Gift> xN to <name>" shown like a chat message with the gift art.

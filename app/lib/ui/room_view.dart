@@ -84,8 +84,10 @@ class RoomHeader extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
         child: Row(children: [
-          Flexible(
-            child: Container(
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
               height: 44,
               padding: const EdgeInsets.fromLTRB(12, 3, 6, 3),
               decoration: glass(24),
@@ -119,8 +121,9 @@ class RoomHeader extends StatelessWidget {
               ]),
             ),
           ),
+            ),
+          ),
           const SizedBox(width: 8),
-          const Spacer(),
           top,
           const SizedBox(width: 8),
           RoundGlassButton(icon: 'i-down', size: 32, iconSize: 16, label: 'Minimise', onTap: onMinimise),
@@ -139,7 +142,9 @@ class TopGifters extends StatelessWidget {
   static const rim = [Color(0xFFFFD98A), Color(0xFFC9D6E3), Color(0xFFE0A27A)];
 
   @override
-  Widget build(BuildContext context) => Tap(
+  Widget build(BuildContext context) {
+    final faces = MediaQuery.sizeOf(context).width < 340 ? this.faces.take(1).toList() : this.faces;
+    return Tap(
         onTap: onTap,
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (faces.isNotEmpty)
@@ -162,6 +167,7 @@ class TopGifters extends StatelessWidget {
           ),
         ]),
       );
+  }
 }
 
 /// The room's announcement running across a glass strip.
@@ -194,7 +200,10 @@ class NoticeBar extends StatelessWidget {
               return Loop(
                 seconds: math.max(8, run / 40),
                 child: OverflowBox(alignment: Alignment.centerLeft, maxWidth: double.infinity, child: Text(text, maxLines: 1, softWrap: false, style: style)),
-                builder: (_, t, child) => ClipRect(child: Transform.translate(offset: Offset(box.maxWidth - run * t, 0), child: child)),
+                builder: (_, t, child) {
+                  final at = (t + (box.maxWidth - 8) / run) % 1;
+                  return ClipRect(child: Transform.translate(offset: Offset(box.maxWidth - run * at, 0), child: child));
+                },
               );
             }),
           ),
@@ -461,35 +470,39 @@ class RoomBar extends StatelessWidget {
   final Widget mic;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+  Widget build(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width < 350;
+    final double d = narrow ? 32 : 36, gap = narrow ? 3 : 5, edge = narrow ? 8 : 12;
+    return Padding(
+        padding: EdgeInsets.fromLTRB(edge, 4, edge, 10),
         child: Row(children: [
           Expanded(
             child: Tap(
               onTap: onSay,
               child: Container(
                 height: 44,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
+                padding: EdgeInsets.symmetric(horizontal: narrow ? 10 : 14),
                 alignment: Alignment.centerLeft,
                 decoration: glass(22),
                 child: Text('Say hi…', maxLines: 1, softWrap: false, overflow: TextOverflow.clip, style: jost(13, FontWeight.w400, U.mute)),
               ),
             ),
           ),
-          const SizedBox(width: 5),
-          mic,
-          const SizedBox(width: 5),
-          RoundGlassButton(icon: 'i-game', label: 'Play games', onTap: onGames),
-          const SizedBox(width: 5),
-          RoundGlassButton(icon: 'i-smile', label: 'Emoji', onTap: onEmoji),
-          const SizedBox(width: 5),
-          RoundGlassButton(icon: 'i-heart', color: const Color(0xFFFF7C9C), label: 'Send a heart', onTap: onLike),
-          const SizedBox(width: 5),
-          RoundGlassButton(icon: 'i-more', label: 'Room menu', onTap: onMore),
-          const SizedBox(width: 5),
+          SizedBox(width: gap),
+          SizedBox(width: d, height: d, child: FittedBox(child: mic)),
+          SizedBox(width: gap),
+          RoundGlassButton(size: d, icon: 'i-game', label: 'Play games', onTap: onGames),
+          SizedBox(width: gap),
+          RoundGlassButton(size: d, icon: 'i-smile', label: 'Emoji', onTap: onEmoji),
+          SizedBox(width: gap),
+          RoundGlassButton(size: d, icon: 'i-heart', color: const Color(0xFFFF7C9C), label: 'Send a heart', onTap: onLike),
+          SizedBox(width: gap),
+          RoundGlassButton(size: d, icon: 'i-more', label: 'Room menu', onTap: onMore),
+          SizedBox(width: gap),
           GiftButton(onTap: onGift),
         ]),
       );
+  }
 }
 
 class GiftButton extends StatelessWidget {
