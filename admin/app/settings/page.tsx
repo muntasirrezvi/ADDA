@@ -7,6 +7,11 @@ import { Field, Loading, Page, useAsync } from "@/components/ui";
 const KNOWN: [string, string, string][] = [
   ["pay_agent_enabled", "Agent top-ups (bKash, Nagad, Rocket)", "true or false"],
   ["luxcar_enabled", "Luxury Car game on", "true or false. false closes betting in Luxury Car for everyone."],
+  ["plus_limits_on", "Free-user limits (20 messages per person, calls for Plus only)", "1 = on, 0 = off. Keep off until Adda Plus can be bought."],
+  ["plus_free_messages", "Free messages per person", "Default 20."],
+  ["free_coin_daily_cap", "Daily free-coin limit", "Most reward coins one person can get in a day. 0 = no limit."],
+  ["meme_premium_price", "Meme: premium template price (coins)", "Default 50000."],
+  ["meme_nowm_price", "Meme: no watermark price (coins)", "Default 20000."],
   ["car8_min_bet", "Luxury Car (new): minimum bet (coins)", "Default 1000."],
   ["luxcar_min_bet", "Luxury Car: minimum bet (coins)", "Default 1000."],
   ["luxcar_chips", "Luxury Car: chip amounts", "JSON list, e.g. [1000, 10000, 100000, 1000000, 5000000, 10000000, 50000000]. The app shows these coins."],

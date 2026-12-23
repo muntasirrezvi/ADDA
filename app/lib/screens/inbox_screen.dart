@@ -21,6 +21,7 @@ import 'social_vip.dart';
 import 'store_screen.dart';
 import 'wallet_screen.dart';
 import 'day.dart';
+import 'plus_screen.dart';
 
 class InboxScreen extends StatefulWidget {
   const InboxScreen({super.key});
@@ -306,8 +307,46 @@ class _ChatScreenState extends State<ChatScreen> {
         .subscribe();
   }
 
+  /// free-message limit, only when the team has switched it on
+  Map<String, dynamic>? _plus;
+  Future<void> _loadPlus() async {
+    try {
+      final r = await App.i.rpc('plus_status', {'p_user': _o});
+      if (mounted && r is Map) setState(() => _plus = Map<String, dynamic>.from(r));
+    } catch (_) {}
+  }
+
+  Widget _plusBar() {
+    final left = (_plus!['left'] as num?)?.toInt() ?? 0;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(10, 4, 10, 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: const LinearGradient(colors: [Color(0xFF43207A), Color(0xFF1C0F33), Color(0xFF4A3410)]),
+        border: Border.all(color: const Color(0x88E8C47C)),
+      ),
+      child: Row(children: [
+        Expanded(child: Text(left > 0 ? '$left free messages left to this person' : 'Free messages are used up', style: jost(12.5, FontWeight.w700))),
+        const SizedBox(width: 8),
+        GestureDetector(
+          onTap: () async {
+            await Navigator.push(context, MaterialPageRoute(builder: (_) => const PlusScreen()));
+            _loadPlus();
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(999), gradient: U.gg),
+            child: Text('Adda Plus', style: jost(12, FontWeight.w800, U.dark)),
+          ),
+        ),
+      ]),
+    );
+  }
+
   Future<void> _load() async {
     if (_dm == null) unawaited(_loadDm());
+    unawaited(_loadPlus());
     _other = await Profiles.fetch(_o);
     final me = myId!;
     final rows = await db
@@ -345,6 +384,7 @@ class _ChatScreenState extends State<ChatScreen> {
     try {
       final row = await db.from('direct_messages').insert({'sender_id': myId, 'receiver_id': _o, 'body': text, 'kind': 'text'}).select().single();
       if (mounted && !_msgs.any((x) => x['id'] == row['id'])) setState(() => _msgs.insert(0, row));
+      unawaited(_loadPlus());
     } catch (e) {
       if (mounted) toast(context, errText(e), bad: true);
       _input.text = text;
@@ -534,6 +574,7 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
         if (_uploading) const LinearProgressIndicator(minHeight: 2, color: C.gold, backgroundColor: Colors.transparent),
         if (!_canChat) _requestBanner(),
+        if (_plus?['on'] == true && _plus?['plus'] != true) _plusBar(),
         SafeArea(
           top: false,
           child: Container(
