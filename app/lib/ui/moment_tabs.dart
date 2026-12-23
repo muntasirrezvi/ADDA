@@ -19,7 +19,7 @@ class MomentTabs extends StatelessWidget {
                 margin: const EdgeInsets.symmetric(horizontal: 11),
                 padding: const EdgeInsets.only(top: 6, bottom: 6),
                 decoration: BoxDecoration(border: Border(bottom: BorderSide(color: i == index ? U.gold : Colors.transparent, width: 3))),
-                child: Text(label, style: jost(16, w: i == index ? FontWeight.w800 : FontWeight.w600, c: i == index ? Colors.white : const Color(0xAAFFFFFF))),
+                child: Text(label, style: jost(16, i == index ? FontWeight.w800 : FontWeight.w600, i == index ? Colors.white : const Color(0xAAFFFFFF))),
               ),
             ),
         ]),
