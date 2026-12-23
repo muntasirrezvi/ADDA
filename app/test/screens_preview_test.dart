@@ -1,9 +1,9 @@
-import 'package:adda/widgets/medals.dart';
 // Lays out every screen on a small phone and reports anything that sticks out.
 // There is no server in a test, so screens show their loading or empty state.
 @Tags(['preview'])
 library;
 
+import 'package:adda/widgets/medals.dart';
 import 'dart:io';
 
 import 'package:adda/screens/agent_desk.dart';
