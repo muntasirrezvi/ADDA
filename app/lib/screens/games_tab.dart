@@ -234,10 +234,22 @@ class _GamesLobbyState extends State<GamesLobby> {
                   ]),
                 ),
               ),
-              _heading('Coin games', 'Play with widget.coins'),
+              _heading('Coin games', 'Play with coins'),
               _grid([for (final t in _coinTiles) _tile(t.art, t.name, t.sub, t.color, t.tag, () => widget.onPlay(t.key))]),
-              _heading('Free games', 'Play with friends inside a voice room · no widget.coins at stake'),
-              _grid([for (final t in _freeTiles) _tile(t.art, t.name, t.sub, t.color, t.ready ? null : 'SOON', t.ready ? widget.onFriends : null)]),
+              _heading('Free games', 'Just for fun · no coins at stake'),
+              Container(
+                padding: const EdgeInsets.all(4),
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: BoxDecoration(color: const Color(0x66000000), borderRadius: BorderRadius.circular(99), border: Border.all(color: const Color(0x22FFFFFF))),
+                child: Row(children: [_mode('g-gm-friends', 'With friends', false), _mode('g-gm-robot', 'vs AI', true)]),
+              ),
+              _grid([
+                for (final t in _freeTiles)
+                  if (_computer)
+                    _tile(t.art, t.name, t.solo, t.color, null, () => widget.onComputer(t.key))
+                  else
+                    _tile(t.art, t.name, t.friends, t.color, t.rooms ? null : 'SOON', t.rooms ? widget.onFriends : null),
+              ]),
             ]),
           ),
         ),
