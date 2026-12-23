@@ -275,7 +275,12 @@ class _DayComposerState extends State<DayComposer> {
               else
                 TextField(controller: _cap, maxLength: 80, style: jost(14), decoration: const InputDecoration(hintText: 'Add a caption', counterText: '')),
               const SizedBox(height: 10),
-              Row(children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                runSpacing: 10,
+                children: [
+                  Row(mainAxisSize: MainAxisSize.min, children: [
                 for (final w in [('all', 'Everyone', Icons.public), ('friends', 'Friends', Icons.group)])
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
@@ -284,7 +289,7 @@ class _DayComposerState extends State<DayComposer> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                         decoration: BoxDecoration(borderRadius: BorderRadius.circular(999), gradient: _who == w.$1 ? U.gg : null, color: _who == w.$1 ? null : const Color(0x14FFFFFF)),
-                        child: Row(children: [
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
                           Icon(w.$3, size: 16, color: _who == w.$1 ? U.dark : U.ink),
                           const SizedBox(width: 5),
                           Text(w.$2, style: jost(12, FontWeight.w800, _who == w.$1 ? U.dark : U.ink)),
@@ -292,7 +297,7 @@ class _DayComposerState extends State<DayComposer> {
                       ),
                     ),
                   ),
-                const Spacer(),
+                  ]),
                 Tap(
                   onTap: _busy ? null : _share,
                   child: Container(
@@ -303,7 +308,8 @@ class _DayComposerState extends State<DayComposer> {
                         : Text('Share to day', style: jost(13, FontWeight.w800, U.dark)),
                   ),
                 ),
-              ]),
+                ],
+              ),
             ]),
           ),
         ]),

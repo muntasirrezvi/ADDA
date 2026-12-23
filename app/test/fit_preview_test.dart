@@ -6,7 +6,10 @@ library;
 import 'package:adda/screens/day.dart';
 import 'package:adda/theme.dart';
 import 'package:adda/ui/fit.dart';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const devices = <String, Size>{
@@ -36,6 +39,11 @@ void main() {
 
   for (final d in devices.entries) {
     testWidgets('day writer on ${d.key}', (t) async {
+      final font = FontLoader('Jost');
+      for (final w in [400, 500, 600, 700, 800]) {
+        font.addFont(Future.value(ByteData.sublistView(File('assets/fonts/Jost-$w.ttf').readAsBytesSync())));
+      }
+      await t.runAsync(font.load);
       t.view.physicalSize = d.value;
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
