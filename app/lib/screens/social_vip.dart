@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
+import '../ui/room_view.dart' show TopGifters;
 import '../widgets/common.dart';
 import '../widgets/relation_fx.dart';
 import '../widgets/svga_player.dart' show SvgaView;
@@ -516,38 +517,11 @@ class _RoomTopBarState extends State<RoomTopBar> {
   Widget build(BuildContext context) {
     final list = List<Map<String, dynamic>>.from(_d?['list'] as List? ?? const []);
     final top = list.take(3).toList();
-    return GestureDetector(
+    final total = _d?['total'] as num? ?? 0;
+    return TopGifters(
       onTap: () => showRoomTop(context, widget.roomId),
-      child: Container(
-        height: 34,
-        padding: const EdgeInsets.only(left: 4, right: 8),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(colors: [const Color(0xFF8A5A12).withValues(alpha: .85), Colors.black.withValues(alpha: .35)]),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: C.gold2.withValues(alpha: .7)),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.emoji_events, color: Color(0xFFFFD36B), size: 20),
-          const SizedBox(width: 3),
-          Text(compact(_d?['total'] as num? ?? 0), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
-          const SizedBox(width: 6),
-          SizedBox(
-            width: top.isEmpty ? 0 : 18.0 * top.length + 10,
-            height: 26,
-            child: Stack(children: [
-              for (var i = top.length - 1; i >= 0; i--)
-                Positioned(
-                  left: i * 18.0,
-                  child: Container(
-                    decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _medal[i], width: 1.6)),
-                    child: Avatar(profile: top[i], size: 23),
-                  ),
-                ),
-            ]),
-          ),
-          const Icon(Icons.chevron_right, size: 16, color: Colors.white70),
-        ]),
-      ),
+      faces: [for (final u in top) Avatar(profile: u, size: 26, decor: false)],
+      label: total > 0 ? compact(total) : 'Top',
     );
   }
 }

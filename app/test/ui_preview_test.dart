@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:adda/ui/home_view.dart';
 import 'package:adda/ui/nav.dart';
+import 'package:adda/ui/room_view.dart';
 import 'package:adda/ui/tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show debugDisableShadows;
@@ -112,6 +113,124 @@ void main() {
     scroll.position.jumpTo(0);
     await t.pump(const Duration(milliseconds: 100));
     await shot('home_small');
+    await t.pumpWidget(const SizedBox());
+    debugDisableShadows = true;
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  testWidgets('room', (t) async {
+    await _font('Jost', [for (final w in [400, 500, 600, 700, 800, 900]) 'assets/fonts/Jost-$w.ttf']);
+    await _font('Emoji', ['/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf']);
+    final flutterRoot = Platform.environment['FLUTTER_ROOT'] ?? '';
+    await _font('MaterialIcons', ['$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']);
+    debugDisableShadows = false;
+    t.view.physicalSize = const Size(1080, 2280);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+
+    await t.pumpWidget(const MaterialApp(home: SizedBox()));
+    await t.runAsync(() async {
+      final ctx = t.element(find.byType(SizedBox).first);
+      for (final n in ['room-bg', 'wing', 'eye', 'chest', 'luckybag', 'dice', 'i-plus', 'i-down', 'i-power', 'i-mic', 'i-micoff', 'i-game', 'i-smile', 'i-heart', 'i-more', 'i-gift', 'i-lock', 'i-sound']) {
+        await precacheImage(AssetImage('assets/ui/$n.webp'), ctx);
+      }
+      for (var i = 0; i < 6; i++) {
+        await precacheImage(FileImage(File('test/ui_fixtures/av$i.webp')), ctx);
+      }
+    });
+
+    Widget seat(int n, String? name, String count, {double size = 46, bool mic = true, bool host = false, bool locked = false}) => SeatTile(
+          hostPill: host,
+          photo: SizedBox(
+            width: size + 18,
+            height: size + 18,
+            child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+              if (name == null) EmptySeat(size: size + 6, locked: locked) else SeatRing(size: size + 6, colors: host ? hostRing : seatRing(n), host: host, child: _face(n)(size)),
+              if (name != null) Positioned(right: 3, bottom: 3, child: MicBadge(on: mic)),
+            ]),
+          ),
+          name: Text(name ?? 'No.$n', style: jost(host ? 12 : 11, name == null ? FontWeight.w700 : FontWeight.w800, name == null ? U.mute : U.ink, 1.3)),
+          count: name == null ? null : Text('🔥 $count', style: jost(9, FontWeight.w800, const Color(0xFFFFD166), 1.25)),
+        );
+
+    Widget chip(String text, List<Color> c, Color fg) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 5),
+          decoration: BoxDecoration(gradient: LinearGradient(colors: c), borderRadius: BorderRadius.circular(5)),
+          child: Text(text, style: jost(8, FontWeight.w800, fg, 1.5)),
+        );
+    Widget say(int i, String name, int level, String body) => ChatBubble(face: _face(i)(28), name: name, body: body, badges: [chip('Lv $level', const [Color(0xFF7FD3FF), Color(0xFF3D5AD6)], Colors.white)]);
+    Widget side(String label, String pic, List<Color> c, Color glow, {double size = 42, double w = 30}) =>
+        SideButton(label: label, colors: c, glow: glow, size: size, child: Image.asset('assets/ui/$pic.webp', width: w, height: w));
+
+    final cells = [
+      seat(1, 'Omar', '12.4K'), seat(2, 'Aria', '8.1K', mic: false), seat(3, 'Sameer', '6.6K'), seat(4, 'Layla', '3.2K', mic: false),
+      seat(5, 'Kenji', '1.9K', mic: false), seat(6, 'Tania', '980'), seat(7, null, ''), seat(8, null, '', locked: true),
+    ];
+
+    await t.runAsync(() async {
+      await t.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(brightness: Brightness.dark, fontFamily: 'Jost', fontFamilyFallback: const ['Emoji'], useMaterial3: true),
+        home: Scaffold(
+          body: Stack(fit: StackFit.expand, children: [
+            Image.asset('assets/ui/room-bg.webp', fit: BoxFit.cover),
+            RoomView(
+              header: RoomHeader(
+                name: 'Midnight Adda',
+                id: '102938',
+                listeners: '1.2K',
+                onFollow: () {},
+                top: TopGifters(faces: [_face(1)(26), _face(3)(26), _face(2)(26)], label: 'Top'),
+                onMinimise: () {},
+                onLeave: () {},
+              ),
+              banners: const [NoticeBar('Weekend Gala tonight 10 PM · Be kind, no spam'), SizedBox(height: 8)],
+              stage: Stack(children: [
+                Positioned(left: 8, top: 0, child: side('Sound', 'i-sound', const [Color(0xFF8E7CC8), Color(0xFF34205A)], const Color(0xFF7C4DFF), size: 38, w: 18)),
+                SizedBox(
+                  width: double.infinity,
+                  child: Column(children: [
+                    HostWings(child: seat(0, 'Nadia', '48.2K', size: 72, host: true)),
+                    for (var r = 0; r < 2; r++)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: SizedBox(
+                          height: 91,
+                          child: OverflowBox(
+                            maxHeight: double.infinity,
+                            alignment: Alignment.topCenter,
+                            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [for (var c = 0; c < 4; c++) Expanded(child: cells[r * 4 + c])]),
+                          ),
+                        ),
+                      ),
+                  ]),
+                ),
+              ]),
+              chat: ListView(padding: const EdgeInsets.fromLTRB(12, 14, 68, 6), reverse: true, children: [
+                say(3, 'Sameer', 27, 'Your voice is so good 👏'),
+                say(1, 'Omar', 33, 'Who is joining PK tonight?'),
+                say(5, 'Tania', 9, 'Salam from Dubai'),
+              ]),
+              bar: RoomBar(mic: const RoundGlassButton(icon: 'i-mic'), onSay: () {}, onGames: () {}, onEmoji: () {}, onLike: () {}, onMore: () {}, onGift: () {}),
+              right: [
+                side('Treasure', 'chest', const [Color(0xFFFFE3A0), Color(0xFFA8792F)], U.gold),
+                side('Lucky bag', 'luckybag', const [Color(0xFFFF8A8A), Color(0xFFB0154A)], U.ruby),
+                side('Games', 'dice', const [Color(0xFFC6B8FF), Color(0xFF5B3A8C)], const Color(0xFF7C4DFF), w: 28),
+              ],
+            ),
+          ]),
+        ),
+      ));
+    });
+
+    Future<void> shot(String name) async {
+      await t.pump(const Duration(milliseconds: 100));
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('preview_ui/$name.png'));
+    }
+
+    await shot('room');
+    // a small phone must not overflow
+    t.view.physicalSize = const Size(960, 1920);
+    await shot('room_small');
     await t.pumpWidget(const SizedBox());
     debugDisableShadows = true;
   }, timeout: const Timeout(Duration(minutes: 3)));

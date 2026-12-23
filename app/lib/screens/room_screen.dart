@@ -15,6 +15,8 @@ import '../services/background.dart';
 import '../services/presence.dart';
 import '../services/rtc.dart';
 import '../theme.dart';
+import '../ui/room_view.dart';
+import '../ui/tokens.dart';
 import '../widgets/drag_float.dart';
 import '../widgets/mic_count.dart';
 import '../widgets/common.dart';
@@ -77,7 +79,9 @@ class RoomBackground extends StatelessWidget {
     final g = Container(
       decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: themeLook[themeId] ?? themeLook['majlis']!)),
     );
-    final pic = pictureThemes.contains(themeId)
+    final pic = themeId == 'majlis'
+        ? Image.asset('assets/ui/room-bg.webp', fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, __, ___) => g)
+        : pictureThemes.contains(themeId)
         ? Stack(fit: StackFit.expand, children: [
             Image.asset('assets/themes/$themeId.webp', fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, __, ___) => g),
             // darker at the top so the seats and names stay easy to read
@@ -1243,35 +1247,32 @@ class _RoomScreenState extends State<RoomScreen> {
       resizeToAvoidBottomInset: false,
       body: Stack(fit: StackFit.expand, children: [
         RoomBackground(themeId: '${r['theme']}', image: (r['bg_url'] as String?) ?? _themeImage),
-        Container(color: Colors.black.withValues(alpha: .25)),
+        if ('${r['theme']}' != 'majlis') Container(color: Colors.black.withValues(alpha: .25)),
         SafeArea(
-          child: Column(children: [
-            _header(r),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 4, 10, 0),
-              child: Row(children: [
-                RoomTopBar(roomId: _id, refresh: _r!.giftPulse),
-                const Spacer(),
-              ]),
-            ),
-            RoomBagBanner(roomId: _id),
-            PkBar(pk: _pk, onStop: _isAdmin ? () => attempt(context, () => App.i.rpc('pk_stop', {'p_room': _id}).then((_) => _r?.pingPk()), ok: 'PK stopped') : null),
-            if ('${r['announcement'] ?? ''}'.isNotEmpty)
-              Container(
-                margin: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(12)),
-                child: Row(children: [
-                  const Icon(Icons.campaign, size: 16, color: C.gold),
-                  const SizedBox(width: 6),
-                  Expanded(child: Text('${r['announcement']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
-                ]),
-              ),
-            const SizedBox(height: 10),
+          child: RoomView(
+            header: _header(r),
+            banners: [
+              RoomBagBanner(roomId: _id),
+              PkBar(pk: _pk, onStop: _isAdmin ? () => attempt(context, () => App.i.rpc('pk_stop', {'p_room': _id}).then((_) => _r?.pingPk()), ok: 'PK stopped') : null),
+              if ('${r['announcement'] ?? ''}'.isNotEmpty) NoticeBar('${r['announcement']}'.replaceAll('\n', ' · ')),
+              const SizedBox(height: 8),
+            ],
+            chat: _chat(),
+            bar: _typing ? const SizedBox(height: 56) : _bottomBar(),
+            right: _typing
+                ? const []
+                : [
+                    SideButton(label: 'Treasure', colors: const [Color(0xFFFFE3A0), Color(0xFFA8792F)], glow: U.gold, onTap: () => _treasureKey.currentState?.openSheet(), child: Image.asset('assets/ui/chest.webp', width: 30, height: 30)),
+                    SideButton(label: 'Lucky bag', colors: const [Color(0xFFFF8A8A), Color(0xFFB0154A)], glow: U.ruby, onTap: () => startPartyGame(context, roomId: _id, kind: 'luckybag', room: _r), child: Image.asset('assets/ui/luckybag.webp', width: 30, height: 30)),
+                    SideButton(label: 'Games', colors: const [Color(0xFFC6B8FF), Color(0xFF5B3A8C)], glow: const Color(0xFF7C4DFF), onTap: () => openGames(context, roomId: _id, tools: _tools()), child: Image.asset('assets/ui/dice.webp', width: 28, height: 28)),
+                  ],
+            stage: Stack(children: [
+              Positioned(left: 8, top: 0, child: _leftButtons()),
+              SizedBox(width: double.infinity, child: Column(children: [
             if (host != null)
               Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                _seatView(host, big: true),
-                if (superMic != null) ...[const SizedBox(width: 28), _seatView(superMic, big: true)],
+                HostWings(child: _seatView(host, big: true)),
+                if (superMic != null) _seatView(superMic, big: true),
               ]),
             const SizedBox(height: 6),
             Padding(
@@ -1333,12 +1334,12 @@ class _RoomScreenState extends State<RoomScreen> {
                 // cell has the same height, so seats never jump around when someone sits, talks or gets gifts
                 final cols = micCols(seatsCount);
                 final cell = box.maxWidth / cols;
-                final avatar = (cell - (cols == 5 ? 22 : 26)).clamp(34.0, 58.0);
+                final avatar = (cell - (cols == 5 ? 26 : 36)).clamp(34.0, 46.0);
                 final rows = <List<Map<String, dynamic>>>[for (var i = 0; i < others.length; i += cols) others.sublist(i, math.min(i + cols, others.length))];
                 return Column(children: [
                   for (final row in rows)
                     SizedBox(
-                      height: avatar + 46,
+                      height: avatar + 45,
                       child: OverflowBox(
                         maxHeight: double.infinity,
                         alignment: Alignment.topCenter,
@@ -1351,9 +1352,9 @@ class _RoomScreenState extends State<RoomScreen> {
               }),
               ]),
             ),
-            Expanded(child: _chat()),
-            if (_typing) const SizedBox(height: 56) else _bottomBar(),
-          ]),
+              ])),
+            ]),
+          ),
         ),
         if (_entries.isNotEmpty)
           Positioned(
@@ -1371,7 +1372,7 @@ class _RoomScreenState extends State<RoomScreen> {
             child: DragFloat(
               id: 'rocket',
               size: const Size(64, 84),
-              start: (s) => Offset(s.width - 70, s.height - MediaQuery.of(context).padding.bottom - 250),
+              start: (s) => Offset(s.width - 68, MediaQuery.of(context).padding.top + 94),
               child: RoomRocketButton(roomId: _id, refresh: _r!.giftPulse),
             ),
           ),
@@ -1401,140 +1402,139 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
-  Widget _header(Map<String, dynamic> r) {
-    final owner = Profiles.get(r['owner_id'] as String?);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
-      child: Row(children: [
-        Expanded(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _canEdit ? _quickEdit : null,
-            child: Row(children: [
-              Stack(clipBehavior: Clip.none, children: [
-                ClipRRect(borderRadius: BorderRadius.circular(10), child: SizedBox(width: 40, height: 40, child: CoverArt(imageUrl: r['cover_url'] as String?, template: '${r['cover_template']}', radius: 10, iconSize: 18))),
-                if (_canEdit)
-                  Positioned(
-                    right: -3,
-                    bottom: -3,
-                    child: Container(
-                      padding: const EdgeInsets.all(2),
-                      decoration: BoxDecoration(color: C.gold, shape: BoxShape.circle, border: Border.all(color: Colors.black, width: 1)),
-                      child: const Icon(Icons.edit, size: 9, color: Colors.black),
-                    ),
-                  ),
-              ]),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${r['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                  Text('ID $_id · ${owner?['username'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.white70)),
-                ]),
-              ),
-            ]),
-          ),
-        ),
-        GestureDetector(
-          onTap: () => showRoomPeople(context, roomId: _id, onTapUser: (uid) => _userSheet(uid, _seats.where((s) => s['user_id'] == uid).firstOrNull?['seat'] as int?)),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-            decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white24)),
-            child: Row(children: [
-              const Icon(Icons.people, size: 14),
-              const SizedBox(width: 4),
-              Text(compact(r['listeners'] as num? ?? 0), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-              const Icon(Icons.chevron_right, size: 14, color: Colors.white54),
-            ]),
-          ),
-        ),
-        IconButton(onPressed: _menu, icon: const Icon(Icons.more_horiz)),
-        IconButton(tooltip: 'Minimise', onPressed: _minimise, icon: const Icon(Icons.close_fullscreen)),
-        IconButton(tooltip: 'Leave room', onPressed: _leave, icon: const Icon(Icons.power_settings_new, color: C.ruby)),
-      ]),
-    );
+  Widget _header(Map<String, dynamic> r) => RoomHeader(
+        name: '${r['name']}',
+        id: '$_id',
+        listeners: compact(r['listeners'] as num? ?? 0),
+        canEdit: _canEdit,
+        onName: _canEdit ? _quickEdit : _people,
+        onPeople: _people,
+        onFollow: _following || _isOwner ? null : _toggleFollow,
+        top: RoomTopBar(roomId: _id, refresh: _r!.giftPulse),
+        onMinimise: _minimise,
+        onLeave: _leave,
+      );
+
+  void _people() => showRoomPeople(context, roomId: _id, onTapUser: (uid) => _userSheet(uid, _seats.where((s) => s['user_id'] == uid).firstOrNull?['seat'] as int?));
+
+  void _toggleFollow() => attempt(context, () async {
+        if (_following) {
+          await db.from('room_follows').delete().eq('room_id', _id).eq('user_id', myId!);
+        } else {
+          await db.from('room_follows').insert({'room_id': _id, 'user_id': myId});
+        }
+        _r!.following = !_r!.following;
+        if (mounted) setState(() {});
+      });
+
+  /// A free like: a heart pops up over the host's photo for everyone in the room.
+  DateTime _lastLike = DateTime(0);
+  void _like() {
+    final host = _seats.where((s) => s['seat'] == 0).firstOrNull?['user_id'] as String?;
+    final to = host ?? (_mySeat != null ? myId : null);
+    if (to == null) return toast(context, 'The host is not on the mic yet');
+    final now = DateTime.now();
+    if (now.difference(_lastLike) < const Duration(milliseconds: 900)) return;
+    _lastLike = now;
+    _r?.sendEmoji(to, '❤️');
   }
+
+  /// Sound on/off (only for me) and, for admins, the mic request queue.
+  Widget _leftButtons() => Column(mainAxisSize: MainAxisSize.min, children: [
+        ValueListenableBuilder<bool>(
+          valueListenable: roomSoundOff,
+          builder: (_, off, __) => SideButton(
+            label: off ? 'Muted' : 'Sound',
+            colors: off ? const [Color(0xFFFF8A8A), Color(0xFF8A1A2A)] : const [Color(0xFF8E7CC8), Color(0xFF34205A)],
+            glow: const Color(0xFF7C4DFF),
+            size: 38,
+            onTap: () async {
+              await _r?.setRoomSound(!off);
+              if (!mounted) return;
+              toast(context, !off ? 'Room muted for you. Others still hear everything. Tap again to listen.' : 'Room sound is back on');
+            },
+            child: roomIcon(off ? 'i-mute' : 'i-sound', 18),
+          ),
+        ),
+        if (_isAdmin && (_applyMode || (_r?.micQueue.isNotEmpty ?? false))) ...[
+          const SizedBox(height: 8),
+          SideButton(
+            label: 'Requests',
+            colors: const [Color(0xFFFFE3A0), Color(0xFF8F6A1E)],
+            glow: U.gold,
+            size: 38,
+            badge: (_r?.micQueue.length ?? 0) > 0 ? '${_r!.micQueue.length}' : null,
+            onTap: _queueSheet,
+            child: roomIcon('i-hand', 18),
+          ),
+        ],
+      ]);
 
   Widget _seatView(Map<String, dynamic> s, {bool big = false, double? avatar}) {
     final uid = s['user_id'] as String?;
     final p = Profiles.get(uid);
     final seat = (s['seat'] as num).toInt();
-    final size = avatar ?? (big ? 74.0 : 54.0);
+    // [size] is the photo; the metallic ring is 6 px wider, a bought frame 14 px wider
+    final size = avatar ?? 72.0;
     final frame = uid == null ? null : activeDecor(p, 'frame');
     final framed = frame != null;
-    // every seat is filled the same: the frame's outer edge (or, with no frame, the photo with its ring)
-    // reaches size + 14, i.e. the whole seat box less 2 px on each side. Badge or not, frame or not,
-    // everyone on the mics is exactly the same size, and the photo sits inside the frame's hole as before.
-    final reach = size + 14;
     final photo = uid == null
-        ? size
+        ? size + 6
         : framed
-            // a frame is drawn as big as the whole seat cell (box + 3 px each side), never cut: its own picture,
-            // just scaled; the photo fills the frame's hole
             ? (size + 24) / frameScaleFor(frame, svga: svgaFrames[frame] != null && size >= 40)
-            : reach - 8; // 8 = the seat ring (2 px padding + 2 px border on each side)
-    return GestureDetector(
+            : size;
+    return SeatTile(
       onTap: () => _tapSeat(s),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        ValueListenableBuilder<Set<int>>(
-          key: _seatKeys.putIfAbsent(seat, () => GlobalKey()),
-          valueListenable: _rtc?.talking ?? _noTalk,
-          builder: (_, talking, __) {
-            final pid = (p?['public_id'] as num?)?.toInt();
-            final speaking = uid != null && s['muted'] != true && ((uid == myId && talking.contains(0)) || (pid != null && talking.contains(pid)));
-            return SpeakingSeat(
-              speaking: speaking,
-              size: size,
-              host: seat == 0,
-              crown: uid != null && uid == _room?['owner_id'],
-              framed: framed,
-              outer: uid == null ? null : framed ? size + 24 : reach,
-              child: uid == null
-                  ? Container(
-                      width: size,
-                      height: size,
-                      decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.black38),
-                      child: Icon(s['locked'] == true ? Icons.lock : Icons.event_seat, color: Colors.white54, size: size * .4),
-                    )
-                  : Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-                      styledAvatar(p, photo, Avatar(profile: p, size: photo), onMic: true),
-                      if (_seatEmoji[uid] != null)
-                        EmojiOnPhoto(key: ValueKey(_seatEmoji[uid]!.$2), emoji: _seatEmoji[uid]!.$1, size: photo),
-                      if (_isRoomAdmin(uid) && uid != _room?['owner_id'])
-                        Positioned(bottom: -3, child: _AdminTag(small: size < 50)),
-                    ]),
-              muted: uid != null && s['muted'] == true,
-            );
-          },
+      hostPill: uid != null && uid == _room?['owner_id'] && big,
+      photo: ValueListenableBuilder<Set<int>>(
+        key: _seatKeys.putIfAbsent(seat, () => GlobalKey()),
+        valueListenable: _rtc?.talking ?? _noTalk,
+        builder: (_, talking, __) {
+          final pid = (p?['public_id'] as num?)?.toInt();
+          final speaking = uid != null && s['muted'] != true && ((uid == myId && talking.contains(0)) || (pid != null && talking.contains(pid)));
+          return SpeakingSeat(
+            speaking: speaking,
+            size: size,
+            host: seat == 0,
+            framed: framed,
+            ring: uid == null ? null : seat == 0 ? hostRing : seatRing(seat),
+            outer: uid == null ? null : framed ? size + 24 : size + 6,
+            mic: uid == null
+                ? null
+                : uid == myId && _rtc != null
+                    ? ValueListenableBuilder<bool>(valueListenable: _rtc!.micOn, builder: (_, on, __) => MicBadge(on: on && s['muted'] != true))
+                    : MicBadge(on: s['muted'] != true),
+            child: uid == null
+                ? EmptySeat(size: photo, locked: s['locked'] == true)
+                : Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+                    styledAvatar(p, photo, Avatar(profile: p, size: photo), onMic: true),
+                    if (_seatEmoji[uid] != null)
+                      EmojiOnPhoto(key: ValueKey(_seatEmoji[uid]!.$2), emoji: _seatEmoji[uid]!.$1, size: photo),
+                    if (_isRoomAdmin(uid) && uid != _room?['owner_id'])
+                      Positioned(left: -4, bottom: -3, child: _AdminTag(small: size < 50)),
+                  ]),
+          );
+        },
+      ),
+      name: SizedBox(
+        width: size + 26,
+        child: nameWithStaff(
+          uid == null ? null : p,
+          Text(
+            uid == null ? (seat == 0 ? 'Host' : seat == 99 ? 'Super Mic' : 'No.$seat') : '${p?['username'] ?? ''}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: jost(big ? 12 : 11, uid == null ? FontWeight.w700 : FontWeight.w800, uid == null ? U.mute : U.ink, 1.3),
+          ),
+          badge: 10,
+          align: MainAxisAlignment.center,
+          iconOnly: true,
         ),
-        if (uid == null || _r == null) const SizedBox(height: 6),
-        // the coin pill and the name sit tight under the photo (pulled up into the space under the frame)
-        Transform.translate(
-          // the pill sits right under the seat, never over the photo or the frame
-          offset: Offset(0, uid == null || _r == null ? 0 : framed ? 0 : -3),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (uid != null && _r != null)
-              // never wider than the seat: big numbers shrink to fit
-              ConstrainedBox(constraints: BoxConstraints(maxWidth: size + 24), child: FittedBox(fit: BoxFit.scaleDown, child: SeatEarnPill(room: _r!, uid: uid))),
-            const SizedBox(height: 1),
-            SizedBox(
-              width: size + 18,
-              child: nameWithStaff(
-                uid == null ? null : p,
-                Text(
-                  uid == null ? (seat == 0 ? 'Host' : seat == 99 ? 'Super Mic' : 'No.$seat') : '${p?['username'] ?? ''}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 10, height: 1.1, color: uid == null ? Colors.white54 : Colors.white, fontWeight: seat == 0 ? FontWeight.w700 : FontWeight.w500),
-                ),
-                badge: 10,
-                align: MainAxisAlignment.center,
-                iconOnly: true,
-              ),
-            ),
-          ]),
-        ),
-      ]),
+      ),
+      count: uid == null || _r == null
+          ? null
+          : ConstrainedBox(constraints: BoxConstraints(maxWidth: size + 30), child: FittedBox(fit: BoxFit.scaleDown, child: SeatEarnPill(room: _r!, uid: uid))),
     );
   }
 
@@ -1544,7 +1544,7 @@ class _RoomScreenState extends State<RoomScreen> {
       blendMode: BlendMode.dstIn,
       child: ListView.builder(
         controller: _scroll,
-        padding: const EdgeInsets.fromLTRB(12, 16, 60, 8),
+        padding: const EdgeInsets.fromLTRB(12, 14, 68, 6),
         itemCount: _msgs.length,
         itemBuilder: (_, i) {
           final m = _msgs[i];
@@ -1562,27 +1562,26 @@ class _RoomScreenState extends State<RoomScreen> {
               ])),
             );
           }
-          return Align(
-            alignment: Alignment.centerLeft,
-            child: GestureDetector(
-              onTap: m['user_id'] == myId ? null : () => _userSheet(m['user_id'] as String, null),
-              child: Container(
-                margin: EdgeInsets.only(top: activeDecor(p, 'bubble') != null ? 7 : 3, bottom: 3, right: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: bubbleDecoration(activeDecor(p, 'bubble')) ?? BoxDecoration(color: Colors.black.withValues(alpha: .38), borderRadius: BorderRadius.circular(14)),
-                child: Text.rich(TextSpan(children: [
-                  WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(right: 5), child: LevelBadge(levelOf(p)))),
-                  if (isPremium(p)) WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(right: 5), child: VipBadge(p))),
-                  for (final hb in honorBadges(p, max: 1)) WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(right: 5), child: hb)),
-                  if (m['user_id'] == _room?['owner_id']) const WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: EdgeInsets.only(right: 5), child: RoleBadge('owner', height: 22, tap: false)))
-                  else if (m['user_id'] is String && _isRoomAdmin(m['user_id'] as String)) const WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: EdgeInsets.only(right: 5), child: RoleBadge('admin', height: 22, tap: false))),
-                  if (isStaff(p)) WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(right: 4), child: StaffBadge(p, height: 16))),
-                  TextSpan(text: '${p?['username'] ?? '…'}: ', style: const TextStyle(color: C.gold, fontWeight: FontWeight.w700, fontSize: 13)),
-                  TextSpan(text: '${m['body'] ?? ''}', style: TextStyle(fontSize: 13, color: bubbles[activeDecor(p, 'bubble')]?.text)),
-                  if (bubbles[activeDecor(p, 'bubble')] != null) TextSpan(text: ' ${bubbles[activeDecor(p, 'bubble')]!.icon}', style: const TextStyle(fontSize: 12)),
-                ])),
-              ),
-            ),
+          final style = activeDecor(p, 'bubble');
+          final bought = bubbles[style];
+          return ChatBubble(
+            onTap: m['user_id'] == myId ? null : () => _userSheet(m['user_id'] as String, null),
+            spaced: style != null,
+            face: Avatar(profile: p, size: 28, decor: false),
+            decoration: bubbleDecoration(style),
+            textColor: bought?.text,
+            badges: [
+              LevelBadge(levelOf(p)),
+              if (isPremium(p)) VipBadge(p),
+              ...honorBadges(p, max: 1),
+              if (m['user_id'] == _room?['owner_id'])
+                const RoleBadge('owner', height: 20, tap: false)
+              else if (m['user_id'] is String && _isRoomAdmin(m['user_id'] as String))
+                const RoleBadge('admin', height: 20, tap: false),
+              if (isStaff(p)) StaffBadge(p, height: 16),
+            ],
+            name: '${p?['username'] ?? '…'}',
+            body: bought == null ? '${m['body'] ?? ''}' : '${m['body'] ?? ''} ${bought.icon}',
           );
         },
       ),
@@ -1784,70 +1783,43 @@ class _RoomScreenState extends State<RoomScreen> {
     if (onSeat && _rtc != null) {
       mic = ValueListenableBuilder<bool>(
         valueListenable: _rtc!.micOn,
-        builder: (_, on, __) => _barBtn(on ? Icons.mic : Icons.mic_off, () {
-          if (!on && _mySeat?['muted'] == true) {
-            toast(context, 'A room admin muted you. Ask them to unmute you.');
-            return;
-          }
-          _rtc!.setMic(!on);
-        }, color: on ? C.emerald : null),
+        builder: (_, on, __) => RoundGlassButton(
+          icon: on ? 'i-mic' : 'i-micoff',
+          label: 'Mic',
+          fill: on ? C.emerald : null,
+          onTap: () {
+            if (!on && _mySeat?['muted'] == true) {
+              toast(context, 'A room admin muted you. Ask them to unmute you.');
+              return;
+            }
+            _rtc!.setMic(!on);
+          },
+        ),
       );
     } else if (_applyMode && !_isAdmin) {
-      mic = _barBtn(_applied ? Icons.hourglass_top : Icons.front_hand, _applySheet, color: _applied ? const Color(0xFF8F6A1E) : null);
+      mic = RoundGlassButton(icon: 'i-hand', label: 'Apply for the mic', fill: _applied ? const Color(0xFF8F6A1E) : null, onTap: _applySheet);
     } else {
-      mic = _barBtn(Icons.event_seat, () {
-        final free = _seats.where((s) => (s['seat'] as num) > 0 && s['seat'] != 99 && s['user_id'] == null && s['locked'] != true).firstOrNull;
-        if (free == null) {
-          toast(context, 'All seats are taken');
-        } else {
-          _takeSeat((free['seat'] as num).toInt());
-        }
-      });
+      mic = RoundGlassButton(
+        icon: 'i-mic',
+        label: 'Take a seat',
+        onTap: () {
+          final free = _seats.where((s) => (s['seat'] as num) > 0 && s['seat'] != 99 && s['user_id'] == null && s['locked'] != true).firstOrNull;
+          if (free == null) {
+            toast(context, 'All seats are taken');
+          } else {
+            _takeSeat((free['seat'] as num).toInt());
+          }
+        },
+      );
     }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
-      child: Row(children: [
-        mic,
-        const SizedBox(width: 10),
-        _barBtn(Icons.chat_bubble_outline, () => setState(() => _typing = true)),
-        const SizedBox(width: 10),
-        _barBtn(Icons.emoji_emotions_outlined, _quickEmoji),
-        const SizedBox(width: 10),
-        // room mute: only I stop hearing the room
-        ValueListenableBuilder<bool>(
-          valueListenable: roomSoundOff,
-          builder: (_, off, __) => _barBtn(off ? Icons.volume_off : Icons.volume_up, () async {
-            await _r?.setRoomSound(!off);
-            if (!mounted) return;
-            toast(context, !off ? 'Room muted for you. Others still hear everything. Tap again to listen.' : 'Room sound is back on');
-          }, color: off ? const Color(0xFFC0392B) : null),
-        ),
-        if (_isAdmin && (_applyMode || (_r?.micQueue.isNotEmpty ?? false))) ...[
-          const SizedBox(width: 10),
-          Badge(
-            isLabelVisible: (_r?.micQueue.length ?? 0) > 0,
-            label: Text('${_r?.micQueue.length ?? 0}'),
-            child: _barBtn(Icons.front_hand, _queueSheet, color: const Color(0xFF8F6A1E)),
-          ),
-        ],
-        const Spacer(),
-        _barBtn(Icons.sports_esports, () => openGames(context, roomId: _id, tools: _tools()), color: const Color(0xFF6A3DE8)),
-        const SizedBox(width: 10),
-        GestureDetector(
-          onTap: () => _openGifts(),
-          child: Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              gradient: const RadialGradient(colors: [Color(0xFFFFE9A8), Color(0xFFF2B83A), Color(0xFFC0620A)]),
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white70, width: 1.5),
-              boxShadow: [BoxShadow(color: const Color(0xFFF2B83A).withValues(alpha: .55), blurRadius: 12)],
-            ),
-            child: const Icon(Icons.card_giftcard, color: Color(0xFF5A1A06), size: 26),
-          ),
-        ),
-      ]),
+    return RoomBar(
+      mic: mic,
+      onSay: () => setState(() => _typing = true),
+      onGames: () => openGames(context, roomId: _id, tools: _tools()),
+      onEmoji: _quickEmoji,
+      onLike: _like,
+      onMore: _menu,
+      onGift: () => _openGifts(),
     );
   }
 
@@ -1915,16 +1887,6 @@ class _RoomScreenState extends State<RoomScreen> {
       ),
     );
   }
-
-  Widget _barBtn(IconData icon, VoidCallback onTap, {Color? color}) => Material(
-        color: color ?? Colors.black.withValues(alpha: .45),
-        shape: const CircleBorder(side: BorderSide(color: Colors.white24)),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox(width: 42, height: 42, child: Icon(icon, color: Colors.white, size: 21)),
-        ),
-      );
 }
 
 class GiftSheet extends StatefulWidget {
@@ -2293,17 +2255,17 @@ class _JackpotBarState extends State<_JackpotBar> {
 
 /// Seat avatar with a live "talking" animation: sound waves spread out around the whole photo.
 class SpeakingSeat extends StatefulWidget {
-  const SpeakingSeat({super.key, required this.speaking, required this.size, required this.child, this.host = false, this.muted = false, this.crown = false, this.framed = false, this.outer});
+  const SpeakingSeat({super.key, required this.speaking, required this.size, required this.child, this.host = false, this.framed = false, this.outer, this.ring, this.mic});
+  final List<Color>? ring;
+  final Widget? mic;
   /// how wide the seat's picture is (the frame's edge, or the photo with its ring): the talking echo starts there
   final double? outer;
   /// the person wears a frame: the frame is the ring, so the seat's own ring is hidden (no gap between them)
   final bool framed;
-  final bool crown;
   final bool speaking;
   final double size;
   final Widget child;
   final bool host;
-  final bool muted;
   @override
   State<SpeakingSeat> createState() => _SpeakingSeatState();
 }
@@ -2371,24 +2333,15 @@ class _SpeakingSeatState extends State<SpeakingSeat> with SingleTickerProviderSt
               }),
             ]),
           ),
-          Transform.scale(
+          // the photo and frame stay still while talking (Rezvi: no shaking); only the echo rings move.
+          // A bought frame is the seat's edge, so it never gets the ring as well.
+          KeyedSubtree(
             key: const ValueKey('photo'),
-            // the photo and frame stay still while talking (Rezvi: no shaking); only the echo rings move
-            scale: 1,
-            child: Container(
-              padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                // a framed seat never gets the seat circle, not even the gold one while talking: the frame is the
-                // seat's edge (the talking waves still spread out behind it)
-                border: Border.all(color: widget.framed ? Colors.transparent : widget.speaking ? C.gold : (widget.host ? C.gold2 : Colors.white24), width: 2),
-                boxShadow: widget.speaking && !widget.framed ? [BoxShadow(color: C.gold.withValues(alpha: .55), blurRadius: 14, spreadRadius: 1)] : null,
-              ),
-              child: widget.child,
-            ),
+            child: widget.framed || widget.ring == null
+                ? widget.child
+                : SeatRing(size: widget.size + 6, colors: widget.ring!, host: widget.host, child: widget.child),
           ),
-          // no crown over the owner's seat any more (it sat crooked on frames); the Host tag shows who owns the room
-          if (widget.crown) const Positioned(bottom: 0, child: HostTag(small: true)),
+          if (widget.mic != null) Positioned(right: (box - widget.size - 6) / 2 - 3, bottom: (box - widget.size - 6) / 2 - 3, child: widget.mic!),
         ]),
       ),
     );
@@ -2475,26 +2428,17 @@ class SeatEarnPill extends StatelessWidget {
         builder: (_, earned, __) {
           final g = coins[uid] ?? 0;
           final e = earned[uid];
-          return Container(
-            padding: const EdgeInsets.fromLTRB(4, 1.5, 5, 1.5),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF2A1748), Color(0xFF14092A)]),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: g > 0 ? const Color(0xFFFFD36B) : Colors.white38, width: 1),
-              boxShadow: [BoxShadow(color: g > 0 ? const Color(0x66FFC94A) : Colors.black38, blurRadius: 5, offset: const Offset(0, 1))],
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Text('🎁', style: TextStyle(fontSize: 9.5, height: 1.1)),
-              const SizedBox(width: 1.5),
-              _Count(g, color: const Color(0xFFFFE08A)),
-              if (e != null) ...[
-                Container(width: 1, height: 9, color: Colors.white24, margin: const EdgeInsets.symmetric(horizontal: 3)),
-                const Text('💎', style: TextStyle(fontSize: 9, height: 1.1)),
-                const SizedBox(width: 1.5),
-                _Count(e, color: const Color(0xFF9EE7FF)),
-              ],
-            ]),
-          );
+          return Row(mainAxisSize: MainAxisSize.min, children: [
+            const Text('🔥', style: TextStyle(fontSize: 9, height: 1.2)),
+            const SizedBox(width: 2),
+            _Count(g, color: const Color(0xFFFFD166)),
+            if (e != null) ...[
+              const SizedBox(width: 4),
+              const Text('💎', style: TextStyle(fontSize: 8, height: 1.2)),
+              const SizedBox(width: 2),
+              _Count(e, color: const Color(0xFF9EE7FF)),
+            ],
+          ]);
         },
       ),
     );
@@ -2512,6 +2456,6 @@ class _Count extends StatelessWidget {
         tween: Tween(end: value.toDouble()),
         duration: const Duration(milliseconds: 900),
         curve: Curves.easeOutCubic,
-        builder: (_, v, __) => Text(compact(v.round()), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: color, height: 1.15)),
+        builder: (_, v, __) => Text(compact(v.round()), style: jost(9, FontWeight.w800, color, 1.25)),
       );
 }
