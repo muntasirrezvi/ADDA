@@ -86,7 +86,7 @@ class _IntroSlidesState extends State<IntroSlides> {
                             decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [s.$2, s.$2.withValues(alpha: 0)], stops: const [0, .7])),
                             child: AspectRatio(
                               aspectRatio: 1,
-                              child: Loop(seconds: 4, builder: (_, t) => Transform.translate(offset: Offset(0, -8 * (1 - (2 * t - 1).abs())), child: Image.asset('assets/ui/${s.$1}.webp'))),
+                              child: Loop(seconds: 4, builder: (_, t, __) => Transform.translate(offset: Offset(0, -8 * (1 - (2 * t - 1).abs())), child: Image.asset('assets/ui/${s.$1}.webp'))),
                             ),
                           ),
                         ),
