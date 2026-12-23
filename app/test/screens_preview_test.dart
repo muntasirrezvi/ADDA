@@ -17,6 +17,7 @@ import 'package:adda/screens/badge_wall.dart';
 import 'package:adda/screens/cp_screen.dart';
 import 'package:adda/screens/diamond_tasks.dart';
 import 'package:adda/screens/events_screen.dart';
+import 'package:adda/screens/family_new.dart';
 import 'package:adda/screens/family_screen.dart';
 import 'package:adda/screens/gift_wall.dart';
 import 'package:adda/screens/history_screen.dart';
@@ -93,6 +94,7 @@ void main() {
     ('LeaderboardScreen', () => LeaderboardScreen()),
     ('LevelWealthScreen', () => LevelWealthScreen()),
     ('HostCenterScreen', () => HostCenterScreen()),
+    ('FamilyNewScreen', () => FamilyNewScreen()),
     ('ModPanelScreen', () => ModPanelScreen()),
     ('MomentsScreen', () => MomentsScreen(active: false)),
     ('PlusScreen', () => PlusScreen()),

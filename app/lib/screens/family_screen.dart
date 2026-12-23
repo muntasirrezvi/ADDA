@@ -7,6 +7,7 @@ import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'profile_screen.dart';
+import 'family_new.dart';
 
 /// Small family tag pill shown next to names (e.g. [LION]).
 class FamilyTag extends StatelessWidget {
@@ -94,30 +95,11 @@ class _FamilyListState extends State<FamilyList> {
   }
 
   Future<void> _create() async {
-    final name = TextEditingController(), tag = TextEditingController(), notice = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (d) => AlertDialog(
-        title: const Text('Create a family'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: name, maxLength: 20, decoration: const InputDecoration(labelText: 'Family name')),
-          TextField(controller: tag, maxLength: 5, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Tag (shown next to names)', hintText: 'e.g. LION')),
-          TextField(controller: notice, maxLength: 200, decoration: const InputDecoration(labelText: 'Notice (optional)')),
-          const Text('Creating a family costs 100K coins.', style: TextStyle(color: C.mute, fontSize: 12)),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Create')),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
-    final done = await attempt(context, () async {
-      await App.i.rpc('family_create', {'p_name': name.text, 'p_tag': tag.text, 'p_notice': notice.text});
-      await App.i.refreshWallet();
-      await App.i.reloadMe();
-    }, ok: 'Your family is ready 🎉');
-    if (done) widget.onChanged?.call();
+    final made = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const FamilyNewScreen()));
+    if (made == true) {
+      widget.onChanged?.call();
+      _load();
+    }
   }
 
   @override
@@ -148,10 +130,10 @@ class _FamilyListState extends State<FamilyList> {
 
   Widget _row(int i, Map f) => Card(
         child: ListTile(
-          leading: CircleAvatar(
-            backgroundColor: i < 3 ? [C.gold, const Color(0xFFC0C0C0), const Color(0xFFCD7F32)][i] : C.card,
-            child: Text('${i + 1}', style: TextStyle(fontWeight: FontWeight.w900, color: i < 3 ? Colors.black : Colors.white)),
-          ),
+          leading: Row(mainAxisSize: MainAxisSize.min, children: [
+            SizedBox(width: 22, child: Text('${i + 1}', style: TextStyle(fontWeight: FontWeight.w900, color: i < 3 ? C.gold : Colors.white70))),
+            Image.asset('assets/ui/em-${f['emblem'] ?? 'shieldfam'}.webp', width: 40, height: 40),
+          ]),
           title: Row(children: [Flexible(child: Text('${f['name']}', overflow: TextOverflow.ellipsis)), const SizedBox(width: 6), FamilyTag('${f['tag']}')]),
           subtitle: Text('Lv ${f['level']} · ${f['members']}/${f['seats']} members · ID ${f['id']}', style: const TextStyle(color: C.mute, fontSize: 12)),
           trailing: Text(compact((f['points_week'] as num?) ?? 0), style: const TextStyle(color: C.gold, fontWeight: FontWeight.w900)),
@@ -370,7 +352,7 @@ class _FamilyDetailState extends State<FamilyDetail> {
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
             child: GoldButton(
-              label: f['in_other'] == true ? 'You are already in a family' : (f['applied'] == true ? 'Request sent ✓' : (f['join_mode'] == 'open' ? 'Join family' : 'Ask to join')),
+              label: f['in_other'] == true ? 'You are already in a family' : (f['applied'] == true ? 'Request sent ✓' : (f['join_mode'] == 'open' ? 'Join family' : f['join_mode'] == 'invite' ? 'Invite only' : 'Ask to join')),
               icon: Icons.group_add,
               onTap: (f['in_other'] == true || f['applied'] == true) ? null : _apply,
             ),
