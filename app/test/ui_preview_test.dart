@@ -288,6 +288,10 @@ void main() {
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
     SharedPreferences.setMockInitialValues({});
+    // phone plugins do not exist in a test
+    for (final c in ['plugins.flutter.io/path_provider', 'com.llfbandit.app_links/events', 'com.llfbandit.app_links/messages']) {
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(MethodChannel(c), (_) async => c.contains('path') ? Directory.systemTemp.path : null);
+    }
     await t.runAsync(() => Supabase.initialize(url: 'http://127.0.0.1:1', anonKey: 'preview'));
 
     Map<String, dynamic> item(int id, String user, String name, String text, int bg, {bool seen = false}) =>

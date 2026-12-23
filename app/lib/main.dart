@@ -26,6 +26,7 @@ import 'theme.dart';
 import 'widgets/room_bubble.dart';
 import 'widgets/global_banners.dart';
 import 'widgets/svga_player.dart' show SvgaMovie;
+import 'ui/fit.dart';
 
 final navKey = GlobalKey<NavigatorState>();
 
@@ -56,6 +57,8 @@ Future<void> main() async {
         androidAudioFocusGainType: AndroidAudioFocusGainType.gainTransientMayDuck,
         androidWillPauseWhenDucked: false,
       ))).catchError((_) {}));
+  // the screens are drawn for an upright phone
+  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.light));
   if (supabaseUrl.isEmpty || supabaseAnonKey.isEmpty) {
     runApp(const _MissingConfig());
@@ -103,16 +106,10 @@ class AddaApp extends StatelessWidget {
         theme: buildTheme(),
         navigatorKey: navKey,
         home: const AuthGate(),
-        // the minimised-room bubble floats above every screen
-        // the minimised-room bubble floats above every screen. Text follows the phone's font size,
-        // but within limits so no screen breaks on very large or very small settings.
-        builder: (context, child) {
-          final mq = MediaQuery.of(context);
-          return MediaQuery(
-            data: mq.copyWith(textScaler: mq.textScaler.clamp(minScaleFactor: .85, maxScaleFactor: 1.2)),
-            child: Stack(fit: StackFit.expand, children: [child ?? const SizedBox(), RoomBubble(navigator: navKey), GlobalBanners(navigator: navKey)]),
-          );
-        },
+        // every screen is fitted to the device; the minimised-room bubble floats above them all
+        builder: (context, child) => FitScreen(
+          child: Stack(fit: StackFit.expand, children: [child ?? const SizedBox(), RoomBubble(navigator: navKey), GlobalBanners(navigator: navKey)]),
+        ),
       );
 }
 
