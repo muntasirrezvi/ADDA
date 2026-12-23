@@ -140,20 +140,55 @@ class _LevelWealthScreenState extends State<LevelWealthScreen> {
           child: Column(children: [
             for (final (i, r) in rewards.indexed) ...[
               if (i > 0) const Divider(height: 1, color: Colors.white10, indent: 14, endIndent: 14),
-              _rewardRow(
-                left: _LevelPill(level: (r['level'] as num).toInt(), reached: lv >= (r['level'] as num)),
-                chips: [
-                  if ((r['coins'] as num) > 0) _chip(Icons.monetization_on, '${grouped(r['coins'] as num)} coins'),
-                  if ((r['vip'] as num) > 0) _chip(Icons.workspace_premium, 'SVIP ${r['vip']} · ${r['vip_days']}d'),
-                  if (r['theme'] != null) _chip(Icons.palette, 'Room theme: ${'${r['theme']}'[0].toUpperCase()}${'${r['theme']}'.substring(1)} (forever)'),
-                  for (final it in (r['items'] as List)) _chip(_itemKind('${it[0]}') == 'entrance' ? Icons.directions_car : Icons.circle_outlined, '${_itemName('${it[0]}')} · ${it[1]}d', asset: _itemKind('${it[0]}') == 'frame' ? 'assets/store/${it[0]}.webp' : null),
-                ],
-                claimed: r['claimed'] == true,
-              ),
+              _levelRow(r, lv),
             ],
           ]),
         ),
       ]),
+    );
+  }
+
+  /// The prototype's level rewards: (title, line under it, picture).
+  static const _levelLook = <int, (String, String, String)>{
+    5: ('Star badge', 'Shown on your profile', 'lv-star'),
+    10: ('Gold frame · 7 days', 'Profile frame', 'lv-frameg'),
+    15: ('Golden Wing badge', 'Shown on your profile', 'lv-wing'),
+    20: ('Magic Door entrance · 7 days', 'Shows when you join a room', 'lv-door'),
+    25: ('Name plate', 'Special chat name style', 'lv-plate'),
+    30: ('Trophy badge', 'For Level 30', 'lv-cup'),
+    35: ('Gold frame · 30 days', 'Profile frame', 'lv-frameg'),
+    40: ('Magic Door entrance · forever', 'Shows when you join a room', 'lv-door'),
+    50: ('Golden Wing badge + XP orb', 'Big milestone', 'lv-xp'),
+  };
+
+  Widget _levelRow(Map<String, dynamic> r, int mine) {
+    final level = (r['level'] as num).toInt();
+    final coins = (r['coins'] as num?) ?? 0;
+    final look = _levelLook[level];
+    final title = look?.$1 ?? (coins > 0 ? '${grouped(coins)} free coins' : 'Welcome gift');
+    final sub = look?.$2 ?? (coins > 0 ? 'Free coins · work in games and small gifts' : 'Given when you joined');
+    final art = look?.$3 ?? (coins >= 10000 ? 'rw-chest' : coins >= 5000 ? 'rw-st10' : coins >= 3000 ? 'rw-st6' : 'rw-st3');
+    final got = r['claimed'] == true || (mine >= level && look != null);
+    return Opacity(
+      opacity: mine >= level ? 1 : .6,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(children: [
+          Image.asset('assets/ui/$art.webp', width: 46, height: 46),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Lv $level · $title', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+              Text(sub, style: const TextStyle(fontSize: 11, color: C.mute)),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          if (mine < level)
+            Image.asset('assets/ui/ld-lock.webp', width: 20, height: 20)
+          else if (got)
+            const Text('Got it', style: TextStyle(color: Color(0xFF3FD07A), fontSize: 12, fontWeight: FontWeight.w800)),
+        ]),
+      ),
     );
   }
 

@@ -1134,11 +1134,21 @@ class _ReferralScreenState extends State<ReferralScreen> {
     }
 
     final invite = d == null ? '' : 'Join me on Adda — voice rooms, gifts and games! Use my referral code ${d['code']} when you sign up.';
-    final steps = [
-      'Share your code. Friends enter it when they sign up.',
-      'Each time they buy coins, you earn $pct% in taka.',
-      'At month end you get a $mpct% bonus on their total.',
-    ];
+    // same two sides as the prototype: official BD / Moderators earn taka, everyone else gets coins
+    final official = d?['official'] == true;
+    final coinsMonth = (d?['coins_month'] as num?) ?? 0;
+    final coinsTotal = (d?['coins_total'] as num?) ?? 0;
+    final steps = official
+        ? [
+            'Share your code. Users enter it when they sign up.',
+            'Each time they buy coins, $pct% is added to your account in taka.',
+            'At month end you get a $mpct% bonus on their total, also in taka.',
+          ]
+        : [
+            'Share your code. Friends enter it when they sign up.',
+            'Each time they buy coins, you get $pct% of it as a coin gift.',
+            'Coins land in your wallet right away. Use them for gifts and the store.',
+          ];
     return PageShell(title: 'Invite & earn', children: [
       if (d == null)
         const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: U.gold)))
@@ -1156,9 +1166,13 @@ class _ReferralScreenState extends State<ReferralScreen> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('REFERRAL PROGRAMME', style: jost(11, FontWeight.w800, const Color(0xFFD8F3FF))),
                   const SizedBox(height: 4),
-                  Text('Earn $pct% of every top-up', style: cinzel(22, Colors.white, 1.25)),
+                  Text(official ? 'Earn $pct% in taka' : 'Get $pct% back in coins', style: cinzel(22, Colors.white, 1.25)),
                   const SizedBox(height: 6),
-                  Text('Plus a $mpct% monthly bonus on everything your friends buy.', style: jost(12, FontWeight.w400, const Color(0xFFE6F6FF))),
+                  Text(
+                      official
+                          ? 'On every top-up by users under you, plus a $mpct% monthly bonus. Paid in taka by the Adda team.'
+                          : 'Every time a friend you invited buys coins, you get $pct% of it as a coin gift.',
+                      style: jost(12, FontWeight.w400, const Color(0xFFE6F6FF))),
                 ]),
               ),
               Image.asset('assets/ui/x-handshake.webp', width: 86, height: 86),
@@ -1197,16 +1211,19 @@ class _ReferralScreenState extends State<ReferralScreen> {
         Row(children: [
           _stat('${d['joined']}', 'Friends invited'),
           const SizedBox(width: 10),
-          _stat('${people.where((p) => ((p['bought_bdt'] as num?) ?? 0) > 0).length}', 'Bought coins'),
+          _stat('${people.where((p) => ((p[official ? 'bought_bdt' : 'bought_coins'] as num?) ?? 0) > 0).length}', 'Bought coins'),
         ]),
         const SizedBox(height: 10),
         Row(children: [
-          _stat(_tk((d['pending'] as num) + bonusDue), 'To be paid', const Color(0xFF7FF0CF)),
+          _stat(official ? _tk((d['pending'] as num) + bonusDue) : compact(coinsMonth), official ? 'To be paid' : 'Coins this month', const Color(0xFF7FF0CF)),
           const SizedBox(width: 10),
-          _stat(_tk(d['paid'] as num), 'Paid to you', const Color(0xFFFFE3A0)),
+          _stat(official ? _tk(d['paid'] as num) : compact(coinsTotal), official ? 'Paid to you' : 'Total coins', const Color(0xFFFFE3A0)),
         ]),
         const SizedBox(height: 10),
-        Text('The Adda team sends it to you by hand every week or month. There is no withdrawal in the app.', style: jost(11.5, FontWeight.w400, U.mute)),
+        Text(
+            official
+                ? "The Adda team sends it to you by hand every week or month. Coins can't be withdrawn."
+                : 'Rewards come as coins straight to your wallet. Taka earnings are only for official BD and Moderators.', style: jost(11.5, FontWeight.w400, U.mute)),
         const PageLabel('How it works'),
         PCard(
           child: Column(children: [
@@ -1227,7 +1244,7 @@ class _ReferralScreenState extends State<ReferralScreen> {
               ),
           ]),
         ),
-        if (months.isNotEmpty) ...[
+        if (official && months.isNotEmpty) ...[
           const PageLabel('Month by month'),
           Group([
             for (final m in months)
@@ -1278,11 +1295,17 @@ class _ReferralScreenState extends State<ReferralScreen> {
               ListTile(
                 leading: Avatar(profile: p, size: 40),
                 title: Text('${p['username']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(13, FontWeight.w700)),
-                subtitle: Text('ID ${p['public_id']} · bought ${_tk(p['bought_bdt'] as num)}', style: jost(11, FontWeight.w400, U.mute)),
-                trailing: Text('+${_tk(p['earned'] as num)}', style: jost(13, FontWeight.w800, const Color(0xFF7FF0CF))),
+                subtitle: Text(
+                    official
+                        ? 'ID ${p['public_id']} · bought ${_tk(p['bought_bdt'] as num)}'
+                        : ((p['bought_coins'] as num?) ?? 0) > 0
+                            ? 'Bought ${compact(p['bought_coins'] as num)} coins'
+                            : 'Signed up · no top-up yet',
+                    style: jost(11, FontWeight.w400, U.mute)),
+                trailing: Text(official ? '+${_tk(p['earned'] as num)}' : '+${compact((p['earned_coins'] as num?) ?? 0)}', style: jost(13, FontWeight.w800, const Color(0xFF7FF0CF))),
               ),
           ]),
-        if (history.isNotEmpty) ...[
+        if (official && history.isNotEmpty) ...[
           const PageLabel('Commission history'),
           Group([
             for (final h in history)

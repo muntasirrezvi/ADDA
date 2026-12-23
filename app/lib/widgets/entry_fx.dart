@@ -25,13 +25,14 @@ import 'svga_player.dart';
 const entranceTiers = {
   'ent_spark': 2, 'ent_silver': 2, 'ent_ruby': 3, 'ent_fox': 3, 'ent_flame_car': 4, 'ent_black': 4, 'ent_heli': 4, 'ent_jet': 4,
   'ent_yacht': 5, 'ent_gold': 5, 'ent_rocket': 5, 'ent_royal': 6, 'ent_tiger': 5,
-  'ent_city_car': 3, 'ent_super_bike': 4, 'ent_yellow_ferrari': 5, 'ent_premium_3d': 6, 'ent_special_vip': 6,
+  'ent_magic_door': 3, 'ent_city_car': 3, 'ent_super_bike': 4, 'ent_yellow_ferrari': 5, 'ent_premium_3d': 6, 'ent_special_vip': 6,
   'ent_red_dragon': 5, 'ent_sky_eagle': 5, 'ent_golden_bike': 5, 'ent_admin': 6,
 };
 /// one-picture entrances (AI art): (picture, sound, line under the name, glow colour, effects)
 const _stillEntrances = <String, (String, String, String, Color, List<String>)>{
   'ent_yellow_ferrari': ('assets/entrance/yellow_ferrari.webp', 'entrance_royal', 'roared in by yellow Ferrari', Color(0xFFFFD21A), ['goldrain']),
   'ent_super_bike': ('assets/entrance/super_bike.webp', 'entrance_royal', 'rode in on a super bike', Color(0xFFB06AFF), ['embers']),
+  'ent_magic_door': ('assets/entrance/magic_door.webp', 'entrance_star', 'came through the Magic Door', Color(0xFFB06AFF), ['goldrain']),
   'ent_city_car': ('assets/entrance/city_car.webp', 'entrance_star', 'drove in by city car', Color(0xFFFF4A4A), []),
   'ent_premium_3d': ('assets/entrance/premium_3d.webp', 'g_roar', 'flew in on the golden dragon', Color(0xFFFFA21A), ['embers', 'fireworks']),
   'ent_special_vip': ('assets/entrance/special_vip.webp', 'entrance_royal', 'the VIP carriage has arrived', Color(0xFFE0B0FF), ['goldrain', 'fireworks']),

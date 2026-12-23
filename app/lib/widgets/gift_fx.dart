@@ -57,7 +57,7 @@ const giftLook = <String, (IconData, List<Color>)>{
 
 /// Gifts with bundled 3D art (assets/gifts/<id>.webp) and full-screen animations (anim_<id>.webp).
 const _bundledGifts = {
-  'royal_carriage',
+  'royal_carriage', 'star', 'love', 'rocket', 'galaxy', 'mystery', 'couple_hearts', 'plus_orb', 'plus_heart', 'plus_castle',
   'crown_shower', 'crystal_rose', 'heart_balloons', 'celestial_angel', 'pink_heart_rocket', 'cupid_love', 'pink_lips', 'love_witch', 'dolphin3d', 'whale3d', 'horse3d', 'trex3d',
   'rose', 'coffee', 'kiss', 'perfume', 'teddy', 'snowflake', 'moon', 'firework', 'ring', 'crown', 'car', 'falcon', 'yacht', 'jet', 'palace', 'dragon', 'phoenix',
   'lipstick', 'chocolate', 'cake', 'champagne', 'handbag', 'watch', 'briefcase', 'gold_bars', 'diamond', 'ferris', 'treasure', 'throne', 'helicopter',

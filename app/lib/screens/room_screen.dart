@@ -1917,16 +1917,22 @@ class _GiftSheetState extends State<GiftSheet> {
   int _qty = 1;
   bool _busy = false;
 
-  static const tiers = [('gift', 'Gifts'), ('lucky', 'Lucky'), ('friend', 'Friend'), ('cp', 'CP'), ('vip', 'VIP')];
+  static const tiers = [('gift', 'Gifts'), ('lucky', 'Lucky'), ('friend', 'Friend'), ('cp', 'CP'), ('vip', 'VIP'), ('plus', 'Plus')];
   static const _hint = {
     'lucky': 'Send a lucky gift and win up to ×500 of what you spent 🍀',
     'friend': 'Only for your close friends — add friends from their profile',
     'cp': 'Only for your CP partner — ask someone to be your CP from their profile',
     'vip': 'Only for active VIP members — buy coins to get VIP premium',
+    'plus': 'Only for Adda Plus members',
   };
 
   List<Map<String, dynamic>> _of(String cat) =>
-      widget.gifts.where((g) => '${g['category'] ?? 'gift'}' == cat).toList()..sort((a, b) => (a['price'] as num).compareTo(b['price'] as num));
+      widget.gifts.where((g) => '${g['category'] ?? 'gift'}' == cat).toList()..sort((a, b) {
+        // the prototype's gifts come first, in its order; the rest by price
+        final x = (a['sort'] as num? ?? 999).toInt(), y = (b['sort'] as num? ?? 999).toInt();
+        if (x <= 20 || y <= 20) return x.compareTo(y);
+        return (a['price'] as num).compareTo(b['price'] as num);
+      });
   static const _panel = Color(0xFF141019);
 
   @override
