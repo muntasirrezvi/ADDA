@@ -12,7 +12,7 @@ import '../widgets/home_fx.dart' show PremiumCard, LightSweep, HighlightText, Id
 import '../widgets/svga_player.dart' show SvgaView;
 import 'family_screen.dart';
 import 'ranking_jackpot.dart';
-import 'games_kit.dart' show Sfx, art, Floaty;
+import 'games_kit.dart' show Sfx;
 import 'social_vip.dart' show PremiumScreen;
 import 'store_screen.dart';
 import 'wallet_screen.dart';

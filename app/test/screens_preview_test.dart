@@ -34,6 +34,7 @@ import 'package:adda/screens/ranking_jackpot.dart';
 import 'package:adda/screens/reel_menu.dart';
 import 'package:adda/screens/social_vip.dart';
 import 'package:adda/screens/store_screen.dart';
+import 'package:adda/screens/tasks_screen.dart';
 import 'package:adda/screens/wallet_screen.dart';
 import 'package:adda/screens/wallet_tools.dart';
 import 'package:adda/screens/withdraw_screen.dart';

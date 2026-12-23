@@ -5,12 +5,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../services/api.dart';
-import '../services/sfx.dart';
 import '../theme.dart';
 import '../ui/page_kit.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import 'events_screen.dart';
+import 'games_kit.dart' show Sfx;
 import 'games_tab.dart';
 import 'leaderboard_screen.dart';
 
@@ -53,7 +53,7 @@ class _TasksScreenState extends State<TasksScreen> {
   Future<void> _claim(String key) async {
     try {
       final r = Map<String, dynamic>.from(await App.i.rpc('task_claim', {'p_task': key}) as Map);
-      Sfx.play('coin', always: true);
+      Sfx.play('coin');
       unawaited(App.i.refreshWallet());
       final got = (r['coins'] as num?) ?? 0;
       if (mounted) toast(context, got > 0 ? '+${grouped(got)} free coins' : 'Done. Free coin limit for today is reached');
@@ -68,7 +68,7 @@ class _TasksScreenState extends State<TasksScreen> {
     try {
       final r = Map<String, dynamic>.from(await App.i.rpc('daily_checkin') as Map);
       if (r['ok'] != true) throw Exception(r['error'] ?? 'Come back tomorrow');
-      Sfx.play('coin', always: true);
+      Sfx.play('coin');
       unawaited(App.i.refreshWallet());
       if (mounted) toast(context, '+${grouped(r['reward'] as num)} coins');
       await _load();
@@ -81,7 +81,7 @@ class _TasksScreenState extends State<TasksScreen> {
   Future<void> _chest(int tier) async {
     try {
       await App.i.rpc('points_chest_open', {'p_tier': tier});
-      Sfx.play('win', always: true);
+      Sfx.play('win');
       await App.i.reloadMe();
       if (mounted) toast(context, 'Chest opened: free frame for 1 day. Find it in your backpack.');
     } catch (e) {
