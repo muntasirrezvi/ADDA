@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
+import '../ui/kit.dart';
+import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/entry_fx.dart';
 import '../widgets/styles.dart';
@@ -85,10 +87,16 @@ class _StoreScreenState extends State<StoreScreen> {
             ),
             const Padding(padding: EdgeInsets.only(right: 14), child: Center(child: _Coins())),
           ],
-          bottom: const TabBar(
-            indicatorColor: C.gold,
-            labelColor: C.gold,
+          bottom: TabBar(
+            // the chosen tab is a gold pill
+            indicator: BoxDecoration(gradient: U.gbtn, borderRadius: BorderRadius.circular(999)),
+            indicatorSize: TabBarIndicatorSize.tab,
+            indicatorPadding: const EdgeInsets.symmetric(vertical: 8),
+            dividerColor: Colors.transparent,
+            labelColor: U.dark,
             unselectedLabelColor: C.mute,
+            labelStyle: jost(13, FontWeight.w800),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
             isScrollable: true,
             tabAlignment: TabAlignment.start,
             tabs: [Tab(text: 'Frame'), Tab(text: 'Theme'), Tab(text: 'Vehicle'), Tab(text: 'Mic skin'), Tab(text: 'Bubble'), Tab(text: 'Floating'), Tab(text: 'Unique ID')],
@@ -119,12 +127,14 @@ class _StoreScreenState extends State<StoreScreen> {
       color: C.gold,
       onRefresh: _load,
       child: LayoutBuilder(builder: (context, box) {
-        final cols = (box.maxWidth / 170).floor().clamp(2, 5);
+        final cols = (box.maxWidth / 118).floor().clamp(2, 6);
         SliverGrid grid(List<Map<String, dynamic>> list) => SliverGrid(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: .72),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 12, crossAxisSpacing: 10, childAspectRatio: .66),
               delegate: SliverChildBuilderDelegate((_, i) => _ItemCard(item: list[i], wearing: wearing == list[i]['id'], onTap: () => _open(list[i], kind)), childCount: list.length),
             );
+        final featured = kind == 'frame' && items.isNotEmpty ? (premium.isNotEmpty ? premium.first : items.first) : null;
         return CustomScrollView(slivers: [
+          if (featured != null) SliverToBoxAdapter(child: _Featured(item: featured, onTap: () => _open(featured, kind))),
           if (premium.isNotEmpty) ...[
             SliverToBoxAdapter(child: _PremiumHeader(diamonds: (_d?['diamonds'] as num? ?? 0).toInt(), onEarn: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DiamondTasksScreen())).then((_) => _load()))),
             SliverPadding(padding: const EdgeInsets.fromLTRB(12, 4, 12, 8), sliver: grid(premium)),
@@ -268,6 +278,33 @@ String _left(String? iso) {
   return d.inDays >= 1 ? '${d.inDays}d left' : '${d.inHours}h left';
 }
 
+/// The large card on top of the frames tab.
+class _Featured extends StatelessWidget {
+  const _Featured({required this.item, required this.onTap});
+  final Map<String, dynamic> item;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 210,
+          margin: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+          clipBehavior: Clip.antiAlias,
+          decoration: panel(28),
+          child: Stack(children: [
+            const Positioned.fill(child: Rays(color: C.gold, opacity: .16, count: 14)),
+            Column(children: [
+              Expanded(child: Padding(padding: const EdgeInsets.only(top: 14), child: Center(child: _preview(item)))),
+              Text('${item['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              GoldPill('${compact(item['price_7'] as num)} ${item['currency'] == 'diamonds' ? 'diamonds' : 'coins'} · 7 days'),
+              const SizedBox(height: 14),
+            ]),
+          ]),
+        ),
+      );
+}
+
 class _ItemCard extends StatelessWidget {
   const _ItemCard({required this.item, required this.wearing, required this.onTap});
   final Map<String, dynamic> item;
@@ -329,10 +366,13 @@ class _ItemCard extends StatelessWidget {
               if (left.isNotEmpty)
                 Text('Owned · $left', style: const TextStyle(color: C.emerald, fontSize: 11.5, fontWeight: FontWeight.w700))
               else
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  CoinText(compact(item['price_7'] as num), size: 13, diamond: item['currency'] == 'diamonds'),
-                  const Text(' / 7 days', style: TextStyle(color: C.mute, fontSize: 11)),
-                ]),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    CoinText(compact(item['price_7'] as num), size: 13, diamond: item['currency'] == 'diamonds'),
+                    const Text(' / 7 days', style: TextStyle(color: C.mute, fontSize: 11)),
+                  ]),
+                ),
             ]),
           ),
         ]),
