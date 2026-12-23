@@ -149,6 +149,21 @@ jobs:
         if: steps.mode.outputs.mode == 'build'
         uses: actions/upload-artifact@v5
         with: { name: adda-test-apk, path: app/build/app/outputs/flutter-apk/app-release.apk }
+      # A direct link for testers, on its own release so the official "latest" link never changes.
+      - name: Publish the test download link (ui-redesign only)
+        if: steps.mode.outputs.mode == 'build' && github.ref == 'refs/heads/ui-redesign'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/adda-test.apk"
+          notes="Test build of the new design from commit ${GITHUB_SHA::7}. Not the official app."
+          if gh release view ui-test >/dev/null 2>&1; then
+            gh release upload ui-test "$RUNNER_TEMP/adda-test.apk" --clobber
+            gh release edit ui-test --notes "$notes"
+          else
+            gh release create ui-test "$RUNNER_TEMP/adda-test.apk" --target "$GITHUB_SHA" --prerelease --latest=false --title "Adda new design (test)" --notes "$notes"
+          fi
       - uses: actions/upload-artifact@v5
         if: steps.release.outcome == 'success'
         with: { name: adda-apk, path: dist/*.apk }
