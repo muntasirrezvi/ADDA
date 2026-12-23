@@ -418,7 +418,11 @@ class _CarouselState extends State<_Carousel> {
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(28), boxShadow: [BoxShadow(color: s.shadow, offset: const Offset(0, 26), blurRadius: 50, spreadRadius: -22)]),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(28),
-            child: Stack(children: [
+            child: LayoutBuilder(builder: (_, box) {
+              // the picture gets smaller on narrow phones and the words keep to their own 58%
+              final narrow = box.maxWidth < 330;
+              final textWidth = s.art == null ? box.maxWidth - 40 : box.maxWidth * .582;
+              return Stack(children: [
               Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: cssGradient(125, s.colors, const [0, .5, 1])))),
               if (s.image != null) Positioned.fill(child: Image(image: s.image!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox())),
               const Positioned.fill(child: CustomPaint(painter: _Sheen())),
@@ -426,7 +430,7 @@ class _CarouselState extends State<_Carousel> {
                 Positioned(
                   right: 4,
                   top: 8,
-                  width: 130,
+                  width: narrow ? 96 : 130,
                   height: 160,
                   child: Loop(
                     seconds: 3.5,
@@ -439,8 +443,7 @@ class _CarouselState extends State<_Carousel> {
                 left: 20,
                 top: 20,
                 bottom: 10,
-                right: s.art == null ? 20 : null,
-                width: s.art == null ? null : 208,
+                width: textWidth,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.topLeft,
@@ -461,7 +464,8 @@ class _CarouselState extends State<_Carousel> {
                   ),
                 ),
               ),
-            ]),
+            ]);
+            }),
           ),
         ),
       );
