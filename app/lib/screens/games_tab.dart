@@ -94,7 +94,7 @@ const _coinTiles = <_Tile>[
 // free games: the ones that can be played today open a room, the others say so
 const _freeTiles = <({String art, String name, String sub, Color color, bool ready})>[
   (art: 'g-gm-c-ludo', name: 'Ludo', sub: '2-4 players', color: Color(0xFF1D3D7A), ready: true),
-  (art: 'g-gm-c-carrom', name: 'Carrom', sub: '4 players · 2 teams', color: Color(0xFF6B4A06), ready: true),
+  (art: 'g-gm-c-carrom', name: 'Carrom', sub: '1 vs 1', color: Color(0xFF6B4A06), ready: true),
   (art: 'g-gm-c-29', name: 'Card 29', sub: '4 players · 2 teams', color: Color(0xFF2A2A6B), ready: false),
   (art: 'g-gm-c-color', name: 'Rang Cards', sub: '4 players', color: Color(0xFF7A1D3C), ready: false),
   (art: 'g-gm-c-hazari', name: 'Hazari', sub: '4 players · 1000 points', color: Color(0xFF5A3A12), ready: false),
