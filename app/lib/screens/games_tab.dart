@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../services/api.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
+import 'free_game.dart';
 import 'games.dart';
 import 'games_kit.dart';
 import 'ranking_jackpot.dart';
@@ -69,6 +70,7 @@ class _GamesTabState extends State<GamesTab> {
           left: _left,
           onPlay: _play,
           onFriends: widget.openRooms,
+          onComputer: (key) => Navigator.push(context, MaterialPageRoute(builder: (_) => FreeGame(game: key))),
           onWallet: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen())),
           onJackpot: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RankingJackpotScreen())),
         ),
@@ -91,26 +93,51 @@ const _coinTiles = <_Tile>[
   (key: 'supergems', art: 'x-luckybag', name: 'Super Gems', sub: 'Up to ×15', color: Color(0xFF8A4A12), tag: null),
 ];
 
-// free games: the ones that can be played today open a room, the others say so
-const _freeTiles = <({String art, String name, String sub, Color color, bool ready})>[
-  (art: 'g-gm-c-ludo', name: 'Ludo', sub: '2-4 players', color: Color(0xFF1D3D7A), ready: true),
-  (art: 'g-gm-c-carrom', name: 'Carrom', sub: '1 vs 1', color: Color(0xFF6B4A06), ready: true),
-  (art: 'g-gm-c-29', name: 'Card 29', sub: '4 players · 2 teams', color: Color(0xFF2A2A6B), ready: false),
-  (art: 'g-gm-c-color', name: 'Rang Cards', sub: '4 players', color: Color(0xFF7A1D3C), ready: false),
-  (art: 'g-gm-c-hazari', name: 'Hazari', sub: '4 players · 1000 points', color: Color(0xFF5A3A12), ready: false),
+// free games. All can be played against the computer; with friends works where rooms have the game.
+const _freeTiles = <({String key, String art, String name, String friends, String solo, Color color, bool rooms})>[
+  (key: 'ludo', art: 'g-gm-c-ludo', name: 'Ludo', friends: '2-4 players', solo: 'You vs 3 computers', color: Color(0xFF1D3D7A), rooms: true),
+  (key: 'carrom', art: 'g-gm-c-carrom', name: 'Carrom', friends: '1 vs 1', solo: '2 vs 2 with computers', color: Color(0xFF6B4A06), rooms: true),
+  (key: 'c29', art: 'g-gm-c-29', name: 'Card 29', friends: '4 players · 2 teams', solo: '2 vs 2 with computers', color: Color(0xFF2A2A6B), rooms: false),
+  (key: 'rang', art: 'g-gm-c-color', name: 'Rang Cards', friends: '4 players', solo: 'You vs 3 computers', color: Color(0xFF7A1D3C), rooms: false),
+  (key: 'hazari', art: 'g-gm-c-hazari', name: 'Hazari', friends: '4 players · 1000 points', solo: 'You vs 3 computers', color: Color(0xFF5A3A12), rooms: false),
 ];
 
-class GamesLobby extends StatelessWidget {
-  const GamesLobby({super.key, required this.coins, required this.pool, required this.left, required this.onPlay, required this.onFriends, required this.onWallet, required this.onJackpot});
+class GamesLobby extends StatefulWidget {
+  const GamesLobby({super.key, required this.coins, required this.pool, required this.left, required this.onPlay, required this.onFriends, required this.onComputer, required this.onWallet, required this.onJackpot});
   final int coins;
   final int? pool;
   final int left;
   final ValueChanged<String> onPlay;
+  final ValueChanged<String> onComputer;
   final VoidCallback onFriends, onWallet, onJackpot;
+  @override
+  State<GamesLobby> createState() => _GamesLobbyState();
+}
+
+class _GamesLobbyState extends State<GamesLobby> {
+  bool _computer = false;
+
+  Widget _mode(String art, String label, bool computer) => Expanded(
+        child: Tap(
+          onTap: () => setState(() => _computer = computer),
+          child: Container(
+            height: 46,
+            decoration: BoxDecoration(
+              gradient: _computer == computer ? const LinearGradient(colors: [Color(0xFF8B5CF6), Color(0xFF6D28D9)]) : null,
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Image.asset('assets/ui/$art.webp', width: 30, height: 30),
+              const SizedBox(width: 6),
+              Text(label, style: jost(14, FontWeight.w800)),
+            ]),
+          ),
+        ),
+      );
 
   String get _time {
     String two(int v) => v.toString().padLeft(2, '0');
-    return '${two(left ~/ 3600)}:${two(left % 3600 ~/ 60)}:${two(left % 60)}';
+    return '${two(widget.left ~/ 3600)}:${two(widget.left % 3600 ~/ 60)}:${two(widget.left % 60)}';
   }
 
   Widget _tile(String art, String name, String sub, Color color, String? tag, VoidCallback? onTap) => Semantics(
@@ -177,21 +204,21 @@ class GamesLobby extends StatelessWidget {
               Row(children: [
                 Expanded(child: Text('Games', style: cinzel(28, const Color(0xFFFFE3A0)))),
                 Tap(
-                  onTap: onWallet,
+                  onTap: widget.onWallet,
                   child: Container(
                     padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
                     decoration: BoxDecoration(color: const Color(0x66000000), borderRadius: BorderRadius.circular(99), border: Border.all(color: const Color(0x22FFFFFF))),
                     child: Row(children: [
                       Image.asset('assets/ui/x-coin.webp', width: 20, height: 20),
                       const SizedBox(width: 6),
-                      Text(compact(coins), style: jost(14, FontWeight.w800, U.gold)),
+                      Text(compact(widget.coins), style: jost(14, FontWeight.w800, U.gold)),
                     ]),
                   ),
                 ),
               ]),
               const SizedBox(height: 12),
               Tap(
-                onTap: onJackpot,
+                onTap: widget.onJackpot,
                 child: Container(
                   padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
                   decoration: BoxDecoration(gradient: cssGradient(135, const [Color(0xFF5A3A08), Color(0xFFB07A1E), Color(0xFF4A2A06)]), borderRadius: BorderRadius.circular(26), border: Border.all(color: const Color(0x55FFE9A8))),
@@ -199,7 +226,7 @@ class GamesLobby extends StatelessWidget {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text('RANKING JACKPOT · VIP', style: jost(11, FontWeight.w800, const Color(0xFFFFF3C4))),
-                        FittedBox(fit: BoxFit.scaleDown, child: Text(pool == null ? '—' : grouped(pool!), style: cinzel(32, U.ink))),
+                        FittedBox(fit: BoxFit.scaleDown, child: Text(widget.pool == null ? '—' : grouped(widget.pool!), style: cinzel(32, U.ink))),
                         Text('Top 15 share it · ends in $_time', style: jost(12, FontWeight.w400, const Color(0xFFFFF3C4))),
                       ]),
                     ),
@@ -207,10 +234,10 @@ class GamesLobby extends StatelessWidget {
                   ]),
                 ),
               ),
-              _heading('Coin games', 'Play with coins'),
-              _grid([for (final t in _coinTiles) _tile(t.art, t.name, t.sub, t.color, t.tag, () => onPlay(t.key))]),
-              _heading('Free games', 'Play with friends inside a voice room · no coins at stake'),
-              _grid([for (final t in _freeTiles) _tile(t.art, t.name, t.sub, t.color, t.ready ? null : 'SOON', t.ready ? onFriends : null)]),
+              _heading('Coin games', 'Play with widget.coins'),
+              _grid([for (final t in _coinTiles) _tile(t.art, t.name, t.sub, t.color, t.tag, () => widget.onPlay(t.key))]),
+              _heading('Free games', 'Play with friends inside a voice room · no widget.coins at stake'),
+              _grid([for (final t in _freeTiles) _tile(t.art, t.name, t.sub, t.color, t.ready ? null : 'SOON', t.ready ? widget.onFriends : null)]),
             ]),
           ),
         ),

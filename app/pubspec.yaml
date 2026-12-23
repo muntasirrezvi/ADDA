@@ -66,6 +66,9 @@ flutter:
   assets:
     - assets/brand/
     - assets/games/
+    - assets/web/
+    - assets/web/g/
+    - assets/web/f/
     - assets/gifts/
     - assets/sfx/
     - assets/entrance/
