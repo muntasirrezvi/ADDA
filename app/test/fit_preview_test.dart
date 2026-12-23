@@ -43,7 +43,7 @@ void main() {
       for (final w in [400, 500, 600, 700, 800]) {
         font.addFont(Future.value(ByteData.sublistView(File('assets/fonts/Jost-$w.ttf').readAsBytesSync())));
       }
-      await t.runAsync(font.load);
+      await font.load();
       t.view.physicalSize = d.value;
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
