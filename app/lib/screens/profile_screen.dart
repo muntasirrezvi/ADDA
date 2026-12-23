@@ -44,6 +44,7 @@ import 'mod_panel.dart';
 import 'diamond_tasks.dart';
 import 'social_vip.dart';
 import 'bd_screen.dart';
+import 'help_screen.dart';
 
 /// Your own profile tab.
 class MeScreen extends StatelessWidget {
@@ -720,7 +721,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             },
           ),
         ),
-        SettingRow(icon: 'handshake', title: 'Help and support', sub: support, onTap: () => launchUrl(Uri.parse(support.contains('@') ? 'mailto:$support' : support), mode: LaunchMode.externalApplication)),
+        SettingRow(icon: 'handshake', title: 'Help and support', sub: 'Questions and contact', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpScreen()))),
         SettingRow(icon: 'lock', title: 'Privacy policy', onTap: () => LegalScreen.open(context)),
         SettingRow(icon: 'receipt', title: 'Terms of service', onTap: () => LegalScreen.open(context, terms: true)),
         SettingRow(icon: 'photo', title: 'Art credits', onTap: _artCredits),

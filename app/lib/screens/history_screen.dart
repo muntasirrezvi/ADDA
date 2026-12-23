@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
+import '../ui/page_kit.dart';
+import '../ui/tokens.dart';
 import '../widgets/common.dart';
 
 /// Every coin and diamond movement: purchases, gifts, games, transfers, rewards.
@@ -66,24 +68,47 @@ const _gameNames = {
   'mines': 'Gems',
 };
 
-class _HistoryScreenState extends State<HistoryScreen> with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 4, vsync: this);
+class _HistoryScreenState extends State<HistoryScreen> {
   final _rows = <Map<String, dynamic>>[];
   final _orders = <Map<String, dynamic>>[];
   bool _loading = true;
   bool _more = true;
+  int _tab = 0;
+  int? _in, _out;
 
   @override
   void initState() {
     super.initState();
     _load();
     _loadOrders();
+    _loadMonth();
   }
 
-  @override
-  void dispose() {
-    _tabs.dispose();
-    super.dispose();
+  /// coins that came in and went out since the 1st of this month
+  Future<void> _loadMonth() async {
+    try {
+      final now = DateTime.now();
+      final since = DateTime(now.year, now.month).toUtc().toIso8601String();
+      var inn = 0, out = 0;
+      for (var from = 0; from < 10000; from += 1000) {
+        final r = await db.from('transactions').select('coins').eq('user_id', myId!).gte('created_at', since).order('id').range(from, from + 999);
+        for (final t in r) {
+          final c = (t['coins'] as num? ?? 0).toInt();
+          if (c > 0) {
+            inn += c;
+          } else {
+            out -= c;
+          }
+        }
+        if (r.length < 1000) break;
+      }
+      if (mounted) {
+        setState(() {
+          _in = inn;
+          _out = out;
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _load() async {
@@ -122,123 +147,134 @@ class _HistoryScreenState extends State<HistoryScreen> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) {
-    final coins = _rows.where((t) => (t['coins'] as num? ?? 0) != 0).toList();
-    final diamonds = _rows.where((t) => (t['diamonds'] as num? ?? 0) != 0).toList();
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('History'),
-        bottom: TabBar(
-          controller: _tabs,
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          indicatorColor: C.gold,
-          labelColor: C.gold,
-          unselectedLabelColor: C.mute,
-          tabs: const [Tab(text: 'All'), Tab(text: 'Coins'), Tab(text: 'Diamonds'), Tab(text: 'Purchases')],
-        ),
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator(color: C.gold))
-          : TabBarView(controller: _tabs, children: [
-              _list(_rows),
-              _list(coins),
-              _list(diamonds),
-              _purchases(),
-            ]),
-    );
-  }
-
-  Widget _list(List<Map<String, dynamic>> rows) {
-    if (rows.isEmpty) return const EmptyState('Nothing here yet', icon: Icons.receipt_long);
+    final rows = switch (_tab) {
+      1 => _rows.where((t) => (t['coins'] as num? ?? 0) != 0).toList(),
+      2 => _rows.where((t) => (t['diamonds'] as num? ?? 0) != 0).toList(),
+      _ => _rows,
+    };
     return NotificationListener<ScrollNotification>(
       onNotification: (n) {
-        if (_more && !_loading && n.metrics.pixels > n.metrics.maxScrollExtent - 300) {
+        if (_tab != 3 && _more && !_loading && n.metrics.pixels > n.metrics.maxScrollExtent - 300) {
           _more = false;
           _load();
         }
         return false;
       },
-      child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-        itemCount: rows.length,
-        separatorBuilder: (_, __) => const Divider(height: 1, color: C.line),
-        itemBuilder: (_, i) {
-          final t = rows[i];
-          final kind = _kinds['${t['kind']}'] ?? const _Kind('Other', Icons.swap_horiz, C.mute);
-          final c = (t['coins'] as num? ?? 0).toInt();
-          final d = (t['diamonds'] as num? ?? 0).toInt();
-          final at = DateTime.tryParse('${t['created_at']}')?.toLocal();
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Row(children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(color: kind.color.withValues(alpha: .15), shape: BoxShape.circle),
-                child: Icon(kind.icon, color: kind.color, size: 20),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(_title(t), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  if (at != null) Text(_when(at), style: const TextStyle(color: C.mute, fontSize: 11)),
-                ]),
-              ),
-              const SizedBox(width: 8),
-              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                if (c != 0) _amount(c, false),
-                if (d != 0) _amount(d, true),
-              ]),
-            ]),
-          );
-        },
-      ),
+      child: PageShell(title: 'History', children: [
+        Row(children: [
+          _sum('x-coinstack', 'Coins in', _in, '+', const Color(0xFF7FF0CF)),
+          const SizedBox(width: 10),
+          _sum('x-giftbox', 'Coins out', _out, '−', const Color(0xFFFF8AA5)),
+        ]),
+        const SizedBox(height: 12),
+        Seg(const ['All', 'Coins', 'Diamonds', 'Orders'], index: _tab, onChanged: (i) => setState(() => _tab = i)),
+        if (_loading)
+          const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: U.gold)))
+        else if (_tab == 3)
+          ..._purchases()
+        else
+          ..._days(rows),
+      ]),
     );
   }
 
-  Widget _amount(int v, bool diamond) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Text('${v > 0 ? '+' : '−'}${grouped(v.abs())}', style: TextStyle(color: v > 0 ? const Color(0xFF6BE675) : const Color(0xFFFF8A80), fontWeight: FontWeight.w800)),
-        const SizedBox(width: 4),
-        Icon(diamond ? Icons.diamond : Icons.monetization_on, size: 14, color: diamond ? const Color(0xFF7FDBFF) : C.gold),
-      ]);
-
-  Widget _purchases() {
-    if (_orders.isEmpty) return const EmptyState('No purchases yet', icon: Icons.add_card);
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-      itemCount: _orders.length,
-      separatorBuilder: (_, __) => const Divider(height: 1, color: C.line),
-      itemBuilder: (_, i) {
-        final o = _orders[i];
-        final status = '${o['status'] ?? ''}';
-        final at = DateTime.tryParse('${o['created_at']}')?.toLocal();
-        final coins = (o['coins'] as num? ?? 0).toInt();
-        final dia = (o['diamonds'] as num? ?? 0).toInt();
-        final color = status == 'approved' ? const Color(0xFF6BE675) : (status == 'rejected' || status == 'expired' ? const Color(0xFFFF8A80) : C.gold);
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
+  Widget _sum(String icon, String label, int? v, String sign, Color color) => Expanded(
+        child: PCard(
+          padding: const EdgeInsets.all(12),
           child: Row(children: [
-            const CircleAvatar(radius: 20, backgroundColor: Color(0x22E0A93A), child: Icon(Icons.add_card, color: Color(0xFFE0A93A), size: 20)),
-            const SizedBox(width: 12),
+            Image.asset('assets/ui/$icon.webp', width: 38, height: 38),
+            const SizedBox(width: 8),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(dia > 0 ? '${grouped(dia)} diamonds' : '${grouped(coins)} coins', style: const TextStyle(fontWeight: FontWeight.w700)),
-                Text('${o['method'] ?? ''}${at != null ? ' · ${_when(at)}' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.mute, fontSize: 11)),
+                Text('$label · this month', maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(10.5, FontWeight.w500, U.mute)),
+                FittedBox(fit: BoxFit.scaleDown, child: Text(v == null ? '…' : '$sign${grouped(v)}', style: jost(16, FontWeight.w800, color))),
               ]),
             ),
-            const SizedBox(width: 8),
-            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              if (o['amount'] != null) Text('${o['currency'] == 'BDT' || o['currency'] == null ? '৳' : '${o['currency']} '}${o['amount']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(color: color.withValues(alpha: .15), borderRadius: BorderRadius.circular(8)),
-                child: Text(status, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
-              ),
-            ]),
           ]),
-        );
-      },
-    );
+        ),
+      );
+
+  static String _day(DateTime? t) {
+    if (t == null) return 'Earlier';
+    final now = DateTime.now();
+    final diff = DateTime(now.year, now.month, now.day).difference(DateTime(t.year, t.month, t.day)).inDays;
+    if (diff == 0) return 'Today';
+    if (diff == 1) return 'Yesterday';
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${m[t.month - 1]} ${t.day}${t.year == now.year ? '' : ', ${t.year}'}';
+  }
+
+  static String _iconFor(String kind) {
+    if (kind.startsWith('game') || kind.startsWith('party')) return 'dice';
+    if (kind.startsWith('gift') || kind.startsWith('lucky_gift')) return 'x-giftbox';
+    if (kind.startsWith('luckybag')) return 'x-luckybag';
+    if (kind == 'reward' || kind == 'welcome') return 'x-checkin';
+    if (kind.startsWith('treasure') || kind == 'room_box') return 'x-chest';
+    return 'x-coinstack';
+  }
+
+  List<Widget> _days(List<Map<String, dynamic>> rows) {
+    if (rows.isEmpty) return const [Padding(padding: EdgeInsets.all(30), child: EmptyState('Nothing here yet', icon: Icons.receipt_long))];
+    final groups = <String, List<Widget>>{};
+    for (final t in rows) {
+      final at = DateTime.tryParse('${t['created_at']}')?.toLocal();
+      final c = (t['coins'] as num? ?? 0).toInt();
+      final d = (t['diamonds'] as num? ?? 0).toInt();
+      (groups[_day(at)] ??= []).add(_row(
+        d != 0 && c == 0 ? 'gems' : _iconFor('${t['kind']}'),
+        _title(t),
+        at == null ? '' : _when(at),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [if (c != 0) _amount(c, false), if (d != 0) _amount(d, true)]),
+      ));
+    }
+    return [for (final g in groups.entries) ...[PageLabel(g.key), Group(g.value)]];
+  }
+
+  Widget _row(String icon, String title, String sub, Widget end) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        child: Row(children: [
+          Image.asset('assets/ui/$icon.webp', width: 32, height: 32),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: jost(13, FontWeight.w700)),
+              if (sub.isNotEmpty) Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(11, FontWeight.w400, U.mute)),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          end,
+        ]),
+      );
+
+  Widget _amount(int v, bool diamond) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Text('${v > 0 ? '+' : '−'}${grouped(v.abs())}', style: jost(13, FontWeight.w800, v > 0 ? const Color(0xFF7FF0CF) : const Color(0xFFFF8AA5))),
+        if (diamond) ...const [SizedBox(width: 4), Icon(Icons.diamond, size: 13, color: Color(0xFF7FDBFF))],
+      ]);
+
+  List<Widget> _purchases() {
+    if (_orders.isEmpty) return const [Padding(padding: EdgeInsets.all(30), child: EmptyState('No purchases yet', icon: Icons.add_card))];
+    return [
+      const SizedBox(height: 14),
+      Group([
+        for (final o in _orders)
+          () {
+            final status = '${o['status'] ?? ''}';
+            final at = DateTime.tryParse('${o['created_at']}')?.toLocal();
+            final coins = (o['coins'] as num? ?? 0).toInt();
+            final dia = (o['diamonds'] as num? ?? 0).toInt();
+            final color = status == 'approved' ? const Color(0xFF7FF0CF) : (status == 'rejected' || status == 'expired' ? const Color(0xFFFF8AA5) : U.gold);
+            return _row(
+              dia > 0 ? 'gems' : 'x-coinstack',
+              dia > 0 ? '${grouped(dia)} diamonds' : '${grouped(coins)} coins',
+              '${o['method'] ?? ''}${at != null ? ' · ${_when(at)}' : ''}',
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                if (o['amount'] != null) Text('${o['currency'] == 'BDT' || o['currency'] == null ? '৳' : '${o['currency']} '}${o['amount']}', style: jost(13, FontWeight.w700)),
+                Text(status, style: jost(11, FontWeight.w700, color)),
+              ]),
+            );
+          }(),
+      ]),
+    ];
   }
 
   String _when(DateTime t) {

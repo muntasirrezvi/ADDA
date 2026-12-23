@@ -109,3 +109,44 @@ class GoldSwitch extends StatelessWidget {
         ),
       );
 }
+
+/// The glass segmented control: the chosen part is gold.
+class Seg extends StatelessWidget {
+  const Seg(this.labels, {super.key, required this.index, required this.onChanged});
+  final List<String> labels;
+  final int index;
+  final ValueChanged<int> onChanged;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(4),
+        decoration: glass(18),
+        child: Row(children: [
+          for (var i = 0; i < labels.length; i++)
+            Expanded(
+              child: Tap(
+                onTap: () => onChanged(i),
+                child: Container(
+                  height: 36,
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  decoration: i == index ? BoxDecoration(borderRadius: BorderRadius.circular(14), gradient: U.gbtn) : null,
+                  child: FittedBox(fit: BoxFit.scaleDown, child: Text(labels[i], style: jost(12, FontWeight.w800, i == index ? U.dark : U.mute))),
+                ),
+              ),
+            ),
+        ]),
+      );
+}
+
+/// A rounded glass card.
+class PCard extends StatelessWidget {
+  const PCard({super.key, required this.child, this.padding = const EdgeInsets.all(14), this.onTap});
+  final Widget child;
+  final EdgeInsets padding;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) {
+    final box = Container(padding: padding, decoration: glass(22), child: child);
+    return onTap == null ? box : Tap(onTap: onTap, child: box);
+  }
+}

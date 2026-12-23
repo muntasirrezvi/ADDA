@@ -18,6 +18,8 @@ import 'room_treasure.dart';
 import 'salary.dart';
 import 'party_games.dart' show grabBagById;
 import 'wallet_screen.dart';
+import '../ui/page_kit.dart';
+import '../ui/tokens.dart';
 
 // =====================================================================  VIP premium
 const _vipCoins = [1000000, 3000000, 6000000, 12000000, 20000000, 40000000, 80000000, 160000000, 300000000, 600000000];
@@ -1125,131 +1127,176 @@ class _ReferralScreenState extends State<ReferralScreen> {
     final mpct = (((d?['monthly_pct'] as num?) ?? 0.03) * 100).round();
     final months = List<Map<String, dynamic>>.from(d?['months'] as List? ?? const []);
     final bonusDue = months.where((m) => m['finished'] == true && m['bonus_paid'] != true).fold<num>(0, (a, m) => a + ((m['bonus_bdt'] as num?) ?? 0));
-    return Scaffold(
-      appBar: AppBar(title: const Text('Invite & earn')),
-      body: d == null
-          ? const Center(child: CircularProgressIndicator(color: C.gold))
-          : RefreshIndicator(
-              color: C.gold,
-              onRefresh: _load,
-              child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFF145244), Color(0xFF0B1F1A)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: C.emerald),
-                  ),
-                  child: Column(children: [
-                    Text('Earn $pct% of every purchase', style: serif(22), textAlign: TextAlign.center),
-                    Text('+ $mpct% monthly bonus', style: serif(16, color: C.gold), textAlign: TextAlign.center),
-                    const SizedBox(height: 6),
-                    Text('Friends who join with your code and buy coins earn you $pct% of each purchase, plus $mpct% of everything they buy in the whole month. '
-                        'The Adda team sends it to you by hand every week or month. There is no withdrawal in the app.',
-                        textAlign: TextAlign.center, style: const TextStyle(color: C.text)),
-                    const SizedBox(height: 14),
-                    const Text('YOUR REFERRAL CODE', style: TextStyle(color: C.mute, fontSize: 11, letterSpacing: 2)),
-                    const SizedBox(height: 4),
-                    GestureDetector(
-                      onTap: () {
-                        Clipboard.setData(ClipboardData(text: '${d['code']}'));
-                        toast(context, 'Code copied');
-                      },
-                      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Text('${d['code']}', style: serif(36, color: C.gold)),
-                        const SizedBox(width: 8),
-                        const Icon(Icons.copy, color: C.gold, size: 20),
-                      ]),
-                    ),
-                    const SizedBox(height: 10),
-                    GoldButton(
-                      label: 'Share invite',
-                      icon: Icons.share,
-                      onTap: () {
-                        Clipboard.setData(ClipboardData(text: 'Join me on Adda — voice rooms, gifts and games! Use my referral code ${d['code']} when you sign up.'));
-                        toast(context, 'Invite message copied — paste it to your friends');
-                      },
-                    ),
-                  ]),
-                ),
-                const SizedBox(height: 12),
-                Row(children: [
-                  _stat('${d['joined']}', 'Friends joined'),
-                  _stat(_tk((d['pending'] as num) + bonusDue), 'To be paid'),
-                  _stat(_tk(d['paid'] as num), 'Paid to you'),
+    void copy(String text, String msg) {
+      Clipboard.setData(ClipboardData(text: text));
+      toast(context, msg);
+    }
+
+    final invite = d == null ? '' : 'Join me on Adda — voice rooms, gifts and games! Use my referral code ${d['code']} when you sign up.';
+    final steps = [
+      'Share your code. Friends enter it when they sign up.',
+      'Each time they buy coins, you earn $pct% in taka.',
+      'At month end you get a $mpct% bonus on their total.',
+    ];
+    return PageShell(title: 'Invite & earn', children: [
+      if (d == null)
+        const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: U.gold)))
+      else ...[
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: cssGradient(150, const [Color(0xFF1F4E96), Color(0xFF2B6CB0), Color(0xFF4FA3D9)], const [0, .55, 1]),
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: const Color(0x55FFFFFF)),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('REFERRAL PROGRAMME', style: jost(11, FontWeight.w800, const Color(0xFFD8F3FF))),
+                  const SizedBox(height: 4),
+                  Text('Earn $pct% of every top-up', style: cinzel(22, Colors.white, 1.25)),
+                  const SizedBox(height: 6),
+                  Text('Plus a $mpct% monthly bonus on everything your friends buy.', style: jost(12, FontWeight.w400, const Color(0xFFE6F6FF))),
                 ]),
-                if (months.isNotEmpty) ...[
-                  const Section('Month by month'),
-                  for (final m in months)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
-                      child: Row(children: [
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(_month('${m['month']}'), style: const TextStyle(fontWeight: FontWeight.w800)),
-                            const SizedBox(height: 2),
-                            Text('Friends bought ${_tk(m['purchases_bdt'] as num)} · $pct% = ${_tk(m['commission_bdt'] as num)}',
-                                style: const TextStyle(color: C.mute, fontSize: 12)),
-                          ]),
-                        ),
-                        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                          Text('+${_tk(m['bonus_bdt'] as num)}', style: const TextStyle(color: C.emerald, fontWeight: FontWeight.w800)),
-                          Text(
-                            m['bonus_paid'] == true ? '$mpct% bonus · paid' : m['finished'] == true ? '$mpct% bonus · to be paid' : '$mpct% bonus · this month',
-                            style: TextStyle(fontSize: 11, color: m['bonus_paid'] == true ? C.emerald : C.gold),
-                          ),
-                        ]),
-                      ]),
-                    ),
-                ],
-                if (d['referred_by'] != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text('You were invited by ${(d['referred_by'] as Map)['username']} (ID ${(d['referred_by'] as Map)['public_id']})', style: const TextStyle(color: C.mute)),
-                  )
-                else if (d['can_add'] == true) ...[
-                  const Section('Were you invited?'),
-                  Row(children: [
-                    Expanded(child: TextField(controller: _code, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Friend\'s referral code'))),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      style: FilledButton.styleFrom(backgroundColor: C.gold, foregroundColor: Colors.black),
-                      onPressed: () async {
-                        if (await attempt(context, () => App.i.rpc('set_referrer', {'p_code': _code.text.trim()}), ok: 'Saved. Thanks!')) _load();
-                      },
-                      child: const Text('Add'),
-                    ),
-                  ]),
-                ],
-                const Section('Friends you invited'),
-                if (people.isEmpty) const EmptyState('No one yet — share your code!', icon: Icons.group_add),
-                for (final p in people)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Avatar(profile: p, size: 40),
-                    title: Text('${p['username']}'),
-                    subtitle: Text('ID ${p['public_id']} · bought ${_tk(p['bought_bdt'] as num)}', style: const TextStyle(color: C.mute, fontSize: 12)),
-                    trailing: Text('+${_tk(p['earned'] as num)}', style: const TextStyle(color: C.emerald, fontWeight: FontWeight.w800)),
+              ),
+              Image.asset('assets/ui/x-handshake.webp', width: 86, height: 86),
+            ]),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+              decoration: BoxDecoration(color: const Color(0x55000000), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0x66FFFFFF))),
+              child: Row(children: [
+                Expanded(child: FittedBox(alignment: Alignment.centerLeft, fit: BoxFit.scaleDown, child: Text('${d['code']}', style: jost(20, FontWeight.w800, Colors.white).copyWith(letterSpacing: 3)))),
+                Tap(
+                  onTap: () => copy('${d['code']}', 'Code copied'),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                    decoration: BoxDecoration(color: const Color(0xFF22C39A), borderRadius: BorderRadius.circular(12)),
+                    child: Text('Copy', style: jost(12, FontWeight.w800, Colors.white)),
                   ),
-                if (history.isNotEmpty) ...[
-                  const Section('Commission history'),
-                  for (final h in history)
-                    ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text('${h['username']} bought ${compact(h['coins'] as num)} coins'),
-                      subtitle: Text('${ago(h['created_at'] as String?)} · paid ${_tk(h['paid_bdt'] as num)}', style: const TextStyle(color: C.mute, fontSize: 12)),
-                      trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        Text(_tk(h['bdt'] as num), style: const TextStyle(fontWeight: FontWeight.w800)),
-                        Text(h['status'] == 'paid' ? 'Paid' : 'Pending', style: TextStyle(fontSize: 11, color: h['status'] == 'paid' ? C.emerald : C.gold)),
-                      ]),
+                ),
+                const SizedBox(width: 6),
+                Semantics(
+                  label: 'Share',
+                  child: Tap(
+                    onTap: () => copy(invite, 'Invite message copied — paste it to your friends'),
+                    child: Container(
+                      padding: const EdgeInsets.all(9),
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0x66FFFFFF))),
+                      child: const Icon(Icons.share, size: 16, color: Colors.white),
                     ),
-                ],
+                  ),
+                ),
               ]),
             ),
-    );
+          ]),
+        ),
+        const SizedBox(height: 12),
+        Row(children: [
+          _stat('${d['joined']}', 'Friends invited'),
+          const SizedBox(width: 10),
+          _stat('${people.where((p) => ((p['bought_bdt'] as num?) ?? 0) > 0).length}', 'Bought coins'),
+        ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          _stat(_tk((d['pending'] as num) + bonusDue), 'To be paid', const Color(0xFF7FF0CF)),
+          const SizedBox(width: 10),
+          _stat(_tk(d['paid'] as num), 'Paid to you', const Color(0xFFFFE3A0)),
+        ]),
+        const SizedBox(height: 10),
+        Text('The Adda team sends it to you by hand every week or month. There is no withdrawal in the app.', style: jost(11.5, FontWeight.w400, U.mute)),
+        const PageLabel('How it works'),
+        PCard(
+          child: Column(children: [
+            for (var n = 0; n < steps.length; n++)
+              Padding(
+                padding: EdgeInsets.only(top: n == 0 ? 0 : 12),
+                child: Row(children: [
+                  Container(
+                    width: 26,
+                    height: 26,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(shape: BoxShape.circle, gradient: U.gg),
+                    child: Text('${n + 1}', style: jost(12, FontWeight.w800, U.dark)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(steps[n], style: jost(12.5))),
+                ]),
+              ),
+          ]),
+        ),
+        if (months.isNotEmpty) ...[
+          const PageLabel('Month by month'),
+          Group([
+            for (final m in months)
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(_month('${m['month']}'), style: jost(13, FontWeight.w800)),
+                      Text('Friends bought ${_tk(m['purchases_bdt'] as num)} · $pct% = ${_tk(m['commission_bdt'] as num)}', style: jost(11, FontWeight.w400, U.mute)),
+                    ]),
+                  ),
+                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Text('+${_tk(m['bonus_bdt'] as num)}', style: jost(13, FontWeight.w800, const Color(0xFF7FF0CF))),
+                    Text(
+                      m['bonus_paid'] == true ? '$mpct% bonus · paid' : m['finished'] == true ? '$mpct% bonus · to be paid' : '$mpct% bonus · this month',
+                      style: jost(10.5, FontWeight.w500, m['bonus_paid'] == true ? const Color(0xFF7FF0CF) : U.gold),
+                    ),
+                  ]),
+                ]),
+              ),
+          ]),
+        ],
+        if (d['referred_by'] != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text('You were invited by ${(d['referred_by'] as Map)['username']} (ID ${(d['referred_by'] as Map)['public_id']})', style: jost(12, FontWeight.w400, U.mute)),
+          )
+        else if (d['can_add'] == true) ...[
+          const PageLabel('Were you invited?'),
+          Row(children: [
+            Expanded(child: TextField(controller: _code, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Friend\'s referral code'))),
+            const SizedBox(width: 8),
+            FilledButton(
+              onPressed: () async {
+                if (await attempt(context, () => App.i.rpc('set_referrer', {'p_code': _code.text.trim()}), ok: 'Saved. Thanks!')) _load();
+              },
+              child: const Text('Add'),
+            ),
+          ]),
+        ],
+        const PageLabel('Your friends'),
+        if (people.isEmpty)
+          const EmptyState('No one yet — share your code!', icon: Icons.group_add)
+        else
+          Group([
+            for (final p in people)
+              ListTile(
+                leading: Avatar(profile: p, size: 40),
+                title: Text('${p['username']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(13, FontWeight.w700)),
+                subtitle: Text('ID ${p['public_id']} · bought ${_tk(p['bought_bdt'] as num)}', style: jost(11, FontWeight.w400, U.mute)),
+                trailing: Text('+${_tk(p['earned'] as num)}', style: jost(13, FontWeight.w800, const Color(0xFF7FF0CF))),
+              ),
+          ]),
+        if (history.isNotEmpty) ...[
+          const PageLabel('Commission history'),
+          Group([
+            for (final h in history)
+              ListTile(
+                title: Text('${h['username']} bought ${compact(h['coins'] as num)} coins', style: jost(13, FontWeight.w700)),
+                subtitle: Text('${ago(h['created_at'] as String?)} · paid ${_tk(h['paid_bdt'] as num)}', style: jost(11, FontWeight.w400, U.mute)),
+                trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text(_tk(h['bdt'] as num), style: jost(13, FontWeight.w800)),
+                  Text(h['status'] == 'paid' ? 'Paid' : 'Pending', style: jost(10.5, FontWeight.w600, h['status'] == 'paid' ? const Color(0xFF7FF0CF) : U.gold)),
+                ]),
+              ),
+          ]),
+        ],
+      ],
+    ]);
   }
 
   static const _monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -1259,14 +1306,11 @@ class _ReferralScreenState extends State<ReferralScreen> {
     return '${_monthNames[(int.tryParse(p[1]) ?? 1) - 1]} ${p[0]}';
   }
 
-  Widget _stat(String v, String l) => Expanded(
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 3),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
-          child: Column(children: [
-            FittedBox(child: Text(v, style: serif(20, color: C.gold))),
-            Text(l, style: const TextStyle(color: C.mute, fontSize: 11)),
+  Widget _stat(String v, String l, [Color color = U.ink]) => Expanded(
+        child: PCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            FittedBox(fit: BoxFit.scaleDown, child: Text(v, style: jost(20, FontWeight.w800, color))),
+            Text(l, style: jost(11, FontWeight.w400, U.mute)),
           ]),
         ),
       );
