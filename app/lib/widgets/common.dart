@@ -210,10 +210,11 @@ class GoldButton extends StatelessWidget {
     final enabled = onTap != null && !busy;
     return Opacity(
       opacity: enabled ? 1 : .55,
-      child: Material(
-        color: Colors.transparent,
-        child: Ink(
+      // the glow is painted outside the Material, which would cut it into a box
+      child: DecoratedBox(
           decoration: BoxDecoration(gradient: C.goldGrad, borderRadius: BorderRadius.circular(999), boxShadow: const [BoxShadow(color: Color(0x80E8C47C), offset: Offset(0, 10), blurRadius: 24, spreadRadius: -10)]),
+          child: Material(
+          color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(999),
             onTap: enabled ? onTap : null,
@@ -231,7 +232,7 @@ class GoldButton extends StatelessWidget {
             ),
           ),
         ),
-      ),
+        ),
     );
   }
 }

@@ -76,9 +76,9 @@ ThemeData buildTheme() {
     ),
     bottomSheetTheme: const BottomSheetThemeData(backgroundColor: Color(0xFF140F18), showDragHandle: true, shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30)), side: BorderSide(color: Color(0x1AFFFFFF)))),
     dialogTheme: DialogThemeData(backgroundColor: C.panel, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24), side: const BorderSide(color: Color(0x2EB27CFF)))),
-    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating, backgroundColor: C.card, contentTextStyle: TextStyle(color: C.text)),
+    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating, backgroundColor: C.card, contentTextStyle: TextStyle(fontFamily: 'Jost', color: C.text)),
     dividerColor: C.line,
-    chipTheme: base.chipTheme.copyWith(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), backgroundColor: C.card, selectedColor: const Color(0xFF3A2E17), side: const BorderSide(color: C.line), labelStyle: const TextStyle(color: C.text)),
+    chipTheme: base.chipTheme.copyWith(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), backgroundColor: C.card, selectedColor: const Color(0xFF3A2E17), side: const BorderSide(color: C.line), labelStyle: const TextStyle(fontFamily: 'Jost', color: C.text), checkmarkColor: C.gold),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: C.panel,
       indicatorColor: const Color(0xFF3A2E17),
