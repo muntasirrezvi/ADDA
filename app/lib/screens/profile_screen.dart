@@ -44,6 +44,8 @@ import 'gift_wall.dart';
 import 'agent_desk.dart';
 import 'mod_panel.dart';
 import 'diamond_tasks.dart';
+import 'blocked_screen.dart';
+import 'auth_screens.dart';
 import 'social_vip.dart';
 import 'bd_screen.dart';
 import 'help_screen.dart';
@@ -601,10 +603,32 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   bool? _showLastSeen;
   bool _bgAlways = BackgroundAudio.alwaysAllowed;
+  bool _hidden = false;
+  int _dmFrom = 0, _blockedCount = 0;
+  String _phone = '';
+  static const _dmChoices = ['everyone', 'friends', 'none'];
+
+  Future<void> _loadPrivacy() async {
+    try {
+      final p = await db.from('user_prefs').select('hidden_visits, dm_from').eq('user_id', myId!).maybeSingle();
+      final b = await db.from('blocks').select('blocked_id').eq('blocker_id', myId!);
+      if (!mounted) return;
+      setState(() {
+        _hidden = p?['hidden_visits'] == true;
+        _dmFrom = _dmChoices.indexOf('${p?['dm_from'] ?? 'everyone'}').clamp(0, 2);
+        _blockedCount = b.length;
+      });
+    } catch (_) {}
+  }
 
   @override
   void initState() {
     super.initState();
+    _loadPrivacy();
+    // only the ends of my own number are shown
+    final digits = db.auth.currentUser?.phone?.isNotEmpty == true ? db.auth.currentUser!.phone! : '${db.auth.currentUser?.userMetadata?['phone'] ?? ''}';
+    final d = digits.replaceAll('+', '');
+    if (d.length > 8) _phone = '+${d.substring(0, 5)} ··· ${d.substring(d.length - 3)}';
     db.from('profile_private').select('hide_last_seen').eq('user_id', myId!).maybeSingle().then((r) {
       if (mounted) setState(() => _showLastSeen = r?['hide_last_seen'] != true);
     }).catchError((_) {});
@@ -640,7 +664,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final support = '${App.i.settings['support_contact'] ?? 'support@adda.app'}';
+    final verified = App.i.me.value?['verified'] == true;
     return PageShell(title: 'Settings', children: [
+      const PageLabel('Account'),
+      Group([
+        SettingRow(icon: 'lock', title: 'Phone and password', sub: _phone.isEmpty ? 'Change your password' : _phone, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ForgotScreen(initial: db.auth.currentUser?.phone ?? '')))),
+        SettingRow(
+          icon: 'check',
+          title: 'Verify identity',
+          sub: 'Get the blue tick',
+          trailing: verified ? const GoldPill('Verified', size: 11) : null,
+          onTap: verified ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VerifyScreen())),
+        ),
+      ]),
       const PageLabel('Privacy'),
       Group([
         SettingRow(
@@ -656,6 +692,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     await attempt(context, () => App.i.rpc('set_presence_privacy', {'p_hide': !v}));
                   },
           ),
+        ),
+        if (App.i.feature('hidden_visits'))
+          SettingRow(
+            icon: 'crown',
+            title: 'Hide me from profile visitors',
+            sub: 'Adda Plus only',
+            trailing: GoldSwitch(
+              on: _hidden,
+              onChanged: (v) async {
+                if (v && !App.i.isPlus) {
+                  await Navigator.push(context, MaterialPageRoute(builder: (_) => const PlusScreen()));
+                  return;
+                }
+                if (await attempt(context, () => App.i.rpc('set_hidden_visits', {'p_on': v})) && mounted) setState(() => _hidden = v);
+              },
+            ),
+          ),
+        const SettingRow(icon: 'handshake', title: 'Who can message me', sub: 'Friends only stops new message requests'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: AuthSeg(
+            labels: const ['Everyone', 'Friends', 'No one'],
+            index: _dmFrom,
+            gold: true,
+            onChanged: (i) async {
+              if (await attempt(context, () => App.i.rpc('set_dm_from', {'p_from': _dmChoices[i]})) && mounted) setState(() => _dmFrom = i);
+            },
+          ),
+        ),
+        SettingRow(
+          icon: 'warn',
+          title: 'Blocked users',
+          trailing: Text(_blockedCount > 0 ? '$_blockedCount  ›' : '›', style: jost(13, FontWeight.w700, U.mute)),
+          onTap: () async {
+            await Navigator.push(context, MaterialPageRoute(builder: (_) => const BlockedScreen()));
+            _loadPrivacy();
+          },
         ),
       ]),
       const PageLabel('App'),

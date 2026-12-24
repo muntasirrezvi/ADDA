@@ -3,6 +3,7 @@
 @Tags(['shots'])
 library;
 
+import 'package:adda/screens/visitors_screen.dart';
 import 'dart:async';
 import 'package:adda/services/background.dart';
 import 'dart:io';
@@ -107,7 +108,7 @@ void main() {
     ('inbox', () async => InboxScreen()),
     ('chat', () async => ChatScreen(userId: await user('Nadia'))),
     ('notif', () async => NotificationsScreen()),
-    ('search', () async => SearchScreen(rooms: List<Map<String, dynamic>>.from(await db.from('rooms').select().limit(6)))),
+    ('search', () async => SearchScreen(rooms: const [])),
     ('create', () async => RoomEditor()),
     ('store', () async => StoreScreen()),
     ('wallet', () async => WalletScreen()),

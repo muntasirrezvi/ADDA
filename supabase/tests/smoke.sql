@@ -1246,3 +1246,20 @@ begin
   select count(*) into n from public.group_board('families', 'day', 10);
 end $$;
 \echo -- rank boards OK
+
+-- who can message me
+do $$
+declare a uuid; b uuid;
+begin
+  select id into a from public.profiles where deleted_at is null and role = 'user' order by id limit 1;
+  select id into b from public.profiles where deleted_at is null and role = 'user' and id <> a order by id limit 1;
+  if a is null or b is null then return; end if;
+  perform pg_temp.as_user(b);
+  perform public.set_dm_from('none');
+  perform pg_temp.as_user(a);
+  perform pg_temp.must_fail(format('insert into public.direct_messages(sender_id,receiver_id,body,kind) values (%L,%L,%L,%L)', a, b, 'hi', 'text'), 'not taking messages');
+  perform pg_temp.as_user(b);
+  perform public.set_dm_from('everyone');
+  perform public.my_visitors();
+end $$;
+\echo -- dm choice and visitors OK

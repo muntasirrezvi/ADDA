@@ -56,3 +56,59 @@ $$;
 
 revoke all on function public._board_from(text), public.group_board(text, text, int) from public, anon;
 grant execute on function public.group_board(text, text, int) to authenticated;
+
+-- Profile visitors: this week and who of them followed me, as on the prototype page
+create or replace function public.my_visitors()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare prem boolean := is_premium(auth.uid());
+begin
+  return jsonb_build_object(
+    'premium', prem,
+    'vip_until', (select vip_until from profiles where id = auth.uid()),
+    'total', (select count(*) from profile_visits where owner_id = auth.uid()),
+    'today', (select count(*) from profile_visits where owner_id = auth.uid() and last_at > now() - interval '24 hours'),
+    'week', (select count(*) from profile_visits where owner_id = auth.uid() and last_at > now() - interval '7 days'),
+    'followed', (select count(*) from profile_visits v join user_follows f on f.follower_id = v.viewer_id and f.followee_id = v.owner_id
+                  where v.owner_id = auth.uid()),
+    'list', coalesce((select jsonb_agg(case when prem then jsonb_build_object('user_id', p.id, 'username', p.username, 'avatar_url', p.avatar_url,
+                   'avatar_preset', p.avatar_preset, 'public_id', p.public_id, 'wealth_level', p.wealth_level, 'vip_level', p.vip_level,
+                   'last_at', v.last_at, 'visits', v.visits)
+               else jsonb_build_object('last_at', v.last_at, 'avatar_preset', p.avatar_preset) end order by v.last_at desc)
+        from (select * from profile_visits where owner_id = auth.uid() order by last_at desc limit 100) v join profiles p on p.id = v.viewer_id), '[]'::jsonb));
+end $$;
+
+-- Who can message me: everyone (friends chat, others send a request), friends only, or no one
+alter table public.user_prefs add column if not exists dm_from text not null default 'everyone'
+  check (dm_from in ('everyone', 'friends', 'none'));
+
+create or replace function public.set_dm_from(p_from text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'sign in first'; end if;
+  insert into user_prefs(user_id, dm_from) values (auth.uid(), p_from)
+    on conflict (user_id) do update set dm_from = excluded.dm_from;
+end $$;
+revoke all on function public.set_dm_from(text) from public, anon;
+grant execute on function public.set_dm_from(text) to authenticated;
+
+create or replace function public._dm_choice()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare a uuid; b uuid; choice text;
+begin
+  if tg_table_name = 'dm_requests' then a := new.from_id; b := new.to_id;
+  else
+    if new.kind not in ('text', 'voice') then return new; end if;
+    a := new.sender_id; b := new.receiver_id;
+  end if;
+  select dm_from into choice from user_prefs where user_id = b;
+  -- the team can always reach a person, and a person can always write to the team
+  if exists (select 1 from profiles where id in (a, b) and role in ('admin', 'superintendent', 'bd', 'moderator', 'agent')) then return new; end if;
+  if choice = 'none' or (choice = 'friends' and tg_table_name = 'dm_requests') then
+    raise exception 'This person is not taking messages';
+  end if;
+  return new;
+end $$;
+drop trigger if exists dm_choice on public.direct_messages;
+create trigger dm_choice before insert on public.direct_messages for each row execute function public._dm_choice();
+drop trigger if exists dm_choice on public.dm_requests;
+create trigger dm_choice before insert on public.dm_requests for each row execute function public._dm_choice();
