@@ -1162,6 +1162,7 @@ class _FancyTabState extends State<_FancyTab> {
             counterText: '',
             isDense: true,
             prefixIcon: const Icon(Icons.search, size: 20),
+            suffixIconConstraints: const BoxConstraints(maxWidth: 90, maxHeight: 48),
             suffixIcon: Padding(
               padding: const EdgeInsets.all(6),
               child: Tap(
