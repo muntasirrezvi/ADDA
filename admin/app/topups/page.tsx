@@ -15,7 +15,7 @@ type Agent = { agent_id: string; username: string; display_name: string | null; 
 
 const TABS: [string, string][] = [["submitted", "To check"], ["awaiting_payment", "Waiting for payment"], ["approved", "Approved"], ["rejected", "Rejected"], ["expired", "Expired"]];
 const TONE: Record<string, "gold" | "green" | "red" | "dim" | ""> = { submitted: "gold", approved: "green", rejected: "red", expired: "dim", cancelled: "dim", awaiting_payment: "" };
-const what = (o: { coins: number; diamonds?: number; kind?: string; pack_id?: string }) => (o.kind === "diamonds" ? `${fmt(o.diamonds ?? 0)} diamonds` : `${fmt(o.coins)} coins`) + (o.pack_id === "custom" ? " (custom)" : "");
+const what = (o: { coins: number; diamonds?: number; kind?: string; pack_id?: string }) => o.kind === "plus" ? `Adda Plus (${o.pack_id === "plus3" ? "3 months" : "1 month"})` : (o.kind === "diamonds" ? `${fmt(o.diamonds ?? 0)} diamonds` : `${fmt(o.coins)} coins`) + (o.pack_id === "custom" ? " (custom)" : "");
 const METHOD: Record<string, string> = { bkash: "bKash", nagad: "Nagad", rocket: "Rocket", upay: "Upay", bank: "Bank", usdt: "USDT" };
 
 export default function Topups() {

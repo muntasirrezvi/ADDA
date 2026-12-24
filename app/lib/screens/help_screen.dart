@@ -18,7 +18,7 @@ const _topics = [
 const _faqs = [
   ('What is Adda Plus?', 'A paid plan with unlimited inbox messages, inbox audio and video calls and extra perks. The Adda Plus page shows the price and the full list.'),
   ('How many free messages can I send?', 'When the free limit is on, you can send 20 messages to each person in the inbox. Adda Plus has no limit.'),
-  ('How do I buy coins?', 'Open Wallet. You can buy from an Official Agent, or pay with card, bKash, Nagad or Rocket. 100,000 coins cost \$1.'),
+  ('How do I buy coins?', 'Open Wallet. You can buy from an Official Agent, or pay with bKash, bank or card. 100,000 coins cost \$1.'),
   ('Can I withdraw coins?', 'No. Coins stay in the app and cannot be turned into money.'),
   ('How does Invite and earn work?', 'Friends who sign up with your code earn you a share of the coins they buy. The Invite page shows the rate and what you have earned. The Adda team pays it by hand.'),
   ('Are the games for real money?', 'No. Coin games are just for fun. Coins never turn back into money.'),

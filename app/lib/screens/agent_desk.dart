@@ -46,7 +46,7 @@ class _AgentDeskScreenState extends State<AgentDeskScreen> {
     }
   }
 
-  String _what(Map o) => o['kind'] == 'diamonds' ? '${grouped((o['diamonds'] as num? ?? 0).toInt())} diamonds' : '${grouped((o['coins'] as num).toInt())} coins';
+  String _what(Map o) => o['kind'] == 'plus' ? 'Adda Plus (${o['pack_id'] == 'plus3' ? '3 months' : '1 month'})' : o['kind'] == 'diamonds' ? '${grouped((o['diamonds'] as num? ?? 0).toInt())} diamonds' : '${grouped((o['coins'] as num).toInt())} coins';
 
   Future<void> _open(Map<String, dynamic> o) async {
     String? proof;
@@ -74,14 +74,14 @@ class _AgentDeskScreenState extends State<AgentDeskScreen> {
             _line('User ID', '${(o['user'] as Map?)?['public_id'] ?? ''}'),
             if (proof != null) Padding(padding: const EdgeInsets.only(top: 10), child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(proof))),
             const SizedBox(height: 8),
-            const Text('Check this TrxID and amount in your bKash/Nagad statement before approving.', style: TextStyle(color: C.mute, fontSize: 12)),
+            const Text('Check this TrxID and amount in your bKash or bank statement before approving.', style: TextStyle(color: C.mute, fontSize: 12)),
             if (o['status'] == 'submitted') ...[
               const SizedBox(height: 12),
               GoldButton(
                 label: 'Approve and send ${_what(o)}',
                 icon: Icons.check_circle,
                 onTap: () async {
-                  final ok = await attempt(ctx, () => App.i.rpc('approve_topup', {'p_order': o['id']}), ok: 'Approved — coins sent');
+                  final ok = await attempt(ctx, () => App.i.rpc('approve_topup', {'p_order': o['id']}), ok: 'Approved');
                   if (ok && ctx.mounted) Navigator.pop(ctx, true);
                 },
               ),

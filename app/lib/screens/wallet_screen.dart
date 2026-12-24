@@ -18,6 +18,47 @@ import 'social_vip.dart';
 import 'wallet_tools.dart';
 import 'history_screen.dart';
 
+/// The ways to pay inside the app: bKash, bank and card.
+const appPayMethods = ['bkash', 'bank'];
+
+/// bKash, bank and card, always in this order. One that is not set up yet says so when tapped.
+Future<void> showPayMethods(BuildContext context, {required String title, required String price, required List<Map<String, dynamic>> methods,
+    required void Function(String method) onAgent, VoidCallback? onCard, VoidCallback? onPlay}) {
+  final ready = {for (final m in methods) '${m['method']}'};
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) {
+      void pick(VoidCallback? go) {
+        if (go == null) return toast(context, 'This payment method opens soon. Please use another one.');
+        Navigator.pop(ctx);
+        go();
+      }
+
+      return SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(title, style: serif(22), textAlign: TextAlign.center),
+            const SizedBox(height: 4),
+            Text(price, textAlign: TextAlign.center, style: const TextStyle(color: C.mute)),
+            const SizedBox(height: 14),
+            for (final m in appPayMethods)
+              _MethodTile(
+                name: methodNames[m]!,
+                sub: ready.contains(m) ? 'Send the money, then enter the transaction ID' : 'Opens soon',
+                color: methodColors[m]!,
+                onTap: () => pick(ready.contains(m) ? () => onAgent(m) : null),
+              ),
+            _MethodTile(name: 'Card', sub: onCard != null ? 'Visa and Mastercard, secure checkout' : 'Opens soon', color: const Color(0xFF1F5FA8), onTap: () => pick(onCard)),
+            if (onPlay != null) _MethodTile(name: 'Google Play', sub: 'Pay with your Play account', color: const Color(0xFF34A853), onTap: () => pick(onPlay)),
+          ]),
+        ),
+      );
+    },
+  );
+}
+
 const methodNames = {'bkash': 'bKash', 'nagad': 'Nagad', 'rocket': 'Rocket', 'upay': 'Upay', 'bank': 'Bank transfer', 'usdt': 'USDT (TRC20)'};
 const methodColors = {
   'bkash': Color(0xFFE2136E),
@@ -50,7 +91,7 @@ class _WalletScreenState extends State<WalletScreen> {
       final p = await App.i.rpc('my_coin_packs');
       _packs = List<Map<String, dynamic>>.from(p as List);
       final m = await App.i.rpc('topup_methods');
-      _methods = List<Map<String, dynamic>>.from(m as List);
+      _methods = List<Map<String, dynamic>>.from(m as List).where((x) => appPayMethods.contains(x['method'])).toList();
       await App.i.refreshWallet();
     } catch (e) {
       if (mounted) toast(context, errText(e), bad: true);
@@ -61,44 +102,14 @@ class _WalletScreenState extends State<WalletScreen> {
   void _choose(Map<String, dynamic> pack) {
     final card = App.i.flag('pay_sslcommerz_enabled');
     final play = App.i.flag('pay_play_enabled') && Platform.isAndroid && pack['play_product_id'] != null;
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('${grouped(pack['coins'] as num)} coins', style: serif(22), textAlign: TextAlign.center),
-            const SizedBox(height: 4),
-            Text(
-              '৳${grouped(pack['pay_bdt'] as num)}  ·  \$${pack['usd']}${(pack['discount_pct'] as num) > 0 ? '  ·  ${pack['discount_pct']}% off' : ''}',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: C.mute),
-            ),
-            const SizedBox(height: 14),
-            if (_methods.isEmpty && !card && !play) const EmptyState('Top-up is not available right now. Please try again later.', icon: Icons.schedule),
-            for (final m in _methods)
-              _MethodTile(
-                name: methodNames[m['method']] ?? '${m['method']}',
-                sub: 'Pay a verified Adda agent · coins in minutes',
-                color: methodColors[m['method']] ?? C.gold,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _agentOrder(pack, m['method'] as String);
-                },
-              ),
-            if (card)
-              _MethodTile(name: 'Card, bKash or Nagad checkout', sub: 'Visa, Mastercard and mobile banking via SSLCommerz', color: const Color(0xFF1F5FA8), onTap: () {
-                Navigator.pop(ctx);
-                _sslcommerz(pack);
-              }),
-            if (play)
-              _MethodTile(name: 'Google Play', sub: 'Pay with your Play account', color: const Color(0xFF34A853), onTap: () {
-                Navigator.pop(ctx);
-                _googlePlay(pack);
-              }),
-          ]),
-        ),
-      ),
+    showPayMethods(
+      context,
+      title: '${grouped(pack['coins'] as num)} coins',
+      price: '৳${grouped(pack['pay_bdt'] as num)}  ·  \$${pack['usd']}${(pack['discount_pct'] as num) > 0 ? '  ·  ${pack['discount_pct']}% off' : ''}',
+      methods: _methods,
+      onAgent: (m) => _agentOrder(pack, m),
+      onCard: card ? () => _sslcommerz(pack) : null,
+      onPlay: play ? () => _googlePlay(pack) : null,
     );
   }
 
@@ -190,7 +201,7 @@ class _WalletScreenState extends State<WalletScreen> {
             ],
           ),
           const Section('Buy coins'),
-          const Text('Pick a package, pay a verified agent with bKash, Nagad or others, and coins arrive in minutes.', style: TextStyle(color: C.mute, fontSize: 12)),
+          const Text('Pick a package and pay with bKash, bank or card.', style: TextStyle(color: C.mute, fontSize: 12)),
           const SizedBox(height: 8),
           if (_loading)
             const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator(color: C.gold)))
@@ -383,7 +394,7 @@ class _TopupOrderScreenState extends State<TopupOrderScreen> {
     final color = methodColors[method] ?? C.gold;
     final amount = '${o['currency'] == 'USD' ? '\$' : '৳'}${o['amount']}';
     return Scaffold(
-      appBar: AppBar(title: Text('$name top-up')),
+      appBar: AppBar(title: Text(o['kind'] == 'plus' ? '$name · Adda Plus' : '$name top-up')),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
         if (_status == 'awaiting_payment') ...[
           Container(
@@ -419,7 +430,7 @@ class _TopupOrderScreenState extends State<TopupOrderScreen> {
                 Row(children: [const Icon(Icons.info_outline, size: 16, color: C.gold), const SizedBox(width: 6), Expanded(child: Text('${o['instructions']}', style: const TextStyle(fontSize: 13)))]),
               ],
               const SizedBox(height: 14),
-              Text(o['kind'] == 'diamonds' ? 'You will get ${grouped(o['diamonds'] as num)} diamonds.' : 'You will get ${grouped(o['coins'] as num)} coins.', style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(o['kind'] == 'plus' ? 'Adda Plus turns on after we check your payment.' : o['kind'] == 'diamonds' ? 'You will get ${grouped(o['diamonds'] as num)} diamonds.' : 'You will get ${grouped(o['coins'] as num)} coins.', style: const TextStyle(fontWeight: FontWeight.w700)),
             ]),
           ),
           const Section('3. Confirm your payment'),
@@ -446,20 +457,22 @@ class _TopupOrderScreenState extends State<TopupOrderScreen> {
           ),
           if (_left == Duration.zero) const Text('Time is up. If you already paid, contact support with your TrxID.', textAlign: TextAlign.center, style: TextStyle(color: C.ruby)),
         ] else
-          _StatusCard(status: _status, note: _note, coins: (o['coins'] as num).toInt()),
+          _StatusCard(status: _status, note: _note, coins: (o['coins'] as num).toInt(), plus: o['kind'] == 'plus'),
       ]),
     );
   }
 }
 
 class _StatusCard extends StatelessWidget {
-  const _StatusCard({required this.status, required this.coins, this.note});
+  const _StatusCard({required this.status, required this.coins, this.note, this.plus = false});
+  final bool plus;
   final String status;
   final int coins;
   final String? note;
   @override
   Widget build(BuildContext context) {
     final (icon, color, title, body) = switch (status) {
+      'approved' when plus => (Icons.check_circle, C.emerald, 'Adda Plus is on', 'Welcome! Claim your bonus coins on the Adda Plus page.'),
       'approved' => (Icons.check_circle, C.emerald, 'Coins added', '${grouped(coins)} coins are in your wallet. Enjoy!'),
       'rejected' => (Icons.cancel, C.ruby, 'Not approved', note ?? 'The agent could not find this payment.'),
       'expired' => (Icons.timer_off, C.mute, 'Expired', 'This top-up timed out.'),
@@ -499,7 +512,7 @@ class TopupHistoryScreen extends StatelessWidget {
               final r = rows[i];
               final st = r['status'] as String;
               return ListTile(
-                title: Text(r['kind'] == 'diamonds' ? '${grouped(r['diamonds'] as num)} diamonds' : '${grouped(r['coins'] as num)} coins'),
+                title: Text(r['kind'] == 'plus' ? 'Adda Plus' : r['kind'] == 'diamonds' ? '${grouped(r['diamonds'] as num)} diamonds' : '${grouped(r['coins'] as num)} coins'),
                 subtitle: Text('${methodNames[r['method']] ?? r['method']} · ${r['currency'] == 'USD' ? '\$' : '৳'}${r['amount']} · ${'${r['created_at']}'.substring(0, 10)}'),
                 trailing: Text(st.replaceAll('_', ' '), style: TextStyle(color: st == 'approved' ? C.emerald : st == 'rejected' ? C.ruby : C.mute, fontWeight: FontWeight.w700)),
                 onTap: st == 'awaiting_payment' || st == 'submitted'

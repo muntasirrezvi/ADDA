@@ -1,8 +1,9 @@
-// Adda Plus: what the plan will include. Buying is not open yet, so nothing here takes money.
+// Adda Plus: what you get, and buying it with bKash, bank or card.
 import 'package:flutter/material.dart';
 
 import '../services/api.dart';
 import '../widgets/common.dart';
+import 'wallet_screen.dart';
 import '../ui/auth_kit.dart';
 import '../ui/page_kit.dart';
 import '../ui/tokens.dart';
@@ -22,6 +23,31 @@ class _PlusScreenState extends State<PlusScreen> {
         await App.i.rpc('plus_claim_frame');
         await App.i.reloadMe();
       }, ok: 'This month\'s frame is in your backpack');
+
+  Future<void> _buy() async {
+    final plan = _plan == 0 ? 'plus1' : 'plus3';
+    var methods = <Map<String, dynamic>>[];
+    await attempt(context, () async => methods = List<Map<String, dynamic>>.from(await App.i.rpc('topup_methods') as List));
+    if (!mounted) return;
+    await showPayMethods(
+      context,
+      title: _plan == 0 ? 'Adda Plus · 1 month' : 'Adda Plus · 3 months',
+      price: _plan == 0 ? '৳599  ·  \$4.99' : '৳1,559  ·  \$12.99',
+      methods: methods,
+      onAgent: (m) => attempt(context, () async {
+        final o = Map<String, dynamic>.from(await App.i.rpc('create_plus_order', {'p_plan': plan, 'p_method': m}) as Map);
+        if (!mounted) return;
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => TopupOrderScreen(order: o)));
+        await App.i.reloadMe();
+        if (mounted) setState(() {});
+      }),
+    );
+  }
+
+  Future<void> _claimBonus() => attempt(context, () async {
+        await App.i.rpc('plus_claim_bonus');
+        await App.i.refreshWallet();
+      }, ok: '100,000 bonus coins are in your wallet');
 
   static const _groups = [
     ('Chat', [('chat', 'Unlimited messages', 'Free: 20 to each person'), ('audio', 'Audio calls', 'Call anyone from inbox'), ('video', 'Video calls', 'See each other live'), ('trans', 'Auto translate', 'Read messages in your language')]),
@@ -62,7 +88,7 @@ class _PlusScreenState extends State<PlusScreen> {
   @override
   Widget build(BuildContext context) => PageShell(
         title: 'Adda Plus',
-        bottom: const AuthButton('Coming soon', onTap: null),
+        bottom: AuthButton(_isPlus ? 'Add more time' : 'Get Adda Plus', onTap: _buy),
         children: [
           Center(child: Image.asset('assets/ui/pl-badge.webp', height: 170)),
           Center(child: Text('Adda Plus', style: cinzel(28, U.ink, 1.3))),
@@ -79,8 +105,8 @@ class _PlusScreenState extends State<PlusScreen> {
                   prefix: 'pl',
                   title: b.$2,
                   sub: b.$3,
-                  onTap: b.$1 == 'fr-heart' && _isPlus ? _claimFrame : null,
-                  trailing: Text(b.$1 == 'fr-heart' && _isPlus ? 'Get' : 'Plus', style: jost(11, FontWeight.w800, U.gold)),
+                  onTap: !_isPlus ? null : b.$1 == 'fr-heart' ? _claimFrame : b.$1 == 'coins' ? _claimBonus : null,
+                  trailing: Text((b.$1 == 'fr-heart' || b.$1 == 'coins') && _isPlus ? 'Get' : 'Plus', style: jost(11, FontWeight.w800, U.gold)),
                 )
             ]),
           ],
