@@ -1196,3 +1196,41 @@ do $$ begin
 end $$;
 update public.app_settings set value = 'false' where key like 'feature\_%';
 \echo -- feature switches OK
+
+-- Rang Cards online: hidden hands, turn checks, computer seats, a whole game to the end
+\set ON_ERROR_STOP 1
+reset role;
+insert into auth.users(id,email,phone,raw_user_meta_data) values ('00000000-0000-0000-0000-0000000000f8','f8@x.com','+8801712345688','{"username":"carder","phone":"+8801712345688"}');
+update public.app_settings set value = 'true' where key = 'feature_online_cards';
+create temp table rc_t(room bigint, game bigint);
+grant all on rc_t to authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f7');
+insert into rc_t(room) select id from rooms where owner_id = auth.uid() order by id desc limit 1;
+select join_room((select room from rc_t), '1234');
+update rc_t set game = (select id from rang_open((select room from rc_t)));
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f8');
+select pg_temp.must_fail($q$select rang_sync((select game from rc_t))$q$, 'not in this game');
+select pg_temp.must_fail($q$select rang_join((select game from rc_t))$q$, 'join the room first');
+select join_room((select room from rc_t), '1234');
+select rang_join((select game from rc_t));
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f7');
+select rang_start((select game from rc_t));
+reset role;
+do $$
+declare v jsonb; i int; n int; st jsonb; gid bigint := (select game from rc_t);
+begin
+  for i in 1 .. 1500 loop
+    update room_games set updated_at = now() - interval '1 minute' where id = gid;
+    v := rang_sync(gid);
+    select data into st from room_game_secrets where game_id = gid and round = 0;
+    select jsonb_array_length(st->'draw') + jsonb_array_length(st->'disc') + sum(jsonb_array_length(h)) into n from jsonb_array_elements(st->'hands') h;
+    if n <> 108 then raise exception 'cards lost: %', n; end if;
+    exit when v->>'status' = 'done';
+  end loop;
+  if v->>'status' <> 'done' then raise exception 'rang never ended'; end if;
+  if (v->'counts'->>((v->>'winner')::int))::int <> 0 then raise exception 'winner still holds cards'; end if;
+  if jsonb_array_length(v->'points') <> 4 then raise exception 'no points'; end if;
+end $$;
+reset role;
+update public.app_settings set value = 'false' where key like 'feature\_%';
+\echo -- rang online OK

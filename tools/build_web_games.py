@@ -46,6 +46,7 @@ html = html.replace(hook, """window.addaPlay=k=>{tgMode='ai';window.ADDA=null;go
 here = os.path.dirname(os.path.abspath(__file__))
 html += '<style>#crGo{display:none;flex:none;height:34px;padding:0 16px;border:0;border-radius:17px;font:800 13px Jost,sans-serif;letter-spacing:.6px;background:var(--gg);color:#231604;box-shadow:0 0 14px -2px #ffd666}#crGo.on{display:block}.cr9 .cr_pwb{height:16px;border-radius:9px;touch-action:none;cursor:pointer}</style>'
 plus = open(os.path.join(here, 'carrom_plus.js'), encoding='utf-8').read()
+plus += '\n' + open(os.path.join(here, 'rang_online.js'), encoding='utf-8').read()
 # at the very end of the prototype's script block: after the game, and able to replace its functions
 end = list(re.finditer(r'\n\}\s*</script>', html))
 assert end, 'end of the prototype script not found'

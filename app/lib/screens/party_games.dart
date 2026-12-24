@@ -11,13 +11,14 @@ import '../widgets/common.dart';
 import 'carrom.dart' show CarromChips;
 import '../widgets/drag_float.dart';
 import 'games_kit.dart';
+import 'online_cards.dart';
 import 'pk.dart';
 
 /// Party games are played live by people in the same room. All moves go through
 /// `party_*` functions on the server; everyone sees the same table through realtime updates.
 
-const _kindName = {'ludo': 'Ludo', 'ttt': 'Tic-Tac-Toe', 'rps': 'Rock Paper Scissors', 'luckybag': 'Lucky Bag', 'pk': 'PK Battle', 'bottle': 'Spin the Bottle'};
-const _kindArt = {'ludo': 'lk_pin_red', 'ttt': 'piece_x', 'rps': 'rps_scissors', 'luckybag': 'luckybag', 'pk': 'vs', 'bottle': 'bottle'};
+const _kindName = {'rang': 'Rang Cards', 'ludo': 'Ludo', 'ttt': 'Tic-Tac-Toe', 'rps': 'Rock Paper Scissors', 'luckybag': 'Lucky Bag', 'pk': 'PK Battle', 'bottle': 'Spin the Bottle'};
+const _kindArt = {'rang': 'ace_A', 'ludo': 'lk_pin_red', 'ttt': 'piece_x', 'rps': 'rps_scissors', 'luckybag': 'luckybag', 'pk': 'vs', 'bottle': 'bottle'};
 
 String _name(String? id) => '${Profiles.get(id)?['username'] ?? 'Player'}';
 
@@ -35,6 +36,11 @@ Future<Map<String, dynamic>?> _call(BuildContext context, String fn, Map<String,
 Future<void> startPartyGame(BuildContext context, {required int roomId, required String kind, ActiveRoom? room}) async {
   final minBet = App.i.number('min_bet', 10000).toInt();
   switch (kind) {
+    case 'rang':
+      final g = await _call(context, 'rang_open', {'p_room': roomId});
+      if (g == null || !context.mounted) return;
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => OnlineCards(gameId: (g['id'] as num).toInt())));
+      return;
     case 'bottle':
       final g = await _call(context, 'party_create', {'p_room': roomId, 'p_kind': 'bottle', 'p_opts': {}});
       if (g != null) Sfx.play('whoosh');
@@ -291,7 +297,7 @@ class _TableChip extends StatelessWidget {
     final waiting = game['status'] == 'waiting';
     final mine = players.contains(myId);
     return GestureDetector(
-      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PartyGameScreen(gameId: (game['id'] as num).toInt(), initial: game))),
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => game['kind'] == 'rang' ? OnlineCards(gameId: (game['id'] as num).toInt()) : PartyGameScreen(gameId: (game['id'] as num).toInt(), initial: game))),
       child: Container(
         width: 86,
         padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),

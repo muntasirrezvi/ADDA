@@ -115,6 +115,7 @@ Future<void> openGames(BuildContext context, {int? roomId, List<RoomTool> tools 
               Navigator.pop(ctx);
               startCarrom(context, roomId);
             }, i: 13),
+            if (App.i.feature('online_cards')) _GameTile('Rang Cards', 'ace_A', '2–4 players', const Color(0xFF9A1B3A), () => _party(ctx, context, roomId, 'rang'), i: 15),
             _GameTile('Spin the Bottle', 'bottle', 'Truth or dare', const Color(0xFF0E5A4A), () => _party(ctx, context, roomId, 'bottle'), i: 14),
           ]),
         ],
