@@ -19,7 +19,9 @@ import 'package:adda/screens/diamond_tasks.dart';
 import 'package:adda/screens/events_screen.dart';
 import 'package:adda/screens/family_new.dart';
 import 'package:adda/screens/family_screen.dart';
+import 'package:adda/screens/games_tab.dart';
 import 'package:adda/screens/gift_wall.dart';
+import 'package:adda/screens/moments_screen.dart';
 import 'package:adda/screens/help_screen.dart';
 import 'package:adda/screens/history_screen.dart';
 import 'package:adda/screens/host_center.dart';
@@ -109,6 +111,8 @@ void main() {
     ('chat', () async => ChatScreen(userId: await user('Nadia'))),
     ('notif', () async => NotificationsScreen()),
     ('search', () async => SearchScreen(rooms: const [])),
+    ('games', () async => GamesTab(openRooms: () {})),
+    ('moments', () async => const MomentsScreen(active: true)),
     ('create', () async => RoomEditor()),
     ('store', () async => StoreScreen()),
     ('wallet', () async => WalletScreen()),
