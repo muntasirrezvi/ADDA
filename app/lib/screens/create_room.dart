@@ -54,6 +54,13 @@ class _RoomEditorState extends State<RoomEditor> {
 
   bool get _editing => widget.room != null;
 
+  bool get _plusOnly => App.i.feature('private_plus') && !App.i.isPlus;
+
+  void _setLocked(bool v) {
+    if (v && _plusOnly) return toast(context, 'Private rooms are for Adda Plus members', bad: true);
+    setState(() => _locked = v);
+  }
+
   Future<void> _pickCover() async {
     final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1400, imageQuality: 85);
     if (x == null) return;
@@ -256,7 +263,7 @@ class _RoomEditorState extends State<RoomEditor> {
           MicCountPicker(value: _seats, onChanged: (n) => setState(() => _seats = n)),
           const PageLabel('Room settings'),
           Group([
-            SettingRow(icon: 'lock', title: 'Private room', sub: 'People need a password to come in', trailing: GoldSwitch(on: _locked, onChanged: (v) => setState(() => _locked = v)), onTap: () => setState(() => _locked = !_locked)),
+            SettingRow(icon: 'lock', title: 'Private room', sub: _plusOnly ? 'For Adda Plus members' : 'People need a password to come in', trailing: GoldSwitch(on: _locked, onChanged: _setLocked), onTap: () => _setLocked(!_locked)),
           ]),
           if (_locked) ...[
             const SizedBox(height: 8),

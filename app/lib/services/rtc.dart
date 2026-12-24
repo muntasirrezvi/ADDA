@@ -36,6 +36,26 @@ class RtcSession {
       await engine?.muteRemoteAudioStream(uid: uid, mute: mute);
     } catch (_) {}
   }
+  /// Voice changer (Adda Plus): 0 = my own voice. Kept while the app is open.
+  static int voice = 0;
+  static const voices = <(String, AudioEffectPreset)>[
+    ('My voice', AudioEffectPreset.audioEffectOff),
+    ('Uncle', AudioEffectPreset.voiceChangerEffectUncle),
+    ('Old man', AudioEffectPreset.voiceChangerEffectOldman),
+    ('Boy', AudioEffectPreset.voiceChangerEffectBoy),
+    ('Girl', AudioEffectPreset.voiceChangerEffectGirl),
+    ('Sister', AudioEffectPreset.voiceChangerEffectSister),
+    ('Monster', AudioEffectPreset.voiceChangerEffectHulk),
+  ];
+  static bool get voiceAllowed => App.i.feature('voice_changer') && App.i.isPlus;
+
+  Future<void> setVoice(int i) async {
+    voice = i;
+    try {
+      await engine?.setAudioEffectPreset(voices[i].$2);
+    } catch (_) {}
+  }
+
   final Map<int, DateTime> _lastHeard = {};
   Timer? _prune;
 
@@ -167,6 +187,11 @@ class RtcSession {
       await e.startPreview();
     }
     await e.setDefaultAudioRouteToSpeakerphone(true);
+    if (kind == 'room' && voice > 0 && voiceAllowed) {
+      try {
+        await e.setAudioEffectPreset(voices[voice].$2);
+      } catch (_) {}
+    }
     // listeners: the microphone stays fully closed (not just muted), so a phone or Messenger call
     // running at the same time keeps its mic. It opens only when they take a seat.
     await e.enableLocalAudio(speaker);

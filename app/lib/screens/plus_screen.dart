@@ -57,6 +57,30 @@ class _PlusScreenState extends State<PlusScreen> {
     ('Every month', [('coins', '100,000 bonus coins', 'For games and small gifts')]),
   ];
 
+  /// Perks still switched off in the console are not shown, so nobody pays for them.
+  static const _switched = {'trans': 'translate', 'ghost': 'hidden_visits', 'voice': 'voice_changer', 'room': 'big_room', 'lock': 'private_plus'};
+  bool _hidden = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    await App.i.loadSettings();
+    try {
+      final r = await db.from('user_prefs').select('hidden_visits').eq('user_id', myId!).maybeSingle();
+      _hidden = r?['hidden_visits'] == true;
+    } catch (_) {}
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _toggleHidden() => attempt(context, () async {
+        await App.i.rpc('set_hidden_visits', {'p_on': !_hidden});
+        if (mounted) setState(() => _hidden = !_hidden);
+      });
+
   Widget _planCard(int i, String price, String sub, [String? tag]) => Expanded(
         child: Tap(
           onTap: () => setState(() => _plan = i),
@@ -96,7 +120,7 @@ class _PlusScreenState extends State<PlusScreen> {
           const PageLabel('Choose a plan'),
           Row(children: [_planCard(0, '\$4.99', '1 month · ৳599'), const SizedBox(width: 10), _planCard(1, '\$12.99', '3 months · ৳1,559', 'SAVE 13%')]),
           const SizedBox(height: 6),
-          for (final g in _groups) ...[
+          for (final g in _groups.map((g) => (g.$1, [for (final b in g.$2) if (_switched[b.$1] == null || App.i.feature(_switched[b.$1]!)) b])).where((g) => g.$2.isNotEmpty)) ...[
             PageLabel(g.$1),
             Group([
               for (final b in g.$2)
@@ -105,8 +129,8 @@ class _PlusScreenState extends State<PlusScreen> {
                   prefix: 'pl',
                   title: b.$2,
                   sub: b.$3,
-                  onTap: !_isPlus ? null : b.$1 == 'fr-heart' ? _claimFrame : b.$1 == 'coins' ? _claimBonus : null,
-                  trailing: Text((b.$1 == 'fr-heart' || b.$1 == 'coins') && _isPlus ? 'Get' : 'Plus', style: jost(11, FontWeight.w800, U.gold)),
+                  onTap: !_isPlus ? null : b.$1 == 'fr-heart' ? _claimFrame : b.$1 == 'coins' ? _claimBonus : b.$1 == 'ghost' ? _toggleHidden : null,
+                  trailing: Text(b.$1 == 'ghost' && _isPlus ? (_hidden ? 'On' : 'Off') : (b.$1 == 'fr-heart' || b.$1 == 'coins') && _isPlus ? 'Get' : 'Plus', style: jost(11, FontWeight.w800, U.gold)),
                 )
             ]),
           ],

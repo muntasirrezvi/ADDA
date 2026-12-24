@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/api.dart';
 import '../widgets/common.dart' show sendAppeal;
+import 'support_screen.dart';
 import '../ui/auth_kit.dart';
 import '../ui/page_kit.dart';
 import '../ui/tokens.dart';
@@ -97,6 +98,16 @@ class _HelpScreenState extends State<HelpScreen> {
                   ),
                 ),
               ],
+            ]),
+          ),
+        if (App.i.feature('support_tickets'))
+          PCard(
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SupportScreen())),
+            child: Row(children: [
+              Image.asset('assets/ui/x-headset.webp', width: 32, height: 32),
+              const SizedBox(width: 10),
+              Expanded(child: Text('Write to us and read replies', style: jost(14, FontWeight.w800))),
+              const Icon(Icons.chevron_right, color: U.gold),
             ]),
           ),
         const PageLabel('Common questions'),

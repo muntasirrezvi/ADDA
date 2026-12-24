@@ -1,3 +1,5 @@
+import eye from "@/assets/p/eye.webp";
+import headset from "@/assets/p/headset.webp";
 import av0 from "@/assets/p/av0.webp";
 import av1 from "@/assets/p/av1.webp";
 import av2 from "@/assets/p/av2.webp";
@@ -83,6 +85,8 @@ export const A = {
   controller: controller.src,
   shield18: shield18.src,
   key: key.src,
+  eye: eye.src,
+  headset: headset.src,
   shieldfam: shieldfam.src,
 };
 export type ArtKey = keyof typeof A;

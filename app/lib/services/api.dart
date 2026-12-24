@@ -51,6 +51,11 @@ class App {
     return fallback;
   }
 
+  /// A switch the Super Admin turns on in the console (Features page).
+  bool feature(String key) => flag('feature_$key');
+
+  bool get isPlus => DateTime.tryParse('${me.value?['plus_until'] ?? ''}')?.isAfter(DateTime.now()) ?? false;
+
   num number(String key, num fallback) {
     final v = settings[key];
     if (v is num) return v;

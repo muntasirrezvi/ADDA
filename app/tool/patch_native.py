@@ -47,6 +47,10 @@ if "ImpellerBackend" not in s:
 # flutter_3d_controller shows 3D models in a web view that loads them from a local http address
 if "usesCleartextTraffic" not in s:
     s = s.replace("<application", '<application android:usesCleartextTraffic="true"', 1)
+# Google / Facebook sign-in comes back to the app through adda://login
+if 'android:host="login"' not in s:
+    s = s.replace("</activity>", '    <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/>'
+                  '<category android:name="android.intent.category.BROWSABLE"/><data android:scheme="adda" android:host="login"/></intent-filter>\n        </activity>', 1)
 man.write_text(s)
 
 # MainActivity: lets the app read why Android closed it last time (crash, out of memory, freeze) and report it.
@@ -197,6 +201,9 @@ if plist.exists():
     if extra:
         p = p.replace("<dict>", "<dict>\n" + extra, 1)
     p = re.sub(r"(<key>CFBundleDisplayName</key>\s*<string>)[^<]*(</string>)", r"\1Adda\2", p)
+    # Google / Facebook sign-in comes back through adda://login
+    if "CFBundleURLTypes" not in p:
+        p = p.replace("<dict>", "<dict>\n\t<key>CFBundleURLTypes</key>\n\t<array><dict><key>CFBundleURLSchemes</key><array><string>adda</string></array></dict></array>\n", 1)
     plist.write_text(p)
 
 # permission_handler on iOS only includes the permissions switched on here
@@ -212,25 +219,25 @@ if podfile.exists():
             "    end",
         )
         podfile.write_text(pf)
-# iOS 15+ (Agora and the camera plugins need a recent iOS) and the same app id as Android
+# iOS 15.5+ (ML Kit, Agora and the camera plugins need a recent iOS) and the same app id as Android
 if podfile.exists():
     pf = podfile.read_text()
-    pf2 = re.sub(r"^#?\s*platform :ios, '[0-9.]+'", "platform :ios, '15.0'", pf, flags=re.M)
+    pf2 = re.sub(r"^#?\s*platform :ios, '[0-9.]+'", "platform :ios, '15.5'", pf, flags=re.M)
     if "platform :ios" not in pf2:
-        pf2 = "platform :ios, '15.0'\n" + pf2
+        pf2 = "platform :ios, '15.5'\n" + pf2
     if "IPHONEOS_DEPLOYMENT_TARGET" not in pf2:
         pf2 = pf2.replace(
             "flutter_additional_ios_build_settings(target)\n",
             "flutter_additional_ios_build_settings(target)\n"
             "    target.build_configurations.each do |config|\n"
-            "      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'\n"
+            "      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.5'\n"
             "    end\n", 1)
     podfile.write_text(pf2)
 pbx = root / "ios/Runner.xcodeproj/project.pbxproj"
 if pbx.exists():
     t = pbx.read_text()
     t = re.sub(r"PRODUCT_BUNDLE_IDENTIFIER = app\.adda\.adda;", "PRODUCT_BUNDLE_IDENTIFIER = app.adda.voice;", t)
-    t = re.sub(r"IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;", "IPHONEOS_DEPLOYMENT_TARGET = 15.0;", t)
+    t = re.sub(r"IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;", "IPHONEOS_DEPLOYMENT_TARGET = 15.5;", t)
     pbx.write_text(t)
 
 print("patched", man.relative_to(root))

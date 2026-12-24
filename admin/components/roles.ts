@@ -37,14 +37,14 @@ export const SECTIONS: Section[] = [
   { key: "overview", name: "Overview", art: "trophycup", group: "MAIN", pages: [p("/", "Overview", MODS), p("/money/", "Money check", TOP), p("/game-income/", "Game income", MGR)] },
   { key: "users", name: "Users", art: "group", pages: [p("/users/", "All users", MODS), p("/verifications/", "ID checks", MGR), p("/levels/", "Levels & XP", OWN)] },
   { key: "rooms", name: "Live rooms", art: "vipmic", pages: [p("/rooms/", "Rooms", MODS), p("/templates/", "Covers & themes", MODS), p("/reels/", "Reels", MODS), p("/music/", "Music", MODS)] },
-  { key: "reports", name: "Reports & bans", art: "flag", count: "reports", pages: [p("/reports/", "Reports & appeals", MODS), p("/flags/", "Review flags", MGR)] },
+  { key: "reports", name: "Reports & bans", art: "flag", count: "reports", pages: [p("/reports/", "Reports & appeals", MODS), p("/flags/", "Review flags", MGR), p("/tickets/", "Support", MODS)] },
   { key: "topups", name: "Top-ups & agents", art: "coinstack", count: "topups", pages: [p("/topups/", "Coin stock", [...MGR, "agent"]), p("/orders/", "Top-up orders", [...MGR, "agent"]), p("/agents/", "Agents", [...MGR, "agent"]), p("/payments/", "Payments", MGR), p("/approvals/", "Approvals", MGR)] },
   { key: "finance", name: "Finance & payouts", art: "cash", group: "MONEY", pages: [p("/finance/", "This week", MGR), p("/payouts/", "Withdrawals", MGR), p("/salary/", "Weekly salary", MGR), p("/host-salary/", "Host salary", MGR), p("/referrals/", "Referrals", MGR), p("/ledger/", "Coin ledger", MGR)] },
   { key: "coins", name: "Send coins", art: "coin", pages: [p("/coins/", "Send", [...TOP, "agent"]), p("/transfers/", "History", [...MGR, "agent"])] },
   { key: "staff", name: "Staff & roles", art: "shieldfam", group: "TEAM", pages: [p("/staff/", "Team", MODS), p("/hosts/", "Hosts", MGR), p("/bd/", "BD team", [...MGR, "bd"])] },
   { key: "store", name: "Store & gifts", art: "giftbox", group: "CONTENT", pages: [p("/store/", "Prices", TOP), p("/gifts/", "Gift catalog", TOP), p("/shop/", "Frames & entrances", TOP), p("/packs/", "Coin packs", TOP)] },
   { key: "broadcast", name: "Broadcast & banners", art: "megaphone", pages: [p("/broadcast/", "Broadcast", TOP), p("/homepage/", "Banners & layout", TOP)] },
-  { key: "settings", name: "App settings", art: "tools", group: "SYSTEM", pages: [p("/settings/", "App and games", TOP), p("/settings/all/", "All settings", TOP)] },
+  { key: "settings", name: "App settings", art: "tools", group: "SYSTEM", pages: [p("/settings/", "App and games", TOP), p("/settings/all/", "All settings", TOP), p("/features/", "Features", OWN)] },
   { key: "audit", name: "Audit log", art: "receipt", pages: [p("/audit/", "Audit log", OWN)] },
 ];
 // agents only use the coin pages; an agent's "Send" and stock pages are listed above

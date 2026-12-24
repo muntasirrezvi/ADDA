@@ -28,6 +28,9 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
+    App.i.loadSettings().then((_) {
+      if (mounted) setState(() {});
+    });
     _loadRemembered();
   }
 
@@ -85,6 +88,14 @@ class _LoginScreenState extends State<LoginScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+  Future<void> _social(OAuthProvider p) async {
+    try {
+      await db.auth.signInWithOAuth(p, redirectTo: 'adda://login', authScreenLaunchMode: LaunchMode.externalApplication);
+    } catch (e) {
+      if (mounted) toast(context, errText(e), bad: true);
+    }
+  }
+
   Widget _link(String text, VoidCallback onTap, {double size = 13}) => Tap(onTap: onTap, child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(text, style: jost(size, FontWeight.w700, U.gold))));
 
   @override
@@ -139,6 +150,16 @@ class _LoginScreenState extends State<LoginScreen> {
           ]),
           const SizedBox(height: 12),
           AuthButton('Sign in', busy: _busy, onTap: _login),
+          for (final s in const [(OAuthProvider.google, 'login_google', 'Continue with Google', Icons.g_mobiledata), (OAuthProvider.facebook, 'login_facebook', 'Continue with Facebook', Icons.facebook)])
+            if (App.i.feature(s.$2)) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), foregroundColor: U.ink, side: const BorderSide(color: Color(0x33FFFFFF))),
+                onPressed: () => _social(s.$1),
+                icon: Icon(s.$4, size: 26),
+                label: Text(s.$3, style: jost(14, FontWeight.w700)),
+              ),
+            ],
           const SizedBox(height: 8),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             Text('New here? ', style: jost(13, FontWeight.w400, U.mute)),

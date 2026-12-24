@@ -14,6 +14,8 @@ import 'room_rocket.dart';
 import '../services/background.dart';
 import '../services/presence.dart';
 import '../services/rtc.dart';
+import '../services/translate.dart';
+import 'plus_screen.dart';
 import '../theme.dart';
 import '../ui/room_view.dart';
 import '../ui/tokens.dart';
@@ -281,10 +283,42 @@ class _RoomScreenState extends State<RoomScreen> {
             if (!yes || !mounted) return;
             await attempt(context, () => App.i.rpc('room_clear_chat', {'p_room': _id}), ok: 'Room messages cleared');
           }),
+        if (App.i.feature('voice_changer')) RoomTool('Voice', Icons.record_voice_over, const Color(0xFFE0489A), _voiceSheet),
         RoomTool('Effect', Icons.auto_awesome, const Color(0xFF7A4AD0), _effectsSheet, off: !RoomEffects.allOn),
         RoomTool('My Items', Icons.checkroom, const Color(0xFFB07CFF), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StoreScreen()))),
         RoomTool('Treasure Box', Icons.redeem, const Color(0xFFC8902A), () => _treasureKey.currentState?.openSheet()),
       ];
+
+  /// Adda Plus voice changer: the others hear the new voice.
+  void _voiceSheet() {
+    if (!App.i.isPlus) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const PlusScreen()));
+      return;
+    }
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF150F1E),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, set) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
+              for (var i = 0; i < RtcSession.voices.length; i++)
+                ChoiceChip(
+                  label: Text(RtcSession.voices[i].$1),
+                  selected: RtcSession.voice == i,
+                  onSelected: (_) async {
+                    await _rtc?.setVoice(i);
+                    set(() {});
+                  },
+                ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 
   /// Gift / vehicle / theme effects, each on or off on this phone.
   void _effectsSheet() {
@@ -1577,7 +1611,7 @@ class _RoomScreenState extends State<RoomScreen> {
           }
           final style = activeDecor(p, 'bubble');
           final bought = bubbles[style];
-          return ChatBubble(
+          final Widget line = ChatBubble(
             onTap: m['user_id'] == myId ? null : () => _userSheet(m['user_id'] as String, null),
             spaced: style != null,
             face: Avatar(profile: p, size: 28, decor: false),
@@ -1596,6 +1630,8 @@ class _RoomScreenState extends State<RoomScreen> {
             name: '${p?['username'] ?? '…'}',
             body: bought == null ? '${m['body'] ?? ''}' : '${m['body'] ?? ''} ${bought.icon}',
           );
+          if (m['user_id'] == myId || !App.i.feature('translate')) return line;
+          return GestureDetector(onLongPress: () => showTranslation(context, '${m['body'] ?? ''}'), child: line);
   }
 
   /// Gift message: "sent 🎁 <Gift> xN to <name>" shown like a chat message with the gift art.

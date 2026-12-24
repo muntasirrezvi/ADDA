@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/api.dart';
+import '../services/translate.dart';
 import '../services/presence.dart';
 import '../services/calls.dart';
 import '../theme.dart';
@@ -564,6 +565,11 @@ class _ChatScreenState extends State<ChatScreen> {
                       AttachmentBubble(msg: m, color: mine ? _theme.mineText : C.text)
                     else
                       Text('${m['body'] ?? ''}', style: TextStyle(color: mine ? _theme.mineText : C.text)),
+                      if (!mine && App.i.feature('translate') && '${m['body'] ?? ''}'.trim().isNotEmpty)
+                        GestureDetector(
+                          onTap: () => showTranslation(context, '${m['body']}'),
+                          child: const Padding(padding: EdgeInsets.only(top: 4), child: Text('Translate', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: C.gold))),
+                        ),
                     const SizedBox(height: 2),
                     Text(shortTime('${m['created_at']}') + (mine && m['read_at'] != null ? '  ✓✓' : ''), style: TextStyle(fontSize: 10, color: mine ? _theme.mineText.withValues(alpha: .6) : C.mute)),
                   ]),

@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../services/api.dart';
 import '../theme.dart';
 
 /// Mic counts a room can have, and how many seats go in each row so every row is full.
 const micCounts = [5, 8, 10, 12, 15, 16];
-int micCols(int n) => const {5: 5, 8: 4, 10: 5, 12: 4, 15: 5, 16: 4}[n] ?? 4;
+
+/// Adda Plus also gets 21 seats (host + 20) when the switch is on.
+List<int> get micChoices => [...micCounts, if (App.i.feature('big_room') && App.i.isPlus) 20];
+int micCols(int n) => const {5: 5, 8: 4, 10: 5, 12: 4, 15: 5, 16: 4, 20: 5}[n] ?? 4;
 
 int roomMics(Map<String, dynamic>? r) => ((r?['mics'] ?? r?['seats'] ?? 8) as num).toInt();
 
@@ -22,7 +26,7 @@ class MicCountPicker extends StatelessWidget {
       mainAxisSpacing: 10,
       crossAxisSpacing: 10,
       childAspectRatio: 1.05,
-      children: [for (final n in micCounts) _Card(n: n, on: n == value, onTap: () => onChanged(n))],
+      children: [for (final n in micChoices) _Card(n: n, on: n == value, onTap: () => onChanged(n))],
     );
   }
 }
