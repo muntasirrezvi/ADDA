@@ -1167,7 +1167,9 @@ do $$ begin if (select frame_id from profiles where id = '00000000-0000-0000-000
 
 -- feature switches: off by default, only the owner changes them, and the server enforces them
 \set ON_ERROR_STOP 1
-select pg_temp.as_user('00000000-0000-0000-0000-0000000000a7');
+reset role;
+insert into auth.users(id,email,phone,raw_user_meta_data) values ('00000000-0000-0000-0000-0000000000f7','f7@x.com','+88077','{"username":"switchy","phone":"+88077"}');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f7');
 select pg_temp.must_fail($q$select ticket_send('Coins', 'my coins did not arrive today')$q$, 'not open');
 select pg_temp.must_fail($q$select set_hidden_visits(true)$q$, 'Plus');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
@@ -1176,14 +1178,14 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select admin_set_setting('feature_support_tickets', 'true');
 select admin_set_setting('feature_big_room', 'true');
 select admin_set_setting('feature_private_plus', 'true');
-select pg_temp.as_user('00000000-0000-0000-0000-0000000000a7');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f7');
 select ticket_send('Coins', 'my coins did not arrive today');
 select pg_temp.must_fail($q$select create_room_mics('Big', 'Talk', 'English', 20)$q$, 'Plus');
 select pg_temp.must_fail($q$select create_room_mics('Locked', 'Talk', 'English', 8, null, 'lantern', 'majlis', '1234')$q$, 'Plus');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select admin_ticket_reply((select max(id) from support_tickets), 'We added them');
-select admin_grant_plus('00000000-0000-0000-0000-0000000000a7', 30);
-select pg_temp.as_user('00000000-0000-0000-0000-0000000000a7');
+select admin_grant_plus('00000000-0000-0000-0000-0000000000f7', 30);
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f7');
 select set_hidden_visits(true);
 select create_room_mics('Big', 'Talk', 'English', 20, null, 'lantern', 'majlis', '1234');
 reset role;
