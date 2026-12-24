@@ -1168,7 +1168,7 @@ do $$ begin if (select frame_id from profiles where id = '00000000-0000-0000-000
 -- feature switches: off by default, only the owner changes them, and the server enforces them
 \set ON_ERROR_STOP 1
 reset role;
-insert into auth.users(id,email,phone,raw_user_meta_data) values ('00000000-0000-0000-0000-0000000000f7','f7@x.com','+88077','{"username":"switchy","phone":"+88077"}');
+insert into auth.users(id,email,phone,raw_user_meta_data) values ('00000000-0000-0000-0000-0000000000f7','f7@x.com','+8801712345677','{"username":"switchy","phone":"+8801712345677"}');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000f7');
 select pg_temp.must_fail($q$select ticket_send('Coins', 'my coins did not arrive today')$q$, 'not open');
 select pg_temp.must_fail($q$select set_hidden_visits(true)$q$, 'Plus');
