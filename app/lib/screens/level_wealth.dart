@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import '../ui/kit.dart';
+import '../widgets/medals.dart';
 import 'package:flutter/material.dart';
 
 import '../services/api.dart';
@@ -127,6 +129,8 @@ class _LevelWealthScreenState extends State<LevelWealthScreen> {
         ]),
         const SizedBox(height: 10),
         if (_info != null) _xpCard(_info!),
+        ..._earnXp(),
+        const _MedalGrid(),
         const SizedBox(height: 16),
         Text('Rewards ahead', style: serif(20)),
         const Text('Given automatically the moment you reach the level. Lv 1 is your welcome gift.', style: TextStyle(color: C.mute, fontSize: 12)),
@@ -146,6 +150,24 @@ class _LevelWealthScreenState extends State<LevelWealthScreen> {
         ),
       ]),
     );
+  }
+
+  /// "How to earn XP", with the numbers the server is using right now.
+  List<Widget> _earnXp() {
+    final raw = App.i.settings['xp_rules'];
+    if (raw is! Map) return const [];
+    num? n(String k) => raw[k] is num ? raw[k] as num : num.tryParse('${raw[k]}');
+    final rows = <(String, String, String)>[
+      if (n('mic') != null) ('mic', 'Talk on a mic', '+${n('mic')} XP every minute'),
+      if (n('gift_coins_per_xp') != null) ('giftbox', 'Send gifts', '+1 XP per ${grouped(n('gift_coins_per_xp')!)} coins'),
+      if (n('daily_task') != null) ('check', 'Finish daily tasks', '+${n('daily_task')} XP each'),
+      if (n('checkin') != null) ('calendar', 'Check in every day', '+${n('checkin')} XP'),
+    ];
+    if (rows.isEmpty) return const [];
+    return [
+      const PageLabel('How to earn XP'),
+      Group([for (final r in rows) SettingRow(icon: r.$1, title: r.$2, sub: r.$3, trailing: const SizedBox.shrink())]),
+    ];
   }
 
   /// The prototype's level rewards: (title, line under it, picture).
@@ -477,5 +499,59 @@ class WealthEmblem extends StatelessWidget {
       ]),
     );
     return locked ? Opacity(opacity: .4, child: body) : body;
+  }
+}
+
+/// My medals, four across; grey until won.
+class _MedalGrid extends StatefulWidget {
+  const _MedalGrid();
+  @override
+  State<_MedalGrid> createState() => _MedalGridState();
+}
+
+class _MedalGridState extends State<_MedalGrid> {
+  List<Map<String, dynamic>> _medals = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    loadMedals(myId!).then((d) {
+      if (mounted) setState(() => _medals = [for (final m in (d['medals'] as List? ?? const [])) Map<String, dynamic>.from(m as Map)]);
+    }, onError: (_) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_medals.isEmpty) return const SizedBox.shrink();
+    final won = _medals.where((m) => (m['stars'] as num? ?? 0) > 0).length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(2, 18, 2, 8),
+        child: Row(children: [
+          Expanded(child: Text('Medals', style: jost(12, FontWeight.w700, const Color(0xFFE9DFCC)))),
+          Text('$won of ${_medals.length}', style: jost(12, FontWeight.w700, U.gold)),
+        ]),
+      ),
+      GridView.count(
+        crossAxisCount: 4,
+        padding: EdgeInsets.zero,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        childAspectRatio: .86,
+        children: [
+          for (final m in _medals)
+            GestureDetector(
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MedalsScreen(userId: myId!))),
+              child: Container(
+                padding: const EdgeInsets.all(6),
+                decoration: panel(18),
+                child: FittedBox(fit: BoxFit.scaleDown, child: SizedBox(width: 72, child: MedalView(medal: m, size: 46))),
+              ),
+            ),
+        ],
+      ),
+    ]);
   }
 }
