@@ -12,6 +12,7 @@ import '../ui/tokens.dart';
 import '../widgets/badges.dart';
 import '../widgets/common.dart';
 import '../widgets/gift_fx.dart';
+import '../widgets/medals.dart';
 import '../widgets/styles.dart';
 import '../widgets/entry_fx.dart' show entranceThumb;
 import 'agent_desk.dart';
