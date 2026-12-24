@@ -373,7 +373,7 @@ class SeatTile extends StatelessWidget {
 
 /// A chat line: photo, then a bubble with badges, name and text.
 class ChatBubble extends StatelessWidget {
-  const ChatBubble({super.key, required this.face, required this.name, required this.body, this.badges = const [], this.decoration, this.textColor, this.onTap, this.spaced = false});
+  const ChatBubble({super.key, required this.face, required this.name, required this.body, this.badges = const [], this.decoration, this.textColor, this.onTap, this.spaced = false, this.goldName = false});
   final Widget face; // 28 px
   final String name, body;
   final List<Widget> badges;
@@ -382,6 +382,8 @@ class ChatBubble extends StatelessWidget {
   final Color? textColor;
   final VoidCallback? onTap;
   final bool spaced;
+  /// VIP 7 and above: the name shines in gold
+  final bool goldName;
 
   @override
   Widget build(BuildContext context) => Align(
@@ -406,7 +408,14 @@ class ChatBubble extends StatelessWidget {
                   child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Wrap(spacing: 4, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
                       ...badges,
-                      Text(name, style: jost(11, FontWeight.w700, const Color(0xFFFFE3A0), 1.35)),
+                      if (goldName)
+                        ShaderMask(
+                          blendMode: BlendMode.srcIn,
+                          shaderCallback: (r) => const LinearGradient(colors: [Color(0xFFFFF1C9), Color(0xFFFFC83D), Color(0xFFFF8AA5)]).createShader(r),
+                          child: Text(name, style: jost(11.5, FontWeight.w900, Colors.white, 1.35)),
+                        )
+                      else
+                        Text(name, style: jost(11, FontWeight.w700, const Color(0xFFFFE3A0), 1.35)),
                     ]),
                     Text(body, style: jost(13, FontWeight.w400, textColor ?? U.ink, 1.4)),
                   ]),

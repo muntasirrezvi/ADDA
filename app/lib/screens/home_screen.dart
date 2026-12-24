@@ -26,7 +26,11 @@ import 'wallet_screen.dart';
 class HomeData {
   static Map<String, dynamic> feed = {};
   static List<Map<String, dynamic>> get templates => List<Map<String, dynamic>>.from(feed['templates'] ?? const []);
-  static List<Map<String, dynamic>> get themes => List<Map<String, dynamic>>.from(feed['themes'] ?? const []);
+  static List<Map<String, dynamic>> get themes => [
+        for (final t in List<Map<String, dynamic>>.from(feed['themes'] ?? const []))
+          // VIP 5 and above: Royal Stage comes with VIP
+          if (t['id'] == 'royal_hall' && vipLevelOf(App.i.me.value) >= 5) {...t, 'owned': true, 'vip': true} else t,
+      ];
   static String? templateImage(String? id) => templates.where((t) => t['id'] == id).map((t) => t['image_url'] as String?).firstOrNull;
   static Future<void> load() async {
     final r = await App.i.rpc('home_feed');

@@ -4,9 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../services/api.dart';
-import '../theme.dart';
 import '../ui/auth_kit.dart';
-import '../ui/kit.dart';
 import '../ui/page_kit.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
@@ -77,7 +75,9 @@ class _GalaScreenState extends State<GalaScreen> with SingleTickerProviderStateM
     final s = _left;
     String two(int v) => v.toString().padLeft(2, '0');
     final h = s ~/ 3600;
-    return h >= 24 ? '${h ~/ 24}d ${two(h % 24)}:${two(s % 3600 ~/ 60)}' : '${two(h)}:${two(s % 3600 ~/ 60)}:${two(s % 60)}';
+    // a live gala can run 46 hours: show whole hours, as a clock
+    if (_live || h < 24) return '${two(h)}:${two(s % 3600 ~/ 60)}:${two(s % 60)}';
+    return '${h ~/ 24} days ${h % 24} h';
   }
 
   Widget _hero() => Container(
@@ -115,7 +115,7 @@ class _GalaScreenState extends State<GalaScreen> with SingleTickerProviderStateM
                 const SizedBox(width: 8),
                 Text(_live ? 'Ends in' : 'Starts in', style: jost(11, FontWeight.w500, U.mute)),
                 const SizedBox(width: 8),
-                Text(_time, style: cinzel(18, U.ink).copyWith(letterSpacing: .7)),
+                Text(_time, style: (_live || _left < 86400 ? cinzel(18, U.ink) : jost(16, FontWeight.w800, U.ink)).copyWith(letterSpacing: .7)),
               ]),
             ),
           ]),

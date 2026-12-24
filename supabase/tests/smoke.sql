@@ -1290,3 +1290,22 @@ begin
   update public.app_settings set value = 'false' where key = 'feature_gala';
 end $$;
 \echo -- weekend gala OK
+
+-- VIP perks: broadcast needs VIP 3, anti-kick from VIP 6, Royal Stage free from VIP 5
+reset role;
+\set ON_ERROR_STOP 1
+do $$ declare a uuid := '00000000-0000-0000-0000-00000000000a'; b uuid := '00000000-0000-0000-0000-00000000000b'; ok boolean;
+begin
+  update public.profiles set vip_level = 7, vip_until = now() + interval '30 days' where id = b;
+  update public.profiles set vip_level = 0, vip_until = null where id = a;
+  perform pg_temp.as_user(a::text);
+  ok := false;
+  begin perform public.vip_broadcast('hello everyone'); exception when others then ok := true; end;
+  if not ok then raise exception 'broadcast worked without VIP'; end if;
+  reset role;
+  perform pg_temp.as_user(b::text);
+  perform public.vip_broadcast('hello everyone');
+  reset role;
+  if public._vip_now(b) <> 7 or public._vip_now(a) <> 0 then raise exception 'vip level wrong'; end if;
+end $$;
+\echo -- vip perks OK

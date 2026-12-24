@@ -1243,6 +1243,8 @@ class _RoomScreenState extends State<RoomScreen> {
           final at = DateTime(day.year, day.month, day.day, time.hour, time.minute);
           await attempt(context, () => db.from('room_events').insert({'room_id': _id, 'title': title, 'starts_at': at.toUtc().toIso8601String(), 'created_by': myId}), ok: 'Event scheduled');
         }),
+      if (vipLevelOf(App.i.me.value) >= 3)
+        ('VIP broadcast to every room', Icons.campaign, _broadcast),
       if (!_isOwner)
         ('Report room', Icons.flag, () async {
           final why = await askText(context, 'Report this room', hint: 'What is wrong?');
@@ -1611,7 +1613,9 @@ class _RoomScreenState extends State<RoomScreen> {
               ])),
             );
           }
-          final style = activeDecor(p, 'bubble');
+          if (m['kind'] == 'broadcast') return _broadcastLine(m, p);
+          final vip = vipLevelOf(p);
+          final style = activeDecor(p, 'bubble') ?? (vip >= 1 ? 'bubble_vip' : null);
           final bought = bubbles[style];
           final Widget line = ChatBubble(
             onTap: m['user_id'] == myId ? null : () => _userSheet(m['user_id'] as String, null),
@@ -1630,10 +1634,44 @@ class _RoomScreenState extends State<RoomScreen> {
               if (isStaff(p)) StaffBadge(p, height: 16),
             ],
             name: '${p?['username'] ?? '…'}',
-            body: bought == null ? '${m['body'] ?? ''}' : '${m['body'] ?? ''} ${bought.icon}',
+            goldName: vip >= 7,
+            body: bought == null || bought.icon.isEmpty ? '${m['body'] ?? ''}' : '${m['body'] ?? ''} ${bought.icon}',
           );
           if (m['user_id'] == myId || !App.i.feature('translate')) return line;
           return GestureDetector(onLongPress: () => showTranslation(context, '${m['body'] ?? ''}'), child: line);
+  }
+
+  /// A VIP broadcast: the same line shows in every live room.
+  Widget _broadcastLine(Map<String, dynamic> m, Map<String, dynamic>? p) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 280),
+          padding: const EdgeInsets.fromLTRB(8, 6, 12, 7),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [Color(0xE64A1D86), Color(0xE67A4E1B)]),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0x99FFE3A0)),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Image.asset('assets/ui/x-megaphone.webp', width: 26, height: 26),
+            const SizedBox(width: 7),
+            Flexible(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text('${p?['username'] ?? 'VIP'} · VIP broadcast', maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(11, FontWeight.w800, const Color(0xFFFFE3A0))),
+                Text('${m['body'] ?? ''}', style: jost(13, FontWeight.w500, U.ink, 1.35)),
+              ]),
+            ),
+          ]),
+        ),
+      );
+
+  Future<void> _broadcast() async {
+    final text = await askText(context, 'Broadcast to every live room', hint: 'Up to 80 letters, 3 times a day');
+    if (text == null || text.trim().length < 2 || !mounted) return;
+    await attempt(context, () async {
+      final r = await App.i.rpc('vip_broadcast', {'p_body': text.trim()});
+      if (mounted && r is Map) toast(context, 'Sent to ${r['rooms']} rooms · ${r['left']} left today');
+    });
   }
 
   /// Gift message: "sent 🎁 <Gift> xN to <name>" shown like a chat message with the gift art.

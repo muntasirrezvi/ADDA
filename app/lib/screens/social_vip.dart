@@ -160,6 +160,11 @@ const _vipPerks = <(String, String, int, String)>[
   ('x-coinstack', 'Check-in +20%', 3, '20% more coins from your daily check-in.'),
   ('x-rocket', 'Rocket car', 2, 'The Falcon rocket entrance can be bought in the Store.'),
   ('me-sportscar', 'Royal car', 3, 'The royal supercar entrance can be bought in the Store.'),
+  ('em-bubble', 'Chat bubble', 1, 'Your messages in rooms get the purple VIP bubble, unless you wear a bubble from the Store.'),
+  ('x-megaphone', 'Broadcast', 3, 'Send a line to every live room at once, 3 times a day. Open it from the room menu.'),
+  ('em-stage', 'Room theme', 5, 'Royal Stage for your rooms, free while you are VIP 5 or more.'),
+  ('x-lock', 'Anti-kick', 6, 'Room hosts and room admins cannot kick you out.'),
+  ('x-crown', 'Name color', 7, 'Your name shines in gold in room chat.'),
 ];
 
 const _tierColours = [

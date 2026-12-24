@@ -380,6 +380,8 @@ const bubbles = <String, BubbleLook>{
   'bubble_neon': BubbleLook([Color(0xFF1A0A3A), Color(0xFF0A0420)], Color(0xFF00E5FF), Color(0xFFB2F5FF), '⚡'),
   'bubble_ocean': BubbleLook([Color(0xFF1FA2FF), Color(0xFF12348F)], Color(0xFFA6E3FF), Colors.white, '🌊'),
   'bubble_king': BubbleLook([Color(0xFF7A1A1A), Color(0xFF3A0808)], Color(0xFFFFC83D), Color(0xFFFFE9B0), '👑'),
+  // VIP 1 and above, when no bubble from the Store is worn
+  'bubble_vip': BubbleLook([Color(0xFF4A1D86), Color(0xFF22103F)], Color(0xFFD1A3FF), Color(0xFFF3E8FF), ''),
 };
 
 /// The decorated box for a chat message (null = the normal look).
