@@ -1178,6 +1178,7 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select admin_set_setting('feature_support_tickets', 'true');
 select admin_set_setting('feature_big_room', 'true');
 select admin_set_setting('feature_private_plus', 'true');
+select admin_set_setting('feature_hidden_visits', 'true');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000f7');
 select ticket_send('Coins', 'my coins did not arrive today');
 select pg_temp.must_fail($q$select create_room_mics('Big', 'Talk', 'English', 20)$q$, 'Plus');
