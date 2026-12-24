@@ -1,6 +1,7 @@
 "use client";
 // Rooms shown on the app's homepage: change cover image or template, pin to the top, reorder, suspend.
 import { useState } from "react";
+import { face, short, useAsk } from "@/components/kit";
 import { fmt, rpc, supabase } from "@/lib/supabase";
 import { useRun } from "@/components/Shell";
 import { Badge, Empty, Field, ImageInput, Loading, Modal, Page, Toggle, useAsync } from "@/components/ui";
@@ -8,8 +9,9 @@ import { Badge, Empty, Field, ImageInput, Loading, Modal, Page, Toggle, useAsync
 type Room = {
   id: number; name: string; topic: string; language: string; region: string; cover_url: string | null; cover_template: string;
   theme: string; seats: number; locked: boolean; featured: boolean; home_order: number; status: string; listeners: number;
-  score_today: number; created_at: string; owner: { username: string; public_id: number } | null;
+  score_today: number; created_at: string; owner: { username: string; public_id: number; avatar_url: string | null; avatar_preset: number | null } | null;
 };
+type Peek = { people: { username: string; public_id: number; avatar_url: string | null; avatar_preset: number | null }[]; chat: { id: number; username: string; body: string }[] };
 type Tpl = { id: string; name: string; image_url: string | null };
 
 export default function Rooms() {
@@ -18,6 +20,10 @@ export default function Rooms() {
   const [q, setQ] = useState("");
   const [edit, setEdit] = useState<Room | null>(null);
   const [ordering, setOrdering] = useState(false);
+
+  const ask = useAsk();
+  const [peek, setPeek] = useState<Room | null>(null);
+  const patch = (r: Room, p: Record<string, unknown>, ok: string) => run(async () => { await rpc("admin_update_room", { p_room: r.id, p_patch: p }); reload(); }, ok);
 
   const tpls = useAsync(async () => {
     const { data } = await supabase.from("room_cover_templates").select("id, name, image_url").order("sort");
@@ -28,7 +34,7 @@ export default function Rooms() {
     return (data ?? []) as { id: string; name: string }[];
   });
   const { data, loading, err, reload } = useAsync(async () => {
-    let query = supabase.from("rooms").select("id, name, topic, language, region, cover_url, cover_template, theme, seats, locked, featured, home_order, status, listeners, score_today, created_at, owner:profiles!rooms_owner_id_fkey(username, public_id)");
+    let query = supabase.from("rooms").select("id, name, topic, language, region, cover_url, cover_template, theme, seats, locked, featured, home_order, status, listeners, score_today, created_at, owner:profiles!rooms_owner_id_fkey(username, public_id, avatar_url, avatar_preset)");
     if (tab === "featured") query = query.eq("featured", true).eq("status", "open").order("home_order");
     else query = query.eq("status", tab).order("featured", { ascending: false }).order("home_order").order("listeners", { ascending: false });
     if (q.trim()) query = /^\d+$/.test(q.trim()) ? query.eq("id", Number(q.trim())) : query.ilike("name", `%${q.trim()}%`);
@@ -57,22 +63,26 @@ export default function Rooms() {
         <input placeholder="Search name or room ID" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 260, marginLeft: "auto" }} />
       </div>
       {loading || err ? <Loading err={err} /> : !data?.length ? <Empty>No rooms</Empty> : (
-        <div className="rcards">
-          {data.map((r) => {
+        <div className="g3" style={{ marginTop: 0 }}>
+          {data.map((r, i) => {
             const img = r.cover_url || tplImg(r.cover_template);
             return (
-              <div key={r.id} className={"rc" + (r.featured ? " pin" : "")}>
-                <div className="cv">
-                  {img ? <img src={img} alt="" /> : <span>{r.cover_template}</span>}
-                  <span className="tag row">{r.featured && <Badge tone="gold">Pinned #{r.home_order}</Badge>}{r.locked && <Badge>Locked</Badge>}</span>
+              <div key={r.id} className="card room tilt" style={{ ["--i" as string]: i }}>
+                <div className="cv" style={{ ["--g" as string]: GRAD[i % GRAD.length] }}>
+                  {img && <img src={img} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", borderRadius: 0, border: 0, opacity: 0.55 }} />}
+                  <span className="live">{r.status === "open" ? "LIVE · " + short(r.listeners) : r.status.toUpperCase()}</span>
+                  <img src={face(r.owner ?? { id: String(r.id) })} alt="" style={{ position: "relative" }} />
                 </div>
                 <div className="bd">
-                  <b>{r.name}</b>
-                  <span className="muted sm">#{r.id} · {r.owner?.username} ({r.owner?.public_id}) · {r.topic} · {r.language}</span>
-                  <div className="row"><span className="sm">{fmt(r.listeners)} listening</span><span className="sm muted">{fmt(r.score_today)} coins today</span></div>
-                  <div className="row">
-                    <button className="sm gold" onClick={() => setEdit({ ...r })}>Edit cover & placement</button>
-                    <button className="sm ghost" onClick={() => run(async () => { await rpc("admin_update_room", { p_room: r.id, p_patch: { featured: !r.featured } }); reload(); }, r.featured ? "Unpinned" : "Pinned to homepage")}>{r.featured ? "Unpin" : "Pin"}</button>
+                  <b style={{ fontSize: 15 }}>{r.name}</b>
+                  <div style={{ fontSize: 12, color: "var(--mute)" }}>Owner {r.owner?.username} · ID {r.owner?.public_id} · room #{r.id}{r.featured ? ` · pinned #${r.home_order}` : ""}</div>
+                  <div className="acts" style={{ marginTop: 10 }}>
+                    <button type="button" className="btn ghost" onClick={() => patch(r, { featured: !r.featured }, r.featured ? "Removed from the Home banner" : `${r.name} is now featured on Home`)}>{r.featured ? "Unfeature" : "Feature"}</button>
+                    <button type="button" className="btn ghost" onClick={() => setPeek(r)}>Look in</button>
+                    {r.status === "open"
+                      ? <button type="button" className="btn red" onClick={() => ask(`Close ${r.name}?`, "Nobody can join it until it is opened again.", "warn", () => patch(r, { status: "closed" }, "Room closed"))}>Close</button>
+                      : <button type="button" className="btn green" onClick={() => patch(r, { status: "open" }, "Room opened")}>Open</button>}
+                    <button type="button" className="btn ghost" onClick={() => setEdit({ ...r })}>Edit</button>
                   </div>
                 </div>
               </div>
@@ -81,6 +91,7 @@ export default function Rooms() {
         </div>
       )}
 
+      {peek && <PeekModal room={peek} onClose={() => setPeek(null)} />}
       {edit && (
         <Modal title={`Room #${edit.id}`} onClose={() => setEdit(null)} wide>
           <form className="form" onSubmit={(e) => { e.preventDefault(); run(() => save(edit), "Room updated"); }}>
@@ -122,6 +133,24 @@ export default function Rooms() {
       )}
       {ordering && <Reorder onClose={() => { setOrdering(false); reload(); }} />}
     </Page>
+  );
+}
+
+const GRAD = ["linear-gradient(150deg,#3a1460,#b27cff)", "linear-gradient(150deg,#0e3b2e,#2ee6c5)", "linear-gradient(150deg,#1b2a4a,#3fa9ff)", "linear-gradient(150deg,#3a2410,#e8c47c)", "linear-gradient(150deg,#3a0f2a,#ff4f7b)", "linear-gradient(150deg,#5a0d2e,#ff8a3d)"];
+
+function PeekModal({ room, onClose }: { room: { id: number; name: string }; onClose: () => void }) {
+  const { data, loading, err } = useAsync(() => rpc<Peek>("admin_room_peek", { p_room: room.id }), [room.id]);
+  return (
+    <Modal title={`Inside ${room.name}`} onClose={onClose}>
+      {loading || err || !data ? <Loading err={err} /> : (
+        <div className="form">
+          <span className="lbl">In the room now ({data.people.length})</span>
+          {data.people.length ? <div className="row">{data.people.map((p) => <div key={p.public_id} className="who"><img src={face(p)} alt="" /><div><b>{p.username}</b><small>ID {p.public_id}</small></div></div>)}</div> : <div className="muted sm">Nobody right now.</div>}
+          <span className="lbl">Latest chat</span>
+          {data.chat.length ? <div>{data.chat.map((m) => <div key={m.id}><b>{m.username}:</b> {m.body}</div>)}</div> : <div className="muted sm">No messages.</div>}
+        </div>
+      )}
+    </Modal>
   );
 }
 

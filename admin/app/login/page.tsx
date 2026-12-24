@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useToast } from "@/components/Shell";
+import { A } from "@/lib/art";
 
 export default function Login() {
   const [id, setId] = useState("");
@@ -37,13 +38,15 @@ export default function Login() {
   };
 
   return (
-    <div className="login">
-      <form className="card form" onSubmit={submit}>
-        <div className="brand" style={{ padding: 0 }}>Adda<span>Owner console</span></div>
-        <label className="field"><span className="lbl">Email or phone</span><input value={id} onChange={(e) => setId(e.target.value)} autoComplete="username" required /></label>
-        <label className="field"><span className="lbl">Password</span><input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" required /></label>
-        <button className="gold" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
-        <p className="muted sm" style={{ margin: 0 }}>For the owner and staff: admins, managers, BD, moderators and coin agents.</p>
+    <div id="login">
+      <form className="card lbox" onSubmit={submit}>
+        <img src={A.shieldfam} alt="" className="lic" />
+        <h2>Adda Staff Console</h2>
+        <p>For the Adda team only. Not available inside the app.</p>
+        <label>Work email or phone<input value={id} onChange={(e) => setId(e.target.value)} autoComplete="username" required /></label>
+        <label>Password<input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" required /></label>
+        <button className="btn gold" disabled={busy} style={{ width: "100%", marginTop: 6 }}>{busy ? "Signing in…" : "Sign in securely"}</button>
+        <small>🔒 Staff actions are saved in the audit log.</small>
       </form>
     </div>
   );

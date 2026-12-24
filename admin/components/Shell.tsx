@@ -1,12 +1,15 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
-import { ICONS } from "./icons";
+import { A, type ArtKey } from "@/lib/art";
+import { AskCtx, face, type Ask } from "./kit";
+import { canOpen, homeOf, ROLE_LABEL, roleKey, SECTIONS, sectionOf, type Me } from "./roles";
 
-export type Role = "admin" | "superintendent" | "bd" | "moderator" | "agent";
-type Me = { id: string; username: string; role: Role; is_owner?: boolean };
+export { giveableRoles, isFinance, ROLE_LABEL, roleKey } from "./roles";
+export type { Role, Me } from "./roles";
+
 const MeCtx = createContext<Me | null>(null);
 export const useMe = () => useContext(MeCtx);
 
@@ -14,81 +17,17 @@ type Toast = { id: number; text: string; bad?: boolean };
 const ToastCtx = createContext<(text: string, bad?: boolean) => void>(() => {});
 export const useToast = () => useContext(ToastCtx);
 
-const NAV: [string, string, string][] = [
-  ["/", "Dashboard", "M3 13h8V3H3zm10 8h8V11h-8zM3 21h8v-6H3zm10-18v6h8V3z"],
-  ["/rooms/", "Rooms & homepage", "M4 5h16v10H4zM8 19h8"],
-  ["/homepage/", "Banners & layout", "M3 5h18v6H3zm0 9h8v5H3zm10 0h8v5h-8z"],
-  ["/templates/", "Covers & themes", "M4 4h16v16H4zM4 15l5-5 4 4 3-3 4 4"],
-  ["/users/", "Users", "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 9a8 8 0 0 1 16 0"],
-  ["/topups/", "Top-up orders", "M12 2v20M5 9l7-7 7 7M4 21h16"],
-  ["/payments/", "Payments", "M3 6h18v12H3zM3 10h18"],
-  ["/ledger/", "Coin ledger", "M5 4h14v16H5zM9 8h6M9 12h6M9 16h3"],
-  ["/gifts/", "Gifts", "M4 10h16v10H4zM2 7h20v3H2zM12 7v13"],
-  ["/shop/", "Frames & crowns", "M3 8l4 4 5-7 5 7 4-4-2 11H5z"],
-  ["/packs/", "Coin packs", "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"],
-  ["/agents/", "Coin agents", "M16 11a3 3 0 1 0 0-6M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-6 9a6 6 0 0 1 12 0m4 0a6 6 0 0 0-3-5"],
-  ["/reports/", "Reports", "M5 21V4h11l-1 4h5l-2 7H5"],
-  ["/verifications/", "Verifications", "M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6zM8 12l3 3 5-6"],
-  ["/payouts/", "Withdrawals", "M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6"],
-  ["/hosts/", "Hosts", "M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"],
-  ["/flags/", "Review flags", "M5 21V4h11l-1 4h5l-2 7H5"],
-  ["/transfers/", "Transfers", "M7 7h13l-3-3M17 17H4l3 3"],
-  ["/reels/", "Reels", "M4 4h16v16H4zM10 9l5 3-5 3z"],
-  ["/music/", "Music", "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"],
-  ["/broadcast/", "Broadcast", "M3 11l15-6v14L3 13zM7 13v5"],
-  ["/settings/", "Settings", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"],
-  ["/referrals/", "Referrals", "M16 11a4 4 0 1 0-8 0M3 21a9 9 0 0 1 18 0M19 8v6M16 11h6"],
-  ["/salary/", "Weekly salary", "M3 6h18v12H3zM3 10h18M7 15h4"],
-  ["/host-salary/", "Host salary", "M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 11a7 7 0 0 1-14 0M12 18v4"],
-  ["/approvals/", "Payment approvals", "M9 12l2 2 4-4M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"],
-  ["/money/", "Money check", "M4 19V9M10 19V5M16 19v-7M22 19H2"],
-  ["/levels/", "Levels & XP", "M12 2l3 6 6 .9-4.5 4.3 1 6.3L12 16.6 6.5 19.5l1-6.3L3 8.9 9 8z"],
-  ["/game-income/", "Game income", "M6 12h4M8 10v4M15 13h.01M18 11h.01M17 4H7a5 5 0 0 0-5 5v6a5 5 0 0 0 5 5h10a5 5 0 0 0 5-5V9a5 5 0 0 0-5-5z"],
-  ["/bd/", "BD team", "M3 17l6-6 4 4 8-8M15 7h6v6"],
-  ["/staff/", "Staff & roles", "M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"],
-  ["/audit/", "Audit log", "M12 8v4l3 2M21 12a9 9 0 1 1-9-9"],
-];
-
-/** What each role may open. Admin sees everything. */
-const MOD_PAGES = ["/", "/rooms/", "/homepage/", "/templates/", "/users/", "/gifts/", "/reports/", "/reels/", "/music/", "/broadcast/", "/staff/"];
-const ROLE_PAGES: Record<Role, string[] | null> = {
-  admin: null,
-  // everything except the owner's settings and level rewards
-  superintendent: NAV.map(([h]) => h).filter((h) => !["/settings/", "/levels/"].includes(h)),
-  // BD = moderator powers + their own team page
-  bd: [...MOD_PAGES, "/bd/"],
-  moderator: MOD_PAGES,
-  agent: ["/topups/", "/agents/", "/transfers/"],
-};
-export const canOpen = (role: Role, path: string) => {
-  const list = ROLE_PAGES[role];
-  if (!list) return true;
-  if (path.startsWith("/users/view")) return list.includes("/users/");
-  return list.includes(path);
-};
-export const isFinance = (role?: Role) => role === "admin" || role === "superintendent";
-
-/** Names shown for each role. */
-export const ROLE_LABEL: Record<string, string> = {
-  owner: "Super Admin", admin: "Admin", superintendent: "Superintendent", bd: "BD", moderator: "Moderator", agent: "Agent", host: "Host", user: "User",
-};
-/** Roles this staff member may give to someone who now has [target] (same rules as the server). */
-export function giveableRoles(me: { role: string; is_owner?: boolean } | null | undefined, target: string): string[] {
-  if (!me) return [];
-  if (me.is_owner && me.role === "admin") return ["user", "host", "agent", "moderator", "bd", "superintendent", "admin"];
-  if (me.role === "admin") return target === "admin" ? [] : ["user", "host", "agent", "moderator", "bd", "superintendent"];
-  if (me.role === "superintendent") return ["admin", "superintendent"].includes(target) ? [] : ["user", "host", "agent", "moderator", "bd"];
-  if (me.role === "bd") return target === "user" ? ["user", "host"] : [];
-  return [];
-}
-
 const PUBLIC = ["/login/", "/privacy/", "/terms/", "/reset/"];
+const FLOATERS: ArtKey[] = ["coin", "giftbox", "crystal", "rose", "star", "coinstack", "heart", "diamond"];
 
-export function Icon({ d, size = 18 }: { d: string; size?: number }) {
+export function Backdrop() {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d={d} />
-    </svg>
+    <div className="bg" aria-hidden>
+      <div className="blob b1" /><div className="blob b2" /><div className="blob b3" /><div className="bgrid" />
+      {FLOATERS.map((k, i) => (
+        <img key={k} className="flt" src={A[k]} alt="" style={{ left: `${(i * 13 + 5) % 95}%`, ["--s" as string]: `${30 + (i % 3) * 14}px`, ["--d" as string]: `${24 + i * 3}s`, ["--dl" as string]: `-${i * 4}s`, ["--b" as string]: `${i % 3 ? 0 : 2}px` }} />
+      ))}
+    </div>
   );
 }
 
@@ -97,19 +36,23 @@ export default function Shell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const [open, setOpen] = useState(false);
+  const [counts, setCounts] = useState<{ reports?: number; topups?: number }>({});
+  const [q, setQ] = useState("");
+  const [asking, setAsking] = useState<{ t: string; s: string; art: ArtKey; yes: () => void } | null>(null);
+  const main = useRef<HTMLElement>(null);
 
   const toast = useCallback((text: string, bad = false) => {
     const id = Date.now() + Math.random();
     setToasts((t) => [...t, { id, text, bad }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4200);
   }, []);
+  const ask = useCallback<Ask>((t, s, art, yes) => setAsking({ t, s, art, yes }), []);
 
   useEffect(() => {
     const check = async () => {
       const { data } = await supabase.auth.getUser();
       if (!data.user) return setMe(null);
-      const { data: p } = await supabase.from("profiles").select("id, username, role, is_owner").eq("id", data.user.id).single();
+      const { data: p } = await supabase.from("profiles").select("id, username, role, is_owner, avatar_url, avatar_preset").eq("id", data.user.id).single();
       setMe(p && ["admin", "superintendent", "bd", "moderator", "agent"].includes(p.role) ? (p as Me) : null);
     };
     check();
@@ -127,48 +70,122 @@ export default function Shell({ children }: { children: ReactNode }) {
     }
   }, [path]);
 
+  const k = me ? roleKey(me) : null;
   useEffect(() => {
     if (me === null && !PUBLIC.includes(path)) router.replace("/login/");
   }, [me, path, router]);
-  useEffect(() => setOpen(false), [path]);
   // each role only sees its own part of the console
   useEffect(() => {
-    if (me && !canOpen(me.role, path)) router.replace(me.role === "agent" ? "/topups/" : "/");
-  }, [me, path, router]);
+    if (k && !PUBLIC.includes(path) && !canOpen(k, path)) router.replace(homeOf(k));
+  }, [k, path, router]);
+  useEffect(() => { main.current?.scrollTo(0, 0); }, [path]);
+
+  // red numbers on the menu
+  useEffect(() => {
+    if (!me) return;
+    let alive = true;
+    (async () => {
+      const [r, t] = await Promise.all([
+        me.role === "agent" ? Promise.resolve({ count: 0 }) : supabase.from("reports").select("id", { count: "exact", head: true }).eq("status", "new"),
+        supabase.from("topup_orders").select("id", { count: "exact", head: true }).eq("status", "submitted"),
+      ]);
+      if (alive) setCounts({ reports: r.count ?? 0, topups: t.count ?? 0 });
+    })();
+    return () => { alive = false; };
+  }, [me, path]);
+
+  // on phones every table turns into cards; each cell needs its column name
+  useEffect(() => {
+    const label = () => document.querySelectorAll("table").forEach((t) => {
+      const h = [...t.querySelectorAll("thead th")].map((x) => x.textContent ?? "");
+      t.querySelectorAll("tbody tr").forEach((r) => [...r.children].forEach((td, i) => { if (td.getAttribute("data-label") !== h[i]) td.setAttribute("data-label", h[i] ?? ""); }));
+    });
+    const o = new MutationObserver(label);
+    o.observe(document.body, { childList: true, subtree: true });
+    label();
+    return () => o.disconnect();
+  }, []);
+
+  // cards lean towards the mouse
+  useEffect(() => {
+    const move = (e: PointerEvent) => {
+      const c = (e.target as Element).closest?.(".tilt") as HTMLElement | null;
+      document.querySelectorAll<HTMLElement>(".tilt").forEach((x) => { if (x !== c) x.style.transform = ""; });
+      if (!c || e.pointerType !== "mouse") return;
+      const r = c.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+      c.style.transform = `rotateX(${(-y * 6).toFixed(2)}deg) rotateY(${(x * 8).toFixed(2)}deg) translateZ(6px)`;
+    };
+    document.addEventListener("pointermove", move);
+    return () => document.removeEventListener("pointermove", move);
+  }, []);
 
   const toastView = (
-    <div className="toasts">{toasts.map((t) => <div key={t.id} className={"toast" + (t.bad ? " bad" : "")}>{t.text}</div>)}</div>
+    <div className="toasts">{toasts.map((t) => (
+      <div key={t.id} className="toast on" role="status"><span style={{ fontSize: 24 }}>{t.bad ? "⚠️" : "✅"}</span><div><b>{t.bad ? "Not done" : "Done"}</b><small>{t.text}</small></div></div>
+    ))}</div>
   );
 
-  if (PUBLIC.includes(path)) return <ToastCtx.Provider value={toast}>{children}{toastView}</ToastCtx.Provider>;
-  if (!me || !canOpen(me.role, path)) return <div className="center"><div className="spinner" /></div>;
+  if (PUBLIC.includes(path)) return <ToastCtx.Provider value={toast}>{path === "/login/" && <Backdrop />}{children}{toastView}</ToastCtx.Provider>;
+  if (!me || !k || !canOpen(k, path)) return <><Backdrop /><div className="center"><div className="spinner" /></div></>;
+
+  const sec = sectionOf(path);
+  const menu = SECTIONS.map((s) => ({ s, pages: s.pages.filter((x) => x.who.includes(k)) })).filter((x) => x.pages.length);
+  const subs = sec?.pages.filter((x) => x.who.includes(k)) ?? [];
+  const search = (e: React.FormEvent) => {
+    e.preventDefault();
+    const term = q.trim();
+    if (!term) return;
+    sessionStorage.setItem("adda-search", term);
+    window.dispatchEvent(new Event("adda-search"));
+    if (path !== "/users/") router.push("/users/");
+  };
 
   return (
     <MeCtx.Provider value={me}>
       <ToastCtx.Provider value={toast}>
-        <div className="layout">
-          <aside className={open ? "open" : ""}>
-            <div className="brand">Adda<span>Console</span></div>
-            <nav>
-              {NAV.filter(([href]) => canOpen(me.role, href)).map(([href, label, d]) => (
-                <Link key={href} href={href} className={path === href ? "on" : ""}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {ICONS[href] ? <img src={ICONS[href]} alt="" /> : <Icon d={d} />}{label}
-                </Link>
-              ))}
-            </nav>
-            <div className="who">
-              <div><b>{me.username}</b><small>{ROLE_LABEL[me.is_owner && me.role === "admin" ? "owner" : me.role] ?? me.role}</small></div>
-              <button className="ghost sm" onClick={() => supabase.auth.signOut()}>Sign out</button>
-            </div>
-          </aside>
-          <div className="scrim" onClick={() => setOpen(false)} />
-          <main>
-            <button className="menu ghost" onClick={() => setOpen(true)} aria-label="Menu"><Icon d="M4 6h16M4 12h16M4 18h16" /></button>
-            {children}
-          </main>
-        </div>
-        {toastView}
+        <AskCtx.Provider value={ask}>
+          <Backdrop />
+          <div className="shell">
+            <aside>
+              <div className="brand"><img src={A.shieldfam} alt="" /><div><b>ADDA</b><small>STAFF CONSOLE</small></div></div>
+              <div className="nav">
+                {menu.map(({ s, pages }) => (
+                  <div key={s.key} style={{ display: "contents" }}>
+                    {s.group && <div className="sec">{s.group}</div>}
+                    <button type="button" className={sec?.key === s.key ? "on" : ""} onClick={() => router.push(pages[0].href)}>
+                      <img src={A[s.art]} alt="" />{s.name}
+                      {!!(s.count && counts[s.count]) && <span className="ct">{counts[s.count]}</span>}
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <div className="me"><img src={face(me)} alt="" /><div style={{ minWidth: 0 }}><b>{me.username}</b><small>{ROLE_LABEL[k]}</small></div></div>
+            </aside>
+            <main ref={main}>
+              <div className="top">
+                <h1>{sec?.name}</h1>
+                {canOpen(k, "/users/") && <form className="search" onSubmit={search}><span>🔎</span><input placeholder="Search users, rooms, IDs" value={q} onChange={(e) => setQ(e.target.value)} /></form>}
+                <button type="button" className="btn ghost out" onClick={() => supabase.auth.signOut()}>Sign out</button>
+              </div>
+              {subs.length > 1 && <nav className="subtabs">{subs.map((x) => <Link key={x.href} href={x.href} className={path === x.href || (x.href === "/users/" && path.startsWith("/users/view")) ? "on" : ""}>{x.label}</Link>)}</nav>}
+              {children}
+            </main>
+          </div>
+          <div className={"modal" + (asking ? " on" : "")} onMouseDown={(e) => e.target === e.currentTarget && setAsking(null)}>
+            {asking && (
+              <div className="card box" role="alertdialog">
+                <img src={A[asking.art]} alt="" />
+                <h3>{asking.t}</h3><p>{asking.s}</p>
+                <div className="acts" style={{ justifyContent: "center" }}>
+                  <button type="button" className="btn ghost" onClick={() => setAsking(null)}>Cancel</button>
+                  <button type="button" className="btn red" onClick={() => { const y = asking.yes; setAsking(null); y(); }}>Yes, do it</button>
+                </div>
+              </div>
+            )}
+          </div>
+          {toastView}
+        </AskCtx.Provider>
       </ToastCtx.Provider>
     </MeCtx.Provider>
   );

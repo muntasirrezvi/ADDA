@@ -1,175 +1,106 @@
 "use client";
-// The top-up desk. Agents see orders assigned to them; the owner sees every order and can reassign.
-import { useEffect, useRef, useState } from "react";
-import { fmt, rpc, supabase, when, exact } from "@/lib/supabase";
-import { useMe, useRun, useToast } from "@/components/Shell";
-import { Badge, Empty, Loading, Modal, Page, useAsync } from "@/components/ui";
+// Agents buying coin stock. The agent sends a request with the payment; the Super Admin approves it.
+import { useState } from "react";
+import { amount, fmt, rpc, supabase, when } from "@/lib/supabase";
+import { useMe, useRun } from "@/components/Shell";
+import { roleKey } from "@/components/roles";
+import { A } from "@/lib/art";
+import { COINS_PER_TAKA, face, LockTag, short, taka, useAsk } from "@/components/kit";
+import { Loading, useAsync } from "@/components/ui";
 
-type O = {
-  id: string; user_id: string; pack_id: string; coins: number; diamonds?: number; kind?: string; amount: number; currency: string; method: string; pay_to: string; agent_id: string | null;
-  status: string; sender_number: string | null; trx_id: string | null; proof_path: string | null; note: string | null;
-  created_at: string; submitted_at: string | null; handled_at: string | null;
-  user: { username: string; public_id: number } | null; agent: { username: string } | null;
-};
-type Agent = { agent_id: string; username: string; display_name: string | null; coins: number; accepts_topups: boolean; waiting: number; approved_today: number; coins_today: number };
+type Req = { id: number; agent_id: string; coins: number; bdt: number; method: string; trx_id: string; status: string; created_at: string;
+  agent: { username: string; public_id: number; avatar_url: string | null; avatar_preset: number | null } | null };
+type Ag = { agent_id: string; username: string; display_name: string | null; coins: number; accepts_topups: boolean; waiting: number; approved_today: number; coins_today: number };
 
-const TABS: [string, string][] = [["submitted", "To check"], ["awaiting_payment", "Waiting for payment"], ["approved", "Approved"], ["rejected", "Rejected"], ["expired", "Expired"]];
-const TONE: Record<string, "gold" | "green" | "red" | "dim" | ""> = { submitted: "gold", approved: "green", rejected: "red", expired: "dim", cancelled: "dim", awaiting_payment: "" };
-const what = (o: { coins: number; diamonds?: number; kind?: string; pack_id?: string }) => o.kind === "plus" ? `Adda Plus (${o.pack_id === "plus3" ? "3 months" : "1 month"})` : (o.kind === "diamonds" ? `${fmt(o.diamonds ?? 0)} diamonds` : `${fmt(o.coins)} coins`) + (o.pack_id === "custom" ? " (custom)" : "");
-const METHOD: Record<string, string> = { bkash: "bKash", nagad: "Nagad", rocket: "Rocket", upay: "Upay", bank: "Bank", usdt: "USDT" };
+const discount = (coins: number, bdt: number) => Math.round((1 - bdt / (coins / COINS_PER_TAKA)) * 100);
 
-export default function Topups() {
-  const me = useMe();
+export default function Stock() {
+  const me = useMe()!;
   const run = useRun();
-  const toast = useToast();
-  const owner = me?.role === "admin";
-  const [tab, setTab] = useState("submitted");
-  const [sel, setSel] = useState<O | null>(null);
-  const [agentFilter, setAgentFilter] = useState("all");
-  const audio = useRef<AudioContext | null>(null);
-  const ding = () => {
-    try {
-      const ctx = (audio.current ??= new AudioContext());
-      [880, 1320].forEach((f, i) => {
-        const o = ctx.createOscillator(); const g = ctx.createGain();
-        o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
-        const t = ctx.currentTime + i * 0.16;
-        g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
-        o.start(t); o.stop(t + 0.16);
-      });
-    } catch { /* sound is optional */ }
-  };
-
-  const agents = useAsync(() => rpc<Agent[]>("agent_overview"));
-  const { data, loading, err, reload } = useAsync(async () => {
-    let q = supabase.from("topup_orders")
-      .select("*, user:profiles!topup_orders_user_id_fkey(username, public_id), agent:profiles!topup_orders_agent_id_fkey(username)")
-      .eq("status", tab).order(tab === "submitted" ? "submitted_at" : "created_at", { ascending: tab === "submitted" }).limit(200);
-    if (me?.role === "agent") q = q.eq("agent_id", me.id);
-    else if (agentFilter !== "all") q = q.eq("agent_id", agentFilter);
+  const ask = useAsk();
+  const k = roleKey(me);
+  const agent = k === "agent";
+  const [form, setForm] = useState({ coins: "", bdt: "", method: "bKash", trx: "" });
+  const [sale, setSale] = useState("");
+  const reqs = useAsync(async () => {
+    let q = supabase.from("agent_stock_requests").select("*, agent:profiles!agent_stock_requests_agent_id_fkey(username, public_id, avatar_url, avatar_preset)").order("status", { ascending: false }).order("id", { ascending: false }).limit(50);
+    if (agent) q = q.eq("agent_id", me.id);
     const { data, error } = await q;
     if (error) throw error;
-    return data as unknown as O[];
-  }, [tab, agentFilter, me?.id]);
+    return data as unknown as Req[];
+  });
+  const agents = useAsync(() => rpc<Ag[]>("agent_overview"));
+  const reload = () => { reqs.reload(); agents.reload(); };
+  const decide = (r: Req, ok: boolean) => {
+    const go = () => run(async () => { await rpc("admin_decide_stock_request", { p_id: r.id, p_ok: ok }); reload(); }, ok ? `${short(r.coins)} coins sent to ${r.agent?.username}` : "Rejected");
+    if (ok) ask(`Release ${short(r.coins)} coins?`, `Only after ${taka(r.bdt)} with ${r.method} ${r.trx_id} is in your statement.`, "coinstack", go); else go();
+  };
+  const submit = () => run(async () => {
+    await rpc("request_agent_stock", { p_coins: amount(form.coins, "Coins"), p_bdt: Number(form.bdt), p_method: form.method, p_trx: form.trx });
+    setForm({ coins: "", bdt: "", method: form.method, trx: "" }); reqs.reload();
+  }, "Request sent");
+  const record = (a: Ag) => run(async () => {
+    await rpc("admin_stock_sale", { p_agent: a.agent_id, p_coins: amount(form.coins, "Coins"), p_bdt: Number(form.bdt), p_method: form.method, p_trx: form.trx, p_note: "" });
+    setSale(""); setForm({ coins: "", bdt: "", method: "bKash", trx: "" }); reload();
+  }, "Stock added");
 
-  // live: new proofs arrive without refreshing, with a sound
-  useEffect(() => {
-    const ch = supabase.channel("topups")
-      .on("postgres_changes", { event: "*", schema: "public", table: "topup_orders" }, (p) => {
-        const row = p.new as Partial<O>;
-        if (p.eventType === "UPDATE" && row.status === "submitted" && (owner || row.agent_id === me?.id)) {
-          toast(`New payment to check: ${exact(row.amount)} ${row.currency} by ${METHOD[row.method ?? ""] ?? row.method}`);
-          ding();
-        }
-        reload(); agents.reload();
-      }).subscribe();
-    return () => { supabase.removeChannel(ch); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [me?.id, owner]);
-
-  const mine = agents.data?.find((a) => a.agent_id === me?.id);
-
-  return (
-    <Page title="Top-up orders" sub={owner
-      ? "Users pay an agent's bKash/Nagad number and enter the TrxID here. Check the statement, then approve: coins move from that agent's stock to the user."
-      : "Check each payment in your bKash/Nagad statement, then approve. Coins come from your stock."}>
-      <div className="grid g4 mb">
-        {owner ? agents.data?.filter((a) => a.accepts_topups).map((a) => (
-          <div key={a.agent_id} className="card stat">
-            <div className="k">{a.display_name || a.username}</div><div className="v">{fmt(a.coins)}</div>
-            <small className="muted">stock · {a.waiting} to check · {fmt(a.coins_today)} sent today</small>
-          </div>
-        )) : mine && (
-          <>
-            <div className="card stat"><div className="k">My coin stock</div><div className="v gold">{fmt(mine.coins)}</div></div>
-            <div className="card stat"><div className="k">To check</div><div className="v">{fmt(mine.waiting)}</div></div>
-            <div className="card stat"><div className="k">Approved today</div><div className="v">{fmt(mine.approved_today)}</div><small className="muted">{fmt(mine.coins_today)} coins</small></div>
-          </>
-        )}
-      </div>
-      <div className="row mb">
-        <div className="tabs" style={{ margin: 0 }}>{TABS.map(([k, l]) => <button key={k} className={"sm" + (k === tab ? " on" : "")} onClick={() => setTab(k)}>{l}</button>)}</div>
-        {owner && (
-          <select value={agentFilter} onChange={(e) => setAgentFilter(e.target.value)} style={{ maxWidth: 200, marginLeft: "auto" }}>
-            <option value="all">All agents</option>
-            {agents.data?.map((a) => <option key={a.agent_id} value={a.agent_id}>{a.display_name || a.username}</option>)}
-          </select>
-        )}
-      </div>
-      {loading || err ? <Loading err={err} /> : !data?.length ? <Empty>No orders here</Empty> : (
-        <div className="card tw"><table>
-          <thead><tr><th>Time</th><th>User</th><th>Pack</th><th>Amount</th><th>Paid to</th><th>From · TrxID</th>{owner && <th>Agent</th>}<th>Status</th><th /></tr></thead>
-          <tbody>{data.map((o) => (
-            <tr key={o.id}>
-              <td className="sm">{when(o.submitted_at ?? o.created_at)}</td>
-              <td>{o.user?.username}<small className="muted">{o.user?.public_id}</small></td>
-              <td>{what(o)}</td>
-              <td><b>{exact(o.amount)} {o.currency}</b></td>
-              <td className="sm">{METHOD[o.method] ?? o.method}<br /><span className="muted">{o.pay_to}</span></td>
-              <td className="sm">{o.sender_number ?? "—"}<br /><b style={{ letterSpacing: 1 }}>{o.trx_id ?? ""}</b></td>
-              {owner && <td className="sm">{o.agent?.username ?? "—"}</td>}
-              <td><Badge tone={TONE[o.status]}>{o.status.replace("_", " ")}</Badge></td>
-              <td className="act"><button className={"sm" + (o.status === "submitted" ? " gold" : "")} onClick={() => setSel(o)}>{o.status === "submitted" ? "Check" : "Open"}</button></td>
-            </tr>
-          ))}</tbody>
-        </table></div>
-      )}
-      {sel && <OrderModal o={sel} owner={owner} agents={agents.data ?? []} onClose={() => setSel(null)} onDone={() => { setSel(null); reload(); agents.reload(); }} run={run} />}
-    </Page>
+  const fields = (
+    <div className="grid g4">
+      <div className="inp"><input inputMode="numeric" placeholder="Coins" value={form.coins} onChange={(e) => setForm({ ...form, coins: e.target.value })} /></div>
+      <div className="inp"><input inputMode="numeric" placeholder="Paid ৳" value={form.bdt} onChange={(e) => setForm({ ...form, bdt: e.target.value })} /></div>
+      <div className="inp"><select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}>{["bKash", "Bank", "Card", "Cash"].map((m) => <option key={m}>{m}</option>)}</select></div>
+      <div className="inp"><input placeholder="Transaction ID" value={form.trx} onChange={(e) => setForm({ ...form, trx: e.target.value })} /></div>
+    </div>
   );
-}
-
-function OrderModal({ o, owner, agents, onClose, onDone, run }:
-  { o: O; owner: boolean; agents: Agent[]; onClose: () => void; onDone: () => void; run: ReturnType<typeof useRun> }) {
-  const [proof, setProof] = useState<string | null>(null);
-  const [reason, setReason] = useState("");
-  const [assign, setAssign] = useState(o.agent_id ?? "");
-  useEffect(() => {
-    if (!o.proof_path) return;
-    supabase.storage.from("payment-proofs").createSignedUrl(o.proof_path, 600).then(({ data }) => setProof(data?.signedUrl ?? null));
-  }, [o.proof_path]);
-  const open = ["submitted", "awaiting_payment", "expired"].includes(o.status);
+  const waiting = (reqs.data ?? []).filter((r) => r.status === "pending").length;
 
   return (
-    <Modal title={`${exact(o.amount)} ${o.currency} · ${METHOD[o.method] ?? o.method}`} onClose={onClose} wide>
-      <div className="grid g2">
-        <div className="form">
-          <dl className="kv">
-            <dt>User</dt><dd>{o.user?.username} ({o.user?.public_id})</dd>
-            <dt>To send</dt><dd><b>{what(o)}</b></dd>
-            <dt>Paid to</dt><dd>{o.pay_to}</dd>
-            <dt>Paid from</dt><dd>{o.sender_number ?? "—"}</dd>
-            <dt>Transaction ID</dt><dd><b style={{ fontSize: 16, letterSpacing: 1 }}>{o.trx_id ?? "—"}</b></dd>
-            <dt>Ordered</dt><dd>{when(o.created_at)}</dd><dt>Submitted</dt><dd>{when(o.submitted_at)}</dd>
-            {o.note && <><dt>Note</dt><dd>{o.note}</dd></>}
-          </dl>
-          {open && (
-            <div className="card form">
-              <p className="sm" style={{ margin: 0 }}>Approve only after you find <b>{exact(o.amount)} {o.currency}</b> with TrxID <b>{o.trx_id ?? "?"}</b> in the {METHOD[o.method] ?? o.method} statement for {o.pay_to}.</p>
-              <button className="green" onClick={() => { if (confirm(`Send ${what(o)} to ${o.user?.username}?`)) run(async () => { await rpc("approve_topup", { p_order: o.id }); onDone(); }, "Approved and sent"); }}>
-                Payment received, send {what(o)}
-              </button>
-              <div className="row">
-                <input placeholder="Reason, e.g. TrxID not found" value={reason} onChange={(e) => setReason(e.target.value)} style={{ flex: 1 }} />
-                <button className="red" onClick={() => run(async () => { await rpc("reject_topup", { p_order: o.id, p_reason: reason }); onDone(); }, "Rejected")}>Reject</button>
-              </div>
-            </div>
-          )}
-          {owner && open && (
-            <div className="row">
-              <select value={assign} onChange={(e) => setAssign(e.target.value)} style={{ flex: 1 }}>
-                {agents.map((a) => <option key={a.agent_id} value={a.agent_id}>{a.display_name || a.username} · {fmt(a.coins)} stock</option>)}
-              </select>
-              <button onClick={() => run(async () => { await rpc("admin_assign_topup", { p_order: o.id, p_agent: assign }); onDone(); }, "Reassigned")}>Move to this agent</button>
-            </div>
-          )}
+    <div>
+      {agent && (
+        <div className="card" style={{ marginBottom: 14 }}>
+          <h3>Ask for coin stock</h3>
+          {fields}
+          <button type="button" className="btn gold" style={{ width: "100%", height: 46, marginTop: 16 }} onClick={submit}>Send request</button>
         </div>
-        <div>
-          <span className="lbl">Screenshot from the user</span>
-          {o.proof_path ? (proof ? <a href={proof} target="_blank" rel="noreferrer"><img src={proof} alt="Payment screenshot" style={{ width: "100%", borderRadius: 12, marginTop: 6 }} /></a> : <Loading />)
-            : <Empty>No screenshot</Empty>}
-        </div>
+      )}
+      <div className="card">
+        <h3>Agents buying coin stock <small>{waiting} waiting</small></h3>
+        {reqs.loading || reqs.err ? <Loading err={reqs.err} /> : !reqs.data?.length ? <div className="empty"><img src={A.coinstack} alt="" />No requests yet</div> : (
+          <div className="tw"><table className="tbl">
+            <thead><tr><th>Agent</th><th>Coins</th><th>Paid (৳)</th><th>Discount</th><th>Method</th><th>Action</th></tr></thead>
+            <tbody>{reqs.data.map((r, i) => (
+              <tr key={r.id} style={{ ["--i" as string]: i }}>
+                <td><div className="who"><img src={face(r.agent ?? { id: r.agent_id })} alt="" /><div><b>{r.agent?.username}</b><small>Official Agent · {when(r.created_at)}</small></div></div></td>
+                <td><b style={{ color: "var(--gold)" }}>{fmt(r.coins)}</b></td>
+                <td>{taka(r.bdt)}</td>
+                <td><span className="chip ok">{discount(r.coins, r.bdt)}%</span></td>
+                <td>{r.method} · {r.trx_id}</td>
+                <td>{r.status !== "pending" ? <span className={"chip " + (r.status === "approved" ? "ok" : "bad")}>{r.status}</span>
+                  : k === "superadmin" ? <div className="acts"><button type="button" className="btn green" onClick={() => decide(r, true)}>Approve</button><button type="button" className="btn ghost" onClick={() => decide(r, false)}>Reject</button></div>
+                  : agent ? <span className="chip wait">waiting</span> : <LockTag>Super Admin approves</LockTag>}</td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        )}
+        <small className="muted">Agents get 10–15% off by pack size instead of commission. Users buy only from agents marked Official.</small>
       </div>
-    </Modal>
+      {agents.loading ? <Loading err={agents.err} /> : (
+        <div className="g3">{(agents.data ?? []).filter((a) => !agent || a.agent_id === me.id).map((a, i) => (
+          <div key={a.agent_id} className="card kpi tilt" style={{ ["--i" as string]: i }}>
+            <img src={A.chest} alt="" /><small>AGENT STOCK</small><b>{short(a.coins)}</b>
+            <div style={{ fontWeight: 700 }}>{a.display_name || a.username}</div>
+            <span className="d up">{short(a.coins_today)} sold today · {a.waiting} orders waiting</span>
+            {k === "superadmin" && <button type="button" className="btn ghost" style={{ marginTop: 10, width: "100%" }} onClick={() => setSale(sale === a.agent_id ? "" : a.agent_id)}>{sale === a.agent_id ? "Close" : "Record a sale"}</button>}
+          </div>
+        ))}</div>
+      )}
+      {sale && agents.data && (
+        <div className="card" style={{ marginTop: 14 }}>
+          <h3>Stock sold to {agents.data.find((a) => a.agent_id === sale)?.username}</h3>
+          {fields}
+          <button type="button" className="btn gold" style={{ width: "100%", height: 46, marginTop: 16 }} onClick={() => record(agents.data!.find((a) => a.agent_id === sale)!)}>Add stock</button>
+        </div>
+      )}
+    </div>
   );
 }

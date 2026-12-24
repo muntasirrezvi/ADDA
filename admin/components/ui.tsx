@@ -3,13 +3,16 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { uploadPublic } from "@/lib/supabase";
 import { useRun } from "./Shell";
 
-export function Page({ title, sub, actions, children }: { title: string; sub?: string; actions?: ReactNode; children: ReactNode }) {
+/** The section title sits in the top bar; a page adds its short explanation and actions. */
+export function Page({ sub, actions, children }: { title?: string; sub?: string; actions?: ReactNode; children: ReactNode }) {
   return (
     <div className="page">
-      <header className="ph">
-        <div><h1>{title}</h1>{sub && <p className="muted">{sub}</p>}</div>
-        {actions && <div className="row">{actions}</div>}
-      </header>
+      {(sub || actions) && (
+        <header className="ph">
+          {sub && <p>{sub}</p>}
+          {actions && <div className="row">{actions}</div>}
+        </header>
+      )}
       {children}
     </div>
   );
@@ -22,7 +25,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);
   return (
-    <div className="modal" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="modal on" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={"card mbox" + (wide ? " wide" : "")}>
         <div className="mh"><h3>{title}</h3><button className="ghost sm" onClick={onClose}>Close</button></div>
         {children}

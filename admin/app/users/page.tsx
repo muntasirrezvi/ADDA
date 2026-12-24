@@ -2,13 +2,16 @@
 import Link from "next/link";
 import { useState } from "react";
 import { amount, fmt, money, rpc, supabase, when } from "@/lib/supabase";
-import { giveableRoles, ROLE_LABEL, useMe, useRun } from "@/components/Shell";
+import { useEffect } from "react";
+import { giveableRoles, ROLE_LABEL, roleKey, useMe, useRun } from "@/components/Shell";
+import { face, LockTag, RoleBadge, useAsk } from "@/components/kit";
 import { Badge, Empty, Field, Loading, Modal, Page, useAsync } from "@/components/ui";
 
 type U = {
   id: string; public_id: number; username: string; email: string | null; phone: string | null; role: string; coins: number; diamonds: number;
   lifetime_usd: number; wealth_level: number; verified: boolean; banned_until: string | null; deleted_at: string | null; created_at: string; archived_at: string | null; is_owner?: boolean;
 };
+type Extra = { avatar_url: string | null; avatar_preset: number | null; muted_until: string | null };
 type List = { total: number; rows: U[]; active: number; archived: number };
 const PER = 50;
 
@@ -21,10 +24,35 @@ export default function Users() {
   const [page, setPage] = useState(0);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [sel, setSel] = useState<U | null>(null);
+  const me = useMe()!;
+  const ask = useAsk();
+  const phoneOk = roleKey(me) === "superadmin" || roleKey(me) === "admin";
+  const permBan = phoneOk;
+  // the search box in the top bar lands here
+  useEffect(() => {
+    const take = () => { const t = sessionStorage.getItem("adda-search"); if (t === null) return; sessionStorage.removeItem("adda-search"); setQ(t); setTerm(t); setPage(0); };
+    take();
+    window.addEventListener("adda-search", take);
+    return () => window.removeEventListener("adda-search", take);
+  }, []);
   const { data, loading, err, reload } = useAsync(
     () => rpc<List>("admin_list_users", { p_q: term, p_archived: archived, p_sort: sort, p_offset: page * PER, p_limit: PER }),
     [term, archived, sort, page],
   );
+  const ids = (data?.rows ?? []).map((u) => u.id);
+  const extra = useAsync(async () => {
+    if (!ids.length) return {} as Record<string, Extra>;
+    const { data: r } = await supabase.from("profiles").select("id, avatar_url, avatar_preset, muted_until, official").in("id", ids);
+    return Object.fromEntries((r ?? []).map((x) => [x.id, x])) as Record<string, Extra>;
+  }, [ids.join(",")]);
+  const again = () => { reload(); extra.reload(); };
+  const giveRole = (u: U, r: string) => ask(r === "user" ? `Remove ${u.username}'s role?` : `Make ${u.username} ${ROLE_LABEL[r] ?? r}?`,
+    r === "user" ? "They become a normal user again." : "The badge and dashboard for this role are added to their account.", "shieldfam",
+    () => run(async () => { await rpc("admin_set_role", { p_user: u.id, p_role: r }); again(); }, r === "user" ? "Role removed" : `${ROLE_LABEL[r] ?? r} given`));
+  const mute = (u: U, on: boolean) => run(async () => { await rpc("admin_mute", { p_user: u.id, p_hours: on ? 24 : 0 }); again(); }, on ? `${u.username} muted for 24 hours` : `${u.username} can write again`);
+  const ban = (u: U) => ask(`Ban ${u.username}?`, permBan ? "They will not be able to use Adda until an appeal is approved." : "You can ban for up to 30 days.", "gavel",
+    () => run(async () => { await rpc("admin_ban", { p_user: u.id, p_days: permBan ? 36500 : 30, p_reason: "community rules" }); again(); }, permBan ? "Banned" : "Banned for 30 days"));
+  const unban = (u: U) => run(async () => { await rpc("admin_ban", { p_user: u.id, p_days: 0, p_reason: "unban" }); again(); }, "Ban lifted");
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / PER));
   const reset = () => { setPage(0); setPicked(new Set()); };
   const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -56,32 +84,44 @@ export default function Users() {
         <span className="muted sm" style={{ marginLeft: "auto" }}>{fmt(data?.total ?? 0)} {archived ? "archived" : "users"} · page {page + 1} of {pages}</span>
       </div>
       {loading || err ? <Loading err={err} /> : !data?.rows.length ? <Empty>No users found</Empty> : (
-        <div className="card tw">
-          <table>
-            <thead><tr>
-              <th><input type="checkbox" checked={data.rows.every((u) => picked.has(u.id))} onChange={(e) => setPicked(e.target.checked ? new Set(data.rows.map((u) => u.id)) : new Set())} /></th>
-              <th>#</th><th>User</th><th>ID</th><th>Contact</th><th>Role</th><th>Coins</th><th>Diamonds</th><th>Spent</th><th>Status</th><th />
-            </tr></thead>
-            <tbody>
-              {data.rows.map((u, i) => (
-                <tr key={u.id}>
-                  <td><input type="checkbox" checked={picked.has(u.id)} onChange={() => toggle(u.id)} /></td>
-                  <td className="muted sm">{page * PER + i + 1}</td>
-                  <td><Link href={`/users/view/?id=${u.id}`}><b style={{ color: "var(--gold)" }}>{u.username}</b></Link><small className="muted">Lv {u.wealth_level} {u.verified && "· verified"}</small></td>
-                  <td>{u.public_id}</td>
-                  <td className="sm">{u.email}<br /><span className="muted">{u.phone}</span></td>
-                  <td><Badge tone={u.role === "admin" ? "gold" : u.role === "user" ? "dim" : ""}>{u.role}</Badge></td>
-                  <td>{fmt(u.coins)}</td><td>{fmt(u.diamonds)}</td><td>{money(u.lifetime_usd)}</td>
-                  <td>{status(u)}</td>
-                  <td className="act">
-                    <Link href={`/users/view/?id=${u.id}`}><button className="sm ghost">View all</button></Link>{" "}
-                    <button className="sm" onClick={() => setSel(u)}>Manage</button>{" "}
-                    <button className="sm ghost" onClick={() => move([u.id], !archived)}>{archived ? "Restore" : "Archive"}</button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="card">
+          <h3>{archived ? "Archived users" : "All users"} <small>{data.rows.length} shown · {fmt(data.total)} total</small></h3>
+          <div className="tw">
+            <table className="tbl">
+              <thead><tr><th>User</th><th>Role</th><th>Level</th><th>Coins</th><th>Phone</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody>
+                {data.rows.map((u, i) => {
+                  const x = extra.data?.[u.id];
+                  const banned = !!u.banned_until && new Date(u.banned_until) > new Date();
+                  const muted = !!x?.muted_until && new Date(x.muted_until) > new Date();
+                  const role = u.is_owner ? "superadmin" : u.role;
+                  const gives = u.id === me.id || u.is_owner ? [] : giveableRoles(me, u.role).filter((r) => r !== u.role);
+                  return (
+                    <tr key={u.id} style={{ ["--i" as string]: i }}>
+                      <td><div className="who">
+                        <input type="checkbox" checked={picked.has(u.id)} onChange={() => toggle(u.id)} aria-label={"Pick " + u.username} />
+                        <img src={face(x ?? { id: u.id })} alt="" />
+                        <div><Link href={`/users/view/?id=${u.id}`}><b>{u.username}</b></Link><small>ID {u.public_id}{u.verified ? " · verified" : ""}</small></div>
+                      </div></td>
+                      <td><RoleBadge role={role} /></td>
+                      <td style={{ whiteSpace: "nowrap" }}>Lv {u.wealth_level}</td>
+                      <td style={{ whiteSpace: "nowrap" }}>{fmt(u.coins)}</td>
+                      <td>{phoneOk ? u.phone ?? "—" : <LockTag>Hidden</LockTag>}</td>
+                      <td>{u.deleted_at ? <span className="chip wait">Deleted</span> : banned ? <span className="chip bad">Banned</span> : muted ? <span className="chip wait">Muted</span> : <span className="chip ok">Active</span>}</td>
+                      <td><div className="acts">
+                        {gives.length > 0 && <select className="rs" style={{ width: 120 }} value="" onChange={(e) => e.target.value && giveRole(u, e.target.value)}><option value="">Give role…</option>{gives.map((r) => <option key={r} value={r}>{r === "user" ? "Remove role" : ROLE_LABEL[r] ?? r}</option>)}</select>}
+                        <button type="button" className="btn ghost" onClick={() => mute(u, !muted)}>{muted ? "Unmute" : "Mute"}</button>
+                        {banned ? <button type="button" className="btn green" onClick={() => unban(u)}>Lift</button> : <button type="button" className="btn red" onClick={() => ban(u)}>Ban</button>}
+                        <button type="button" className="btn ghost" title="More: coins, password, badge, ID" aria-label={"More actions for " + u.username} onClick={() => setSel(u)}>⋯</button>
+                        {archived && <button type="button" className="btn ghost" onClick={() => move([u.id], false)}>Restore</button>}
+                      </div></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <small className="muted">You can give: {giveableRoles(me, "user").filter((r) => r !== "user").map((r) => ROLE_LABEL[r] ?? r).join(", ") || "no roles"}. The matching dashboard is added to their app account automatically, and nothing else.</small>
         </div>
       )}
       <div className="row end" style={{ marginTop: 12, gap: 6, flexWrap: "wrap" }}>

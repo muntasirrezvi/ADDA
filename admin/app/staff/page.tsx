@@ -1,78 +1,86 @@
 "use client";
 import { useState } from "react";
 import { rpc, when } from "@/lib/supabase";
-import { giveableRoles, ROLE_LABEL, useMe, useRun } from "@/components/Shell";
-import { Badge, Empty, Loading, Page, useAsync } from "@/components/ui";
+import { useMe, useRun } from "@/components/Shell";
+import { giveableRoles, ROLE_LABEL, roleKey } from "@/components/roles";
+import { face, RoleBadge, useAsk } from "@/components/kit";
+import { Loading, useAsync } from "@/components/ui";
 
-type S = { id: string; public_id: number; username: string; role: string; created_at: string };
-
-const WHAT: Record<string, string> = {
-  admin: "Runs the whole app: users, rooms, games, settings and money approvals. Only the owner (Super Admin) makes admins, creates coins and changes passwords.",
-  superintendent: "Superintendent: makes and removes BD, moderators, agents and hosts. Sees finance. Cannot change settings or create coins.",
-  bd: "Business development: all moderator powers, plus brings in new hosts and agents. Can make a user a host. Sees their own team and its recharges on the BD team page.",
-  moderator: "Rooms, reports, bans/mutes and reels for people below them. No money pages, no ID photos, phone numbers hidden.",
-  agent: "Coin seller: their coin store, top-up orders and transfers to users.",
-  host: "Verified room host (no console access).",
-};
-const TONE: Record<string, "gold" | "green" | "red" | "dim" | ""> = { admin: "gold", superintendent: "red", bd: "green", moderator: "", agent: "green", host: "dim" };
+type S = { id: string; public_id: number; username: string; role: string; created_at: string; avatar_url: string | null };
+const LEVELS = [["superadmin"], ["admin"], ["superintendent"], ["bd", "moderator"], ["agent", "host"]];
+const GETS: [string, string][] = [["bd", "BD dashboard + Moderator panel"], ["moderator", "Moderator panel"], ["agent", "Agent desk"], ["host", "Host center"], ["superintendent", "Staff console (Superintendent view)"], ["admin", "Staff console (Admin view)"]];
 
 export default function Staff() {
-  const me = useMe();
+  const me = useMe()!;
   const run = useRun();
+  const ask = useAsk();
+  const k = roleKey(me);
   const staff = useAsync(() => rpc<S[]>("admin_staff"));
   const [id, setId] = useState("");
   const [role, setRole] = useState("");
   const roles = giveableRoles(me, "user").filter((r) => r !== "user");
-  const canManage = roles.length > 0;
-  const add = async () => {
+  const list = staff.data ?? [];
+  // the owner is an admin with the owner flag; the list does not say which, so the top box is counted as one
+  const count = (r: string) => (r === "superadmin" ? 1 : r === "admin" ? Math.max(0, list.filter((s) => s.role === "admin").length - 1) : list.filter((s) => s.role === r).length);
+
+  const add = () => run(async () => {
     const u = await rpc<{ id: string; username: string } | null>("find_user", { p_public: Number(id) });
     if (!u) throw new Error("No user with that ID");
     const r = role || roles[0];
-    if (!confirm(`Make ${u.username} a ${ROLE_LABEL[r] ?? r}?`)) return;
-    await rpc("admin_set_role", { p_user: u.id, p_role: role || roles[0] });
-    setId("");
-    staff.reload();
-  };
-  const remove = async (s: S) => {
-    if (!confirm(`Remove ${s.username}'s ${s.role} role? They become a normal user.`)) return;
-    await rpc("admin_set_role", { p_user: s.id, p_role: "user" });
-    staff.reload();
-  };
-  const list = staff.data ?? [];
+    ask(`Make ${u.username} ${ROLE_LABEL[r] ?? r}?`, "They get the badge and only that dashboard.", "shieldfam", () => run(async () => {
+      await rpc("admin_set_role", { p_user: u.id, p_role: r }); setId(""); staff.reload();
+    }, `Official ${ROLE_LABEL[r] ?? r} added`));
+  });
+  const remove = (s: S) => ask(`Remove ${s.username}'s role?`, "They become a normal user.", "warn", () => run(async () => { await rpc("admin_set_role", { p_user: s.id, p_role: "user" }); staff.reload(); }, "Role removed"));
+
+  if (staff.loading || staff.err) return <Loading err={staff.err} />;
   return (
-    <Page title="Staff & roles" sub="Super Admin (owner) > Admin > Superintendent > BD > Moderator > Agent > Host > User. Everyone can only give roles, bans and frames to people below their own level. Each role shows its own badge on the profile.">
-      <div className="grid g2 mb">
-        {Object.entries(WHAT).map(([r, d]) => (
-          <div key={r} className="card"><Badge tone={TONE[r]}>{ROLE_LABEL[r] ?? r}</Badge><p className="muted sm" style={{ marginBottom: 0 }}>{d}</p>
-            <b>{list.filter((s) => s.role === r).length}</b> <span className="muted sm">people</span></div>
-        ))}
+    <div>
+      <div className="g2e" style={{ marginTop: 0 }}>
+        <div className="card">
+          <h3>Team structure</h3>
+          <div className="tree">{LEVELS.map((l, i) => (
+            <div key={l[0]} style={{ display: "contents" }}>
+              {i > 0 && <div className="arrow">▼</div>}
+              <div className="lv">{l.map((r) => (
+                <div key={r} className={"node" + (r === k ? " me" : "")}>
+                  <RoleBadge role={r} plain />
+                  <b>{count(r)} {count(r) === 1 ? "person" : "people"}</b>
+                  <small>{r === k ? "You" : roles.includes(r) ? "You can assign" : "—"}</small>
+                </div>
+              ))}</div>
+            </div>
+          ))}</div>
+        </div>
+        <div className="card">
+          <h3>Recruit someone</h3>
+          {roles.length ? (
+            <>
+              <label className="l">User ID</label><div className="inp"><input inputMode="numeric" placeholder="e.g. 100246" value={id} onChange={(e) => setId(e.target.value)} /></div>
+              <label className="l">Role</label><div className="inp"><select value={role || roles[0]} onChange={(e) => setRole(e.target.value)}>{roles.map((r) => <option key={r} value={r}>{ROLE_LABEL[r] ?? r}</option>)}</select></div>
+              <button type="button" className="btn gold" style={{ width: "100%", height: 46, marginTop: 16 }} onClick={add}>Give role and badge</button>
+              <div className="list" style={{ marginTop: 14 }}>{GETS.filter(([r]) => roles.includes(r)).map(([r, d]) => <div key={r}><RoleBadge role={r} /><div className="t"><small>Gets: {d}. Nothing more.</small></div></div>)}</div>
+            </>
+          ) : <div className="muted">Your role cannot give roles to others.</div>}
+        </div>
       </div>
-      {canManage && (
-        <div className="card mb">
-          <h3 className="mb">Add staff</h3>
-          <div className="row">
-            <input type="number" placeholder="User ID, e.g. 10019" value={id} onChange={(e) => setId(e.target.value)} style={{ flex: 1 }} />
-            <select value={role || roles[0]} onChange={(e) => setRole(e.target.value)}>{roles.map((r) => <option key={r} value={r}>{ROLE_LABEL[r] ?? r}</option>)}</select>
-            <button className="gold" onClick={() => run(add, "Role given")}>Give role</button>
-          </div>
-        </div>
-      )}
-      {staff.loading ? <Loading err={staff.err} /> : !list.length ? <Empty /> : (
-        <div className="card tw">
-          <table>
-            <thead><tr><th>Name</th><th>ID</th><th>Role</th><th>Member since</th><th /></tr></thead>
-            <tbody>{list.map((s) => {
-              const removable = s.id !== me?.id && giveableRoles(me, s.role).includes("user") && s.role !== "user";
-              return (
-                <tr key={s.id}>
-                  <td><b>{s.username}</b></td><td>{s.public_id}</td><td><Badge tone={TONE[s.role]}>{ROLE_LABEL[s.role] ?? s.role}</Badge></td><td className="sm">{when(s.created_at)}</td>
-                  <td className="act">{removable && <button className="sm ghost" onClick={() => run(() => remove(s), "Role removed")}>Remove role</button>}</td>
-                </tr>
-              );
-            })}</tbody>
-          </table>
-        </div>
-      )}
-    </Page>
+      <div className="card" style={{ marginTop: 14 }}>
+        <h3>Team <small>{list.length} people</small></h3>
+        <div className="tw"><table className="tbl">
+          <thead><tr><th>Person</th><th>Role</th><th>Member since</th><th>Action</th></tr></thead>
+          <tbody>{list.map((s, i) => {
+            const removable = s.id !== me.id && s.role !== "user" && giveableRoles(me, s.role).includes("user");
+            return (
+              <tr key={s.id} style={{ ["--i" as string]: i }}>
+                <td><div className="who"><img src={face(s)} alt="" /><div><b>{s.username}</b><small>ID {s.public_id}</small></div></div></td>
+                <td><RoleBadge role={s.id === me.id && k === "superadmin" ? "superadmin" : s.role} /></td>
+                <td>{when(s.created_at)}</td>
+                <td>{removable ? <button type="button" className="btn ghost" onClick={() => remove(s)}>Remove role</button> : "—"}</td>
+              </tr>
+            );
+          })}</tbody>
+        </table></div>
+      </div>
+    </div>
   );
 }
