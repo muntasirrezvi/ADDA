@@ -42,6 +42,18 @@ class _PremiumScreenState extends State<PremiumScreen> {
   Widget build(BuildContext context) {
     return PageShell(
       title: 'VIP',
+      bottom: ValueListenableBuilder<Map<String, dynamic>?>(
+        valueListenable: App.i.me,
+        builder: (_, me, __) => Tap(
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen())),
+          child: Container(
+            height: 48,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), gradient: U.gbtn, boxShadow: U.gbtnShadow),
+            child: Text(isPremium(me) ? 'Recharge to upgrade' : 'Recharge to get VIP', style: jost(14, FontWeight.w800, U.dark)),
+          ),
+        ),
+      ),
       children: [
         ValueListenableBuilder<Map<String, dynamic>?>(
           valueListenable: App.i.me,
@@ -72,7 +84,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                   const SizedBox(height: 6),
                   Text(lv == 0 ? 'No VIP yet' : vipLabel(lv), style: cinzel(28, const Color(0xFFFFE2A6))),
                   const SizedBox(height: 4),
-                  Text(on && until != null ? 'Active until ${_date(until)}' : 'Buy coins to unlock VIP', textAlign: TextAlign.center, style: jost(12, FontWeight.w500, const Color(0xFFE9DFCC))),
+                  Text(on && until != null ? 'Active · ${_daysLeft(until)}' : 'Buy coins to unlock VIP', textAlign: TextAlign.center, style: jost(12, FontWeight.w500, const Color(0xFFE9DFCC))),
                   const SizedBox(height: 14),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
@@ -83,18 +95,9 @@ class _PremiumScreenState extends State<PremiumScreen> {
                     Expanded(child: Text(next == null ? '${compact(bought)} VIP points' : 'Recharged ${compact(bought)} of ${compact(next)}', style: jost(11, FontWeight.w500, U.mute))),
                     Text(next == null ? 'Highest level' : '${vipLabel(lv + 1)} next', style: jost(11, FontWeight.w800, U.gold)),
                   ]),
-                  const SizedBox(height: 14),
-                  Tap(
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen())),
-                    child: Container(
-                      height: 48,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), gradient: U.gbtn, boxShadow: U.gbtnShadow),
-                      child: Text(on ? 'Recharge to upgrade' : 'Recharge to get VIP', style: jost(14, FontWeight.w800, U.dark)),
-                    ),
-                  ),
                 ]),
               ),
+            _VipLevels(level: lv, bought: bought),
             const Section('SVIP badges'),
             SizedBox(
               height: 92,
@@ -119,12 +122,6 @@ class _PremiumScreenState extends State<PremiumScreen> {
                   ),
               ]),
             ),
-            const Section('VIP features'),
-            _perk(Icons.workspace_premium, 'VIP badge', 'Your SVIP badge (animated) next to your name in rooms, chat and your profile.'),
-            _perk(Icons.face_retouching_natural, 'Profile decoration & special frame', 'A free VIP frame to wear while VIP is on: SVIP 1-2 Laurel, 3-4 Royal, 5-6 Diamond, 7+ Imperial. Put it on in Store → Frames when you want it.'),
-            _perk(Icons.directions_car_filled, 'VIP special entrance', 'Your SVIP banner slides in with your name when you enter a room.'),
-            _perk(Icons.visibility, 'See who visited your profile', 'Everyone sees how many people visited. Only VIP sees who.'),
-            _perk(Icons.card_giftcard, 'VIP-only gifts', 'VIP Crown, VIP Supercar, Royal Sceptre and VIP Palace.'),
             const Section('How many days?'),
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 4),
@@ -139,22 +136,6 @@ class _PremiumScreenState extends State<PremiumScreen> {
                 trailing: Text('${d.$2} days', style: const TextStyle(color: C.gold, fontWeight: FontWeight.w800)),
               ),
             const Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 0), child: Text('+1 bonus day for every 2 VIP levels', style: TextStyle(color: C.mute, fontSize: 12))),
-            const Section('VIP & SVIP levels (1 coin bought = 1 VIP point)'),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (var i = 0; i < _vipCoins.length; i++)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: lv > i ? C.gold.withValues(alpha: .15) : C.card,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: lv > i ? C.gold : C.line),
-                  ),
-                  child: Column(children: [
-                    Text(vipLabel(i + 1), style: TextStyle(fontWeight: FontWeight.w900, color: lv > i ? (i >= 6 ? const Color(0xFFFF4E6A) : C.gold) : C.text)),
-                    Text(compact(_vipCoins[i]), style: const TextStyle(color: C.mute, fontSize: 11)),
-                  ]),
-                ),
-            ]),
             ]);
           },
         ),
@@ -162,14 +143,130 @@ class _PremiumScreenState extends State<PremiumScreen> {
     );
   }
 
-  Widget _perk(IconData i, String t, String s) => ListTile(
-        leading: Container(width: 40, height: 40, decoration: BoxDecoration(color: C.gold.withValues(alpha: .14), borderRadius: BorderRadius.circular(12)), child: Icon(i, color: C.gold)),
-        title: Text(t, style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text(s, style: const TextStyle(color: C.mute, fontSize: 12)),
-      );
 }
 
-String _date(DateTime d) => '${d.day}/${d.month}/${d.year} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+String _daysLeft(DateTime until) {
+  final d = until.difference(DateTime.now());
+  return d.inDays >= 1 ? '${d.inDays} day${d.inDays == 1 ? '' : 's'} left' : '${d.inHours} hours left';
+}
+
+/// (art, name, level it starts at, what it gives)
+const _vipPerks = <(String, String, int, String)>[
+  ('me-framewing', 'VIP frame', 1, 'A free VIP frame while VIP is on: Laurel, then Royal (3), Diamond (5) and Imperial (7). Put it on in Store.'),
+  ('x-vipbadge', 'VIP badge', 1, 'Your animated badge next to your name in rooms, chat and your profile.'),
+  ('lv-door', 'Entrance', 1, 'Your VIP banner slides in with your name when you enter a room.'),
+  ('eye', 'Visitors', 1, 'Everyone sees how many people visited. Only VIP sees who.'),
+  ('x-giftbox', 'VIP gifts', 1, 'VIP Crown, VIP Supercar, Royal Sceptre and VIP Palace.'),
+  ('x-coinstack', 'Check-in +20%', 3, '20% more coins from your daily check-in.'),
+  ('x-rocket', 'Rocket car', 2, 'The Falcon rocket entrance can be bought in the Store.'),
+  ('me-sportscar', 'Royal car', 3, 'The royal supercar entrance can be bought in the Store.'),
+];
+
+const _tierColours = [
+  [Color(0xFF5A6478), Color(0xFFC9D6E3)],
+  [Color(0xFF1F5A4A), Color(0xFF7FF0CF)],
+  [Color(0xFF7A4E1B), Color(0xFFFFE3A0)],
+  [Color(0xFF123A8A), Color(0xFF7FD3FF)],
+  [Color(0xFF5B1A8C), Color(0xFFD1A3FF)],
+  [Color(0xFF7A0F2C), Color(0xFFFF8AA5)],
+  [Color(0xFF1A1208), Color(0xFFE8C47C)],
+];
+
+class _VipLevels extends StatefulWidget {
+  const _VipLevels({required this.level, required this.bought});
+  final int level, bought;
+  @override
+  State<_VipLevels> createState() => _VipLevelsState();
+}
+
+class _VipLevelsState extends State<_VipLevels> {
+  late int _sel = widget.level.clamp(1, 10);
+  late final _scroll = ScrollController(initialScrollOffset: (_sel - 3).clamp(0, 7) * 122.0);
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Widget _head(String a, String b) => Padding(
+        padding: const EdgeInsets.fromLTRB(2, 18, 2, 10),
+        child: Row(children: [Expanded(child: Text(a, style: jost(14, FontWeight.w800))), Text(b, style: jost(11.5, FontWeight.w800, U.gold))]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final perks = [..._vipPerks]..sort((a, b) => a.$3.compareTo(b.$3));
+    final got = perks.where((p) => p.$3 <= _sel).length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _head('Levels', 'Swipe'),
+      SizedBox(
+        height: 104,
+        child: ListView.builder(
+          controller: _scroll,
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          itemCount: 10,
+          itemBuilder: (_, k) {
+            final i = k + 1;
+            final g = _tierColours[k.clamp(0, 6)];
+            final on = i == _sel;
+            final sub = i < widget.level ? 'Unlocked' : i == widget.level ? 'Current' : 'Recharge ${compact(_vipCoins[k])}';
+            return Tap(
+              onTap: () => setState(() => _sel = i),
+              child: Container(
+                width: 112,
+                margin: const EdgeInsets.only(right: 10, top: 2, bottom: 2),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  gradient: cssGradient(150, g),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: on ? const Color(0xFFFFF4D1) : Colors.transparent, width: 2),
+                  boxShadow: on ? const [BoxShadow(color: Color(0x99E8C47C), blurRadius: 18, spreadRadius: -4)] : null,
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                  Text(sub, maxLines: 1, style: jost(10, FontWeight.w600, const Color(0xF2FFFFFF))),
+                  FittedBox(fit: BoxFit.scaleDown, child: Text(vipLabel(i), style: cinzel(24, Colors.white))),
+                ]),
+              ),
+            );
+          },
+        ),
+      ),
+      _head('${vipLabel(_sel)} perks', '$got of ${perks.length}'),
+      LayoutBuilder(builder: (_, box) {
+        final w = (box.maxWidth - 24) / 4;
+        return Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final p in perks)
+            Tap(
+              onTap: () => toast(context, p.$4),
+              child: Opacity(
+                opacity: p.$3 > _sel ? .38 : 1,
+                child: Container(
+                  width: w,
+                  height: 110,
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+                  decoration: BoxDecoration(
+                    gradient: cssGradient(165, const [Color(0xE62A1747), Color(0xE60F0A1C)]),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0x55B27CFF)),
+                  ),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Expanded(child: Image.asset('assets/ui/${p.$1}.webp', fit: BoxFit.contain)),
+                    const SizedBox(height: 4),
+                    FittedBox(fit: BoxFit.scaleDown, child: Text(p.$2, maxLines: 1, style: jost(11, FontWeight.w800))),
+                    const SizedBox(height: 2),
+                    Text(p.$3 > _sel ? '🔒 ${vipLabel(p.$3)}' : 'Included', maxLines: 1, style: jost(9.5, FontWeight.w500, U.mute)),
+                  ]),
+                ),
+              ),
+            ),
+        ]);
+      }),
+    ]);
+  }
+}
+
 
 String ago(String? iso) {
   final t = DateTime.tryParse(iso ?? '');

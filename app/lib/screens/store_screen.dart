@@ -33,10 +33,10 @@ class _StoreScreenState extends State<StoreScreen> {
   int get _initialTab {
     final f = widget.focus ?? '';
     if (f.contains('frame')) return 0;
-    if (f.startsWith('ent_')) return 2;
+    if (f.startsWith('ent_')) return 1;
     // crowns are gone from the app (they sat badly on frames)
-    if (f.startsWith('mic_')) return 3;
-    if (f.startsWith('bubble_')) return 4;
+    if (f.startsWith('mic_')) return 4;
+    if (f.startsWith('bubble_')) return 3;
     if (f.startsWith('float_')) return 5;
     return widget.tab;
   }
@@ -87,35 +87,52 @@ class _StoreScreenState extends State<StoreScreen> {
             ),
             const Padding(padding: EdgeInsets.only(right: 14), child: Center(child: _Coins())),
           ],
-          bottom: TabBar(
-            // the chosen tab is a gold pill
-            indicator: BoxDecoration(gradient: U.gbtn, borderRadius: BorderRadius.circular(999)),
-            indicatorSize: TabBarIndicatorSize.tab,
-            indicatorPadding: const EdgeInsets.symmetric(vertical: 8),
-            dividerColor: Colors.transparent,
-            labelColor: U.dark,
-            unselectedLabelColor: C.mute,
-            labelStyle: jost(13, FontWeight.w800),
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            tabs: [Tab(text: 'Frame'), Tab(text: 'Theme'), Tab(text: 'Vehicle'), Tab(text: 'Mic skin'), Tab(text: 'Bubble'), Tab(text: 'Floating'), Tab(text: 'Unique ID')],
-          ),
         ),
         body: _d == null
             ? const Center(child: CircularProgressIndicator(color: C.gold))
-            : TabBarView(children: [
-                _grid(_items('frame'), 'frame'),
-                _themes(),
-                _grid(_items('entrance'), 'entrance'),
-                _grid(_items('mic'), 'mic'),
-                _grid(_items('bubble'), 'bubble'),
-                _grid(_items('float'), 'float'),
-                const _FancyTab(),
-              ]),
+            : NestedScrollView(
+                headerSliverBuilder: (context, _) => [
+                  if (_first != null) SliverToBoxAdapter(child: _Featured(item: _first!, onTap: () => _open(_first!, 'frame'))),
+                  if (_dragon != null) SliverToBoxAdapter(child: _DragonBanner(item: _dragon!, onTap: () => _open(_dragon!, 'frame'))),
+                  SliverPersistentHeader(
+                    pinned: true,
+                    delegate: _Tabs(TabBar(
+                      // the chosen tab is a gold pill
+                      indicator: BoxDecoration(gradient: U.gbtn, borderRadius: BorderRadius.circular(999)),
+                      indicatorSize: TabBarIndicatorSize.tab,
+                      indicatorPadding: const EdgeInsets.symmetric(vertical: 8),
+                      dividerColor: Colors.transparent,
+                      labelColor: U.dark,
+                      unselectedLabelColor: C.mute,
+                      labelStyle: jost(13, FontWeight.w800),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      isScrollable: true,
+                      tabAlignment: TabAlignment.start,
+                      tabs: const [Tab(text: 'Frame'), Tab(text: 'Vehicle'), Tab(text: 'Theme'), Tab(text: 'Bubble'), Tab(text: 'Mic skin'), Tab(text: 'Floating'), Tab(text: 'Unique ID')],
+                    )),
+                  ),
+                ],
+                body: TabBarView(children: [
+                  _grid(_items('frame'), 'frame'),
+                  _grid(_items('entrance'), 'entrance'),
+                  _themes(),
+                  _grid(_items('bubble'), 'bubble'),
+                  _grid(_items('mic'), 'mic'),
+                  _grid(_items('float'), 'float'),
+                  const _FancyTab(),
+                ]),
+              ),
       ),
     );
   }
+
+  /// the approved design's first frame, shown large on top
+  Map<String, dynamic>? get _first {
+    final f = _items('frame');
+    return f.where((i) => ((i['sort'] as num?) ?? 0) < 0).firstOrNull ?? f.firstOrNull;
+  }
+
+  Map<String, dynamic>? get _dragon => _items('frame').where((i) => i['id'] == 'frame_black_dragon').firstOrNull;
 
   Widget _grid(List<Map<String, dynamic>> items, String kind) {
     final wearing = _d?[kind] as String?;
@@ -130,14 +147,12 @@ class _StoreScreenState extends State<StoreScreen> {
       color: C.gold,
       onRefresh: _load,
       child: LayoutBuilder(builder: (context, box) {
-        final cols = (box.maxWidth / 118).floor().clamp(2, 6);
+        final cols = (box.maxWidth / 112).floor().clamp(2, 6);
         SliverGrid grid(List<Map<String, dynamic>> list) => SliverGrid(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 12, crossAxisSpacing: 10, childAspectRatio: .66),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 12, crossAxisSpacing: 10, childAspectRatio: .56),
               delegate: SliverChildBuilderDelegate((_, i) => _ItemCard(item: list[i], wearing: wearing == list[i]['id'], onTap: () => _open(list[i], kind)), childCount: list.length),
             );
-        final featured = main.isNotEmpty ? main.first : (kind == 'frame' && items.isNotEmpty ? items.first : null);
         return CustomScrollView(slivers: [
-          if (featured != null) SliverToBoxAdapter(child: _Featured(item: featured, onTap: () => _open(featured, kind))),
           if (main.isNotEmpty) SliverPadding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 8), sliver: grid(main)),
           if (premium.isNotEmpty) ...[
             SliverToBoxAdapter(child: _PremiumHeader(diamonds: (_d?['diamonds'] as num? ?? 0).toInt(), onEarn: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DiamondTasksScreen())).then((_) => _load()))),
@@ -310,6 +325,73 @@ class _Featured extends StatelessWidget {
       );
 }
 
+/// frames whose picture moves
+const _moving = {'frame_phoenix_flame', 'frame_black_dragon', 'frame_galaxy_amethyst', 'frame_neon_pulse'};
+
+class _Tabs extends SliverPersistentHeaderDelegate {
+  _Tabs(this.bar);
+  final TabBar bar;
+  @override
+  double get maxExtent => bar.preferredSize.height + 6;
+  @override
+  double get minExtent => maxExtent;
+  @override
+  Widget build(BuildContext context, double shrink, bool overlaps) => Container(color: U.bg, alignment: Alignment.center, child: bar);
+  @override
+  bool shouldRebuild(_Tabs old) => false;
+}
+
+/// The "new animated frame" card for Black Dragon.
+class _DragonBanner extends StatelessWidget {
+  const _DragonBanner({required this.item, required this.onTap});
+  final Map<String, dynamic> item;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width < 370;
+    final stage = narrow ? 108.0 : 132.0;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xF01A1208), Color(0xF00D0A07)]),
+          border: Border.all(color: const Color(0x66E8C47C)),
+          boxShadow: const [BoxShadow(color: Color(0x40E8C47C), blurRadius: 30, offset: Offset(0, 14), spreadRadius: -18)],
+        ),
+        child: Row(children: [
+          SizedBox(
+            width: stage,
+            height: stage,
+            child: Stack(alignment: Alignment.center, children: [
+              const DecoratedBox(
+                decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [Color(0x66E8C47C), Colors.transparent], stops: [0, .7])),
+                child: SizedBox.expand(),
+              ),
+              SizedBox(width: stage * .6, height: stage * .6, child: FittedBox(child: Avatar(profile: _plain(), size: 80, decor: false))),
+              Image.asset('assets/store/frame_black_dragon.webp', width: stage, height: stage, fit: BoxFit.contain, gaplessPlayback: true),
+            ]),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('NEW · ANIMATED FRAME', style: jost(10, FontWeight.w800, U.gold)),
+              const SizedBox(height: 2),
+              Text('${item['name']}', style: cinzel(narrow ? 17 : 20, const Color(0xFFF6EEDF))),
+              const SizedBox(height: 4),
+              Text('The dragon slithers around your photo', style: jost(12, FontWeight.w500, const Color(0xFFD9CDB5))),
+              const SizedBox(height: 10),
+              GoldPill('${compact(item['price_7'] as num)} coins · 7 days'),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 class _ItemCard extends StatelessWidget {
   const _ItemCard({required this.item, required this.wearing, required this.onTap});
   final Map<String, dynamic> item;
@@ -351,6 +433,16 @@ class _ItemCard extends StatelessWidget {
                     child: const Text('💎 PREMIUM', style: TextStyle(color: Colors.black, fontSize: 9, fontWeight: FontWeight.w900)),
                   ),
                 ),
+              if (_moving.contains(item['id']) && !premium && vip == 0)
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFF4E9A), Color(0xFFB04EFF)]), borderRadius: BorderRadius.circular(8)),
+                    child: const Text('ANIMATED', style: TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w900)),
+                  ),
+                ),
               if (wearing)
                 Positioned(
                   top: 8,
@@ -378,6 +470,14 @@ class _ItemCard extends StatelessWidget {
                     const Text(' / 7 days', style: TextStyle(color: C.mute, fontSize: 11)),
                   ]),
                 ),
+              const SizedBox(height: 7),
+              // opens the big preview on my own photo, with the buy button under it
+              Container(
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(gradient: U.gbtn, borderRadius: BorderRadius.circular(999)),
+                child: Text(wearing ? 'Wearing' : 'Try on', style: jost(11.5, FontWeight.w800, U.dark)),
+              ),
             ]),
           ),
         ]),
