@@ -156,6 +156,7 @@ reset role;
 select game, count(*), round(sum(payout)::numeric / sum(bet), 3) as rtp from game_plays group by 1 order by 1;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select rank, username, score from leaderboard('wealth','week');
+select jsonb_typeof(game_lobby()->'playing') as lobby_playing, jsonb_typeof(game_lobby()->'wins') as lobby_wins;
 select rank, username, score from leaderboard('charm','all');
 reset role; select body, user_id is not null from room_messages where kind='system' order by id;
 -- new lucky games and party games

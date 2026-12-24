@@ -22,12 +22,14 @@ class GamesTab extends StatefulWidget {
 class _GamesTabState extends State<GamesTab> {
   int? _pool;
   int _left = 0;
+  Map<String, dynamic> _lobby = const {};
   Timer? _clock;
 
   @override
   void initState() {
     super.initState();
     _jackpot();
+    _live();
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && _left > 0) setState(() => _left--);
     });
@@ -45,6 +47,13 @@ class _GamesTabState extends State<GamesTab> {
     } catch (_) {}
   }
 
+  Future<void> _live() async {
+    try {
+      final r = await App.i.rpc('game_lobby');
+      if (mounted && r is Map) setState(() => _lobby = Map<String, dynamic>.from(r));
+    } catch (_) {}
+  }
+
   @override
   void dispose() {
     _clock?.cancel();
@@ -58,7 +67,10 @@ class _GamesTabState extends State<GamesTab> {
     if (minBet == null || !mounted) return;
     Sfx.play('pop');
     await Navigator.push(context, MaterialPageRoute(builder: (_) => g.open(minBet, null)));
-    if (mounted) unawaited(_jackpot());
+    if (mounted) {
+      unawaited(_jackpot());
+      unawaited(_live());
+    }
   }
 
   @override
@@ -68,6 +80,7 @@ class _GamesTabState extends State<GamesTab> {
           coins: coins,
           pool: _pool,
           left: _left,
+          lobby: _lobby,
           onPlay: _play,
           onFriends: widget.openRooms,
           onComputer: (key) => Navigator.push(context, MaterialPageRoute(builder: (_) => FreeGame(game: key))),
@@ -104,10 +117,11 @@ const _freeTiles = <({String key, String art, String name, String friends, Strin
 ];
 
 class GamesLobby extends StatefulWidget {
-  const GamesLobby({super.key, required this.coins, required this.pool, required this.left, required this.onPlay, required this.onFriends, required this.onComputer, required this.onWallet, required this.onJackpot});
+  const GamesLobby({super.key, required this.coins, required this.pool, required this.left, this.lobby = const {}, required this.onPlay, required this.onFriends, required this.onComputer, required this.onWallet, required this.onJackpot});
   final int coins;
   final int? pool;
   final int left;
+  final Map<String, dynamic> lobby;
   final ValueChanged<String> onPlay;
   final ValueChanged<String> onComputer;
   final VoidCallback onFriends, onWallet, onJackpot;
@@ -141,7 +155,25 @@ class _GamesLobbyState extends State<GamesLobby> {
     return '${two(widget.left ~/ 3600)}:${two(widget.left % 3600 ~/ 60)}:${two(widget.left % 60)}';
   }
 
-  Widget _tile(String art, String name, String sub, Color color, String? tag, VoidCallback? onTap) => Semantics(
+  int _count(String field, String key) => ((widget.lobby[field] as Map?)?[key] as num?)?.toInt() ?? 0;
+
+  /// Most played first: who is playing now, then plays this week.
+  List<_Tile> get _sorted {
+    final order = [for (var i = 0; i < _coinTiles.length; i++) i];
+    int score(int i) => _count('playing', _coinTiles[i].key) * 1000000 + _count('popular', _coinTiles[i].key);
+    order.sort((a, b) => score(b) != score(a) ? score(b).compareTo(score(a)) : a.compareTo(b));
+    return [for (final i in order) _coinTiles[i]];
+  }
+
+  String get _wins {
+    final names = {for (final t in _coinTiles) t.key: t.name};
+    return [
+      for (final w in (widget.lobby['wins'] as List? ?? const []))
+        '🏆 ${w['name']} won ${compact((w['coins'] as num).toInt())} in ${names[w['game']] ?? 'a game'}',
+    ].join('   ·   ');
+  }
+
+  Widget _tile(String art, String name, String sub, Color color, String? tag, VoidCallback? onTap, {int playing = 0}) => Semantics(
         button: true,
         label: name,
         child: Tap(
@@ -152,15 +184,32 @@ class _GamesLobbyState extends State<GamesLobby> {
               borderRadius: BorderRadius.circular(24),
               border: Border.all(color: const Color(0x1CFFFFFF)),
             ),
+            clipBehavior: Clip.antiAlias,
             child: Stack(children: [
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(0, -.45), radius: .75, colors: [Color.lerp(color, Colors.white, .12)!.withValues(alpha: .7), color.withValues(alpha: 0)])),
+                ),
+              ),
               Positioned.fill(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(8, 14, 8, 11),
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Expanded(child: Opacity(opacity: onTap == null ? .75 : 1, child: Image.asset('assets/ui/$art.webp'))),
+                    Expanded(child: Center(child: Opacity(opacity: onTap == null ? .75 : 1, child: Image.asset('assets/ui/$art.webp', width: 88, height: 88, fit: BoxFit.contain)))),
                     const SizedBox(height: 6),
                     Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(15, FontWeight.w800)),
                     Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(11, FontWeight.w400, const Color(0xFFE0D8EC))),
+                    if (playing > 0)
+                      Container(
+                        margin: const EdgeInsets.only(top: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                        decoration: BoxDecoration(color: const Color(0x66000000), borderRadius: BorderRadius.circular(10)),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Container(width: 7, height: 7, decoration: const BoxDecoration(color: Color(0xFF2FE28A), shape: BoxShape.circle)),
+                          const SizedBox(width: 5),
+                          Text('$playing playing', style: jost(11, FontWeight.w800)),
+                        ]),
+                      ),
                   ]),
                 ),
               ),
@@ -235,8 +284,15 @@ class _GamesLobbyState extends State<GamesLobby> {
                   ]),
                 ),
               ),
-              _heading('Coin games', 'Play with coins'),
-              _grid([for (final t in _coinTiles) _tile(t.art, t.name, t.sub, t.color, t.tag, () => widget.onPlay(t.key))]),
+              if (_wins.isNotEmpty)
+                Container(
+                  margin: const EdgeInsets.only(top: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(color: const Color(0x66000000), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0x22FFFFFF))),
+                  child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Text(_wins, style: jost(12, FontWeight.w400, const Color(0xFFE8E0F4)))),
+                ),
+              _heading('Coin games', 'Play with coins · most played first'),
+              _grid([for (final t in _sorted) _tile(t.art, t.name, t.sub, t.color, t.tag, () => widget.onPlay(t.key), playing: _count('playing', t.key))]),
               _heading('Free games', 'Just for fun · no coins at stake'),
               Container(
                 padding: const EdgeInsets.all(4),
