@@ -1164,3 +1164,32 @@ select admin_set_role('00000000-0000-0000-0000-0000000000a7', 'user');
 reset role;
 do $$ begin if (select frame_id from profiles where id = '00000000-0000-0000-0000-0000000000a7') is not null then raise exception 'frame not removed'; end if; end $$;
 \echo -- role frames OK
+
+-- feature switches: off by default, only the owner changes them, and the server enforces them
+\set ON_ERROR_STOP 1
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a7');
+select pg_temp.must_fail($q$select ticket_send('Coins', 'my coins did not arrive today')$q$, 'not open');
+select pg_temp.must_fail($q$select set_hidden_visits(true)$q$, 'Plus');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
+select pg_temp.must_fail($q$select admin_set_setting('feature_support_tickets', 'true')$q$, 'Super Admin');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_set_setting('feature_support_tickets', 'true');
+select admin_set_setting('feature_big_room', 'true');
+select admin_set_setting('feature_private_plus', 'true');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a7');
+select ticket_send('Coins', 'my coins did not arrive today');
+select pg_temp.must_fail($q$select create_room_mics('Big', 'Talk', 'English', 20)$q$, 'Plus');
+select pg_temp.must_fail($q$select create_room_mics('Locked', 'Talk', 'English', 8, null, 'lantern', 'majlis', '1234')$q$, 'Plus');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_ticket_reply((select max(id) from support_tickets), 'We added them');
+select admin_grant_plus('00000000-0000-0000-0000-0000000000a7', 30);
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a7');
+select set_hidden_visits(true);
+select create_room_mics('Big', 'Talk', 'English', 20, null, 'lantern', 'majlis', '1234');
+reset role;
+do $$ begin
+  if (select status from support_tickets order by id desc limit 1) <> 'answered' then raise exception 'ticket not answered'; end if;
+  if (select count(*) from room_seats s join rooms r on r.id = s.room_id where r.name = 'Big' and s.seat between 1 and 20) <> 20 then raise exception '20 seats not made'; end if;
+end $$;
+update public.app_settings set value = 'false' where key like 'feature\_%';
+\echo -- feature switches OK
