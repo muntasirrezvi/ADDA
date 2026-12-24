@@ -107,7 +107,7 @@ void main() {
     ('inbox', () async => InboxScreen()),
     ('chat', () async => ChatScreen(userId: await user('Nadia'))),
     ('notif', () async => NotificationsScreen()),
-    ('search', () async => SearchScreen(rooms: const [])),
+    ('search', () async => SearchScreen(rooms: List<Map<String, dynamic>>.from(await db.from('rooms').select().limit(6)))),
     ('create', () async => RoomEditor()),
     ('store', () async => StoreScreen()),
     ('wallet', () async => WalletScreen()),

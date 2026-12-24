@@ -238,7 +238,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
       child: Row(children: [
         Text(i >= 0 ? '#${i + 1}' : '—', style: jost(14, FontWeight.w800, U.gold)),
         const SizedBox(width: 12),
-        Avatar(profile: App.i.profile.value, size: 40, decor: false),
+        Avatar(profile: App.i.me.value, size: 40, decor: false),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
