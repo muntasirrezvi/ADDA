@@ -96,7 +96,9 @@ class _WalletScreenState extends State<WalletScreen> {
     } catch (e) {
       if (mounted) toast(context, errText(e), bad: true);
     }
-    if (mounted) setState(() => _loading = false);
+    if (mounted) setState(() {
+        _loading = false;
+      });
   }
 
   void _choose(Map<String, dynamic> pack) {
@@ -170,13 +172,13 @@ class _WalletScreenState extends State<WalletScreen> {
                     Text('For gifts, games and rooms', style: jost(12, FontWeight.w500, U.dark)),
                   ]),
                 ),
-                const Icon(Icons.monetization_on, color: Color(0xFF8A5F22), size: 52),
+                Image.asset('assets/ui/x-coin.webp', width: 56, height: 56),
               ]),
               const SizedBox(height: 20),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(color: const Color(0x22000000), borderRadius: BorderRadius.circular(16)),
-                child: ValueListenableBuilder<int>(valueListenable: App.i.diamonds, builder: (_, d, __) => Text('💎 ${grouped(d)} diamonds', style: jost(12.5, FontWeight.w800, U.dark))),
+                child: ValueListenableBuilder<int>(valueListenable: App.i.diamonds, builder: (_, d, __) => Row(mainAxisSize: MainAxisSize.min, children: [Image.asset('assets/ui/diamond.webp', width: 16, height: 16), const SizedBox(width: 6), Text('${grouped(d)} diamonds', style: jost(12, FontWeight.w700, U.dark))])),
               ),
               const SizedBox(height: 6),
               Text('Diamonds are earned from gifts · send to friends', style: jost(11, FontWeight.w500, U.dark)),
@@ -201,49 +203,25 @@ class _WalletScreenState extends State<WalletScreen> {
             ],
           ),
           const Section('Buy coins'),
-          const Text('Pick a package and pay with bKash, bank or card.', style: TextStyle(color: C.mute, fontSize: 12)),
-          const SizedBox(height: 8),
+          Text.rich(TextSpan(style: jost(12, FontWeight.w500, U.mute), children: [
+            const TextSpan(text: 'Pay by card, bank or mobile banking. '),
+            TextSpan(text: '100,000 coins = \$1', style: jost(12, FontWeight.w700, const Color(0xFFFFE3A0))),
+          ])),
+          const SizedBox(height: 10),
           if (_loading)
             const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator(color: C.gold)))
           else
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: .86, mainAxisSpacing: 12, crossAxisSpacing: 12),
-              itemCount: _packs.length,
-              itemBuilder: (_, i) {
-                final p = _packs[i];
-                final off = (p['discount_pct'] as num).toInt();
-                return GestureDetector(
-                  onTap: () => _choose(p),
-                  child: Container(
-                    decoration: panel(24),
-                    child: Stack(children: [
-                      Center(
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(Icons.monetization_on, color: C.gold, size: 44 + i * 3.0),
-                          const SizedBox(height: 8),
-                          Text(grouped(p['coins'] as num), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                          if (off > 0) Text('৳${grouped(p['bdt'] as num)}', style: const TextStyle(color: C.mute, fontSize: 11, decoration: TextDecoration.lineThrough)),
-                          const SizedBox(height: 10),
-                          GoldPill('৳${grouped(p['pay_bdt'] as num)}'),
-                        ]),
-                      ),
-                      if (off > 0)
-                        Positioned(
-                          right: 0,
-                          top: 0,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                            decoration: const BoxDecoration(color: C.ruby, borderRadius: BorderRadius.only(topRight: Radius.circular(23), bottomLeft: Radius.circular(12))),
-                            child: Text('-$off%', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
-                          ),
-                        ),
-                    ]),
-                  ),
-                );
-              },
-            ),
+            for (var i = 0; i < _packs.length; i += 2)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: IntrinsicHeight(
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Expanded(child: _packTile(i)),
+                    const SizedBox(width: 10),
+                    Expanded(child: i + 1 < _packs.length ? _packTile(i + 1) : const SizedBox()),
+                  ]),
+                ),
+              ),
           const SizedBox(height: 14),
           const Text(
             'Your discount grows with your recharge tier and recent gifting, up to 20%. Coins are for gifts and features inside Adda and have no cash value.',
@@ -254,6 +232,53 @@ class _WalletScreenState extends State<WalletScreen> {
     );
   }
 
+  /// The prototype's pack card: its own coin art, coins, bonus line, price; "popular" and "best" ribbons.
+  Widget _packTile(int i) {
+    final p = _packs[i];
+    final usd = num.tryParse('${p['usd']}') ?? 0;
+    final base = (usd * 100000).round();
+    final coins = (p['coins'] as num).toInt();
+    final bonus = base > 0 && coins > base ? coins - base : 0;
+    final off = (p['discount_pct'] as num).toInt();
+    final art = usd <= 1 ? 'rw-st3' : usd <= 5 ? 'rw-st10' : usd <= 10 ? 'ld-5' : usd <= 25 ? 'ld-6' : usd <= 50 ? 'ld-7' : 'rw-chest';
+    final tag = off > 0 ? '-$off%' : usd == 10 ? 'POPULAR' : usd == 100 ? 'BEST' : null;
+    return GestureDetector(
+      onTap: () => _choose(p),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          gradient: cssGradient(160, const [Color(0xFF2A1D3A), Color(0xFF15101A)]),
+          border: Border.all(color: const Color(0x1AFFFFFF)),
+        ),
+        child: Stack(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
+            child: Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Image.asset('assets/ui/$art.webp', width: 62, height: 62, fit: BoxFit.contain),
+                const SizedBox(height: 3),
+                FittedBox(child: Text(grouped(base > 0 ? base : coins), style: jost(15, FontWeight.w800, U.ink))),
+                const SizedBox(height: 3),
+                Text(bonus > 0 ? '+${grouped(bonus)} bonus' : ' ', style: jost(11, FontWeight.w500, const Color(0xFF7FF0CF))),
+                const SizedBox(height: 7),
+                FittedBox(child: GoldPill('\$${p['usd']} · ৳${grouped(p['pay_bdt'] as num)}')),
+              ]),
+            ),
+          ),
+          if (tag != null)
+            Positioned(
+              right: 8,
+              top: 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(color: const Color(0xFFFF4F7B), borderRadius: BorderRadius.circular(7)),
+                child: Text(tag, style: jost(9, FontWeight.w900, Colors.white)),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
 }
 
 class _Action extends StatelessWidget {

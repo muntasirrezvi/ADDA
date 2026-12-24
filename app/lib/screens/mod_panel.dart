@@ -33,7 +33,9 @@ class _ModPanelScreenState extends State<ModPanelScreen> {
           .eq('status', _status)
           .order('id', ascending: false)
           .limit(100);
-      if (mounted) setState(() => _rows = List<Map<String, dynamic>>.from(r));
+      if (mounted) setState(() {
+        _rows = List<Map<String, dynamic>>.from(r);
+      });
     } catch (e) {
       if (mounted) toast(context, errText(e), bad: true);
     }

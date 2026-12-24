@@ -277,7 +277,9 @@ class _VoiceBubbleState extends State<VoiceBubble> {
       return;
     }
     if (_p == null) {
-      setState(() => _loading = true);
+      setState(() {
+        _loading = true;
+      });
       try {
         final url = await signedUrl('voice', '${widget.msg['media_url']}');
         _p = AudioPlayer();
@@ -293,7 +295,9 @@ class _VoiceBubbleState extends State<VoiceBubble> {
         if (mounted) toast(context, 'Could not play this voice message', bad: true);
         _p = null;
       }
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() {
+        _loading = false;
+      });
     }
     await _p?.play();
   }

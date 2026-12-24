@@ -553,7 +553,9 @@ class _CommentsState extends State<_Comments> {
     final r = await db.from('reel_comments').select().eq('reel_id', widget.reel['id']).order('id', ascending: false).limit(100);
     _rows = List<Map<String, dynamic>>.from(r);
     await Profiles.load(_rows.map((e) => e['user_id'] as String?));
-    if (mounted) setState(() => _loading = false);
+    if (mounted) setState(() {
+        _loading = false;
+      });
   }
 
   Future<void> _send() async {

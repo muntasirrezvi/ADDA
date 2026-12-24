@@ -40,7 +40,9 @@ class _AgentDeskScreenState extends State<AgentDeskScreen> {
       var q = db.from('topup_orders').select('*, user:profiles!topup_orders_user_id_fkey(username, public_id)').eq('status', _tab);
       if (App.i.me.value?['role'] == 'agent') q = q.eq('agent_id', myId!);
       final r = await q.order(_tab == 'submitted' ? 'submitted_at' : 'created_at', ascending: _tab == 'submitted').limit(100);
-      if (mounted) setState(() => _rows = List<Map<String, dynamic>>.from(r));
+      if (mounted) setState(() {
+        _rows = List<Map<String, dynamic>>.from(r);
+      });
     } catch (e) {
       if (mounted) toast(context, errText(e), bad: true);
     }

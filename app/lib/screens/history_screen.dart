@@ -125,7 +125,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
       });
     } catch (e) {
       if (mounted) {
-        setState(() => _loading = false);
+        setState(() {
+        _loading = false;
+      });
         toast(context, errText(e), bad: true);
       }
     }

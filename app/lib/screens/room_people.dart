@@ -56,7 +56,9 @@ class _PeopleState extends State<_People> with SingleTickerProviderStateMixin {
     } catch (e) {
       if (mounted) toast(context, errText(e), bad: true);
     }
-    if (mounted) setState(() => _loading = false);
+    if (mounted) setState(() {
+        _loading = false;
+      });
   }
 
   String _ago(String? iso) {

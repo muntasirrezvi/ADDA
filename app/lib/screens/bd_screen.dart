@@ -27,7 +27,9 @@ class _BdScreenState extends State<BdScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+        _loading = true;
+      });
     try {
       final r = await App.i.rpc('bd_people', {'p_days': _days}) as List;
       _people = [for (final x in r) Map<String, dynamic>.from(x as Map)];
@@ -35,7 +37,9 @@ class _BdScreenState extends State<BdScreen> {
     } catch (e) {
       _error = errText(e);
     }
-    if (mounted) setState(() => _loading = false);
+    if (mounted) setState(() {
+        _loading = false;
+      });
   }
 
   int _coins(Map<String, dynamic> p) => (p['recharge_coins'] as num?)?.toInt() ?? 0;

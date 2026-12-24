@@ -51,7 +51,9 @@ class _FamilyScreenState extends State<FamilyScreen> {
       final d = await App.i.rpc('family_detail');
       _mine = d == null ? null : Map<String, dynamic>.from(d as Map);
     } catch (_) {}
-    if (mounted) setState(() => _loading = false);
+    if (mounted) setState(() {
+        _loading = false;
+      });
   }
 
   @override
@@ -90,7 +92,9 @@ class _FamilyListState extends State<FamilyList> {
   Future<void> _load() async {
     try {
       final l = await App.i.rpc('family_list', {'p_search': _q.text.trim()}) as List;
-      if (mounted) setState(() => _list = List<Map>.from(l));
+      if (mounted) setState(() {
+        _list = List<Map>.from(l);
+      });
     } catch (_) {}
   }
 
@@ -169,7 +173,9 @@ class _FamilyDetailState extends State<FamilyDetail> {
         if (mounted) Navigator.of(context).maybePop();
         return;
       }
-      if (mounted) setState(() => _f = Map<String, dynamic>.from(d as Map));
+      if (mounted) setState(() {
+        _f = Map<String, dynamic>.from(d as Map);
+      });
     } catch (_) {}
   }
 

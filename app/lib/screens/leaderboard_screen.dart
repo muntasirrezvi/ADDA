@@ -30,7 +30,9 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     _load();
   }
 
-  void _load() => setState(() => _f = fetchLeaderboard(_kind, _period));
+  void _load() => setState(() {
+        _f = fetchLeaderboard(_kind, _period);
+      });
 
   @override
   Widget build(BuildContext context) {

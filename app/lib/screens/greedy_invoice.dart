@@ -67,7 +67,9 @@ class _GreedyInvoiceScreenState extends State<GreedyInvoiceScreen> {
     } catch (e) {
       if (mounted) setState(() => _error = errText(e));
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() {
+        _loading = false;
+      });
     }
   }
 

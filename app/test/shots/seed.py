@@ -53,5 +53,5 @@ for n in NAMES[1:]:
     sql(f"insert into user_follows(follower_id,followee_id) values ('{ids[n]}','{me}'),('{me}','{ids[n]}')")
     as_user(n, f"insert into direct_messages(sender_id,receiver_id,body) values ('{ids[n]}','{me}','Thanks for joining my room 💛') returning id")
 for n in ['Nadia', 'Omar']:
-    sql(f"insert into notifications(user_id,title,body,kind) values ('{me}','{n} started following you','Follow back to become friends','follow')")
+    sql(f"insert into notifications(user_id,title,body,data) values ('{me}','{n} started following you','Follow back to become friends','{{"type":"follow","user_id":"{ids[n]}"}}')")
 print(json.dumps(ids))

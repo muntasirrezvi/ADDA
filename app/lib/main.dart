@@ -190,7 +190,9 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
     } catch (e) {
       _error = errText(e);
     }
-    if (mounted) setState(() => _loading = false);
+    if (mounted) setState(() {
+        _loading = false;
+      });
   }
 
   @override

@@ -93,7 +93,9 @@ class _PostsFeedState extends State<_PostsFeed> {
 
   Future<void> _more() async {
     if (_loading || _done) return;
-    setState(() => _loading = true);
+    setState(() {
+        _loading = true;
+      });
     try {
       var q = db.from('reels').select(reelSelect).eq('status', 'active').inFilter('media_type', ['image', 'text']);
       final topic = _topic;
@@ -112,7 +114,9 @@ class _PostsFeedState extends State<_PostsFeed> {
     } catch (e) {
       if (mounted) toast(context, errText(e), bad: true);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() {
+        _loading = false;
+      });
     }
   }
 

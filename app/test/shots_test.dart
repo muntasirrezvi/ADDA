@@ -3,6 +3,7 @@
 @Tags(['shots'])
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:adda/screens/agent_desk.dart';
@@ -65,7 +66,7 @@ void main() {
     for (final c in ['plugins.flutter.io/path_provider', 'com.llfbandit.app_links/events', 'com.llfbandit.app_links/messages']) {
       binding.defaultBinaryMessenger.setMockMethodCallHandler(MethodChannel(c), (_) async => c.contains('path') ? Directory.systemTemp.path : null);
     }
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'bg_voice_always': true});
     await Supabase.initialize(url: url, anonKey: key);
     await db.auth.signInWithPassword(email: 'rezvi@adda.test', password: 'preview123');
     await App.i.loadSettings();
@@ -157,15 +158,23 @@ void main() {
       await t.runAsync(() async {
         await App.i.loadMe().catchError((Object e) => stdout.writeln('NOTE loadMe: $e'));
         final home = await s.$2();
+        // pushed on top of a blank page, so screens show their back button as they do in the app
+        final nav = GlobalKey<NavigatorState>();
         await t.pumpWidget(MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: buildTheme(),
+          navigatorKey: nav,
           builder: (_, c) => FitScreen(child: c!),
-          home: home,
+          home: const SizedBox(),
         ));
+        final root = s.$1 == 'home' || s.$1 == 'login';
+        unawaited(nav.currentState!.push(PageRouteBuilder<void>(pageBuilder: (_, __, ___) => home, transitionDuration: Duration.zero)));
+        if (root) await t.pump();
         for (var i = 0; i < 30; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 100));
           await t.pump(const Duration(milliseconds: 100));
+          // the daily check-in opens by itself on Home the first time: close it
+          if (s.$1 == 'home' && i == 15 && find.text('Daily check-in').evaluate().isNotEmpty) nav.currentState!.pop();
         }
       });
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('preview_ui/shots/${s.$1}.png'));

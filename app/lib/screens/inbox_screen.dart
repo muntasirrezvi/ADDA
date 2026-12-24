@@ -89,7 +89,9 @@ class _InboxScreenState extends State<InboxScreen> {
         });
       }
     } catch (_) {}
-    if (mounted) setState(() => _loading = false);
+    if (mounted) setState(() {
+        _loading = false;
+      });
   }
 
   Future<void> _showRequests() => showModalBottomSheet<void>(
@@ -475,6 +477,64 @@ class _ChatScreenState extends State<ChatScreen> {
     ]);
   }
 
+  /// the free-message limit applies to me in this chat
+  bool get _limited => _plus?['on'] == true && _plus?['plus'] != true;
+
+  Widget _round(IconData icon, String tip, VoidCallback? onTap, {bool plain = false, bool locked = false}) => Tooltip(
+        message: tip,
+        child: GestureDetector(
+          onTap: onTap,
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Stack(clipBehavior: Clip.none, children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: plain ? null : const Color(0x14FFFFFF), border: plain ? null : Border.all(color: const Color(0x22FFFFFF))),
+                child: Icon(icon, size: plain ? 18 : 20, color: onTap == null ? Colors.white24 : U.ink),
+              ),
+              if (locked)
+                Positioned(
+                  right: -2,
+                  bottom: -2,
+                  child: Container(padding: const EdgeInsets.all(2), decoration: const BoxDecoration(shape: BoxShape.circle, gradient: U.gg), child: const Icon(Icons.lock, size: 10, color: U.dark)),
+                ),
+            ]),
+          ),
+        ),
+      );
+
+  /// One-tap lines above the typing bar, as in the prototype.
+  Widget _quickRow() {
+    final last = _msgs.where((m) => m['sender_id'] == _o && '${m['body'] ?? ''}'.trim().isNotEmpty && m['kind'] == 'text').firstOrNull;
+    Widget chip(String label, VoidCallback onTap) => Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: GestureDetector(
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+              decoration: BoxDecoration(color: const Color(0xCC15101A), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0x22FFFFFF))),
+              child: Text(label, style: jost(12, FontWeight.w700)),
+            ),
+          ),
+        );
+    void say(String t) {
+      _input.text = t;
+      _send();
+    }
+
+    return SizedBox(
+      height: 42,
+      child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(10, 4, 4, 6), children: [
+        if (App.i.feature('translate') && last != null) chip('Translate', () => showTranslation(context, '${last['body']}')),
+        chip('👋 Hi', () => say('👋 Hi')),
+        chip('🎤 Join my room', () => say('🎤 Join my room')),
+        chip('⚔️ PK tonight?', () => say('⚔️ PK tonight?')),
+      ]),
+    );
+  }
+
   Future<void> _pickTheme() async {
     final r = await pickChatTheme(context, _theme.id);
     if (r == null) return;
@@ -495,26 +555,51 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget build(BuildContext context) {
     final p = _other;
     return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 0,
-        title: GestureDetector(
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProfileScreen(userId: _o))),
-          child: Row(children: [
-            Avatar(profile: p, size: 36),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                nameWithStaff(p, Text('${p?['username'] ?? ''}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)), badge: 17),
-                PresenceText(_o, size: 11),
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(64),
+        child: Container(
+          decoration: const BoxDecoration(color: Color(0xF20C0912), border: Border(bottom: BorderSide(color: Color(0x14FFFFFF)))),
+          child: SafeArea(
+            bottom: false,
+            child: SizedBox(
+              height: 64,
+              child: Row(children: [
+                const SizedBox(width: 6),
+                _round(Icons.arrow_back_ios_new, 'Back', () => Navigator.maybePop(context), plain: true),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProfileScreen(userId: _o))),
+                    child: Row(children: [
+                      Avatar(profile: p, size: 42),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                          nameWithStaff(p, Text('${p?['username'] ?? ''}', overflow: TextOverflow.ellipsis, style: jost(16, FontWeight.w700)), badge: 16),
+                          PresenceText(_o, size: 11),
+                        ]),
+                      ),
+                    ]),
+                  ),
+                ),
+                if (_limited)
+                  Container(
+                    margin: const EdgeInsets.only(right: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    decoration: BoxDecoration(color: const Color(0x1AFFFFFF), borderRadius: BorderRadius.circular(12)),
+                    child: Text('${(_plus?['left'] as num?)?.toInt() ?? 0} left', style: jost(10.5, FontWeight.w800)),
+                  ),
+                _round(Icons.palette_outlined, 'Chat theme', _pickTheme),
+                const SizedBox(width: 6),
+                _round(Icons.videocam_outlined, 'Video call', () => CallService.i.call(context, _o, video: true), locked: _limited),
+                const SizedBox(width: 6),
+                _round(Icons.call_outlined, 'Audio call', () => CallService.i.call(context, _o, video: false), locked: _limited),
+                const SizedBox(width: 10),
               ]),
             ),
-          ]),
+          ),
         ),
-        actions: [
-          IconButton(tooltip: 'Chat theme', icon: const Icon(Icons.palette_outlined, color: C.gold), onPressed: _pickTheme),
-          IconButton(icon: const Icon(Icons.call, color: C.gold), onPressed: () => CallService.i.call(context, _o, video: false)),
-          IconButton(icon: const Icon(Icons.videocam, color: C.gold), onPressed: () => CallService.i.call(context, _o, video: true)),
-        ],
       ),
       body: Stack(children: [
         Positioned.fill(child: ChatBackground(theme: _theme)),
@@ -580,6 +665,7 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
         if (_uploading) const LinearProgressIndicator(minHeight: 2, color: C.gold, backgroundColor: Colors.transparent),
         if (!_canChat) _requestBanner(),
+        if (_canChat && !_voice.recording) _quickRow(),
         if (_plus?['on'] == true && _plus?['plus'] != true) _plusBar(),
         SafeArea(
           top: false,
@@ -602,7 +688,8 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
                   ])
                 : Row(children: [
-                    IconButton(tooltip: 'Photo or file', icon: Icon(Icons.add_circle_outline, color: _canChat ? C.gold : Colors.white24), onPressed: _uploading || !_canChat ? null : _attach),
+                    _round(Icons.add, 'Photo or file', _uploading || !_canChat ? null : _attach),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: TextField(
                         controller: _input,
@@ -649,7 +736,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Future<void> _load() async {
     final rows = await db.from('notifications').select().eq('user_id', myId!).order('id', ascending: false).limit(100);
     _rows = List<Map<String, dynamic>>.from(rows);
-    if (mounted) setState(() => _loading = false);
+    if (mounted) setState(() {
+        _loading = false;
+      });
     try {
       await db.from('notifications').update({'read': true}).eq('user_id', myId!).eq('read', false);
       App.i.unread.value = 0;
@@ -692,7 +781,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       Navigator.push(context, MaterialPageRoute(builder: (_) => const PremiumScreen()));
     } else if ((d['type'] == 'dm_request' || d['type'] == 'dm') && d['from'] is String) {
       Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(userId: d['from'] as String)));
-    } else if (d['type'] == 'level') {
+    } else if ((d['type'] == 'follow' || d['type'] == 'profile') && d['user_id'] is String) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => ProfileScreen(userId: d['user_id'] as String)));
+    } else if (d['type'] == 'level' || d['type'] == 'level_reward') {
       Navigator.push(context, MaterialPageRoute(builder: (_) => ProfileScreen(userId: myId!)));
     } else if (d['type'] == 'topup') {
       Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()));
@@ -715,14 +806,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         'referral' => 'handshake',
         'mic_invite' || 'call' => 'mic',
         'level' => 'medal',
+        'level_reward' => 'chest',
+        'wallet' || 'payout' => 'coinstack',
+        'profile' || 'follow' => 'handshake',
         'dm_request' || 'dm' => 'handshake',
         'owner_alert' => 'warn',
         _ => 'bell',
       };
 
   int _group(String? type) => switch (type) {
-        'gift' || 'store_gift' || 'topup' || 'topup_order' || 'donation' || 'level' || 'vip' || 'referral' => 1,
-        'relationship' || 'dm' || 'dm_request' || 'mic_invite' || 'call' => 2,
+        'gift' || 'store_gift' || 'topup' || 'topup_order' || 'donation' || 'level' || 'level_reward' || 'wallet' || 'vip' || 'referral' => 1,
+        'relationship' || 'dm' || 'dm_request' || 'mic_invite' || 'call' || 'follow' || 'profile' => 2,
         _ => 3,
       };
 
@@ -730,7 +824,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         'mic_invite' => 'Join',
         'relationship' || 'store_gift' => 'View',
         'dm' || 'dm_request' => 'Reply',
-        'topup' => 'Wallet',
+        'topup' || 'wallet' => 'Wallet',
+        'follow' || 'profile' => 'View',
+        'level_reward' => 'View',
         _ => d['room'] != null ? 'Join' : ('${d['action'] ?? ''}'.isNotEmpty ? 'Open' : null),
       };
 
@@ -739,28 +835,57 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final type = d['type'] as String?;
     final unread = n['read'] != true;
     final button = _button(d);
+    // the prototype's card: the picture on a tinted tile; unread ones carry a coloured edge and a green button
+    final tint = switch (_group(type)) { 1 => const Color(0xFFE8C47C), 2 => const Color(0xFFFF4F7B), _ => const Color(0xFF4D9BFF) };
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: Tap(
         onTap: () => _open(n),
         child: Container(
-          padding: const EdgeInsets.all(14),
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: const Color(0xCC15101A),
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: unread ? const Color(0x99E8C47C) : const Color(0x17FFFFFF)),
+            border: Border.all(color: unread ? tint.withValues(alpha: .55) : const Color(0x17FFFFFF)),
+            boxShadow: unread ? [BoxShadow(color: tint.withValues(alpha: .25), blurRadius: 18, spreadRadius: -6)] : null,
           ),
-          child: Row(children: [
-            Image.asset('assets/ui/x-${_art(type)}.webp', width: 46, height: 46),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${n['title']}', style: jost(14, FontWeight.w700)),
-                if (n['body'] != null) Text('${n['body']}', style: jost(11, FontWeight.w400, U.mute)),
-                Text(shortTime('${n['created_at']}'), style: jost(11, FontWeight.w400, U.mute)),
+          child: Stack(children: [
+            if (unread) Positioned(left: 0, top: 16, bottom: 16, child: Container(width: 4, decoration: BoxDecoration(color: tint, borderRadius: const BorderRadius.horizontal(right: Radius.circular(4))))),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [tint.withValues(alpha: .85), tint.withValues(alpha: .35)]),
+                  ),
+                  child: Image.asset('assets/ui/x-${_art(type)}.webp', width: 36, height: 36),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${n['title']}', style: jost(14, FontWeight.w700)),
+                    if (n['body'] != null) Text('${n['body']}', style: jost(11, FontWeight.w400, U.mute)),
+                    Text(shortTime('${n['created_at']}'), style: jost(11, FontWeight.w400, U.mute)),
+                  ]),
+                ),
+                if (button != null) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      gradient: unread ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF7FF0CF), Color(0xFF22C39A)]) : null,
+                      color: unread ? null : const Color(0x1AFFFFFF),
+                    ),
+                    child: Text(button, style: jost(12, FontWeight.w800, unread ? const Color(0xFF052A20) : U.ink)),
+                  ),
+                ],
               ]),
             ),
-            if (button != null) ...[const SizedBox(width: 8), GoldPill(button, size: 12)],
           ]),
         ),
       ),
