@@ -41,6 +41,7 @@ import 'reels_screen.dart';
 import 'rewards.dart';
 import 'showcase.dart';
 import 'social_vip.dart';
+import 'people_screen.dart';
 import 'store_screen.dart';
 import 'tasks_screen.dart';
 import 'wallet_screen.dart';
@@ -270,8 +271,8 @@ class _MePageState extends State<MePage> {
             ),
           ),
           pad(MeStats([
-            (compact(widget.following), 'Following', null),
-            (compact(widget.followers), 'Fans', null),
+            (compact(widget.following), 'Following', () => _go(const PeopleScreen())),
+            (compact(widget.followers), 'Fans', () => _go(const PeopleScreen(tab: 1))),
             (compact(friends.length), 'Friends', () => _go(const CpScreen())),
             (compact(visitors), 'Visitors', () => _go(const VisitorsScreen())),
             (compact(_num(p['charm_xp'])), 'Charm', null),

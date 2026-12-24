@@ -4,6 +4,7 @@
 library;
 
 import 'package:adda/screens/visitors_screen.dart';
+import 'package:adda/screens/people_screen.dart';
 import 'dart:async';
 import 'package:adda/services/background.dart';
 import 'dart:io';
@@ -134,6 +135,7 @@ void main() {
     ('plus', () async => PlusScreen()),
     ('vip', () async => PremiumScreen()),
     ('visitors', () async => VisitorsScreen()),
+    ('fans', () async => const PeopleScreen()),
     ('invite', () async => ReferralScreen()),
     ('tasks', () async => TasksScreen()),
     ('rank', () async => LeaderboardScreen()),
