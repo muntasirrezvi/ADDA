@@ -289,26 +289,6 @@ class _LevelWealthScreenState extends State<LevelWealthScreen> {
       );
 }
 
-class _LevelPill extends StatelessWidget {
-  const _LevelPill({required this.level, required this.reached});
-  final int level;
-  final bool reached;
-  @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        LevelEmblem(level, size: 30, locked: !reached),
-        Container(
-          margin: const EdgeInsets.only(left: 2),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            gradient: LinearGradient(colors: reached ? const [Color(0xFFFFC94A), Color(0xFFE07A1A)] : const [Color(0xFF6A4AC8), Color(0xFF3A2A8A)]),
-          ),
-          child: Text('$level', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
-        ),
-      ]);
-}
-
-/// Wealth badge: a gold diamond with the wealth level, brighter every 10 levels.
 class WealthEmblem extends StatelessWidget {
   const WealthEmblem({super.key, required this.level, this.size = 40, this.locked = false});
   final int level;
@@ -593,7 +573,7 @@ class _LevelRewardsScreenState extends State<LevelRewardsScreen> {
                     child: Text('Lv $level', style: jost(11, FontWeight.w900, U.dark)),
                   ),
                 ),
-                TextSpan(text: title, style: jost(14, FontWeight.w700)),
+                TextSpan(text: title, style: jost(14, FontWeight.w700, U.gold)),
               ])),
               Text(sub, style: jost(11.5, FontWeight.w400, const Color(0xFFCFC6DC))),
             ]),
