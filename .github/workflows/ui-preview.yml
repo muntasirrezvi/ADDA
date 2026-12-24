@@ -28,6 +28,11 @@ jobs:
         working-directory: .
         run: |
           {
+            # two migration files may share a number; this throwaway copy joins them so the local CLI accepts it
+            for v in $(ls supabase/migrations | cut -d_ -f1 | uniq -d); do
+              set -- supabase/migrations/${v}_*.sql; keep=$1; shift
+              for f in "$@"; do echo >> "$keep"; cat "$f" >> "$keep"; rm "$f"; done
+            done
             supabase start -x studio,imgproxy,mailpit,edge-runtime,logflare,vector,postgres-meta,supavisor
             eval "$(supabase status -o env)"
             export API_URL ANON_KEY SERVICE_ROLE_KEY DB_URL
