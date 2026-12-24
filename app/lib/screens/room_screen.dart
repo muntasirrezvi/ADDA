@@ -1305,7 +1305,7 @@ class _RoomScreenState extends State<RoomScreen> {
               SizedBox(width: double.infinity, child: Column(children: [
             if (host != null)
               Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                HostWings(child: _seatView(host, big: true)),
+                HostWings(tall: _tall, child: _seatView(host, big: true)),
                 if (superMic != null) _seatView(superMic, big: true),
               ]),
             const SizedBox(height: 6),
@@ -1504,12 +1504,14 @@ class _RoomScreenState extends State<RoomScreen> {
         ],
       ]);
 
+  bool get _tall => MediaQuery.sizeOf(context).height > 780;
+
   Widget _seatView(Map<String, dynamic> s, {bool big = false, double? avatar}) {
     final uid = s['user_id'] as String?;
     final p = Profiles.get(uid);
     final seat = (s['seat'] as num).toInt();
     // [size] is the photo; the metallic ring is 6 px wider, a bought frame 14 px wider
-    final size = avatar ?? 72.0;
+    final size = avatar ?? (big && _tall ? 90.0 : 72.0);
     final frame = uid == null ? null : activeDecor(p, 'frame');
     final framed = frame != null;
     final photo = uid == null

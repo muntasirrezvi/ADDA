@@ -7,7 +7,7 @@ on:
 jobs:
   preview:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     permissions: { contents: write }
     defaults: { run: { working-directory: app } }
     steps:
@@ -22,10 +22,23 @@ jobs:
         run: flutter test --update-goldens test/ui_preview_test.dart test/auth_preview_test.dart test/fit_preview_test.dart test/me_preview_test.dart > /tmp/pv/test.txt 2>&1 || true
       - name: Screens on a small phone
         run: timeout 600 flutter test test/screens_preview_test.dart > /tmp/pv/screens.txt 2>&1 || true
+      - uses: supabase/setup-cli@v1
+        with: { version: latest, github-token: "${{ github.token }}" }
+      - name: Every screen with sample data
+        working-directory: .
+        run: |
+          {
+            supabase start -x studio,imgproxy,mailpit,edge-runtime,logflare,vector,postgres-meta,supavisor
+            eval "$(supabase status -o env)"
+            export API_URL ANON_KEY SERVICE_ROLE_KEY DB_URL
+            python3 app/test/shots/seed.py
+            cd app && timeout 900 flutter test --update-goldens test/shots_test.dart
+          } > /tmp/pv/shots.txt 2>&1 || true
       - name: Save to the ci-preview-ui branch
         if: always()
         run: |
           cp test/preview_ui/*.png /tmp/pv/ || true
+          cp -r test/preview_ui/shots /tmp/pv/ || true
           cd /tmp/pv
           git init -q && git checkout -q -b ci-preview-ui
           git config user.name "adda-bot"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

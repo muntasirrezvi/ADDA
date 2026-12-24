@@ -156,11 +156,17 @@ class Avatar extends StatelessWidget {
             ? Container(color: C.card, child: Icon(Icons.person, color: C.mute, size: size * .5))
             // decode the photo at the size it is shown (a few sizes so the same photo is shared), not at full
             // camera size: a full photo is ~4 MB in memory each, which filled old phones in busy rooms
-            : CachedNetworkImage(imageUrl: src, memCacheWidth: _px(size * dpr), fit: BoxFit.cover, placeholder: (_, __) => fallback, errorWidget: (_, __, ___) => fallback),
+            : previewAvatar != null
+                ? Image(image: previewAvatar!(src), width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback)
+                : CachedNetworkImage(imageUrl: src, memCacheWidth: _px(size * dpr), fit: BoxFit.cover, placeholder: (_, __) => fallback, errorWidget: (_, __, ___) => fallback),
       ),
     );
   }
 }
+
+/// Screenshot tests show fixture faces instead of downloading them. Always null in the app.
+@visibleForTesting
+ImageProvider Function(String url)? previewAvatar;
 
 /// Built-in cover templates (used when a room has no uploaded image and the template has no image).
 const coverTemplates = <String, (List<Color>, IconData)>{

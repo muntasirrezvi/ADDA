@@ -280,31 +280,31 @@ class HostPill extends StatelessWidget {
       );
 }
 
-/// Golden wings either side of the host's seat.
+/// Golden wings either side of the host's seat. The right wing is the left one mirrored about its own
+/// middle, so the two always sit the same distance from the photo.
 class HostWings extends StatelessWidget {
-  const HostWings({super.key, required this.child, this.width = 146});
+  const HostWings({super.key, required this.child, this.tall = false});
   final Widget child;
-  final double width;
+  /// phones taller than 780 get the bigger host seat and wings
+  final bool tall;
   @override
   Widget build(BuildContext context) {
-    Widget wing(bool mirror) => Loop(
-          seconds: 1.2,
-          reverse: true,
-          child: Image.asset('assets/ui/wing.webp', width: 40, height: 40),
-          builder: (_, t, c) {
-            final a = (Curves.easeInOut.transform(t) - .5) * .22;
-            return Transform(
-              alignment: Alignment.centerRight,
-              transform: mirror ? (Matrix4.identity()..scale(-1.0, 1.0, 1.0)..rotateZ(a)) : Matrix4.rotationZ(a),
-              child: c,
-            );
-          },
-        );
+    final size = tall ? 48.0 : 40.0;
+    Widget wing(bool mirror) {
+      final w = Loop(
+        seconds: 1.2,
+        reverse: true,
+        child: Image.asset('assets/ui/wing.webp', width: size, height: size),
+        builder: (_, t, c) => Transform.rotate(angle: -.1745 * Curves.easeInOut.transform(t), alignment: Alignment.centerRight, child: c),
+      );
+      return mirror ? Transform.flip(flipX: true, child: w) : w;
+    }
+
     return SizedBox(
-      width: width,
+      width: tall ? 170 : 146,
       child: Stack(alignment: Alignment.topCenter, clipBehavior: Clip.none, children: [
-        Positioned(left: 0, top: 8, child: wing(false)),
-        Positioned(right: 0, top: 8, child: wing(true)),
+        Positioned(left: 0, top: tall ? 8 : 4, child: wing(false)),
+        Positioned(right: 0, top: tall ? 8 : 4, child: wing(true)),
         child,
       ]),
     );
