@@ -129,7 +129,7 @@ class _StoreScreenState extends State<StoreScreen> {
   /// the approved design's first frame, shown large on top
   Map<String, dynamic>? get _first {
     final f = _items('frame');
-    return f.where((i) => ((i['sort'] as num?) ?? 0) < 0).firstOrNull ?? f.firstOrNull;
+    return f.where((i) => i['id'] == 'frame_phoenix_flame').firstOrNull ?? f.where((i) => ((i['sort'] as num?) ?? 0) < 0).firstOrNull ?? f.firstOrNull;
   }
 
   Map<String, dynamic>? get _dragon => _items('frame').where((i) => i['id'] == 'frame_black_dragon').firstOrNull;
@@ -316,8 +316,8 @@ class _Featured extends StatelessWidget {
             Column(children: [
               Expanded(child: Padding(padding: const EdgeInsets.only(top: 14), child: Center(child: _preview(item)))),
               Text('${item['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 8),
-              GoldPill('${compact(item['price_7'] as num)} ${item['currency'] == 'diamonds' ? 'diamonds' : 'coins'} · 7 days'),
+              const SizedBox(height: 4),
+              Text('${_moving.contains(item['id']) ? 'Animated frame · ' : ''}${compact(item['price_7'] as num)} ${item['currency'] == 'diamonds' ? 'diamonds' : 'coins'} / 7 days', style: jost(11.5, FontWeight.w500, const Color(0xFFD9CDB5))),
               const SizedBox(height: 14),
             ]),
           ]),
@@ -384,6 +384,12 @@ class _DragonBanner extends StatelessWidget {
               Text('The dragon slithers around your photo', style: jost(12, FontWeight.w500, const Color(0xFFD9CDB5))),
               const SizedBox(height: 10),
               GoldPill('${compact(item['price_7'] as num)} coins · 7 days'),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), color: const Color(0x14FFFFFF), border: Border.all(color: const Color(0x33FFFFFF))),
+                child: Text('Try on', style: jost(12, FontWeight.w800)),
+              ),
             ]),
           ),
         ]),
