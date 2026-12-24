@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/api.dart';
+import '../widgets/common.dart' show sendAppeal;
 import '../ui/auth_kit.dart';
 import '../ui/page_kit.dart';
 import '../ui/tokens.dart';
@@ -23,7 +24,7 @@ const _faqs = [
   ('How does Invite and earn work?', 'Friends who sign up with your code earn you a share of the coins they buy. The Invite page shows the rate and what you have earned. The Adda team pays it by hand.'),
   ('Are the games for real money?', 'No. Coin games are just for fun. Coins never turn back into money.'),
   ('How do I report a user or a room?', 'Open the profile or the room, open the menu and choose Report. A moderator checks every report.'),
-  ('I was banned. What now?', 'Contact support with your Adda ID. The Adda team reviews every appeal.'),
+  ('I was banned or muted. What now?', 'Send an appeal: on the suspended screen, or with the appeal button here while you are muted. The Adda team reviews every appeal.'),
 ];
 
 /// Help and support: topics, common questions and a way to reach the team.
@@ -100,6 +101,8 @@ class _HelpScreenState extends State<HelpScreen> {
           ),
         const PageLabel('Common questions'),
         if (found.isEmpty) Padding(padding: const EdgeInsets.all(20), child: Text('No article found. Contact support below.', textAlign: TextAlign.center, style: jost(13, FontWeight.w400, U.mute))),
+        if (DateTime.tryParse('${App.i.me.value?['muted_until'] ?? ''}')?.isAfter(DateTime.now()) == true)
+          TextButton(onPressed: () => sendAppeal(context), child: Text('You are muted. Send an appeal', style: jost(13, FontWeight.w700, U.ink, 1.25))),
         for (final f in found)
           Container(
             key: ValueKey(f.$1),

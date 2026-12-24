@@ -432,3 +432,10 @@ class AdminIcon extends StatelessWidget {
         ),
       );
 }
+
+/// A banned or muted person asks the Adda team to look again.
+Future<void> sendAppeal(BuildContext context) async {
+  final text = await askText(context, 'Appeal to the Adda team', hint: 'Tell us what happened');
+  if (text == null || !context.mounted) return;
+  await attempt(context, () => App.i.rpc('submit_appeal', {'p_message': text}), ok: 'Appeal sent. The team will check it.');
+}
