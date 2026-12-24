@@ -18,6 +18,8 @@ import '../ui/page_kit.dart';
 import '../ui/tokens.dart';
 import '../ui/kit.dart';
 import '../widgets/common.dart';
+import '../ui/me_view.dart' show meBg;
+import 'me_page.dart';
 import 'badge_wall.dart';
 import 'avatar_studio.dart';
 import 'games_tab.dart';
@@ -186,6 +188,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final p = _p;
     if (p == null) return Scaffold(appBar: widget.isTab ? null : AppBar(), body: const Center(child: CircularProgressIndicator(color: C.gold)));
+    if (_mine) {
+      final me = MePage(profile: {...p, ...?App.i.me.value}, followers: _followers, following: _following, reels: _reels, onRefresh: _load);
+      return Scaffold(
+        backgroundColor: meBg,
+        body: widget.isTab
+            ? me
+            : Stack(children: [
+                me,
+                const Positioned(left: 4, bottom: 16, child: SafeArea(child: BackButton(color: Colors.white))),
+              ]),
+      );
+    }
     final cover = p['cover_url'] as String?;
     return Scaffold(
       body: RefreshIndicator(
@@ -194,10 +208,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: CustomScrollView(slivers: [
           SliverAppBar(
             automaticallyImplyLeading: !widget.isTab,
-            actions: [
-              if (_mine) IconButton(icon: const Icon(Icons.settings), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
-              if (!_mine) IconButton(icon: const Icon(Icons.more_vert), onPressed: _more),
-            ],
+            actions: [IconButton(icon: const Icon(Icons.more_vert), onPressed: _more)],
           ),
           // photo, name and badges, centred; the cover (if any) sits behind them
           SliverToBoxAdapter(
@@ -258,20 +269,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ]),
                 ),
                 const SizedBox(height: 14),
-                if (_mine)
-                  Row(children: [
-                    Expanded(child: OutlinedButton.icon(
-                      onPressed: () async {
-                        await Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfileScreen()));
-                        _load();
-                      },
-                      icon: const Icon(Icons.edit, color: C.gold, size: 18),
-                      label: const Text('Edit profile', style: TextStyle(color: C.text)),
-                    )),
-                    const SizedBox(width: 10),
-                    Expanded(child: GoldButton(label: 'Wallet', icon: Icons.account_balance_wallet, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen())))),
-                  ])
-                else if (!_blocked)
+                if (!_blocked)
                   Row(children: [
                     Expanded(child: GoldButton(label: _iFollow ? 'Following' : 'Follow', icon: _iFollow ? Icons.check : Icons.add, onTap: _toggleFollow)),
                     const SizedBox(width: 8),
@@ -286,10 +284,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 GiftWallCard(key: ValueKey('gw${widget.userId}'), userId: widget.userId),
                 RelationsCard(key: ValueKey('rel${widget.userId}'), userId: widget.userId),
                 BadgeWallCard(key: ValueKey('badges${widget.userId}'), userId: widget.userId),
-                if (_mine) ...[
-                  const SizedBox(height: 14),
-                  _MyMenu(onChanged: _load),
-                ],
                 const Section('Reels'),
               ]),
             ),
@@ -325,127 +319,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         padding: const EdgeInsets.only(left: 6),
         child: Material(color: C.card, shape: const CircleBorder(side: BorderSide(color: C.line)), child: IconButton(onPressed: onTap, icon: Icon(icon, color: C.gold))),
       );
-}
-
-class _MyMenu extends StatelessWidget {
-  const _MyMenu({required this.onChanged});
-  final VoidCallback onChanged;
-  Widget _big(String v) => FittedBox(fit: BoxFit.scaleDown, child: Text(v, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)));
-
-  Widget _balance(Color color, IconData icon, String label, Widget value, String action, VoidCallback onTap) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(12, 12, 8, 10),
-          decoration: tint(color, 18),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(icon, color: C.gold, size: 30),
-            const SizedBox(height: 14),
-            Text(label, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1, color: Colors.white70)),
-            value,
-            Text(action, maxLines: 1, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: C.gold)),
-          ]),
-        ),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final me = App.i.me.value ?? {};
-    // the Adda store (send coins out of nothing) is the owner's only; other admins send from their own wallet
-    final agent = me['role'] == 'agent' || (me['role'] == 'admin' && me['is_owner'] == true);
-    void go(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w)).then((_) => onChanged());
-    Widget tile(IconData icon, Color color, String title, String sub, VoidCallback onTap) => ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-          leading: Container(width: 38, height: 38, decoration: BoxDecoration(color: color.withValues(alpha: .15), borderRadius: BorderRadius.circular(12)), child: Icon(icon, color: color, size: 20)),
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-          subtitle: Text(sub, style: const TextStyle(color: C.mute, fontSize: 12)),
-          trailing: const Icon(Icons.chevron_right, color: C.mute),
-          onTap: onTap,
-        );
-    Widget group(String title, List<Widget> children) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(padding: const EdgeInsets.fromLTRB(4, 16, 4, 6), child: Text(title.toUpperCase(), style: const TextStyle(color: C.mute, fontSize: 12, letterSpacing: 1.5, fontWeight: FontWeight.w700))),
-          DecoratedBox(
-            decoration: panel(22),
-            child: Material(type: MaterialType.transparency, child: Column(children: children)),
-          ),
-        ]);
-    Widget quick(IconData icon, String label, Color color, VoidCallback onTap) => Expanded(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Column(children: [
-                Container(width: 40, height: 40, decoration: BoxDecoration(shape: BoxShape.circle, color: color.withValues(alpha: .16)), child: Icon(icon, color: color, size: 20)),
-                const SizedBox(height: 4),
-                Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
-              ]),
-            ),
-          ),
-        );
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      // coins, diamonds and VIP at a glance, then the wallet shortcuts
-      Row(children: [
-        Expanded(child: _balance(const Color(0xFF6A4A14), Icons.monetization_on, 'COINS', ValueListenableBuilder<int>(valueListenable: App.i.coins, builder: (_, c, __) => _big(compact(c))), 'Recharge ›', () => go(const WalletScreen()))),
-        const SizedBox(width: 9),
-        Expanded(child: _balance(const Color(0xFF1C4C86), Icons.diamond, 'DIAMONDS', ValueListenableBuilder<int>(valueListenable: App.i.diamonds, builder: (_, d, __) => _big(compact(d))), 'Exchange ›', () => go(const ExchangeScreen()))),
-        const SizedBox(width: 9),
-        Expanded(child: _balance(const Color(0xFF4A1E72), Icons.workspace_premium, 'VIP', _big(isPremium(me) ? 'VIP ${vipLevelOf(me)}' : '—'), 'Upgrade ›', () => go(const PremiumScreen()))),
-      ]),
-      const SizedBox(height: 10),
-      DecoratedBox(
-        decoration: panel(22),
-        child: Material(
-          type: MaterialType.transparency,
-          child: Row(children: [
-            quick(Icons.add_card, 'Wallet', C.gold, () => go(const WalletScreen())),
-            if (isStaffRole(me['role'])) quick(Icons.send, 'Send', const Color(0xFF3DDC84), () => go(const SendScreen()))
-            else quick(Icons.group_add, 'Invite', const Color(0xFF3DDC84), () => go(const ReferralScreen())),
-            quick(Icons.receipt_long, 'History', const Color(0xFFE0485A), () => go(const HistoryScreen())),
-          ]),
-        ),
-      ),
-      group('VIP premium', [
-        tile(Icons.workspace_premium, C.gold, isPremium(me) ? 'VIP ${vipLevelOf(me)} premium' : 'Get VIP premium',
-            isPremium(me) ? 'Active — see visitors, VIP gifts and badge' : 'Buy coins to unlock — 3 to 30 days per purchase', () => go(const PremiumScreen())),
-        tile(Icons.military_tech, const Color(0xFFB07CFF), 'Medal', 'Win medals and wear up to 5 on your profile', () => go(MedalsScreen(userId: myId!))),
-        tile(Icons.diamond, const Color(0xFFFFB347), 'Store', 'Photo frames, crowns and premium room themes', () => go(const StoreScreen())),
-        tile(Icons.diamond_outlined, const Color(0xFF8FD3FF), 'Earn diamonds', 'Premium currency — share reels, perfect weeks and more', () => go(const DiamondTasksScreen())),
-        tile(Icons.visibility, const Color(0xFF7FB0FF), 'Profile visitors', 'See who checked out your profile (VIP)', () => go(const VisitorsScreen())),
-        tile(Icons.group_add, const Color(0xFF3DDC84), 'Invite & earn', '10% of every friend\'s purchase + 3% monthly bonus', () => go(const ReferralScreen())),
-      ]),
-      group('Rewards & fun', [
-        tile(Icons.mic_external_on, const Color(0xFFB07CFF), 'Host center', 'Your week, weekly goal and earnings', () => go(const HostCenterScreen())),
-        tile(Icons.task_alt, const Color(0xFF00C2A8), 'Tasks & rewards', 'Daily check-in, easy tasks, point chests and the lucky wheel', () => go(const TasksScreen())),
-        tile(Icons.card_giftcard, C.gold, 'Daily reward', 'Collect free coins every day — more each day for 7 days', () => showDailyRewards(context)),
-        tile(Icons.shield_moon, const Color(0xFF7F8CFF), me['family_tag'] != null ? 'My family · ${me['family_tag']}' : 'Family', 'Team up, chat and climb the weekly family ranking', () => go(const FamilyScreen())),
-        tile(Icons.emoji_events, const Color(0xFFFFB347), 'Leaderboard', 'Top gifters and most-loved people', () => go(const LeaderboardScreen())),
-        tile(Icons.sports_esports, const Color(0xFF8A7BFF), 'Games', 'Play lucky games on your own, any time', () => go(GamesTab(openRooms: () => Navigator.pop(context)))),
-      ]),
-      if (agent)
-        group(me['role'] == 'admin' ? 'Admin tools' : 'Agent tools', [
-          tile(Icons.storefront, C.emerald, me['role'] == 'admin' ? 'Admin store' : 'My agent store',
-              me['role'] == 'admin' ? 'Send any amount of coins or diamonds to anyone' : 'Send coins and diamonds from your store to users', () => go(const SendScreen(fromStore: true))),
-          tile(Icons.receipt_long, const Color(0xFFFFB347), 'Top-up orders', 'Check payments and approve — coins go from your stock', () => go(const AgentDeskScreen())),
-        ]),
-      if (me['role'] == 'bd')
-        group('BD tools', [
-          tile(Icons.handshake, const Color(0xFF22C39A), 'BD dashboard', 'Your referral code and the people you brought', () => go(const BdScreen())),
-        ]),
-      if (isModRole(me['role']))
-        group('Moderator tools', [
-          tile(Icons.shield, const Color(0xFF7FB0FF), 'Moderator panel', 'Reports from users — warn, ban, remove', () => go(const ModPanelScreen())),
-        ]),
-      group('Account', [
-        tile(Icons.edit, const Color(0xFF7FB0FF), 'Edit profile', 'Name, photo, cover and bio', () => go(const EditProfileScreen())),
-        tile(Icons.auto_awesome, const Color(0xFFE0485A), 'AI avatar', 'Turn a photo into a fancy cartoon you', () => go(const AvatarStudio())),
-        if (me['verified'] != true) tile(Icons.verified_user, C.emerald, 'Verify my identity', 'Get the verified badge on your profile', () => go(const VerifyScreen())),
-        tile(Icons.bookmark, const Color(0xFFFFB347), 'Saved reels', 'Reels you saved from the ⋯ menu', () => go(const SavedReelsScreen())),
-        tile(Icons.receipt_long, C.mute, 'Coin & diamond history', 'Purchases, gifts, games and transfers', () => go(const HistoryScreen())),
-        tile(Icons.diamond, C.gold, 'Adda Plus', 'Calls, unlimited messages and more', () => go(const PlusScreen())),
-        tile(Icons.settings, C.mute, 'Settings & privacy', 'Last seen, background voice, help, sign out', () => go(const SettingsScreen())),
-      ]),
-    ]);
-  }
 }
 
 class EditProfileScreen extends StatefulWidget {
