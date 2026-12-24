@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../services/api.dart';
-import '../ui/auth_kit.dart';
-import '../ui/kit.dart';
 import '../ui/page_kit.dart';
 import '../ui/tokens.dart';
 import '../widgets/gift_fx.dart';

@@ -118,7 +118,7 @@ void main() {
     ('reels', () async => const MomentsScreen(active: true)),
     ('create', () async => RoomEditor()),
     ('roomset', () async {
-      final r = Map<String, dynamic>.from(await db.from('rooms').select().eq('id', await room('Midnight Adda')).single());
+      final r = Map<String, dynamic>.from(await db.from('rooms').select('id, name, owner_id, theme, mics, cover_url, locked').eq('id', await room('Midnight Adda')).single());
       Future<void> none() async {}
       return RoomSettingsScreen(a: RoomSettingsActions(
         room: () => r, isOwner: true, isAdmin: true, freeMic: () => true,
