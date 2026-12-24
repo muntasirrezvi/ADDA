@@ -127,6 +127,7 @@ void main() {
       ));
     }),
     ('store', () async => StoreScreen()),
+    ('sid', () async => const SpecialIdScreen()),
     ('wallet', () async => WalletScreen()),
     ('history', () async => HistoryScreen()),
     ('earn', () async => EarningsScreen()),

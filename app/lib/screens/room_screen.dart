@@ -1382,7 +1382,7 @@ class _RoomScreenState extends State<RoomScreen> {
             header: _header(r),
             banners: [
               RoomBagBanner(roomId: _id),
-              PkBar(pk: _pk, onStop: _isAdmin ? () => attempt(context, () => App.i.rpc('pk_stop', {'p_room': _id}).then((_) => _r?.pingPk()), ok: 'PK stopped') : null),
+              PkBar(pk: _pk, onBoost: (uid) => _openGifts(preselect: uid), onStop: _isAdmin ? () => attempt(context, () => App.i.rpc('pk_stop', {'p_room': _id}).then((_) => _r?.pingPk()), ok: 'PK stopped') : null),
               if ('${r['announcement'] ?? ''}'.isNotEmpty) NoticeBar('${r['announcement']}'.replaceAll('\n', ' · ')),
               const SizedBox(height: 8),
             ],

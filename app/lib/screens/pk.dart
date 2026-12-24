@@ -80,9 +80,11 @@ class PkLive {
 
 /// Full-width PK bar shown above the seats: red score | PK timer | blue score, split bar and top supporters.
 class PkBar extends StatefulWidget {
-  const PkBar({super.key, required this.pk, this.onStop});
+  const PkBar({super.key, required this.pk, this.onStop, this.onBoost});
   final PkLive pk;
   final VoidCallback? onStop;
+  /// send a gift to this person (the first one on the side you boost)
+  final ValueChanged<String>? onBoost;
   @override
   State<PkBar> createState() => _PkBarState();
 }
@@ -129,7 +131,10 @@ class _PkBarState extends State<PkBar> with SingleTickerProviderStateMixin {
         final top = List<Map>.from(s['top'] as List? ?? const []);
         final redTop = top.where((t) => t['side'] == 'red').take(3).toList();
         final blueTop = top.where((t) => t['side'] == 'blue').take(3).toList();
-        return Padding(
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PkScreen(pk: widget.pk, onBoost: widget.onBoost))),
+          child: Padding(
           padding: const EdgeInsets.fromLTRB(8, 4, 8, 2),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             SizedBox(
@@ -205,6 +210,7 @@ class _PkBarState extends State<PkBar> with SingleTickerProviderStateMixin {
                 ]),
               ),
           ]),
+        ),
         );
       },
     );
@@ -380,4 +386,200 @@ Future<Map<String, dynamic>?> showPkSetup(BuildContext context, List<String> sea
       );
     }),
   );
+}
+
+
+/// The prototype's PK page: Team Blue against Team Pink, the time left, the score bar,
+/// each side's top gifters and a Boost button for each side.
+class PkScreen extends StatefulWidget {
+  const PkScreen({super.key, required this.pk, this.onBoost});
+  final PkLive pk;
+  final ValueChanged<String>? onBoost;
+  @override
+  State<PkScreen> createState() => _PkScreenState();
+}
+
+class _PkScreenState extends State<PkScreen> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  String get _clock {
+    final l = widget.pk.left;
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(l.inMinutes)}:${two(l.inSeconds % 60)}';
+  }
+
+  Widget _team(List users, String label, List<Color> ring) {
+    final uid = users.isEmpty ? null : '${users.first}';
+    final p = Profiles.get(uid);
+    return Expanded(
+      child: Column(children: [
+        Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: ring)),
+          child: Avatar(profile: p, size: 84, decor: false),
+        ),
+        const SizedBox(height: 8),
+        Text(users.length > 1 ? '${p?['username'] ?? '…'} +${users.length - 1}' : '${p?['username'] ?? '…'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+        Text(label, style: const TextStyle(fontSize: 11, color: C.mute)),
+      ]),
+    );
+  }
+
+  Widget _column(List<Map> rows) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          decoration: BoxDecoration(color: const Color(0x55000000), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0x14FFFFFF))),
+          child: Column(children: [
+            if (rows.isEmpty) const Padding(padding: EdgeInsets.all(14), child: Text('No gifts yet', style: TextStyle(color: C.mute, fontSize: 12))),
+            for (final (i, t) in rows.indexed)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                child: Row(children: [
+                  SizedBox(width: 16, child: Text('${i + 1}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13))),
+                  const SizedBox(width: 6),
+                  Avatar(profile: Profiles.get('${t['user_id']}'), size: 30, decor: false),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${Profiles.get('${t['user_id']}')?['username'] ?? '…'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+                      Row(children: [
+                        Image.asset('assets/ui/x-coin.webp', width: 11, height: 11),
+                        const SizedBox(width: 3),
+                        Text(compact((t['total'] as num).toInt()), style: const TextStyle(fontSize: 11, color: C.mute)),
+                      ]),
+                    ]),
+                  ),
+                ]),
+              ),
+          ]),
+        ),
+      );
+
+  Widget _boost(String label, String art, List<Color> colors, String? uid) => Expanded(
+        child: GestureDetector(
+          onTap: uid == null || widget.onBoost == null
+              ? null
+              : () {
+                  Navigator.pop(context);
+                  widget.onBoost!(uid);
+                },
+          child: Container(
+            height: 52,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(gradient: LinearGradient(colors: colors), borderRadius: BorderRadius.circular(18)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Image.asset('assets/ui/$art.webp', width: 26, height: 26),
+              const SizedBox(width: 8),
+              Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            ]),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: const Color(0xFF0B0712),
+        body: ValueListenableBuilder<Map<String, dynamic>?>(
+          valueListenable: widget.pk.state,
+          builder: (_, s, __) {
+            if (s == null) return const Center(child: Text('The PK has ended', style: TextStyle(color: C.mute)));
+            final blue = List.from(s['blue']['users'] as List? ?? const []), red = List.from(s['red']['users'] as List? ?? const []);
+            unawaited(Profiles.load([...blue, ...red, for (final t in (s['top'] as List? ?? const [])) (t as Map)['user_id']].map((e) => '$e').toList()));
+            final bs = (s['blue']['score'] as num).toInt(), rs = (s['red']['score'] as num).toInt();
+            final share = rs + bs == 0 ? .5 : bs / (rs + bs);
+            final top = List<Map>.from(s['top'] as List? ?? const []);
+            final done = s['status'] == 'done';
+            return Stack(children: [
+              Positioned.fill(
+                child: Row(children: [
+                  Expanded(child: Container(decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1F3F9A), Color(0xFF0B0712)])))),
+                  Expanded(child: Container(decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF9A1F4F), Color(0xFF0B0712)])))),
+                ]),
+              ),
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+                  child: Column(children: [
+                    Row(children: [
+                      IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.chevron_left_rounded, size: 30)),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                        decoration: BoxDecoration(color: const Color(0x88000000), borderRadius: BorderRadius.circular(99), border: Border.all(color: const Color(0x33FFFFFF))),
+                        child: Text(done ? 'Ended' : _clock, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+                      ),
+                      const Spacer(),
+                      Image.asset('assets/ui/x-trophy.webp', width: 30, height: 30),
+                      const SizedBox(width: 10),
+                    ]),
+                    const SizedBox(height: 18),
+                    Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                      _team(blue, 'Team Blue', const [Color(0xFFD8F3FF), Color(0xFF3FA9FF), Color(0xFF123A8A)]),
+                      Image.asset('assets/ui/x-swords.webp', width: 70, height: 70),
+                      _team(red, 'Team Pink', const [Color(0xFFFFC2EC), Color(0xFFFF4F7B), Color(0xFF7A0F2C)]),
+                    ]),
+                    const SizedBox(height: 16),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: SizedBox(
+                        height: 34,
+                        child: Row(children: [
+                          Expanded(
+                            flex: (share * 1000).round().clamp(150, 850),
+                            child: Container(
+                              color: const Color(0xFF3F7BFF),
+                              alignment: Alignment.centerLeft,
+                              padding: const EdgeInsets.only(left: 14),
+                              child: Text(grouped(bs), style: const TextStyle(fontWeight: FontWeight.w900)),
+                            ),
+                          ),
+                          Expanded(
+                            flex: 1000 - (share * 1000).round().clamp(150, 850),
+                            child: Container(
+                              color: const Color(0xFFFF4F7B),
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.only(right: 14),
+                              child: Text(grouped(rs), style: const TextStyle(fontWeight: FontWeight.w900)),
+                            ),
+                          ),
+                        ]),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          _column(top.where((t) => t['side'] == 'blue').take(3).toList()),
+                          const SizedBox(width: 10),
+                          _column(top.where((t) => t['side'] == 'red').take(3).toList()),
+                        ]),
+                      ),
+                    ),
+                    if (!done)
+                      Row(children: [
+                        _boost('Boost Blue', 'x-rocket', const [Color(0xFF1F4FD6), Color(0xFF7FD3FF)], blue.isEmpty ? null : '${blue.first}'),
+                        const SizedBox(width: 10),
+                        _boost('Boost Pink', 'me-rose', const [Color(0xFFFF8AA5), Color(0xFFE0144E)], red.isEmpty ? null : '${red.first}'),
+                      ]),
+                  ]),
+                ),
+              ),
+            ]);
+          },
+        ),
+      );
 }

@@ -259,7 +259,7 @@ class _MePageState extends State<MePage> {
                   toast(context, 'ID copied');
                 }),
                 if (p['country'] != null) MePill('${p['country']}'),
-                MePill('Special ID ›', gold: true, onTap: () => _go(const StoreScreen())),
+                MePill('Special ID ›', gold: true, onTap: () => _go(const SpecialIdScreen())),
               ],
               badges: badges,
               below: Column(children: [

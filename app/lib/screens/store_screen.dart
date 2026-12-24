@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
+import '../ui/auth_kit.dart';
 import '../ui/kit.dart';
+import '../ui/page_kit.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/entry_fx.dart';
@@ -166,11 +168,9 @@ class _StoreScreenState extends State<StoreScreen> {
   }
 
   Future<void> _open(Map<String, dynamic> item, String kind) async {
-    final changed = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: const Color(0xFF141019),
-      builder: (_) => _ItemSheet(item: item, kind: kind, wearing: _d?[kind] == item['id'], vip: (_d?['vip'] as num? ?? 0).toInt(), diamonds: (_d?['diamonds'] as num? ?? 0).toInt()),
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => _ItemSheet(item: item, kind: kind, wearing: _d?[kind] == item['id'], vip: (_d?['vip'] as num? ?? 0).toInt(), diamonds: (_d?['diamonds'] as num? ?? 0).toInt())),
     );
     if (changed == true) {
       await App.i.reloadMe();
@@ -505,6 +505,7 @@ class _ItemSheet extends StatefulWidget {
 class _ItemSheetState extends State<_ItemSheet> {
   int _days = 7;
   bool _busy = false;
+  bool _gift = false;
 
   /// price for 7, 14 or 30 days (same rule as the server's _store_price)
   int _price(Map<String, dynamic> it, int d) {
@@ -578,6 +579,10 @@ class _ItemSheetState extends State<_ItemSheet> {
   }
 
   @override
+  static const _kindLabel = {'frame': 'FRAME', 'entrance': 'ENTRANCE', 'crown': 'CROWN', 'bubble': 'CHAT BUBBLE', 'mic': 'MIC SKIN', 'float': 'FLOATING', 'theme': 'ROOM THEME'};
+
+  /// The prototype's "Try it on" page: a big preview, the name, how long, send as a gift, buy.
+  @override
   Widget build(BuildContext context) {
     final it = widget.item;
     final left = _left(it['expires_at'] as String?);
@@ -586,117 +591,131 @@ class _ItemSheetState extends State<_ItemSheet> {
     final locked = need > widget.vip;
     final price = _price(it, _days);
     final premium = it['currency'] == 'diamonds';
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SizedBox(
-            height: 210,
-            child: Stack(alignment: Alignment.center, children: [
-              const Positioned.fill(child: Rays(opacity: .25, count: 14)),
-              const Positioned.fill(child: Sparkles(count: 20)),
-              Padding(
-                padding: EdgeInsets.only(top: widget.kind == 'entrance' ? 24 : 30),
-                child: widget.kind == 'bubble' ? _bubblePreview('${it['id']}', _bubbleText.text) : _preview(it),
+    final cost = '${compact(price)}${premium ? ' diamonds' : ''} · ${_days == 3650 ? 'forever' : '$_days days'}';
+    return PageShell(
+      title: 'Try it on',
+      bottom: locked
+          ? Text('Needs VIP $need: buy coins to reach it', textAlign: TextAlign.center, style: jost(13, FontWeight.w700, const Color(0xFFFF8A80)))
+          : Column(mainAxisSize: MainAxisSize.min, children: [
+              if (owned && !_gift)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Tap(
+                    onTap: _busy
+                        ? null
+                        : () => _run(() => App.i.rpc('store_equip', {'p_kind': widget.kind, 'p_item': widget.wearing ? null : it['id']}).then((_) {}),
+                            widget.wearing ? 'Taken off' : 'You are wearing it now'),
+                    child: Container(
+                      height: 46,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0x88E8C47C))),
+                      child: Text(widget.wearing ? (widget.kind == 'entrance' ? 'Turn it off' : 'Take it off') : (widget.kind == 'entrance' ? 'Use it' : 'Wear it'), style: jost(14, FontWeight.w700, U.gold)),
+                    ),
+                  ),
+                ),
+              GoldButton(
+                label: _gift ? 'Send · $cost' : (owned ? 'Add · $cost' : cost),
+                icon: _gift ? Icons.card_giftcard : Icons.shopping_bag,
+                busy: _busy,
+                onTap: () {
+                  if (_gift) return _send();
+                  if (!_canPay(price, premium)) return;
+                  _run(() async => _paid(await App.i.rpc('store_purchase', {'p_item': it['id'], 'p_days': _days})),
+                      widget.kind == 'entrance' ? 'Bought: everyone will see it when you enter a room' : 'Bought: you are wearing it now');
+                },
               ),
             ]),
+      children: [
+        Container(
+          height: 300,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(28),
+            gradient: cssGradient(170, const [Color(0xFF1D1230), Color(0xFF0B0810)]),
+            border: Border.all(color: const Color(0x1FFFFFFF)),
           ),
-          if (widget.kind == 'bubble')
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: TextField(
-                controller: _bubbleText,
-                maxLength: 60,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  isDense: true,
-                  counterText: '',
-                  hintText: 'Write your own message to see it in this bubble',
-                  prefixIcon: const Icon(Icons.edit, size: 18),
-                  filled: true,
-                  fillColor: Colors.white.withValues(alpha: .06),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-                ),
+          child: Stack(alignment: Alignment.center, children: [
+            Positioned.fill(
+              child: DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(0, -.1), radius: .7, colors: [const Color(0xFFE8C47C).withValues(alpha: .33), const Color(0x00E8C47C)]))),
+            ),
+            const Positioned.fill(child: Sparkles(count: 20)),
+            widget.kind == 'bubble' ? _bubblePreview('${it['id']}', _bubbleText.text) : _preview(it),
+          ]),
+        ),
+        if (widget.kind == 'bubble')
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: TextField(
+              controller: _bubbleText,
+              maxLength: 60,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(isDense: true, counterText: '', hintText: 'Write your own message to see it in this bubble'),
+            ),
+          ),
+        const SizedBox(height: 14),
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_kindLabel[widget.kind] ?? widget.kind.toUpperCase(), style: jost(11, FontWeight.w800, U.mute).copyWith(letterSpacing: .9)),
+              Text('${it['name']}', style: cinzel(22, premium ? const Color(0xFF8FD3FF) : U.ink)),
+              Text(
+                widget.kind == 'entrance'
+                    ? _entranceAbout['${it['id']}'] ?? 'Everyone in the room sees it when you come in.'
+                    : _about[widget.kind] ?? 'Shows in rooms, on your profile and in chat',
+                style: jost(12, FontWeight.w400, U.mute),
+              ),
+              if (premium) Text('Premium: bought with diamonds only', style: jost(12, FontWeight.w700, const Color(0xFFB07CFF))),
+              if (owned) Text('You own it · $left', style: jost(12, FontWeight.w800, C.emerald)),
+            ]),
+          ),
+          if (widget.kind == 'entrance' || widget.kind == 'frame') ...[
+            const SizedBox(width: 10),
+            Tap(
+              onTap: () => previewEntrance(context, '${it['id']}'),
+              child: Container(
+                height: 40,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: const Color(0x14FFFFFF), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0x33FFFFFF))),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.play_arrow_rounded, size: 18),
+                  const SizedBox(width: 4),
+                  Text('Entrance', style: jost(13, FontWeight.w700)),
+                ]),
               ),
             ),
-          if (widget.kind == 'entrance')
-            Center(
-              child: TextButton.icon(
-                onPressed: () => previewEntrance(context, '${it['id']}'),
-                icon: const Icon(Icons.play_circle_fill, color: C.gold),
-                label: const Text('Watch preview', style: TextStyle(color: C.gold, fontWeight: FontWeight.w800)),
-              ),
-            ),
-          Text('${it['name']}', textAlign: TextAlign.center, style: serif(24, color: premium ? const Color(0xFF8FD3FF) : C.gold)),
-          if (!premium && it['premium'] == true) const Text('💎 Premium — bought with coins', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFB07CFF), fontWeight: FontWeight.w800, fontSize: 12)),
-          if (premium) const Text('💎 Premium — bought with diamonds only', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFB07CFF), fontWeight: FontWeight.w800, fontSize: 12)),
-          const SizedBox(height: 4),
-          Text(
-            widget.kind == 'entrance'
-                ? _entranceAbout['${it['id']}'] ?? 'Everyone in the room sees it when you come in.'
-                : _about[widget.kind] ?? 'A crown on your photo everywhere people see you.',
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: C.mute, fontSize: 12),
-          ),
-          if (owned) Padding(padding: const EdgeInsets.only(top: 8), child: Text('You own it · $left', textAlign: TextAlign.center, style: const TextStyle(color: C.emerald, fontWeight: FontWeight.w800))),
-          const SizedBox(height: 14),
-          Row(children: [
+          ],
+        ]),
+        const PageLabel('Duration'),
+        Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(color: const Color(0xD915101A), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0x14FFFFFF))),
+          child: Row(children: [
             for (final d in const [7, 30, 3650])
               Expanded(
-                child: GestureDetector(
+                child: Tap(
                   onTap: () => setState(() => _days = d),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
-                      color: _days == d ? C.gold.withValues(alpha: .18) : C.card,
-                      border: Border.all(color: _days == d ? C.gold : C.line, width: 1.5),
-                    ),
-                    child: Column(children: [
-                      Text(d == 3650 ? 'Forever' : '$d days', style: const TextStyle(fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 2),
-                      CoinText(compact(_price(it, d)), size: 15, diamond: premium),
-                    ]),
+                  child: Container(
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(gradient: _days == d ? U.gbtn : null, borderRadius: BorderRadius.circular(12)),
+                    child: Text(d == 3650 ? 'Forever' : '$d days', style: jost(13, FontWeight.w700, _days == d ? U.dark : U.mute)),
                   ),
                 ),
               ),
           ]),
-          const SizedBox(height: 14),
-          if (locked)
-            Text('Needs VIP $need — buy coins to reach it', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFF8A80), fontWeight: FontWeight.w700))
-          else
-            GoldButton(
-              label: owned ? (_days == 3650 ? 'Make it yours forever' : 'Add $_days days') : 'Buy for ${compact(price)}${premium ? ' 💎' : ''}',
-              icon: Icons.shopping_bag,
-              busy: _busy,
-              onTap: () {
-                if (!_canPay(price, premium)) return;
-                _run(() async => _paid(await App.i.rpc('store_purchase', {'p_item': it['id'], 'p_days': _days})),
-                    widget.kind == 'entrance' ? 'Bought — everyone will see it when you enter a room' : 'Bought — you are wearing it now');
-              },
-            ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFF8AC8), side: const BorderSide(color: Color(0xFFFF8AC8)), padding: const EdgeInsets.symmetric(vertical: 12)),
-            onPressed: _busy ? null : _send,
-            icon: const Icon(Icons.card_giftcard),
-            label: Text('Send to a friend · ${compact(price)}${premium ? ' 💎' : ''}'),
+        ),
+        const SizedBox(height: 12),
+        Group([
+          SettingRow(
+            icon: 'giftbox',
+            title: 'Send as a gift',
+            sub: 'A friend gets it instead of you',
+            trailing: GoldSwitch(on: _gift, onChanged: (v) => setState(() => _gift = v)),
+            onTap: () => setState(() => _gift = !_gift),
           ),
-          if (owned) ...[
-            const SizedBox(height: 8),
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(foregroundColor: C.gold, side: const BorderSide(color: C.gold), padding: const EdgeInsets.symmetric(vertical: 12)),
-              onPressed: _busy
-                  ? null
-                  : () => _run(() => App.i.rpc('store_equip', {'p_kind': widget.kind, 'p_item': widget.wearing ? null : it['id']}).then((_) {}),
-                      widget.wearing ? 'Taken off' : 'You are wearing it now'),
-              child: Text(widget.wearing ? (widget.kind == 'entrance' ? 'Turn it off' : 'Take it off') : (widget.kind == 'entrance' ? 'Use it' : 'Wear it')),
-            ),
-          ],
         ]),
-      ),
+      ],
     );
   }
 }
@@ -1178,4 +1197,20 @@ class _FancyTabState extends State<_FancyTab> {
       ]),
     );
   }
+}
+
+
+/// The prototype's Special ID page on its own (the same list as the Store's Unique ID tab).
+class SpecialIdScreen extends StatelessWidget {
+  const SpecialIdScreen({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: U.bg,
+        body: AuthBg(
+          child: Column(children: [
+            const Padding(padding: EdgeInsets.fromLTRB(16, 14, 16, 0), child: AuthHeader('Special ID')),
+            const Expanded(child: _FancyTab()),
+          ]),
+        ),
+      );
 }
