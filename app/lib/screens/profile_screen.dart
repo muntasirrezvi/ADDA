@@ -23,7 +23,6 @@ import '../ui/me_view.dart' show meBg;
 import 'me_page.dart';
 import 'badge_wall.dart';
 import 'avatar_studio.dart';
-import 'games_tab.dart';
 import 'inbox_screen.dart';
 import 'leaderboard_screen.dart';
 import 'reel_menu.dart';
