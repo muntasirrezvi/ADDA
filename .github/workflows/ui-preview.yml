@@ -19,7 +19,7 @@ jobs:
       - name: Analyze
         run: mkdir -p /tmp/pv && { flutter analyze --no-fatal-infos --no-fatal-warnings > /tmp/pv/analyze.txt 2>&1; } || true
       - name: Render
-        run: flutter test --update-goldens test/ui_preview_test.dart test/auth_preview_test.dart test/fit_preview_test.dart > /tmp/pv/test.txt 2>&1 || true
+        run: flutter test --update-goldens test/ui_preview_test.dart test/auth_preview_test.dart test/fit_preview_test.dart test/me_preview_test.dart > /tmp/pv/test.txt 2>&1 || true
       - name: Screens on a small phone
         run: timeout 600 flutter test test/screens_preview_test.dart > /tmp/pv/screens.txt 2>&1 || true
       - name: Save to the ci-preview-ui branch
