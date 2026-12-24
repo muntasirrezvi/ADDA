@@ -49,6 +49,7 @@ class _RoomEditorState extends State<RoomEditor> {
   late String? _cover = widget.room?['cover_url'] as String?;
   late String _theme = widget.room?['theme'] as String? ?? 'majlis';
   bool _locked = false;
+  bool _freeMic = true;
   bool _busy = false;
   bool _uploading = false;
 
@@ -74,7 +75,7 @@ class _RoomEditorState extends State<RoomEditor> {
 
   Future<void> _save() async {
     final name = _name.text.trim();
-    if (name.length < 2 || name.length > 30) return toast(context, 'Room name must be 2 to 30 characters', bad: true);
+    if (name.length < 2 || name.length > 24) return toast(context, 'Room name must be 2 to 24 characters', bad: true);
     if (_locked && !_editing && !RegExp(r'^\d{4,8}$').hasMatch(_pw.text)) return toast(context, 'Password must be 4 to 8 digits', bad: true);
     final theme = HomeData.themes.where((t) => t['id'] == _theme).firstOrNull;
     if (theme != null && theme['owned'] != true) return toast(context, 'Buy the ${theme['name']} theme first', bad: true);
@@ -103,6 +104,7 @@ class _RoomEditorState extends State<RoomEditor> {
           'p_password': _locked ? _pw.text : null,
         });
         final id = ((r as Map)['id'] as num).toInt();
+        if (!_freeMic) await App.i.rpc('set_mic_mode', {'p_room': id, 'p_mode': 'apply'});
         if (mounted) {
           Navigator.pop(context);
           openRoom(context, id);
@@ -154,35 +156,25 @@ class _RoomEditorState extends State<RoomEditor> {
         ),
       ),
       children: [
-        AspectRatio(
-          aspectRatio: 16 / 9,
-          child: Stack(fit: StackFit.expand, children: [
-            CoverArt(imageUrl: previewImg, template: _template, radius: 26, iconSize: 60),
-            Positioned(
-              right: 14,
-              top: 14,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: const Color(0x66000000), borderRadius: BorderRadius.circular(8)),
-                child: Text('PREVIEW', style: jost(10, FontWeight.w800)),
-              ),
-            ),
-            Positioned(
-              left: 16,
-              right: 16,
-              bottom: 12,
-              child: ValueListenableBuilder(
-                valueListenable: _name,
-                builder: (_, v, __) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(v.text.isEmpty ? 'My room' : v.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(18, FontWeight.w800).copyWith(shadows: const [Shadow(blurRadius: 8)])),
-                  Text('$_topic · $_lang · $_seats seats', maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(11.5, FontWeight.w600).copyWith(shadows: const [Shadow(blurRadius: 6)])),
-                ]),
-              ),
-            ),
-          ]),
+        ValueListenableBuilder(
+          valueListenable: _name,
+          builder: (_, v, __) => _Preview(
+            name: v.text.isEmpty ? 'My room' : v.text,
+            meta: '$_topic · $_lang · ${_seats + 1} seats',
+            colors: themeLook[_theme] ?? themeLook['majlis']!,
+            cover: CoverArt(imageUrl: previewImg, template: _template, radius: 18, iconSize: 40),
+            mics: _seats,
+          ),
         ),
         const PageLabel('Room name'),
-        TextField(controller: _name, maxLength: 30, decoration: const InputDecoration(hintText: 'Give your room a name')),
+        ValueListenableBuilder(
+          valueListenable: _name,
+          builder: (_, v, __) => TextField(
+            controller: _name,
+            maxLength: 24,
+            decoration: InputDecoration(hintText: 'Give your room a name', counterText: '', suffixText: '${v.text.length}/24', suffixStyle: jost(12, FontWeight.w500, U.mute)),
+          ),
+        ),
         if (_editing) ...[
           const PageLabel('Announcement'),
           TextField(controller: _announce, maxLength: 120, maxLines: 2),
@@ -260,9 +252,10 @@ class _RoomEditorState extends State<RoomEditor> {
         Wrap(spacing: 8, runSpacing: 8, children: [for (final l in languages) _chip(l, (languages.contains(_lang) ? _lang : 'Other') == l, () => setState(() => _lang = l))]),
         if (!_editing) ...[
           const PageLabel('Seats on stage'),
-          MicCountPicker(value: _seats, onChanged: (n) => setState(() => _seats = n)),
+          SeatsBar(mics: _seats, onChanged: (n) => setState(() => _seats = n)),
           const PageLabel('Room settings'),
           Group([
+            SettingRow(icon: 'mic', title: 'Free mic', sub: 'Anyone can take an empty seat. Off: people apply, you approve.', trailing: GoldSwitch(on: _freeMic, onChanged: (v) => setState(() => _freeMic = v)), onTap: () => setState(() => _freeMic = !_freeMic)),
             SettingRow(icon: 'lock', title: 'Private room', sub: _plusOnly ? 'For Adda Plus members' : 'People need a password to come in', trailing: GoldSwitch(on: _locked, onChanged: _setLocked), onTap: () => _setLocked(!_locked)),
           ]),
           if (_locked) ...[
@@ -281,5 +274,66 @@ class _RoomEditorState extends State<RoomEditor> {
           decoration: BoxDecoration(color: Colors.black.withValues(alpha: .65), borderRadius: BorderRadius.circular(20), border: Border.all(color: C.gold.withValues(alpha: .5))),
           child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 15, color: C.gold), const SizedBox(width: 6), Text(text, style: const TextStyle(fontSize: 12))]),
         ),
+      );
+}
+
+/// The prototype's room preview: the theme's colours, the cover in a square, name, details and the seats.
+class _Preview extends StatelessWidget {
+  const _Preview({required this.name, required this.meta, required this.colors, required this.cover, required this.mics});
+  final String name, meta;
+  final List<Color> colors;
+  final Widget cover;
+  final int mics;
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 190,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(26),
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors.length >= 2 ? colors : [colors.first, colors.first]),
+          border: Border.all(color: const Color(0x33FFFFFF)),
+        ),
+        child: Stack(children: [
+          Positioned(left: 0, top: 0, width: 64, height: 64, child: cover),
+          Positioned(
+            right: 0,
+            top: 0,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: const Color(0x66000000), borderRadius: BorderRadius.circular(8)),
+              child: Text('PREVIEW', style: jost(10, FontWeight.w800)),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 96,
+            bottom: 0,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(20, FontWeight.w800).copyWith(shadows: const [Shadow(blurRadius: 8)])),
+              const SizedBox(height: 4),
+              Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(12, FontWeight.w600).copyWith(shadows: const [Shadow(blurRadius: 6)])),
+            ]),
+          ),
+          // host seat in gold, then the mic seats, four in a row
+          Positioned(
+            right: 0,
+            bottom: 2,
+            child: SizedBox(
+              width: 84,
+              child: Wrap(alignment: WrapAlignment.end, spacing: 5, runSpacing: 5, children: [
+                for (var i = 0; i <= mics && i < 16; i++)
+                  Container(
+                    width: 14,
+                    height: 14,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: i == 0 ? const Color(0xFFE8C47C) : const Color(0x33FFFFFF),
+                      border: Border.all(color: const Color(0x88FFFFFF)),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+        ]),
       );
 }

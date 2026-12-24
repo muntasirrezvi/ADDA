@@ -48,8 +48,6 @@ class RoomSettingsScreen extends StatefulWidget {
 }
 
 class _RoomSettingsScreenState extends State<RoomSettingsScreen> {
-  // host + mics: 5, 9, 13, 17 and 21 seats; the last two are for Adda Plus
-  static const _seats = [(4, '5', false), (8, '9', false), (12, '13', false), (16, '17', true), (20, '21', true)];
   final _themesKey = GlobalKey();
   Map<String, dynamic> _info = const {};
   bool _mutedAll = false;
@@ -147,38 +145,12 @@ class _RoomSettingsScreenState extends State<RoomSettingsScreen> {
         ]),
       );
 
-  Widget _seatsBar() {
-    final cur = roomMics(_room);
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: const Color(0xD915101A), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0x14FFFFFF))),
-      child: Row(children: [
-        for (final s in _seats)
-          Expanded(
-            child: Tap(
-              onTap: !a.isOwner || s.$1 == cur ? null : () async {
-                if (await a.onSeats(s.$1) && mounted) setState(() {});
-              },
-              child: Container(
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  gradient: s.$1 == cur ? U.gbtn : null,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Text(s.$2, style: jost(13, FontWeight.w700, s.$1 == cur ? U.dark : U.mute)),
-                  if (s.$3 && !App.i.isPlus) ...[
-                    const SizedBox(width: 3),
-                    Image.asset('assets/ui/x-lock.webp', width: 14, height: 14),
-                  ],
-                ]),
-              ),
-            ),
-          ),
-      ]),
-    );
-  }
+  Widget _seatsBar() => SeatsBar(
+        mics: roomMics(_room),
+        onChanged: !a.isOwner ? null : (n) async {
+          if (await a.onSeats(n) && mounted) setState(() {});
+        },
+      );
 
   Widget _themes() {
     final cur = '${_room['theme'] ?? 'majlis'}';

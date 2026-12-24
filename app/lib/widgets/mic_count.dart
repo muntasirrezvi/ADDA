@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
+import 'common.dart';
 
 /// Mic counts a room can have, and how many seats go in each row so every row is full.
 const micCounts = [4, 8, 12, 16];
@@ -114,4 +115,49 @@ Future<int?> pickMicCount(BuildContext context, int current) {
       ),
     ),
   );
+}
+
+/// The prototype's "Seats on stage" bar: 5, 9, 13, 17, 21 seats (host + 4, 8, 12, 16, 20 mics).
+/// 17 and 21 are for Adda Plus; 21 also waits for its switch.
+class SeatsBar extends StatelessWidget {
+  const SeatsBar({super.key, required this.mics, required this.onChanged});
+  final int mics;
+  final ValueChanged<int>? onChanged;
+  static const options = [(4, '5', false), (8, '9', false), (12, '13', false), (16, '17', true), (20, '21', true)];
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(color: const Color(0xD915101A), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0x14FFFFFF))),
+        child: Row(children: [
+          for (final s in options)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onChanged == null || s.$1 == mics
+                    ? null
+                    : () {
+                        if (s.$3 && !App.i.isPlus) return toast(context, '17 and 21 seats are for Adda Plus', bad: true);
+                        if (s.$1 == 20 && !App.i.feature('big_room')) return toast(context, '21 seats are coming soon', bad: true);
+                        onChanged!(s.$1);
+                      },
+                child: Container(
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    gradient: s.$1 == mics ? const LinearGradient(colors: [Color(0xFFFFE3A0), Color(0xFFE8C47C), Color(0xFFA8792F)]) : null,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Text(s.$2, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: s.$1 == mics ? const Color(0xFF231604) : const Color(0xFFA69B8B))),
+                    if (s.$3 && !App.i.isPlus) ...[
+                      const SizedBox(width: 3),
+                      Image.asset('assets/ui/x-lock.webp', width: 14, height: 14),
+                    ],
+                  ]),
+                ),
+              ),
+            ),
+        ]),
+      );
 }
