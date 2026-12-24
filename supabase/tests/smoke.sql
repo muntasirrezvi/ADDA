@@ -1264,3 +1264,29 @@ begin
   perform public.my_visitors();
 end $$;
 \echo -- dm choice and visitors OK
+
+-- Weekend Gala: nothing is paid while switched off; once on, the last gala's top 3 are paid once
+reset role;
+\set ON_ERROR_STOP 1
+do $$ declare w record; n int; a uuid := '00000000-0000-0000-0000-00000000000a'; b uuid := '00000000-0000-0000-0000-00000000000b';
+begin
+  select * into w from public._gala_window(now() - interval '7 days');
+  if now() >= (select ends_at from public._gala_window(now())) then select * into w from public._gala_window(now()); end if;
+  insert into public.gift_events(sender_id, receiver_id, gift_id, qty, total, created_at)
+    values (a, b, 'ring', 1, 5000, w.starts_at + interval '1 hour');
+  if public._gala_settle() <> 0 then raise exception 'gala paid while switched off'; end if;
+  update public.app_settings set value = 'true' where key = 'feature_gala';
+  n := public._gala_settle();
+  if now() - w.ends_at <= interval '3 days' then
+    if n < 2 then raise exception 'gala winners not paid: %', n; end if;
+    if public._gala_settle() <> 0 then raise exception 'gala paid twice'; end if;
+    if not exists (select 1 from public.transactions where user_id = a and kind = 'gala_prize') then raise exception 'no gala coins'; end if;
+  end if;
+  perform pg_temp.as_user(a::text);
+  perform public.gala_state('gifters');
+  perform public.gala_state('hosts');
+  perform public.user_medals(a);
+  reset role;
+  update public.app_settings set value = 'false' where key = 'feature_gala';
+end $$;
+\echo -- weekend gala OK

@@ -23,6 +23,7 @@ import 'bd_screen.dart';
 import 'cp_screen.dart';
 import 'diamond_tasks.dart';
 import 'events_screen.dart';
+import 'gala_screen.dart';
 import 'family_screen.dart';
 import 'games_tab.dart';
 import 'gift_wall.dart';
@@ -203,7 +204,9 @@ class _MePageState extends State<MePage> {
       MeTile('x-giftbox', 'Gift wall', '${compact(_num(_gifts['count']))} gifts', const Color(0xFFB03A6A), () => _go(GiftWallScreen(userId: '${p['id']}'))),
       MeTile('x-cphearts', 'CP', cp == null ? 'Find one' : '${cp['username']}', const Color(0xFFC83A5A), () => _go(const CpScreen()), badge: incoming.isEmpty ? null : '${incoming.length}'),
       MeTile('x-crystal', 'AI avatar', 'Make yours', const Color(0xFF7A3AD0), () => _go(const AvatarStudio())),
-      MeTile('x-megaphone', 'Events', 'Win prizes', const Color(0xFF2A7AC0), () => _go(const RechargeEventScreen())),
+      App.i.feature('gala')
+          ? MeTile('em-trophycup', 'Event', 'Weekend Gala', const Color(0xFF2A7AC0), () => _go(const GalaScreen()))
+          : MeTile('x-megaphone', 'Events', 'Win prizes', const Color(0xFF2A7AC0), () => _go(const RechargeEventScreen())),
       MeTile('x-mic', 'Host center', 'Weekly goal', const Color(0xFF8A4AC0), () => _go(const HostCenterScreen())),
       MeTile('x-controller', 'Games', 'Play now', const Color(0xFF5A5AE0), () => _go(GamesTab(openRooms: () => Navigator.pop(context)))),
       MeTile('x-gems', 'Earn diamonds', 'Premium', const Color(0xFF2A90B0), () => _go(const DiamondTasksScreen())),

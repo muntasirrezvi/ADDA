@@ -12,6 +12,7 @@ const F: [string, ArtKey, string, string, string?][] = [
   ["big_room", "group", "21 seats", "Adda Plus: rooms with host + 20 mics"],
   ["private_plus", "lock", "Private room for Plus only", "On: only Plus members can set a room password"],
   ["support_tickets", "headset", "Support messages", "Users write to the team inside the app"],
+  ["gala", "trophycup", "Weekend Gala", "Fri 00:00 to Sat 22:00. Top 3 gifters and top 3 hosts get their prizes by themselves"],
   ["online_cards", "controller", "Rang Cards with friends", "Online table inside voice rooms (29 and Hazari come later)"],
   ["login_google", "key", "Google login", "Turn on only after the Google keys are set in Supabase", "Needs Google keys"],
   ["login_facebook", "key", "Facebook login", "Turn on only after the Facebook keys are set in Supabase", "Needs Facebook keys"],

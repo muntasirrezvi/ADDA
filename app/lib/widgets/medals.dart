@@ -12,7 +12,7 @@ import 'common.dart';
 /// the prototype's picture for each medal
 const _medalArt = {
   'top_gifter': 'trophy', 'veteran': 'medal', 'sweet_couple': 'cphearts', 'mic_star': 'mic', 'room_king': 'crown', 'task_master': 'check',
-  'big_giver': 'giftbox', 'rocket_man': 'rocket', 'galaxy': 'galaxy', 'pk_champion': 'swords', 'treasure_hunter': 'chest', 'diamond_host': 'crystal',
+  'big_giver': 'giftbox', 'rocket_man': 'rocket', 'galaxy': 'galaxy', 'pk_champion': 'swords', 'treasure_hunter': 'chest', 'diamond_host': 'crystal', 'gala': 'starmedal',
 };
 
 /// One medal: the prototype's 3D picture and its name. Locked medals are grey.

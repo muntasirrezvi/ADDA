@@ -19,6 +19,7 @@ import 'package:adda/screens/diamond_tasks.dart';
 import 'package:adda/screens/events_screen.dart';
 import 'package:adda/screens/family_new.dart';
 import 'package:adda/screens/family_screen.dart';
+import 'package:adda/screens/gala_screen.dart';
 import 'package:adda/screens/games_tab.dart';
 import 'package:adda/screens/gift_wall.dart';
 import 'package:adda/screens/moments_screen.dart';
@@ -124,7 +125,8 @@ void main() {
     ('invite', () async => ReferralScreen()),
     ('tasks', () async => TasksScreen()),
     ('rank', () async => LeaderboardScreen()),
-    ('event', () async => RechargeEventScreen()),
+    ('event', () async => const GalaScreen()),
+    ('recharge', () async => RechargeEventScreen()),
     ('family', () async => FamilyScreen()),
     ('famnew', () async => FamilyNewScreen()),
     ('giftwall', () async => GiftWallScreen(userId: await user('Rezvi'))),
