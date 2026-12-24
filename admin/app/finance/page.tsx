@@ -24,10 +24,13 @@ export default function Finance() {
       rpc<Ref[]>("admin_referrals"),
     ]);
     if (p.error) throw p.error;
-    return { days: o.days ?? [], payouts: p.data as unknown as Pay[], refs: r ?? [] };
+    const ids = (r ?? []).map((x) => x.referrer_id);
+    const { data: who } = ids.length ? await supabase.from("profiles").select("id, role").in("id", ids) : { data: [] };
+    const roles = Object.fromEntries((who ?? []).map((x) => [x.id, x.role])) as Record<string, string>;
+    return { days: o.days ?? [], payouts: p.data as unknown as Pay[], refs: r ?? [], roles };
   });
   if (data.loading || data.err || !data.data) return <Loading err={data.err} />;
-  const { days, payouts, refs } = data.data;
+  const { days, payouts, refs, roles } = data.data;
 
   const rows: Row[] = [
     ...payouts.map((p): Row => ({
@@ -36,13 +39,13 @@ export default function Finance() {
       pay: () => { const ref = prompt("Transaction ID of the payment you sent"); return ref ? rpc("admin_update_payout", { p_id: p.id, p_status: "paid", p_note: "", p_ref: ref }) : null; },
     })),
     ...refs.filter((r) => Number(r.pending) > 0).map((r): Row => ({
-      key: "r" + r.referrer_id, name: r.username, sub: "ID " + r.public_id, avatar: face({ id: r.referrer_id }), type: "Referral",
-      basis: r.verified ? "10% of friends' top-ups" : "ID check needed before paying", bdt: Number(r.pending),
+      key: "r" + r.referrer_id, name: r.username, sub: "ID " + r.public_id, avatar: face({ id: r.referrer_id }), type: roles[r.referrer_id] === "bd" ? "BD" : roles[r.referrer_id] === "moderator" ? "Moderator" : "Referral",
+      basis: r.verified ? "10% of their users' top-ups" : "ID check needed before paying", bdt: Number(r.pending),
       pay: () => { const note = prompt("Note (for example the bKash TrxID)"); return note === null ? null : rpc("admin_referral_pay", { p_referrer: r.referrer_id, p_note: note }); },
     })),
   ];
   const sum = (t: string) => rows.filter((r) => r.type === t).reduce((a, r) => a + r.bdt, 0);
-  const kpis: [string, string, ArtKey][] = [["THIS WEEK REVENUE", taka(days.slice(-7).reduce((a, d) => a + Number(d.bdt), 0)), "cash"], ["HOST PAYOUTS", taka(sum("Host")), "starmedal"], ["REFERRAL TO PAY", taka(sum("Referral")), "handshake"], ["BD 10%", "Not built yet", "target"]];
+  const kpis: [string, string, ArtKey][] = [["THIS WEEK REVENUE", taka(days.slice(-7).reduce((a, d) => a + Number(d.bdt), 0)), "cash"], ["HOST PAYOUTS", taka(sum("Host")), "starmedal"], ["REFERRAL + MODERATOR", taka(sum("Referral") + sum("Moderator")), "handshake"], ["BD 10%", taka(sum("BD")), "target"]];
   const paid = (r: Row) => ask(`Mark ${taka(r.bdt)} as paid?`, `Send the money to ${r.name} first. This is saved in the audit log.`, "cash", () => {
     const job = r.pay();
     if (job) run(async () => { await job; data.reload(); }, "Marked as paid");
