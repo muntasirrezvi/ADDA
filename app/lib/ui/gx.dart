@@ -127,9 +127,46 @@ List<GxSideItem> gxSideItems(BuildContext context, String game, String title) =>
       (label: 'Players', icon: const Icon(Icons.groups_rounded, color: _ink, size: 18), open: () => showGxSheet(context, 'Players · $title', _Players(game))),
     ];
 
+/// Top 3, Ranking, Records and Players in one row under the board, as in the prototype.
+class GxOptions extends StatelessWidget {
+  const GxOptions({super.key, required this.game, required this.title});
+  final String game, title;
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        for (final e in gxSideItems(context, game, title))
+          Expanded(
+            child: Semantics(
+              button: true,
+              label: e.label,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: e.open,
+                child: Column(children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(center: Alignment(-.3, -.45), radius: .85, colors: [Color(0xFFFFF3C4), Color(0xFFD8A547), Color(0xFF6A4510)], stops: [0, .46, 1]),
+                      boxShadow: [BoxShadow(color: Color(0xFF3A2404), offset: Offset(0, 3))],
+                    ),
+                    child: e.icon,
+                  ),
+                  const SizedBox(height: 5),
+                  Text(e.label, style: const TextStyle(color: Color(0xFFFFF3C4), fontSize: 9, fontWeight: FontWeight.w800, shadows: [Shadow(blurRadius: 4)])),
+                ]),
+              ),
+            ),
+          ),
+      ]);
+}
+
 /// the board in the middle with the side buttons on both edges
 class GxBoard extends StatelessWidget {
-  const GxBoard({super.key, required this.game, required this.title, required this.aspect, required this.child});
+  const GxBoard({super.key, required this.game, required this.title, required this.aspect, required this.child, this.sides = true});
+  /// false: the board takes the full width and the buttons go in a GxOptions row below it
+  final bool sides;
   final String game, title;
   final double aspect;
   final Widget child;
@@ -145,6 +182,7 @@ class GxBoard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (_, box) {
+        if (!sides) return SizedBox(width: box.maxWidth, height: box.maxWidth / aspect, child: child);
         final w = box.maxWidth - 92;
         return SizedBox(
           height: w / aspect,

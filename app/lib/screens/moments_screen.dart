@@ -21,7 +21,7 @@ class MomentsScreen extends StatefulWidget {
 }
 
 class _MomentsScreenState extends State<MomentsScreen> {
-  int _tab = 0; // 0 posts, 1 reels, 2 reels of people you follow
+  int _tab = 1; // 0 posts, 1 reels, 2 reels of people you follow (opens on Reels, as in the prototype)
   bool _seenFollowing = false;
   final _postsKey = GlobalKey<_PostsFeedState>();
 

@@ -21,7 +21,6 @@ import 'package:adda/screens/family_new.dart';
 import 'package:adda/screens/family_screen.dart';
 import 'package:adda/screens/gala_screen.dart';
 import 'package:adda/screens/games_tab.dart';
-import 'package:adda/screens/free_game.dart';
 import 'package:adda/screens/games.dart';
 import 'package:adda/screens/gift_wall.dart';
 import 'package:adda/screens/moments_screen.dart';
@@ -157,8 +156,7 @@ void main() {
     // games, named as in the prototype
     for (final g in const {'rocket': 'crash', 'greedy': 'greedy', 'lucky': 'fruit777', 'slots': 'treasure', 'chicken': 'chicken', 'fruit': 'fruit', 'car': 'car8'}.entries)
       (g.key, () async => luckyGames.firstWhere((x) => x.key == g.value).open(10000, null)),
-    for (final g in const {'ludo': 'ludo', 'carrom': 'carrom', 'c29': 'c29', 'rang': 'rang', 'hazari': 'hazari'}.entries)
-      (g.key, () async => FreeGame(game: g.value)),
+    // Ludo, Carrom, 29, Rang Cards and Hazari run the prototype's own page in a web view (no picture in tests)
   ];
 
   for (final s in screens) {

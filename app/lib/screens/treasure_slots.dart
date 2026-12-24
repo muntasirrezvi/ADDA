@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../services/api.dart';
 import '../ui/game_top.dart';
+import '../ui/gx.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import 'games_kit.dart';
@@ -279,18 +280,19 @@ class _TreasureSlotsState extends State<TreasureSlots> with TickerProviderStateM
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
               child: ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 20), children: [
+                GxTop(logo: 'g-logoslots', onRules: _rules),
+                const SizedBox(height: 10),
                 ValueListenableBuilder<int>(
                   valueListenable: _wallet,
-                  builder: (_, c, __) => GameTop(coins: c, onWinners: () => showGameTop30(context, 'treasure'), onRules: _rules),
+                  builder: (_, c, __) => GxRow(coins: c, mid: '10 lines', state: 'Round $_round', hot: false),
                 ),
-                const SizedBox(height: 4),
-                Image.asset('assets/ui/g-logoslots.webp', height: 72),
-                Row(children: [const SizedBox(width: 0), _pill('10 lines'), _pill('Round $_round')]),
-                const SizedBox(height: 4),
+                const SizedBox(height: 8),
                 _machine(),
                 const SizedBox(height: 6),
                 Text(_msg, textAlign: TextAlign.center, style: jost(13, FontWeight.w800, const Color(0xFFFFE3A0))),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
+                const GxOptions(game: 'treasure', title: 'Treasure Slots'),
+                const SizedBox(height: 10),
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(color: const Color(0xAA1A0C04), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xAAE8C47C), width: 1.5)),
