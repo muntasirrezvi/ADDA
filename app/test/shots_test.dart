@@ -40,6 +40,7 @@ import 'package:adda/screens/profile_screen.dart';
 import 'package:adda/screens/ranking_jackpot.dart';
 import 'package:adda/screens/reel_menu.dart';
 import 'package:adda/screens/room_screen.dart';
+import 'package:adda/screens/room_settings.dart';
 import 'package:adda/screens/shell.dart';
 import 'package:adda/screens/social_vip.dart';
 import 'package:adda/screens/store_screen.dart';
@@ -116,6 +117,15 @@ void main() {
     ('games', () async => GamesTab(openRooms: () {})),
     ('reels', () async => const MomentsScreen(active: true)),
     ('create', () async => RoomEditor()),
+    ('roomset', () async {
+      final r = Map<String, dynamic>.from(await db.from('rooms').select().eq('id', await room('Midnight Adda')).single());
+      Future<void> none() async {}
+      return RoomSettingsScreen(a: RoomSettingsActions(
+        room: () => r, isOwner: true, isAdmin: true, freeMic: () => true,
+        onAdmins: none, onPassword: none, onNotice: none, onPk: none, onStats: none, onInvite: none, onClose: none, onMore: none,
+        onTheme: (_) async => false, onSeats: (_) async => false, onFreeMic: (_) async {}, onMuteAll: (_) async => false,
+      ));
+    }),
     ('store', () async => StoreScreen()),
     ('wallet', () async => WalletScreen()),
     ('history', () async => HistoryScreen()),

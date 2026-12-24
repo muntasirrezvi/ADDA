@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -37,6 +38,7 @@ import '../widgets/treasure_box.dart';
 import 'gift_wall.dart' show GiftWallScreen;
 import 'home_screen.dart' show HomeData;
 import 'party_games.dart';
+import 'room_settings.dart';
 import 'pk.dart';
 import 'profile_screen.dart';
 import 'room_people.dart';
@@ -1166,6 +1168,97 @@ class _RoomScreenState extends State<RoomScreen> {
     }
   }
 
+  /// The prototype's Room settings page for the host and room admins; everyone else gets the short menu.
+  void _more() {
+    if (!(_isOwner || _isAdmin)) return _menu();
+    Navigator.push(context, MaterialPageRoute(builder: (_) => RoomSettingsScreen(a: RoomSettingsActions(
+      room: () => _room,
+      isOwner: _isOwner,
+      isAdmin: _isAdmin,
+      freeMic: () => !_applyMode,
+      onAdmins: _adminsPanel,
+      onNotice: _quickEdit,
+      onPk: () => startPartyGame(context, roomId: _id, kind: 'pk', room: _r),
+      onStats: () async => showRoomTop(context, _id),
+      onInvite: () async {
+        await SharePlus.instance.share(ShareParams(text: 'Join me in ${_room?['name'] ?? 'my room'} on Adda · Room ID $_id'));
+      },
+      onPassword: _password,
+      onTheme: (t) => _applyTheme(context, t),
+      onSeats: (n) async {
+        if ((n == 16 || n == 20) && !App.i.isPlus) {
+          toast(context, '17 and 21 seats are for Adda Plus', bad: true);
+          return false;
+        }
+        if (n == 20 && !App.i.feature('big_room')) {
+          toast(context, '21 seats are coming soon', bad: true);
+          return false;
+        }
+        final ok = await attempt(context, () => App.i.rpc('room_set_mics', {'p_room': _id, 'p_mics': n}), ok: 'Stage now has ${n + 1} seats');
+        if (ok) {
+          await _r?.refreshRoom();
+          if (mounted) setState(() {});
+        }
+        return ok;
+      },
+      onFreeMic: (free) => _setMicMode(free ? 'free' : 'apply'),
+      onMuteAll: (m) => attempt(context, () => App.i.rpc('room_mute_all', {'p_room': _id, 'p_muted': m}), ok: m ? 'Everyone is muted' : 'Everyone can talk again'),
+      onClose: () async {
+        if (!await confirm(context, 'Close the room?', 'Everyone will be sent out.', yes: 'Close', danger: true)) return;
+        if (!mounted) return;
+        final ok = await attempt(context, () => App.i.rpc('close_room', {'p_room': _id}));
+        if (ok && mounted) {
+          Navigator.pop(context);
+          await _leave();
+        }
+      },
+      onMore: () async => _menu(),
+    ))));
+  }
+
+  /// Turn the room password on (4 to 8 digits) or off.
+  Future<void> _password() async {
+    if (_room?['locked'] == true) {
+      if (!await confirm(context, 'Remove the password?', 'Anyone will be able to join again.', yes: 'Remove')) return;
+      if (!mounted) return;
+      if (await attempt(context, () => App.i.rpc('set_room_password', {'p_room': _id, 'p_password': null}), ok: 'Password removed')) await _r?.refreshRoom();
+      return;
+    }
+    final pw = await askText(context, 'Room password', hint: '4 to 8 digits', number: true);
+    if (pw == null || pw.isEmpty || !mounted) return;
+    if (await attempt(context, () => App.i.rpc('set_room_password', {'p_room': _id, 'p_password': pw}), ok: 'Only people with the password can join now')) await _r?.refreshRoom();
+  }
+
+  /// Buy (if needed) and put on a room theme for everyone. Returns true when it changed.
+  Future<bool> _applyTheme(BuildContext ctx, Map<String, dynamic> t) async {
+    final id = t['id'] as String;
+    if (t['owned'] != true) {
+      final yes = await confirm(ctx, 'Buy ${t['name']}?', 'This theme costs ${grouped(t['price'] as num)} coins. You keep it forever for all your rooms.', yes: 'Buy');
+      if (!yes || !mounted) return false;
+      final bought = await attempt(context, () async {
+        await App.i.rpc('buy_theme', {'p_theme': id});
+        await HomeData.load();
+        await App.i.refreshWallet();
+      });
+      if (!bought) return false;
+    }
+    if (!mounted) return false;
+    final ok = await attempt(context, () async {
+      final res = Map<String, dynamic>.from(await App.i.rpc('room_set_theme', {'p_room': _id, 'p_theme': id}) as Map);
+      if (_room?['bg_url'] != null && _isOwner) {
+        await App.i.rpc('room_set_bg', {'p_room': _id, 'p_url': null});
+        _r?.room?['bg_url'] = null;
+      }
+      _r?.room?['theme'] = res['theme'];
+      _r?.themeImage = res['image_url'] as String?;
+    }, ok: 'Theme changed for everyone');
+    if (ok) {
+      if (mounted) setState(() {});
+      unawaited(_r?.refreshRoom());
+    }
+    return ok;
+  }
+
   void _menu() {
     _sheet([
       ('Copy room ID $_id', Icons.copy, () {
@@ -1904,7 +1997,7 @@ class _RoomScreenState extends State<RoomScreen> {
       onGames: () => openGames(context, roomId: _id, tools: _tools()),
       onEmoji: _quickEmoji,
       onLike: _like,
-      onMore: _menu,
+      onMore: _more,
       onGift: () => _openGifts(),
     );
   }

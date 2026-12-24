@@ -4,11 +4,11 @@ import '../services/api.dart';
 import '../theme.dart';
 
 /// Mic counts a room can have, and how many seats go in each row so every row is full.
-const micCounts = [5, 8, 10, 12, 15, 16];
+const micCounts = [4, 8, 12, 16];
 
 /// Adda Plus also gets 21 seats (host + 20) when the switch is on.
-List<int> get micChoices => [...micCounts, if (App.i.feature('big_room') && App.i.isPlus) 20];
-int micCols(int n) => const {5: 5, 8: 4, 10: 5, 12: 4, 15: 5, 16: 4, 20: 5}[n] ?? 4;
+List<int> get micChoices => [4, 8, 12, if (App.i.isPlus) 16, if (App.i.feature('big_room') && App.i.isPlus) 20];
+int micCols(int n) => const {4: 4, 5: 5, 8: 4, 10: 5, 12: 4, 15: 5, 16: 4, 20: 5}[n] ?? 4;
 
 int roomMics(Map<String, dynamic>? r) => ((r?['mics'] ?? r?['seats'] ?? 8) as num).toInt();
 
@@ -80,7 +80,7 @@ class _Card extends StatelessWidget {
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             Icon(Icons.mic, size: 14, color: on ? C.gold : Colors.white54),
             const SizedBox(width: 3),
-            Text('$n mics', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: on ? Colors.white : Colors.white70)),
+            Text('${n + 1} seats', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: on ? Colors.white : Colors.white70)),
           ]),
         ]),
       ),

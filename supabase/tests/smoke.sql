@@ -1184,12 +1184,16 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000f7');
 select ticket_send('Coins', 'my coins did not arrive today');
 select pg_temp.must_fail($q$select create_room_mics('Big', 'Talk', 'English', 20)$q$, 'Plus');
 select pg_temp.must_fail($q$select create_room_mics('Locked', 'Talk', 'English', 8, null, 'lantern', 'majlis', '1234')$q$, 'Plus');
+select pg_temp.must_fail($q$select create_room_mics('Mid', 'Talk', 'English', 16)$q$, 'Plus');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select admin_ticket_reply((select max(id) from support_tickets), 'We added them');
 select admin_grant_plus('00000000-0000-0000-0000-0000000000f7', 30);
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000f7');
 select set_hidden_visits(true);
 select create_room_mics('Big', 'Talk', 'English', 20, null, 'lantern', 'majlis', '1234');
+select room_set_mics((select id from rooms where name = 'Big' order by id desc limit 1), 4) as five_seats;
+select room_set_mics((select id from rooms where name = 'Big' order by id desc limit 1), 20) as back_to_21;
+select room_info((select id from rooms where name = 'Big' order by id desc limit 1)) ->> 'level' as room_level;
 reset role;
 do $$ begin
   if (select status from support_tickets order by id desc limit 1) <> 'answered' then raise exception 'ticket not answered'; end if;

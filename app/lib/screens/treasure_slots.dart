@@ -258,16 +258,6 @@ class _TreasureSlotsState extends State<TreasureSlots> with TickerProviderStateM
         child: Tap(onTap: onTap, child: Opacity(opacity: onTap == null ? .4 : 1, child: Image.asset('assets/ui/g-$art.webp', width: 28, height: 28))),
       );
 
-  Widget _pill(String text) => Expanded(
-        child: Container(
-          height: 36,
-          margin: const EdgeInsets.only(left: 8),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: const Color(0x88000000), borderRadius: BorderRadius.circular(99), border: Border.all(color: const Color(0x40FFD98A))),
-          child: Text(text, style: jost(13, FontWeight.w800)),
-        ),
-      );
-
   @override
   Widget build(BuildContext context) {
     final locked = _spinning || _free > 0;
