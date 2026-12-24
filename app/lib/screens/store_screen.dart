@@ -1090,34 +1090,35 @@ class _FancyTabState extends State<_FancyTab> {
     final taken = !mine && f['taken'] == true;
     return Tap(
       onTap: mine ? null : taken ? () => toast(context, 'Already sold. Each special ID is sold only once') : () => _buy(f),
-      child: Opacity(
-        opacity: taken ? .5 : 1,
-        child: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            gradient: cssGradient(160, const [Color(0xE62A1747), Color(0xE60F0A1C)]),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: mine ? const Color(0xFF22C39A) : const Color(0x55E8C47C), width: mine ? 1.6 : 1),
-          ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Column(children: [
-              Text('${f['grp']}'.toUpperCase() + ' ID', style: jost(10, FontWeight.w700, U.mute)),
-              const SizedBox(height: 2),
-              Text('${f['id']}', style: cinzel(22, U.gold, 1)),
-              const SizedBox(height: 4),
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                Image.asset('assets/ui/x-coin.webp', width: 16, height: 16),
-                const SizedBox(width: 4),
-                Text(compact(f['price_30'] as num), style: jost(12, FontWeight.w800)),
-              ]),
-              if (mine || taken) ...[
-                const SizedBox(height: 4),
-                Text(mine ? 'YOURS' : 'SOLD', style: jost(10, FontWeight.w800, mine ? const Color(0xFF22C39A) : U.mute)),
-              ],
-            ]),
-          ),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+        decoration: BoxDecoration(
+          gradient: cssGradient(150, taken ? const [Color(0xFF2A2630), Color(0xFF15121A)] : const [Color(0xFF5A3E14), Color(0xFF21160A)]),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: mine ? const Color(0xFF22C39A) : (taken ? const Color(0x22FFFFFF) : const Color(0x66E8C47C)), width: mine ? 1.6 : 1),
         ),
+        child: Stack(children: [
+          Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text('${'${f['grp']}'.toUpperCase()} ID', style: jost(10, FontWeight.w800, taken ? U.mute : const Color(0xFFE9DFCC)).copyWith(letterSpacing: .8)),
+            FittedBox(fit: BoxFit.scaleDown, child: Text('${f['id']}', style: cinzel(24, taken ? const Color(0xFF8A8494) : const Color(0xFFFFE3A0), 1.1))),
+            const SizedBox(height: 4),
+            Row(children: [
+              Opacity(opacity: taken ? .5 : 1, child: Image.asset('assets/ui/x-coin.webp', width: 16, height: 16)),
+              const SizedBox(width: 4),
+              Text(compact(f['price_30'] as num), style: jost(12, FontWeight.w800, taken ? U.mute : U.gold)),
+            ]),
+          ]),
+          if (mine || taken)
+            Positioned(
+              right: 0,
+              top: 0,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(color: mine ? const Color(0x3322C39A) : const Color(0x22FFFFFF), borderRadius: BorderRadius.circular(6)),
+                child: Text(mine ? 'YOURS' : 'SOLD', style: jost(9, FontWeight.w800, mine ? const Color(0xFF7FF0CF) : U.mute)),
+              ),
+            ),
+        ]),
       ),
     );
   }
@@ -1161,39 +1162,49 @@ class _FancyTabState extends State<_FancyTab> {
             counterText: '',
             isDense: true,
             prefixIcon: const Icon(Icons.search, size: 20),
-            suffixIcon: TextButton(onPressed: _check, child: const Text('Check')),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(children: [
-          for (final g in _groups)
-            Expanded(
+            suffixIcon: Padding(
+              padding: const EdgeInsets.all(6),
               child: Tap(
-                onTap: () => setState(() => _grp = g.$1),
+                onTap: _check,
                 child: Container(
-                  height: 38,
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    gradient: _grp == g.$1 ? U.gg : null,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0x55E8C47C)),
-                  ),
-                  child: Text(g.$2, style: jost(13, FontWeight.w800, _grp == g.$1 ? U.dark : U.ink)),
+                  decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF3FE0A6), Color(0xFF16A37A)]), borderRadius: BorderRadius.circular(12)),
+                  child: Text('Check', style: jost(13, FontWeight.w800, const Color(0xFF04261A))),
                 ),
               ),
             ),
-        ]),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(color: const Color(0xD915101A), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0x14FFFFFF))),
+          child: Row(children: [
+            for (final g in _groups)
+              Expanded(
+                child: Tap(
+                  onTap: () => setState(() => _grp = g.$1),
+                  child: Container(
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(gradient: _grp == g.$1 ? U.gbtn : null, borderRadius: BorderRadius.circular(12)),
+                    child: Text(g.$2, style: jost(13, FontWeight.w700, _grp == g.$1 ? U.dark : U.mute)),
+                  ),
+                ),
+              ),
+          ]),
+        ),
         const SizedBox(height: 12),
         if (list.isEmpty) const Padding(padding: EdgeInsets.all(30), child: EmptyState('No IDs here right now', icon: Icons.badge)),
         GridView.extent(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           padding: EdgeInsets.zero,
-          maxCrossAxisExtent: 140,
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          childAspectRatio: .95,
+          maxCrossAxisExtent: 200,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 1.6,
           children: [for (final f in list) _tile(f)],
         ),
       ]),
