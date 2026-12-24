@@ -578,7 +578,6 @@ class _ItemSheetState extends State<_ItemSheet> {
     if (done) Navigator.pop(context, true);
   }
 
-  @override
   static const _kindLabel = {'frame': 'FRAME', 'entrance': 'ENTRANCE', 'crown': 'CROWN', 'bubble': 'CHAT BUBBLE', 'mic': 'MIC SKIN', 'float': 'FLOATING', 'theme': 'ROOM THEME'};
 
   /// The prototype's "Try it on" page: a big preview, the name, how long, send as a gift, buy.
@@ -618,7 +617,10 @@ class _ItemSheetState extends State<_ItemSheet> {
                 icon: _gift ? Icons.card_giftcard : Icons.shopping_bag,
                 busy: _busy,
                 onTap: () {
-                  if (_gift) return _send();
+                  if (_gift) {
+                    _send();
+                    return;
+                  }
                   if (!_canPay(price, premium)) return;
                   _run(() async => _paid(await App.i.rpc('store_purchase', {'p_item': it['id'], 'p_days': _days})),
                       widget.kind == 'entrance' ? 'Bought: everyone will see it when you enter a room' : 'Bought: you are wearing it now');
