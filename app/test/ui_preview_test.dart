@@ -348,23 +348,23 @@ void main() {
         'user_showcase': {'frame': [{'id': 'frame_golden_wing', 'name': 'Golden Wing'}, {'id': 'frame_rose_ring', 'name': 'Rose Ring'}]},
       },
     );
+    // pictures must finish loading before the page asks for them, or the test waits for ever
     await t.pumpWidget(const MaterialApp(home: SizedBox()));
     await t.runAsync(() async {
-      await t.pumpWidget(MaterialApp(debugShowCheckedModeBanner: false, theme: buildTheme(), home: Scaffold(body: page)));
-      final ctx = t.element(find.byType(Scaffold).first);
-      for (final e in find.byType(Image).evaluate().toList()) {
-        await precacheImage((e.widget as Image).image, ctx, onError: (_, __) {});
+      final ctx = t.element(find.byType(SizedBox).first);
+      for (final dir in ['assets/ui', 'assets/store']) {
+        for (final f in Directory(dir).listSync().whereType<File>()) {
+          final n = f.path.split('/').last;
+          if (dir == 'assets/ui' && !RegExp(r'^(x-|me-|lv-|pl-badge|bag|diamond)').hasMatch(n)) continue;
+          if (!n.endsWith('.webp') && !n.endsWith('.png')) continue;
+          await precacheImage(AssetImage(f.path), ctx, onError: (_, __) {});
+        }
       }
     });
+    await t.pumpWidget(MaterialApp(debugShowCheckedModeBanner: false, theme: buildTheme(), home: Scaffold(body: page)));
     for (var i = 0; i < 4; i++) {
       await t.pump(const Duration(milliseconds: 500));
     }
-    await t.runAsync(() async {
-      for (final e in find.byType(Image).evaluate().toList()) {
-        await precacheImage((e.widget as Image).image, e, onError: (_, __) {});
-      }
-    });
-    await t.pump(const Duration(milliseconds: 500));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('preview_ui/me.png'));
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 30));
