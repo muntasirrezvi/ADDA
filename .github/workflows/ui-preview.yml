@@ -38,7 +38,10 @@ jobs:
             export API_URL ANON_KEY SERVICE_ROLE_KEY DB_URL
             python3 app/test/shots/seed.py
             cd app && timeout 900 flutter test --update-goldens test/shots_test.dart
-          } > /tmp/pv/shots.txt 2>&1 || true
+          } > /tmp/pv/shots.raw 2>&1 || true
+          # the throwaway local backend prints its keys; they never go into the pictures branch
+          sed -E 's/sb_(secret|publishable)_[A-Za-z0-9_-]+/[local key]/g; s/eyJ[A-Za-z0-9_.-]{20,}/[local token]/g' /tmp/pv/shots.raw | grep -vE "Secret|Publishable|Access Key|Secret Key|[0-9a-f]{32}|fs layer|Download|Extracting|Waiting|Verifying" > /tmp/pv/shots.txt || true
+          rm /tmp/pv/shots.raw
       - name: Save to the ci-preview-ui branch
         if: always()
         run: |
