@@ -1234,3 +1234,15 @@ end $$;
 reset role;
 update public.app_settings set value = 'false' where key like 'feature\_%';
 \echo -- rang online OK
+
+-- ranking boards: calendar periods, rooms and families
+do $$
+declare r uuid; n int;
+begin
+  select id into r from public.profiles where deleted_at is null limit 1;
+  perform pg_temp.as_user(r);
+  select count(*) into n from public.leaderboard('wealth', 'week', 10);
+  select count(*) into n from public.group_board('rooms', 'month', 10);
+  select count(*) into n from public.group_board('families', 'day', 10);
+end $$;
+\echo -- rank boards OK

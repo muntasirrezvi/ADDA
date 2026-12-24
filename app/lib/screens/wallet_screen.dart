@@ -107,7 +107,7 @@ class _WalletScreenState extends State<WalletScreen> {
     showPayMethods(
       context,
       title: '${grouped(pack['coins'] as num)} coins',
-      price: '৳${grouped(pack['pay_bdt'] as num)}  ·  \$${pack['usd']}${(pack['discount_pct'] as num) > 0 ? '  ·  ${pack['discount_pct']}% off' : ''}',
+      price: '৳${grouped(pack['pay_bdt'] as num)}  ·  \$${'${pack['usd']}'.replaceAll(RegExp(r'\.0+$'), '')}${(pack['discount_pct'] as num) > 0 ? '  ·  ${pack['discount_pct']}% off' : ''}',
       methods: _methods,
       onAgent: (m) => _agentOrder(pack, m),
       onCard: card ? () => _sslcommerz(pack) : null,
@@ -261,7 +261,7 @@ class _WalletScreenState extends State<WalletScreen> {
                 const SizedBox(height: 3),
                 Text(bonus > 0 ? '+${grouped(bonus)} bonus' : ' ', style: jost(11, FontWeight.w500, const Color(0xFF7FF0CF))),
                 const SizedBox(height: 7),
-                FittedBox(child: GoldPill('\$${p['usd']} · ৳${grouped(p['pay_bdt'] as num)}')),
+                FittedBox(child: GoldPill('\$${usd == usd.roundToDouble() ? usd.round() : usd} · ৳${grouped(p['pay_bdt'] as num)}')),
               ]),
             ),
           ),

@@ -2,10 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
+import '../ui/auth_kit.dart';
 import '../ui/kit.dart';
+import '../ui/page_kit.dart';
+import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/home_fx.dart' show PremiumCard;
+import 'family_screen.dart';
 import 'profile_screen.dart';
+import 'room_screen.dart';
 
 Future<List<Map<String, dynamic>>> fetchLeaderboard(String kind, String period, {int limit = 50}) async {
   final r = await App.i.rpc('leaderboard', {'p_kind': kind, 'p_period': period, 'p_limit': limit});
@@ -19,10 +24,16 @@ class LeaderboardScreen extends StatefulWidget {
   State<LeaderboardScreen> createState() => _LeaderboardScreenState();
 }
 
+/// The prototype's Ranking page: Gifters / Stars / Rooms / Families, a podium, the rest, and my place.
 class _LeaderboardScreenState extends State<LeaderboardScreen> {
+  static const _kinds = ['wealth', 'charm', 'rooms', 'families'];
+  static const _labels = ['Gifters', 'Stars', 'Rooms', 'Families'];
+  static const _periods = [('day', 'Daily'), ('week', 'Weekly'), ('month', 'Monthly'), ('all', 'All time')];
   late String _kind = widget.kind;
   String _period = 'week';
   Future<List<Map<String, dynamic>>>? _f;
+
+  bool get _people => _kind == 'wealth' || _kind == 'charm';
 
   @override
   void initState() {
@@ -30,142 +41,255 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     _load();
   }
 
+  Future<List<Map<String, dynamic>>> _fetch() async {
+    if (_people) return fetchLeaderboard(_kind, _period, limit: 100);
+    final r = await App.i.rpc('group_board', {'p_kind': _kind, 'p_period': _period, 'p_limit': 50});
+    return List<Map<String, dynamic>>.from(r as List);
+  }
+
   void _load() => setState(() {
-        _f = fetchLeaderboard(_kind, _period);
+        _f = _fetch();
       });
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF2A1452), C.bg], begin: Alignment.topCenter, end: Alignment.center)),
-        child: SafeArea(
-          child: Column(children: [
-            Row(children: [
-              const BackButton(),
-              Expanded(child: Text('Leaderboard', style: serif(24))),
-            ]),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'wealth', label: Text('Top gifters'), icon: Icon(Icons.workspace_premium)),
-                  ButtonSegment(value: 'charm', label: Text('Top stars'), icon: Icon(Icons.favorite)),
-                ],
-                selected: {_kind},
-                onSelectionChanged: (s) {
-                  _kind = s.first;
-                  _load();
-                },
-              ),
-            ),
-            const SizedBox(height: 8),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              for (final p in const [('day', 'Today'), ('week', 'This week'), ('all', 'All time')])
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: ChoiceChip(label: Text(p.$2), selected: _period == p.$1, onSelected: (_) {
-                    _period = p.$1;
-                    _load();
-                  }),
-                ),
-            ]),
-            Expanded(
-              child: FutureBuilder<List<Map<String, dynamic>>>(
-                future: _f,
-                builder: (context, snap) {
-                  if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: C.gold));
-                  final rows = snap.data!;
-                  if (rows.isEmpty) return const EmptyState('No gifts yet in this period. Send a gift to get on the board!', icon: Icons.emoji_events);
-                  final top = rows.take(3).toList();
-                  final rest = rows.skip(3).toList();
-                  return ListView(padding: const EdgeInsets.only(bottom: 30), children: [
-                    _Podium(top: top, kind: _kind),
-                    for (final r in rest) _Row(r: r),
-                  ]);
-                },
-              ),
-            ),
-          ]),
-        ),
-      ),
+  /// Time left in the current day, week or month, Dhaka time.
+  String get _resets {
+    if (_period == 'all') return 'Never resets';
+    final now = DateTime.now().toUtc().add(const Duration(hours: 6));
+    final today = DateTime.utc(now.year, now.month, now.day);
+    final end = switch (_period) {
+      'day' => today.add(const Duration(days: 1)),
+      'week' => today.add(Duration(days: 8 - now.weekday)),
+      _ => DateTime.utc(now.year, now.month + 1, 1),
+    };
+    final left = end.difference(now);
+    return left.inDays > 0 ? 'Resets in ${left.inDays}d ${left.inHours % 24}h' : 'Resets in ${left.inHours}h ${left.inMinutes % 60}m';
+  }
+
+  String get _title {
+    final what = const {'wealth': 'Top gifters', 'charm': 'Top stars', 'rooms': 'Top rooms', 'families': 'Top families'}[_kind]!;
+    return '$what · ${_periods.firstWhere((p) => p.$1 == _period).$2}';
+  }
+
+  String _name(Map<String, dynamic> r) => '${r[_people ? 'username' : 'name']}';
+
+  void _open(Map<String, dynamic> r) {
+    if (_people) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => ProfileScreen(userId: r['user_id'] as String)));
+    } else if (_kind == 'rooms') {
+      openRoom(context, (r['id'] as num).toInt());
+    } else {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const FamilyScreen()));
+    }
+  }
+
+  Widget _face(Map<String, dynamic> r, double size) {
+    if (_people) {
+      return Avatar(profile: {'username': r['username'], 'avatar_url': r['avatar_url'], 'avatar_preset': r['avatar_preset']}, size: size, decor: false);
+    }
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF7A3FE0), Color(0xFF2A1258)])),
+      child: Text(_name(r).isEmpty ? '?' : _name(r).characters.first.toUpperCase(), style: serif(size * .42)),
     );
   }
-}
 
-class _Podium extends StatelessWidget {
-  const _Podium({required this.top, required this.kind});
-  final List<Map<String, dynamic>> top;
-  final String kind;
-  @override
-  Widget build(BuildContext context) {
-    // first in the middle and higher, second on the left, third on the right
-    Widget spot(int i, double lift, double size, Color c, String frame) {
-      if (i >= top.length) return const Expanded(child: SizedBox());
-      final r = top[i];
-      return Expanded(
-        child: GestureDetector(
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProfileScreen(userId: r['user_id'] as String))),
-          child: Padding(
-            padding: EdgeInsets.only(bottom: lift),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              SizedBox(
-                width: size * 1.45,
-                height: size * 1.45,
-                child: Stack(alignment: Alignment.center, children: [
-                  Avatar(profile: {'username': r['username'], 'avatar_url': r['avatar_url'], 'avatar_preset': r['avatar_preset']}, size: size, ring: c, decor: false),
-                  IgnorePointer(child: Image.asset('assets/ui/$frame.webp', fit: BoxFit.contain)),
-                ]),
+  Widget _score(Map<String, dynamic> r, Color c, double size) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Image.asset('assets/ui/x-gems.webp', width: size + 3, height: size + 3),
+        const SizedBox(width: 3),
+        Text(compact(r['score'] as num), style: jost(size, FontWeight.w900, c)),
+      ]);
+
+  Widget _tabs(List<String> labels, int index, ValueChanged<int> onTap, {bool small = false}) => Row(children: [
+        for (var i = 0; i < labels.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(right: 7),
+            child: GestureDetector(
+              onTap: () => onTap(i),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), gradient: i == index ? U.gg : null, color: i == index ? null : const Color(0xCC15101A), border: Border.all(color: const Color(0x18FFFFFF))),
+                child: Text(labels[i], style: jost(12, FontWeight.w800, i == index ? U.dark : U.mute)),
               ),
-              const SizedBox(height: 4),
-              Text('${r['username']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
-              CoinText(compact(r['score'] as num), size: 12),
-            ]),
+            ),
           ),
+      ]);
+
+  /// The podium picture with the three frames standing on it, placed as in the prototype.
+  Widget _podium(List<Map<String, dynamic>> top) => AspectRatio(
+        aspectRatio: 1000 / 700,
+        child: LayoutBuilder(builder: (context, box) {
+          final w = box.maxWidth, h = box.maxHeight;
+          Widget frame(int i, double x, double width, double bottom) => Positioned(
+                left: w * (x - width / 2),
+                bottom: h * bottom,
+                width: w * width,
+                height: w * width,
+                child: i >= top.length
+                    ? const SizedBox()
+                    : GestureDetector(
+                        onTap: () => _open(top[i]),
+                        child: Stack(alignment: Alignment.center, children: [
+                          _face(top[i], w * width * .6),
+                          IgnorePointer(child: Image.asset('assets/ui/rk-f${i + 1}.webp', fit: BoxFit.contain)),
+                        ]),
+                      ),
+              );
+          return Stack(clipBehavior: Clip.none, children: [
+            Positioned(left: 0, right: 0, bottom: 0, child: Image.asset('assets/ui/rk-podium.webp', fit: BoxFit.fitWidth)),
+            frame(1, .174, .275, .42),
+            frame(2, .824, .275, .36),
+            frame(0, .5, .34, .525),
+          ]);
+        }),
+      );
+
+  Widget _nameCard(List<Map<String, dynamic>> top, int i) => Expanded(
+        child: i >= top.length
+            ? const SizedBox()
+            : GestureDetector(
+                onTap: () => _open(top[i]),
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xB315101A),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: i == 0 ? const Color(0x99E8C47C) : const Color(0x30FFFFFF)),
+                  ),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(_name(top[i]), maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(12, FontWeight.w800)),
+                    FittedBox(child: _score(top[i], const Color(0xFF7FF0CF), 11.5)),
+                  ]),
+                ),
+              ),
+      );
+
+  Widget _hero(List<Map<String, dynamic>> top) => Container(
+        margin: const EdgeInsets.only(top: 12),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          gradient: cssGradient(160, const [Color(0xE63B1D5E), Color(0xE6140D1A)], const [0, 1]),
+          border: Border.all(color: const Color(0x18FFFFFF)),
+        ),
+        child: Column(children: [
+          Row(children: [
+            Expanded(child: Text(_title, style: jost(14, FontWeight.w800))),
+            Text(_resets, style: jost(11, FontWeight.w500, U.mute)),
+          ]),
+          if (top.isEmpty)
+            Padding(padding: const EdgeInsets.symmetric(vertical: 34), child: Text('No gifts yet. Send one to get on the board.', textAlign: TextAlign.center, style: jost(13, FontWeight.w500, U.mute)))
+          else ...[
+            _podium(top),
+            const SizedBox(height: 8),
+            Row(children: [_nameCard(top, 1), _nameCard(top, 0), _nameCard(top, 2)]),
+          ],
+        ]),
+      );
+
+  Widget _row(Map<String, dynamic> r) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _open(r),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Row(children: [
+            SizedBox(width: 30, child: Text('${r['rank']}', textAlign: TextAlign.center, style: jost(14, FontWeight.w800, U.mute))),
+            const SizedBox(width: 8),
+            _face(r, 44),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(_name(r), maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(13.5, FontWeight.w700)),
+                const SizedBox(height: 2),
+                _people ? LevelBadge(levelOf(r)) : Text('${r['sub']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(11, FontWeight.w500, U.mute)),
+              ]),
+            ),
+            _score(r, const Color(0xFFFFE3A0), 13),
+          ]),
         ),
       );
-    }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
-      child: Column(children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          spot(1, 0, 62, const Color(0xFFC0C6D0), 'rk-f2'),
-          spot(0, 28, 76, C.gold, 'rk-f1'),
-          spot(2, 0, 62, const Color(0xFFCD8B5A), 'rk-f3'),
-        ]),
-        Image.asset('assets/ui/rk-podium.webp', fit: BoxFit.contain, height: 80),
+  /// My own place, pinned at the bottom (people boards only).
+  Widget? _mine(List<Map<String, dynamic>> rows) {
+    if (!_people) return null;
+    final i = rows.indexWhere((r) => r['user_id'] == myId);
+    var note = 'Send a gift to get on the board';
+    if (_kind == 'charm') note = 'Receive a gift to get on the board';
+    if (i >= 0) {
+      final rank = i + 1;
+      // the next round place above me: top 1, 3, 10, 20, 30 ...
+      final goal = rank <= 1 ? 0 : (rank <= 3 ? 1 : (rank <= 10 ? 3 : ((rank - 1) ~/ 10) * 10));
+      if (goal == 0) {
+        note = 'You are number one';
+      } else {
+        final more = (rows[goal - 1]['score'] as num) - (rows[i]['score'] as num) + 1;
+        note = '${_kind == 'charm' ? 'Get' : 'Send'} ${compact(more)} more to reach Top $goal';
+      }
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: const LinearGradient(colors: [Color(0xF23A2410), Color(0xF21C1520)]),
+        border: Border.all(color: const Color(0x66E8C47C)),
+      ),
+      child: Row(children: [
+        Text(i >= 0 ? '#${i + 1}' : '—', style: jost(14, FontWeight.w800, U.gold)),
+        const SizedBox(width: 12),
+        Avatar(profile: App.i.profile.value, size: 40, decor: false),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text('You', style: jost(13.5, FontWeight.w800)),
+            Text(note, maxLines: 2, overflow: TextOverflow.ellipsis, style: jost(11, FontWeight.w500, U.mute)),
+          ]),
+        ),
+        if (i >= 0) _score(rows[i], const Color(0xFFFFE3A0), 13),
       ]),
     );
   }
-}
 
-class _Row extends StatelessWidget {
-  const _Row({required this.r});
-  final Map<String, dynamic> r;
   @override
-  Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-        decoration: panel(18),
-        child: Material(
-          type: MaterialType.transparency,
-          child: ListTile(
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProfileScreen(userId: r['user_id'] as String))),
-        leading: SizedBox(
-          width: 86,
-          child: Row(children: [
-            SizedBox(width: 30, child: Text('${r['rank']}', style: serif(18, color: C.mute))),
-            Avatar(profile: {'username': r['username'], 'avatar_url': r['avatar_url'], 'avatar_preset': r['avatar_preset']}, size: 44),
-          ]),
-        ),
-        title: Row(children: [
-          Flexible(child: Text('${r['username']}', overflow: TextOverflow.ellipsis)),
-          const SizedBox(width: 6),
-          LevelBadge(levelOf(r)),
-        ]),
-        trailing: CoinText(compact(r['score'] as num), size: 13),
-          ),
-        ),
+  Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
+        future: _f,
+        builder: (context, snap) {
+          final done = snap.connectionState == ConnectionState.done;
+          final rows = done ? snap.data ?? const <Map<String, dynamic>>[] : const <Map<String, dynamic>>[];
+          return PageShell(
+            title: 'Ranking',
+            bottom: done && !snap.hasError ? _mine(rows) : null,
+            children: [
+              AuthSeg(labels: _labels, index: _kinds.indexOf(_kind).clamp(0, 3), gold: true, onChanged: (i) {
+                _kind = _kinds[i];
+                _load();
+              }),
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: _tabs([for (final p in _periods) p.$2], _periods.indexWhere((p) => p.$1 == _period), (i) {
+                  _period = _periods[i].$1;
+                  _load();
+                }, small: true),
+              ),
+              if (!done)
+                const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: C.gold)))
+              else if (snap.hasError)
+                Padding(padding: const EdgeInsets.all(40), child: Text(errText(snap.error!), textAlign: TextAlign.center, style: jost(13, FontWeight.w500, U.mute)))
+              else ...[
+                _hero(rows.take(3).toList()),
+                if (rows.length > 3)
+                  Container(
+                    margin: const EdgeInsets.only(top: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    decoration: panel(22),
+                    child: Column(children: [for (final r in rows.skip(3)) _row(r)]),
+                  ),
+              ],
+            ],
+          );
+        },
       );
 }
 

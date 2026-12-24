@@ -55,4 +55,8 @@ for n in NAMES[1:]:
 for n in ['Nadia', 'Omar']:
     data = json.dumps({'type': 'follow', 'user_id': ids[n]})
     sql(f"insert into notifications(user_id,title,body,data) values ('{me}','{n} started following you','Follow back to become friends','{data}')")
+# gifts so the ranking podium has people on it
+rid = sql(f"select id from rooms where owner_id='{ids['Nadia']}' limit 1")
+for i, n in enumerate(NAMES):
+    sql(f"insert into gift_events(room_id,sender_id,receiver_id,gift_id,qty,total) select {rid},'{ids[n]}','{ids[NAMES[(i + 1) % len(NAMES)]]}',id,1,{(len(NAMES) - i) * 120000} from gifts limit 1")
 print(json.dumps(ids))

@@ -4,6 +4,7 @@
 library;
 
 import 'dart:async';
+import 'package:adda/services/background.dart';
 import 'dart:io';
 
 import 'package:adda/screens/agent_desk.dart';
@@ -67,6 +68,7 @@ void main() {
       binding.defaultBinaryMessenger.setMockMethodCallHandler(MethodChannel(c), (_) async => c.contains('path') ? Directory.systemTemp.path : null);
     }
     SharedPreferences.setMockInitialValues({'bg_voice_always': true});
+    await BackgroundAudio.init();
     await Supabase.initialize(url: url, anonKey: key);
     await db.auth.signInWithPassword(email: 'rezvi@adda.test', password: 'preview123');
     await App.i.loadSettings();
