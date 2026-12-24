@@ -1240,7 +1240,7 @@ do $$
 declare r uuid; n int;
 begin
   select id into r from public.profiles where deleted_at is null limit 1;
-  perform pg_temp.as_user(r);
+  perform pg_temp.as_user(r::text);
   select count(*) into n from public.leaderboard('wealth', 'week', 10);
   select count(*) into n from public.group_board('rooms', 'month', 10);
   select count(*) into n from public.group_board('families', 'day', 10);
@@ -1254,11 +1254,11 @@ begin
   select id into a from public.profiles where deleted_at is null and role = 'user' order by id limit 1;
   select id into b from public.profiles where deleted_at is null and role = 'user' and id <> a order by id limit 1;
   if a is null or b is null then return; end if;
-  perform pg_temp.as_user(b);
+  perform pg_temp.as_user(b::text);
   perform public.set_dm_from('none');
-  perform pg_temp.as_user(a);
+  perform pg_temp.as_user(a::text);
   perform pg_temp.must_fail(format('insert into public.direct_messages(sender_id,receiver_id,body,kind) values (%L,%L,%L,%L)', a, b, 'hi', 'text'), 'not taking messages');
-  perform pg_temp.as_user(b);
+  perform pg_temp.as_user(b::text);
   perform public.set_dm_from('everyone');
   perform public.my_visitors();
 end $$;

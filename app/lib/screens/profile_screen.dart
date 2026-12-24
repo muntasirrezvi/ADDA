@@ -16,6 +16,7 @@ import 'plus_screen.dart';
 import '../ui/auth_kit.dart';
 import '../ui/page_kit.dart';
 import '../ui/tokens.dart';
+import '../ui/room_view.dart' show HostWings;
 import '../ui/kit.dart';
 import '../widgets/common.dart';
 import '../ui/me_view.dart' show meBg;
@@ -76,6 +77,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _iFollow = false;
   bool _blocked = false;
   List<Map<String, dynamic>> _reels = [];
+  int _friends = 0;
+  Map<String, dynamic>? _live;
 
   bool get _mine => widget.userId == myId;
 
@@ -93,10 +96,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final b = await db.from('user_follows').select('followee_id').eq('follower_id', id).count();
       _followers = a.count;
       _following = b.count;
+      // friends = people who follow each other
+      final fans = await db.from('user_follows').select('follower_id').eq('followee_id', id).limit(1000);
+      final idols = await db.from('user_follows').select('followee_id').eq('follower_id', id).limit(1000);
+      final mine = {for (final r in idols) r['followee_id']};
+      _friends = fans.where((r) => mine.contains(r['follower_id'])).length;
       if (!_mine) {
         unawaited(App.i.rpc('record_visit', {'p_user': id}).then((_) {}, onError: (_) {}));
         _iFollow = await db.from('user_follows').select('follower_id').eq('follower_id', myId!).eq('followee_id', id).maybeSingle() != null;
         _blocked = await db.from('blocks').select('blocked_id').eq('blocker_id', myId!).eq('blocked_id', id).maybeSingle() != null;
+        try {
+          final live = await App.i.rpc('user_live_room', {'p_user': id});
+          _live = live is Map ? Map<String, dynamic>.from(live) : null;
+        } catch (_) {}
       }
       final r = await db
           .from('reels')
@@ -203,87 +215,105 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
     }
     final cover = p['cover_url'] as String?;
+    final country = '${p['country'] ?? ''}';
+    final gender = '${p['gender'] ?? ''}';
+    final idLine = ['ID ${shownId(p) ?? ''}', if (country.isNotEmpty) country, if (gender.isNotEmpty) '${gender[0].toUpperCase()}${gender.substring(1)}'].join(' · ');
     return Scaffold(
-      body: RefreshIndicator(
-        color: C.gold,
-        onRefresh: _load,
-        child: CustomScrollView(slivers: [
-          SliverAppBar(
-            automaticallyImplyLeading: !widget.isTab,
-            actions: [IconButton(icon: const Icon(Icons.more_vert), onPressed: _more)],
-          ),
-          // photo, name and badges, centred; the cover (if any) sits behind them
-          SliverToBoxAdapter(
-            child: Stack(children: [
-              if (cover != null && cover.isNotEmpty)
-                Positioned.fill(
-                  child: ShaderMask(
-                    shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white70, Colors.transparent], stops: [.3, 1]).createShader(r),
-                    blendMode: BlendMode.dstIn,
-                    child: CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover),
+      backgroundColor: U.bg,
+      body: AuthBg(
+        child: RefreshIndicator(
+          color: C.gold,
+          onRefresh: _load,
+          child: CustomScrollView(slivers: [
+            SliverToBoxAdapter(
+              child: Stack(children: [
+                if (cover != null && cover.isNotEmpty)
+                  Positioned.fill(
+                    child: ShaderMask(
+                      shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white70, Colors.transparent], stops: [.3, 1]).createShader(r),
+                      blendMode: BlendMode.dstIn,
+                      child: CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover),
+                    ),
                   ),
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-                child: SizedBox(
-                  width: double.infinity,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
                   child: Column(children: [
-                    styledAvatar(p, 104, Avatar(profile: p, size: 104, ring: C.gold)),
-                    const SizedBox(height: 10),
+                    Row(children: [
+                      if (!widget.isTab) _head(Icons.chevron_left_rounded, 'Back', () => Navigator.maybePop(context)) else const SizedBox(width: 40),
+                      const Spacer(),
+                      _head(Icons.more_horiz, 'More', _more),
+                    ]),
+                    // the person between two wings, in a soft golden ring
+                    SizedBox(
+                      height: 132,
+                      child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+                        Container(width: 150, height: 150, decoration: const BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [Color(0x55E8C47C), Color(0x00E8C47C)]))),
+                        SizedBox(width: 210, child: Center(child: HostWings(tall: true, child: SizedBox(height: 118, child: Center(child: styledAvatar(p, 100, Avatar(profile: p, size: 100, ring: C.gold))))))),
+                        Positioned(bottom: 0, child: LevelBadge(levelOf(p), big: true)),
+                      ]),
+                    ),
+                    const SizedBox(height: 6),
                     Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                       if (isStaff(p)) Padding(padding: const EdgeInsets.only(right: 6), child: StaffBadge(p, height: 22)),
-                      Flexible(child: Text('${p['username']}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800))),
-                      if (p['verified'] == true) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.verified, color: C.gold, size: 18)),
+                      Flexible(child: Text('${p['username']}', overflow: TextOverflow.ellipsis, style: jost(26, FontWeight.w800))),
+                      if (p['verified'] == true) const Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.verified, color: Color(0xFF4D9BFF), size: 18)),
                     ]),
                     const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                      decoration: BoxDecoration(color: const Color(0x14FFFFFF), borderRadius: BorderRadius.circular(999), border: Border.all(color: const Color(0x22FFFFFF))),
+                      child: Text(idLine, style: jost(11, FontWeight.w600, U.mute)),
+                    ),
+                    const SizedBox(height: 8),
                     Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                      LevelBadge(levelOf(p), big: true),
                       if (isPremium(p)) VipBadge(p, big: true),
                       ...honorBadges(p, max: 5),
                       if (p['family_tag'] != null) FamilyTag('${p['family_tag']}', size: 11),
-                      // the role badge (Official Manager, BD, Agent…) is shown in front of the name above
-                      IdLabel(p),
-                      if (p['country'] != null) Text('· ${p['country']}', style: const TextStyle(color: C.mute, fontSize: 12)),
                     ]),
                     ProfileBadgeRow(key: ValueKey('wm${widget.userId}'), userId: widget.userId, profile: p, size: 38),
                     const SizedBox(height: 4),
                     PresenceText(widget.userId),
+                    if ('${p['bio'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${p['bio']}', textAlign: TextAlign.center, style: jost(12.5, FontWeight.w500, const Color(0xFFE9DFCC)))),
                   ]),
                 ),
-              ),
-              // "Find": shown only while this person sits on a mic in a voice room; tap to go to that room
-              if (!_mine) Positioned(right: 0, top: 8, child: _LiveRoomFind(userId: widget.userId)),
-            ]),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                if ('${p['bio'] ?? ''}'.isNotEmpty) Text('${p['bio']}', style: const TextStyle(height: 1.4)),
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  decoration: panel(22),
-                  child: Row(children: [
-                    _stat(compact(_following), 'Following'),
-                    _stat(compact(_followers), 'Fans'),
-                    _stat(compact(p['charm_xp'] as num? ?? 0), 'Charm'),
-                  ]),
-                ),
-                const SizedBox(height: 14),
-                if (!_blocked)
-                  Row(children: [
-                    Expanded(child: GoldButton(label: _iFollow ? 'Following' : 'Follow', icon: _iFollow ? Icons.check : Icons.add, onTap: _toggleFollow)),
-                    const SizedBox(width: 8),
-                    _circle(Icons.chat_bubble, () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(userId: widget.userId)))),
-                    _circle(Icons.call, () => CallService.i.call(context, widget.userId, video: false)),
-                    _circle(Icons.videocam, () => CallService.i.call(context, widget.userId, video: true)),
-                  ])
-                else
-                  const Text('You blocked this person.', style: TextStyle(color: C.ruby)),
+              ]),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    decoration: panel(22),
+                    child: Row(children: [
+                      _stat(compact(_following), 'Following'),
+                      _stat(compact(_followers), 'Fans'),
+                      _stat(compact(_friends), 'Friends'),
+                      _stat(compact(p['charm_xp'] as num? ?? 0), 'Charm'),
+                    ]),
+                  ),
+                  const SizedBox(height: 14),
+                  if (!_blocked)
+                    Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                      _action(_iFollow ? Icons.check : Icons.add, _iFollow ? 'Following' : 'Follow', _toggleFollow, gold: !_iFollow),
+                      _action(Icons.chat_bubble, 'Message', () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(userId: widget.userId)))),
+                      _action(Icons.call, 'Call', () => CallService.i.call(context, widget.userId, video: false)),
+                      _action(Icons.videocam, 'Video', () => CallService.i.call(context, widget.userId, video: true)),
+                      _action(Icons.card_giftcard, 'Gift', () {
+                        // gifts are sent inside a voice room
+                        if (_live?['room_id'] != null) {
+                          openRoom(context, (_live!['room_id'] as num).toInt());
+                        } else {
+                          toast(context, 'You can send a gift when they are on a mic in a room');
+                        }
+                      }),
+                    ])
+                  else
+                    const Text('You blocked this person.', style: TextStyle(color: C.ruby)),
+                  if (_live?['room_id'] != null) _liveBanner(),
+                  GiftWallCard(key: ValueKey('gw${widget.userId}'), userId: widget.userId),
                 MedalWallCard(key: ValueKey('mw${widget.userId}'), userId: widget.userId),
                 ShowcaseCard(key: ValueKey('sc${widget.userId}'), userId: widget.userId),
-                GiftWallCard(key: ValueKey('gw${widget.userId}'), userId: widget.userId),
                 RelationsCard(key: ValueKey('rel${widget.userId}'), userId: widget.userId),
                 BadgeWallCard(key: ValueKey('badges${widget.userId}'), userId: widget.userId),
                 const Section('Reels'),
@@ -309,17 +339,58 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
         ]),
+        ),
       ),
     );
   }
 
   Widget _stat(String v, String l) => Expanded(
-        child: Column(children: [Text(v, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)), Text(l, style: const TextStyle(color: C.mute, fontSize: 12))]),
+        child: Column(children: [Text(v, style: jost(18, FontWeight.w800)), Text(l, style: jost(11, FontWeight.w500, U.mute))]),
       );
 
-  Widget _circle(IconData icon, VoidCallback onTap) => Padding(
-        padding: const EdgeInsets.only(left: 6),
-        child: Material(color: C.card, shape: const CircleBorder(side: BorderSide(color: C.line)), child: IconButton(onPressed: onTap, icon: Icon(icon, color: C.gold))),
+  Widget _head(IconData icon, String label, VoidCallback onTap) => Semantics(
+        label: label,
+        child: Tap(onTap: onTap, child: Container(width: 40, height: 40, decoration: glass(20), child: Icon(icon, color: U.ink))),
+      );
+
+  Widget _action(IconData icon, String label, VoidCallback onTap, {bool gold = false}) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), gradient: gold ? U.gg : null, color: gold ? null : const Color(0xCC15101A), border: Border.all(color: const Color(0x22FFFFFF))),
+            child: Icon(icon, color: gold ? U.dark : U.gold),
+          ),
+          const SizedBox(height: 5),
+          Text(label, style: jost(11, FontWeight.w700)),
+        ]),
+      );
+
+  /// "Live now in <room>" with a Join button, while they sit on a mic.
+  Widget _liveBanner() => Container(
+        margin: const EdgeInsets.only(top: 14),
+        padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), gradient: const LinearGradient(colors: [Color(0xFF4A2E7A), Color(0xFF7A2E55)])),
+        child: Row(children: [
+          const Icon(Icons.graphic_eq, color: Colors.white),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text('Live now in ${_live?['name'] ?? _live?['room_name'] ?? 'a room'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(13.5, FontWeight.w800)),
+              Text('Tap to join', style: jost(11, FontWeight.w500, const Color(0xFFE9DFCC))),
+            ]),
+          ),
+          GestureDetector(
+            onTap: () => openRoom(context, (_live!['room_id'] as num).toInt()),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF7FF0CF), Color(0xFF22C39A)])),
+              child: Text('Join', style: jost(12, FontWeight.w800, const Color(0xFF052A20))),
+            ),
+          ),
+        ]),
       );
 }
 
@@ -709,7 +780,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
             ),
           ),
-        const SettingRow(icon: 'handshake', title: 'Who can message me', sub: 'Friends only stops new message requests'),
+        const SettingRow(icon: 'handshake', title: 'Who can message me', sub: 'Friends only stops new message requests', trailing: SizedBox.shrink()),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           child: AuthSeg(

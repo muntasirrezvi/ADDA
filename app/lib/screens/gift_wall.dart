@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../ui/tokens.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -27,42 +28,45 @@ class _GiftWallCardState extends State<GiftWallCard> {
     }, onError: (_) {});
   }
 
+  /// The prototype's gift wall: a 4-wide grid of gift boxes with how many of each.
   @override
   Widget build(BuildContext context) {
     final gifts = List<Map<String, dynamic>>.from(((_d?['gifts'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)));
+    void open() => Navigator.push(context, MaterialPageRoute(builder: (_) => GiftWallScreen(userId: widget.userId)));
     return GestureDetector(
-      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => GiftWallScreen(userId: widget.userId))),
-      child: Container(
-        margin: const EdgeInsets.only(top: 12),
-        padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-        decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.line)),
+      behavior: HitTestBehavior.opaque,
+      onTap: open,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            const Icon(Icons.redeem, color: C.gold, size: 20),
-            const SizedBox(width: 6),
-            const Text('Gifts received', style: TextStyle(fontWeight: FontWeight.w800)),
+            Text('Gift wall', style: jost(16, FontWeight.w800)),
             const Spacer(),
-            if (_d != null) Text('${grouped((_d?['count'] as num?) ?? 0)} gifts', style: const TextStyle(color: C.mute, fontSize: 12)),
-            const Icon(Icons.chevron_right, color: C.mute),
+            if (_d != null) Text('${grouped((_d?['count'] as num?) ?? 0)} gifts', style: jost(12, FontWeight.w700, U.gold)),
           ]),
           const SizedBox(height: 8),
-          SizedBox(
-            height: 54,
-            child: _d == null
-                ? const SizedBox.shrink()
-                : gifts.isEmpty
-                    ? const Align(alignment: Alignment.centerLeft, child: Text('No gifts yet', style: TextStyle(color: C.mute, fontSize: 12)))
-                    : ListView(scrollDirection: Axis.horizontal, children: [
-                        for (final g in gifts.take(12))
-                          Padding(
-                            padding: const EdgeInsets.only(right: 10),
-                            child: Column(children: [
-                              GiftIcon(gift: g, size: 36),
-                              Text('x${compact((g['count'] as num?) ?? 0)}', style: const TextStyle(fontSize: 10, color: C.gold, fontWeight: FontWeight.w800)),
-                            ]),
-                          ),
-                      ]),
-          ),
+          if (_d != null && gifts.isEmpty)
+            Text('No gifts yet', style: jost(12, FontWeight.w500, U.mute))
+          else
+            GridView.count(
+              crossAxisCount: 4,
+              padding: EdgeInsets.zero,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 1.1,
+              children: [
+                for (final g in gifts.take(8))
+                  Container(
+                    decoration: BoxDecoration(color: const Color(0xCC15101A), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0x17FFFFFF))),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      GiftIcon(gift: g, size: 38),
+                      Text('x${compact((g['count'] as num?) ?? 0)}', style: jost(11, FontWeight.w800, U.gold)),
+                    ]),
+                  ),
+              ],
+            ),
         ]),
       ),
     );
