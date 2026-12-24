@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
+import { ICONS } from "./icons";
 
 export type Role = "admin" | "superintendent" | "bd" | "moderator" | "agent";
 type Me = { id: string; username: string; role: Role; is_owner?: boolean };
@@ -150,11 +151,14 @@ export default function Shell({ children }: { children: ReactNode }) {
             <div className="brand">Adda<span>Console</span></div>
             <nav>
               {NAV.filter(([href]) => canOpen(me.role, href)).map(([href, label, d]) => (
-                <Link key={href} href={href} className={path === href ? "on" : ""}><Icon d={d} />{label}</Link>
+                <Link key={href} href={href} className={path === href ? "on" : ""}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {ICONS[href] ? <img src={ICONS[href]} alt="" /> : <Icon d={d} />}{label}
+                </Link>
               ))}
             </nav>
             <div className="who">
-              <div><b>{me.username}</b><small>{me.role}</small></div>
+              <div><b>{me.username}</b><small>{ROLE_LABEL[me.is_owner && me.role === "admin" ? "owner" : me.role] ?? me.role}</small></div>
               <button className="ghost sm" onClick={() => supabase.auth.signOut()}>Sign out</button>
             </div>
           </aside>

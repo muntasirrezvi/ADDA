@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { fmt, rpc } from "@/lib/supabase";
+import { fmt, rpc, supabase } from "@/lib/supabase";
+import { useMe, useRun } from "@/components/Shell";
 import { Badge, Empty, Loading, Page, useAsync } from "@/components/ui";
 
 type Row = {
@@ -20,6 +21,7 @@ export default function HostSalary() {
   return (
     <Page title="Host salary" sub="Weekly coin salary for hosts: gifts received + valid days (60+ minutes on the mic). Hosts collect it themselves in the app after the week ends. Levels are in Settings → host_salary_levels."
       actions={<div className="row"><button className="ghost sm" onClick={() => shift(-1)}>← Week before</button><button className="ghost sm" onClick={() => shift(1)}>Next week →</button></div>}>
+      <SalarySwitch />
       {q.loading || !s ? <Loading err={q.err} /> : (<>
         <div className="grid g2 mb">
           <div className="card"><span className="muted sm">Week</span><h2>{day(s.week_start)} – {day(new Date(new Date(s.week_end).getTime() - 864e5).toISOString())}</h2>{!s.finished && <Badge tone="gold">running</Badge>}</div>
@@ -42,5 +44,28 @@ export default function HostSalary() {
         )}
       </>)}
     </Page>
+  );
+}
+
+/** Hosts can only collect salary while this is on. */
+function SalarySwitch() {
+  const me = useMe();
+  const run = useRun();
+  const q = useAsync(async () => {
+    const { data, error } = await supabase.from("app_settings").select("value").eq("key", "host_salary_enabled").maybeSingle();
+    if (error) throw error;
+    return { on: data?.value === true || data?.value === "true" };
+  }, []);
+  if (!q.data) return null;
+  const on = q.data.on;
+  const flip = () => {
+    if (confirm(on ? "Turn host salary off?" : "Turn host salary on? Hosts will be able to collect coins."))
+      run(async () => { await rpc("admin_set_setting", { p_key: "host_salary_enabled", p_value: !on }); q.reload(); }, on ? "Turned off" : "Turned on");
+  };
+  return (
+    <div className="card mb row" style={{ justifyContent: "space-between" }}>
+      <div><b>Host salary is {on ? "on" : "off"}</b><small className="muted">{on ? "Hosts can collect their weekly coins in the app." : "The app shows Coming soon."}</small></div>
+      {me?.role === "admin" && <button className={on ? "red" : "gold"} onClick={flip}>{on ? "Turn off" : "Turn on"}</button>}
+    </div>
   );
 }

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { useMe, useRun } from "@/components/Shell";
 import { fmt, money, rpc, when } from "@/lib/supabase";
 import { Badge, Empty, Loading, Page, useAsync } from "@/components/ui";
 
@@ -28,7 +29,7 @@ export default function UserViewPage() {
 function UserView() {
   const id = useSearchParams().get("id") ?? "";
   const [tab, setTab] = useState<keyof Detail>("transactions");
-  const { data, loading, err } = useAsync(() => rpc<Detail>("admin_user_detail", { p_user: id }), [id]);
+  const { data, loading, err, reload } = useAsync(() => rpc<Detail>("admin_user_detail", { p_user: id }), [id]);
   if (!id) return <Page title="User"><Empty>No user selected</Empty></Page>;
   if (loading || err || !data) return <Page title="User"><Loading err={err} /></Page>;
   const p = data.profile ?? {};
@@ -85,6 +86,7 @@ function UserView() {
             <Stat k="Recharged" v={money(p.lifetime_usd as number)} />
             <Stat k="Withdrawn" v={money(s.withdrawn_usd)} />
           </div>
+          <PlusCard id={id} until={p.plus_until as string | undefined} reload={reload} />
           <div className="card">
             <h3 className="mb">Activity summary</h3>
             <dl className="kv">
@@ -148,6 +150,29 @@ function Table({ rows }: { rows: Row[] }) {
         <thead><tr>{cols.map((c) => <th key={c}>{c.replace(/_/g, " ")}</th>)}</tr></thead>
         <tbody>{rows.map((r, i) => <tr key={i}>{cols.map((c) => <td key={c}>{cell(c, r[c])}</td>)}</tr>)}</tbody>
       </table>
+    </div>
+  );
+}
+
+/** Adda Plus: see it, give it, or end it (Super Admin only). */
+function PlusCard({ id, until, reload }: { id: string; until?: string; reload: () => void }) {
+  const me = useMe();
+  const run = useRun();
+  const on = !!until && new Date(until) > new Date();
+  const give = (days: number, ask: string, done: string) => {
+    if (confirm(ask)) run(async () => { await rpc("admin_grant_plus", { p_user: id, p_days: days }); reload(); }, done);
+  };
+  return (
+    <div className="card">
+      <h3 className="mb">Adda Plus</h3>
+      <p style={{ marginTop: 0 }}>{on ? <Badge tone="gold">on until {when(until as string)}</Badge> : <Badge tone="dim">not a member</Badge>}</p>
+      {me?.role === "admin" && (
+        <div className="row">
+          <button className="gold sm" onClick={() => give(30, "Give 1 month of Adda Plus?", "1 month added")}>Give 1 month</button>
+          <button className="sm" onClick={() => give(90, "Give 3 months of Adda Plus?", "3 months added")}>Give 3 months</button>
+          {on && <button className="red sm" onClick={() => give(0, "End Adda Plus for this user now?", "Adda Plus ended")}>End now</button>}
+        </div>
+      )}
     </div>
   );
 }
