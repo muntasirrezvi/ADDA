@@ -31,6 +31,7 @@ import 'host_center.dart';
 import 'leaderboard_screen.dart';
 import 'level_wealth.dart';
 import 'mod_panel.dart';
+import 'pay_numbers.dart';
 import 'plus_screen.dart';
 import 'profile_screen.dart';
 import 'reel_menu.dart';
@@ -222,6 +223,7 @@ class _MePageState extends State<MePage> {
       if (isModRole(role)) ('x-shieldfam', 'Moderator panel', 'Reports from users', () => _go(const ModPanelScreen())),
       if (role == 'bd') ('x-handshake', 'BD dashboard', 'Your code and your people', () => _go(const BdScreen())),
       if (agent) ('x-wallet', role == 'admin' ? 'Admin store' : 'My agent store', 'Send coins and diamonds', () => _go(const SendScreen(fromStore: true))),
+      if (role == 'admin') ('x-wallet', 'Payment numbers', 'bKash and bank for customers', () => _go(const PayNumbersScreen())),
       if (agent) ('x-coin', 'Top-up orders', 'Check payments and approve', () => _go(const AgentDeskScreen())),
     ];
 
@@ -248,7 +250,7 @@ class _MePageState extends State<MePage> {
               onSettings: () => _go(const SettingsScreen()),
               onEdit: () => _go(const EditProfileScreen()),
               pills: [
-                MePill('ID ${id ?? ''}  ⧉', onTap: () {
+                MePill('ID ${id ?? ''}', onTap: () {
                   Clipboard.setData(ClipboardData(text: '${id ?? ''}'));
                   toast(context, 'ID copied');
                 }),

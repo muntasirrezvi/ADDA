@@ -22,6 +22,7 @@ class _Kind {
 
 const _kinds = <String, _Kind>{
   'topup': _Kind('Recharge', Icons.add_card, Color(0xFFE0A93A)),
+  'plus_bonus': _Kind('Adda Plus bonus', Icons.workspace_premium, Color(0xFFE0A93A)),
   'agent_buy': _Kind('Bought from agent', Icons.add_card, Color(0xFFE0A93A)),
   'admin_adjust': _Kind('From Adda', Icons.verified, Color(0xFF3DDC84)),
   'refund': _Kind('Refund', Icons.undo, Color(0xFF3DDC84)),
