@@ -143,7 +143,7 @@ void main() {
     ('giftwall', () async => GiftWallScreen(userId: await user('Rezvi'))),
     ('cp', () async => CpScreen()),
     ('levels', () async => LevelWealthScreen()),
-    ('lvrew', () async => LevelGuideScreen()),
+    ('lvrew', () async => const LevelRewardsScreen()),
     ('medals', () async => MedalsScreen(userId: await user('Rezvi'))),
     ('help', () async => HelpScreen()),
     ('support', () async => SupportScreen()),

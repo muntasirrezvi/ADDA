@@ -103,7 +103,7 @@ class _RoomSettingsScreenState extends State<RoomSettingsScreen> {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Text('${r['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(18, FontWeight.w800)),
-            Text('ID ${r['id']} · Owner: ${owner ? 'you' : (r['owner_name'] ?? 'host')}', maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(12, FontWeight.w400, U.mute)),
+            Text('ID ${r['id']} · Owner: ${owner ? 'you' : (Profiles.get(r['owner_id'] as String?)?['username'] ?? 'host')}', maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(12, FontWeight.w400, U.mute)),
             const SizedBox(height: 8),
             Row(children: [
               Image.asset('assets/ui/em-levelbadge.webp', width: 22, height: 22),
@@ -252,7 +252,7 @@ class _RoomSettingsScreenState extends State<RoomSettingsScreen> {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 10,
           crossAxisSpacing: 10,
-          childAspectRatio: .78,
+          childAspectRatio: .68,
           children: [
             _tile('x-shieldfam', 'Admins', '${_n('admins')} people', a.isAdmin ? a.onAdmins : null),
             _tile('x-lock', 'Password', locked ? 'On' : 'Off', a.isOwner ? a.onPassword : null),
