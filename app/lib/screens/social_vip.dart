@@ -15,7 +15,6 @@ import 'games_kit.dart' show art, Floaty;
 import 'cp_screen.dart';
 import 'profile_screen.dart';
 import 'room_treasure.dart';
-import 'salary.dart';
 import 'party_games.dart' show grabBagById;
 import 'wallet_screen.dart';
 import '../ui/page_kit.dart';
