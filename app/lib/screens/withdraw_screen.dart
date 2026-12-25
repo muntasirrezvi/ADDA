@@ -76,7 +76,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
     final active = status == 'active';
     final official = _month['role'] == 'bd' || _month['role'] == 'moderator';
     num v(String k) => (_month[k] as num?) ?? 0;
-    final total = official ? v('referral_bdt') + v('bonus_bdt') : 0;
+    final total = (active ? v('host_bdt') : 0) + (official ? v('referral_bdt') + v('bonus_bdt') : 0);
     final month = DateTime.tryParse('${_month['month']}') ?? DateTime.now();
     final requests = List<Map<String, dynamic>>.from(((st['requests'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)));
     return PageShell(
@@ -117,6 +117,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
         const SizedBox(height: 12),
         if (_tab == 0) ...[
           Group([
+            if (active) _earnRow('giftbox', 'Host gifts', '30% of gifts paid with bought coins', _tk(v('host_bdt'))),
             if (official) _earnRow('handshake', 'Referral 10%', "From your users' top-ups · official only", _tk(v('referral_bdt'))),
             if (official) _earnRow('calendar', 'Monthly bonus 3%', 'On everything your friends bought', _tk(v('bonus_bdt'))),
             _earnRow('controller', 'Gifts from game coins', 'Shown as diamonds, no cash value', '—'),
@@ -175,7 +176,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
 
   // ---------- appointed host ----------
   List<Widget> _hostView() => [
-        _notice(Icons.verified_outlined, C.emerald, 'You are an official Adda host. Your salary is set by the Adda team.'),
+        _notice(Icons.verified_outlined, C.emerald, 'You are an official Adda host. Your weekly pay is counted here and sent by the Adda team.'),
       ];
 
   // ---------- pieces ----------

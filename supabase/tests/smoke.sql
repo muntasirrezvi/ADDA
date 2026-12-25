@@ -492,8 +492,8 @@ select deleted_at is not null as deleted from rooms order by id limit 1;
 -- phones, free rewards, finance approvals
 \set ON_ERROR_STOP 1
 insert into auth.users(id,email,phone,raw_user_meta_data) values
- ('00000000-0000-0000-0000-0000000000d1','d1@x.com','+88091',jsonb_build_object('username','dee1','ref',(select public_id from profiles where username='bob')::text)),
- ('00000000-0000-0000-0000-0000000000d2','d2@x.com','+88092','{"username":"dee2"}'::jsonb),
+ ('00000000-0000-0000-0000-0000000000d1','d1@x.com','+8801933550091',jsonb_build_object('username','dee1','ref',(select public_id from profiles where username='bob')::text)),
+ ('00000000-0000-0000-0000-0000000000d2','d2@x.com','+8801933550092','{"username":"dee2"}'::jsonb),
  ('00000000-0000-0000-0000-0000000000d3','d3@x.com','+88093','{"username":"dee3"}'::jsonb);
 select username, welcome_pending, referred_by is not null as has_ref from profiles where username like 'dee%' order by username;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
@@ -1342,3 +1342,38 @@ begin
   if not ok then raise exception 'a host could take coins from a user'; end if;
 end $$;
 \echo -- money guards OK
+
+-- weekly staff pay: 30% of bought-coin gifts, locked diamonds, paid once
+do $$
+declare boss uuid := '00000000-0000-0000-0000-00000000000a'; h uuid := gen_random_uuid(); s uuid := gen_random_uuid();
+  wk timestamptz := public._salary_week(now() - interval '7 days'); j jsonb; ok boolean; g text; price bigint; d0 bigint; rid bigint;
+begin
+  insert into auth.users(id,email,phone,raw_user_meta_data) values (h,'payh@x.com','+8801755667781','{"username":"payhost"}'), (s,'pays@x.com','+8801755667782','{"username":"payfan"}');
+  update profiles set verified = true where id = h;
+  update profiles set is_owner = true, role = 'admin' where id = boss;
+  insert into hosts(user_id, status) values (h, 'active');
+  update wallets set coins = 1000000, paid_coins = 1000000 where user_id = s;
+  select id, gifts.price into g, price from gifts where category not in ('lucky','cp','friend') and gifts.price between 100 and 100000 order by gifts.price desc limit 1;
+  select id into rid from rooms where status = 'open' limit 1;
+  insert into room_members(room_id, user_id) values (rid, s), (rid, h) on conflict do nothing;
+  perform set_config('request.jwt.claim.sub', s::text, true);
+  perform send_gift(rid, array[h], g, 1);
+  update diamond_holds set status = 'pending', created_at = wk + interval '1 day' where host_id = h;
+  perform set_config('request.jwt.claim.sub', boss::text, true);
+  j := _staff_week(h, wk);
+  if abs((j->>'gift_bdt')::numeric - price * 0.3 / 100000 * setting_num('usd_to_bdt', 122)) > 0.05 then raise exception 'host share wrong: % for %', j, price; end if;
+  select diamonds into d0 from wallets where user_id = h;
+  perform set_config('request.jwt.claim.sub', h::text, true);
+  ok := false;
+  begin update wallets set diamonds = 0 where user_id = h; exception when others then ok := true; end;
+  if not ok then raise exception 'pay diamonds could be spent'; end if;
+  perform set_config('request.jwt.claim.sub', boss::text, true);
+  if jsonb_array_length(admin_staff_pay_sheet(wk)->'rows') < 1 or jsonb_array_length(admin_staff_pay_detail(h, wk)->'gifts') <> 1 then raise exception 'sheet empty'; end if;
+  perform admin_staff_pay(h, wk, 'TRX1', (j->>'total_bdt')::numeric);
+  if (select diamonds from wallets where user_id = h) <> d0 - (j->>'gift_diamonds')::bigint then raise exception 'diamonds not removed'; end if;
+  ok := false;
+  begin perform admin_staff_pay(h, wk, 'TRX2', (j->>'total_bdt')::numeric); exception when others then ok := true; end;
+  if not ok then raise exception 'paid twice'; end if;
+  update profiles set is_owner = false where id = boss;
+end $$;
+\echo -- staff pay OK
