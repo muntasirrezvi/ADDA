@@ -30,6 +30,7 @@ class _MinesGameState extends State<MinesGame> {
   int? _boomTile;
 
   bool get _playing => _g?['status'] == 'playing';
+  int? _opening; // the tile just tapped, pressed in while the server opens it
   Set<int> get _picks => {for (final p in (_g?['picks'] as List? ?? const [])) (p as num).toInt()};
   Set<int> get _board => {for (final p in (_g?['board'] as List? ?? const [])) (p as num).toInt()};
 
@@ -84,7 +85,11 @@ class _MinesGameState extends State<MinesGame> {
 
   Future<void> _pick(int t) async {
     if (_busy || !_playing || _picks.contains(t)) return;
-    setState(() => _busy = true);
+    Sfx.play('pop', volume: .5);
+    setState(() {
+      _busy = true;
+      _opening = t;
+    });
     try {
       final r = Map<String, dynamic>.from(await App.i.rpc('mines_pick', {'p_game': _g!['id'], 'p_tile': t}) as Map);
       App.i.coins.value = (r['coins'] as num).toInt();
@@ -104,7 +109,12 @@ class _MinesGameState extends State<MinesGame> {
     } catch (e) {
       if (mounted) toast(context, errText(e), bad: true);
     }
-    if (mounted) setState(() => _busy = false);
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _opening = null;
+      });
+    }
   }
 
   Future<void> _cashout() async {
@@ -262,7 +272,10 @@ class _MinesGameState extends State<MinesGame> {
     }
     return GestureDetector(
       onTap: () => _pick(i),
-      child: AnimatedContainer(
+      child: AnimatedScale(
+        scale: _opening == i ? .86 : 1,
+        duration: const Duration(milliseconds: 90),
+        child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
@@ -289,6 +302,7 @@ class _MinesGameState extends State<MinesGame> {
                 builder: (_, v, child) => Transform.scale(scale: v, child: child),
                 child: content,
               )),
+        ),
       ),
     );
   }

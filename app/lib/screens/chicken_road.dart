@@ -112,6 +112,8 @@ class _ChickenRoadState extends State<ChickenRoad> with SingleTickerProviderStat
   }
 
   Future<void> _go() async {
+    if (_busy) return;
+    Sfx.play('pop'); // heard on the tap, not after the server's answer
     if (!_running) {
       if (_wallet.value < _bets[_bet]) {
         toast(context, 'Not enough coins', bad: true);
@@ -129,7 +131,6 @@ class _ChickenRoadState extends State<ChickenRoad> with SingleTickerProviderStat
 
   Future<void> _stepped(Map<String, dynamic> g) async {
     final status = '${g['status']}';
-    Sfx.play('pop');
     if (status == 'hit') {
       setState(() {
         _carLane = _pos + 1;

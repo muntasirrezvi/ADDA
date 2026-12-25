@@ -91,16 +91,20 @@ class _TreasureSlotsState extends State<TreasureSlots> with TickerProviderStateM
       _lit = {};
       _blink.stop();
       _msg = _free > 0 ? 'Free spin!' : 'Good luck…';
+      // the reels start turning at once; the server's answer decides where they stop
+      _strips = [for (var c = 0; c < 5; c++) [for (var i = 0; i < 24 + c * 5; i++) _rnd.nextInt(6)]];
     });
+    _reels.repeat();
+    Sfx.play('whoosh');
     try {
       final r = Map<String, dynamic>.from(await _rpc('treasure_spin', {'p_line': _line}) as Map);
       if (!mounted) return;
       final next = [for (final v in r['grid'] as List) (v as num).toInt()];
       // each reel rolls through random symbols and stops on the server's three
       _strips = [
-        for (var c = 0; c < 5; c++) [..._grid.sublist(c * 3, c * 3 + 3), for (var i = 0; i < 18 + c * 5; i++) _rnd.nextInt(6), ...next.sublist(c * 3, c * 3 + 3)],
+        for (var c = 0; c < 5; c++) [for (var i = 0; i < 3; i++) _rnd.nextInt(6), for (var i = 0; i < 18 + c * 5; i++) _rnd.nextInt(6), ...next.sublist(c * 3, c * 3 + 3)],
       ];
-      Sfx.play('whoosh');
+      _reels.stop();
       setState(() => _round++);
       await _reels.forward(from: 0);
       if (!mounted) return;
@@ -108,6 +112,7 @@ class _TreasureSlotsState extends State<TreasureSlots> with TickerProviderStateM
     } catch (e) {
       if (!mounted) return;
       toast(context, errText(e), bad: true);
+      _reels.stop();
       setState(() {
         _auto = false;
         _spinning = false;

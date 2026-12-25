@@ -694,6 +694,9 @@ class _PartyGameScreenState extends State<PartyGameScreen> {
 
   Future<void> _apply(Map<String, dynamic> row) async {
     if (row.isEmpty) return;
+    // while my own move is shown ahead of the server, an older echo must not take it back
+    final base = _pendingBase, at = DateTime.tryParse('${row['updated_at']}');
+    if (base != null && at != null && !at.isAfter(base)) return;
     await Profiles.load([row['host_id'] as String?, row['winner'] as String?, ...List<String>.from(row['players'] as List? ?? const [])]);
     if (!mounted) return;
     setState(() => _g = row);
@@ -712,7 +715,53 @@ class _PartyGameScreenState extends State<PartyGameScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
-  Future<void> move(Map<String, dynamic> m) => _rpc('party_move', {'p_id': widget.gameId, 'p_move': m});
+  DateTime? _pendingBase;
+
+  /// Shows my move on the board at once, then confirms it with the server.
+  Future<void> move(Map<String, dynamic> m) async {
+    if (_busy) return;
+    final before = _g;
+    final shown = before == null ? null : _ahead(before, m);
+    if (shown != null) {
+      _pendingBase = DateTime.tryParse('${before!['updated_at']}');
+      setState(() {
+        _g = shown;
+        _busy = true;
+      });
+    } else {
+      setState(() => _busy = true);
+    }
+    final r = await _call(context, 'party_move', {'p_id': widget.gameId, 'p_move': m});
+    _pendingBase = null;
+    if (!mounted) return;
+    if (r != null) {
+      await _apply(r);
+    } else if (shown != null) {
+      setState(() => _g = before);
+      await _refresh();
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  /// What the table will look like after [m], for moves that have no luck in them. Null = wait for the server.
+  Map<String, dynamic>? _ahead(Map<String, dynamic> g, Map<String, dynamic> m) {
+    final st = Map<String, dynamic>.from(g['state'] as Map? ?? const {});
+    final turn = (st['turn'] as num?)?.toInt() ?? 0;
+    if (g['kind'] == 'ttt' && m['cell'] != null) {
+      final board = List<String>.from(st['board'] as List);
+      board[m['cell'] as int] = turn == 0 ? 'X' : 'O';
+      return {...g, 'state': {...st, 'board': board, 'turn': 1 - turn}};
+    }
+    if (g['kind'] == 'ludo' && m['action'] == 'move') {
+      final tokens = [for (final p in st['tokens'] as List) List<dynamic>.from(p as List)];
+      final tok = m['token'] as int;
+      final from = (tokens[turn][tok] as num).toInt();
+      final to = from < 0 ? 0 : from + (st['dice'] as num).toInt();
+      tokens[turn][tok] = to;
+      return {...g, 'state': {...st, 'tokens': tokens, 'rolled': false, 'movable': <int>[], 'last': {'by': turn, 'token': tok, 'from': from, 'to': to}}};
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1235,6 +1284,7 @@ class _LudoViewState extends State<_LudoView> with TickerProviderStateMixin {
   String _turnKey = '';
   DateTime _turnSince = DateTime.now();
   String _claimed = '';
+  bool _asked = false; // I tapped the die and the number is on its way
 
   Map<String, dynamic> get _st => Map<String, dynamic>.from(widget.game['state'] as Map);
   List<List<int>> get _tokens => List<List<dynamic>>.from(_st['tokens'] as List).map((t) => t.map((e) => (e as num).toInt()).toList()).toList();
@@ -1244,7 +1294,8 @@ class _LudoViewState extends State<_LudoView> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _shown = _tokens;
-    _lastKey = '${_st['last']}';
+    final l = _st['last'];
+    _lastKey = l is Map && l['token'] != null ? '${l['by']}|${l['token']}|${l['from']}|${l['to']}' : '$l';
     _turnKey = '${_st['turn']}|${_st['rolled']}|${_st['dice']}';
     final upd = DateTime.tryParse('${widget.game['updated_at']}')?.toLocal();
     if (upd != null && DateTime.now().difference(upd).inSeconds < _turnSeconds) _turnSince = upd;
@@ -1276,7 +1327,7 @@ class _LudoViewState extends State<_LudoView> with TickerProviderStateMixin {
     super.didUpdateWidget(old);
     final st = _st;
     final last = st['last'] is Map ? Map<String, dynamic>.from(st['last'] as Map) : null;
-    final key = '$last';
+    final key = last != null && last['token'] != null ? '${last['by']}|${last['token']}|${last['from']}|${last['to']}' : '$last';
     final target = _tokens;
     if (key != _lastKey && last != null && last['token'] != null) {
       _lastKey = key;
@@ -1287,13 +1338,23 @@ class _LudoViewState extends State<_LudoView> with TickerProviderStateMixin {
     } else if (_step == null) {
       _shown = target;
     }
+    // the server says it was a capture after my token already started moving
+    final was = Map<String, dynamic>.from(old.game['state'] as Map)['last'];
+    if (_step == null && last != null && last['captured'] == true && was is Map && was['captured'] == null && was['token'] != null) {
+      Sfx.play('boom', volume: .6);
+    }
     final tk = '${st['turn']}|${st['rolled']}|${st['dice']}';
     if (tk != _turnKey) {
       _turnKey = tk;
       _turnSince = DateTime.now();
     }
     final rollKey = '${st['dice']}|${st['turn']}|${st['rolled']}|${st['last']}';
-    if (last != null && last['roll'] != null && rollKey != _lastRoll) {
+    if (_asked && (!widget.busy || tk != '${Map<String, dynamic>.from(old.game['state'] as Map)['turn']}|${Map<String, dynamic>.from(old.game['state'] as Map)['rolled']}|${Map<String, dynamic>.from(old.game['state'] as Map)['dice']}')) {
+      // the answer is here: let the already spinning die land
+      _asked = false;
+      _lastRoll = rollKey;
+      _dice.forward(from: .6);
+    } else if (last != null && last['roll'] != null && rollKey != _lastRoll) {
       _lastRoll = rollKey;
       Sfx.play('dice', volume: .7);
       _dice.forward(from: 0);
@@ -1315,7 +1376,8 @@ class _LudoViewState extends State<_LudoView> with TickerProviderStateMixin {
         t.cancel();
         _step = null;
         setState(() => _shown = _tokens);
-        if (last['captured'] == true) Sfx.play('boom', volume: .6);
+        final now = _st['last'];
+        if (now is Map && now['captured'] == true) Sfx.play('boom', volume: .6);
         if (to == 56) Sfx.play('win', volume: .6);
         return;
       }
@@ -1353,7 +1415,14 @@ class _LudoViewState extends State<_LudoView> with TickerProviderStateMixin {
 
   Widget _diceBox({required bool active, required bool ready, required int? dice}) {
     return GestureDetector(
-      onTap: ready && !widget.busy ? () => widget.onMove({'action': 'roll'}) : null,
+      onTap: ready && !widget.busy
+          ? () {
+              _asked = true;
+              Sfx.play('dice', volume: .7);
+              _dice.repeat();
+              widget.onMove({'action': 'roll'});
+            }
+          : null,
       child: AnimatedBuilder(
         animation: Listenable.merge([_dice, _pulse]),
         builder: (_, __) {

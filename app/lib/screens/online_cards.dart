@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../services/api.dart';
@@ -43,18 +44,36 @@ class _OnlineCardsState extends State<OnlineCards> {
       ..loadFlutterAsset('assets/web/index.html');
     _tick();
     _poll = Timer.periodic(const Duration(milliseconds: 1000), (_) => _tick());
+    // another player's move arrives at once; the timer above only covers a dropped connection
+    _ch = db
+        .channel('rang:${widget.gameId}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'room_games',
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'id', value: widget.gameId),
+          callback: (_) => _tick(),
+        )
+        .subscribe();
   }
+
+  RealtimeChannel? _ch;
+  bool _again = false;
 
   @override
   void dispose() {
     _poll?.cancel();
+    if (_ch != null) db.removeChannel(_ch!);
     super.dispose();
   }
 
   bool get _mine => List<String>.from(_row?['players'] as List? ?? const []).contains(myId);
 
   Future<void> _tick() async {
-    if (_busy) return;
+    if (_busy) {
+      _again = true; // something changed while we were asking: ask once more
+      return;
+    }
     _busy = true;
     try {
       if (_view == null || _view!['status'] == 'waiting') {
@@ -71,6 +90,10 @@ class _OnlineCardsState extends State<OnlineCards> {
     } finally {
       _busy = false;
       if (mounted) setState(() {});
+      if (_again && mounted) {
+        _again = false;
+        unawaited(_tick());
+      }
     }
   }
 
