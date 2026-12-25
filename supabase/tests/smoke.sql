@@ -193,6 +193,12 @@ update app_settings set value = '0' where key = 'luckybag_wait_seconds';
 update wallets set paid_coins = least(coins, 100000) where user_id = '00000000-0000-0000-0000-00000000000d';
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
 select id as bag from party_create(:rid, 'luckybag', '{"total":100000,"count":3}') \gset
+reset role;
+-- staked party games are for normal users (team accounts cannot take coins from users)
+insert into user_devices(device_id, user_id) values ('DEV-dina', '00000000-0000-0000-0000-00000000000d') on conflict do nothing;
+create temp table _roles as select id, role from profiles where id in ('00000000-0000-0000-0000-00000000000b','00000000-0000-0000-0000-00000000000c','00000000-0000-0000-0000-00000000000d');
+update profiles set role = 'user' where id in (select id from _roles);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
 select luckybag_grab(:bag);
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 select luckybag_grab(:bag);
@@ -250,6 +256,8 @@ select kind, status from room_games order by id;
 select u.username, w.coins from wallets w join profiles u on u.id=w.user_id order by u.public_id;
 -- withdrawals, 7-day reward, admin user detail
 reset role;
+update profiles p set role = r.role from _roles r where p.id = r.id;
+drop table _roles;
 update wallets set diamonds = 20000000 where user_id = '00000000-0000-0000-0000-00000000000c';
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 select (withdraw_status())->'can' as can_before, jsonb_path_query_array(withdraw_status()->'checks', '$[*] ? (@.ok == false).key') as failing;
@@ -692,6 +700,7 @@ reset role;
 
 -- carrom with coins: stake held, server shots, queen cover, timeouts, refund
 reset role;
+update profiles set role = 'user' where id = '00000000-0000-0000-0000-00000000000b'; -- team accounts cannot stake against users
 update profiles set games_ok_at = now() where id in ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000c');
 update wallets set coins = coins + 100000 where user_id in ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000c');
 insert into room_members(room_id, user_id) values (200, '00000000-0000-0000-0000-00000000000b'), (200, '00000000-0000-0000-0000-00000000000c') on conflict do nothing;
@@ -754,6 +763,7 @@ select (select coins from wallets where user_id = '00000000-0000-0000-0000-00000
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select count(*) as carrom_flags from admin_carrom_flags();
 reset role;
+update profiles set role = 'agent' where id = '00000000-0000-0000-0000-00000000000b';
 
 -- host salary: mic time from the heartbeat, levels from gifts + valid days, collect once after the week
 reset role;
