@@ -460,13 +460,11 @@ select store_buy('crown_imperial', 7);
 select store_equip('crown', 'crown_gold');
 \set ON_ERROR_STOP 1
 reset role;
--- withdraw live bets
+-- live bets
 select item as gitem from _wheel_items('greedy') limit 1 \gset
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 \set ON_ERROR_STOP 0
 select wheel_bet('greedy', :'gitem', 6000000);
-select (wheel_withdraw('greedy'))->>'refunded' as refunded;
-select wheel_withdraw('greedy');
 \set ON_ERROR_STOP 1
 reset role;
 -- diamond tasks & premium store & delete room
@@ -876,7 +874,6 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select (wheel_state('carwheel'))->>'phase' in ('bet', 'show') as carwheel_live;
 do $$ begin perform wheel_bet('carwheel', 'gold', 1000); exception when others then raise notice 'carwheel bet: %', sqlerrm; end $$;
 do $$ begin perform wheel_bet('carwheel', 'g_small', 1000); exception when others then raise notice 'carwheel group bet: %', sqlerrm; end $$;
-do $$ begin perform wheel_withdraw('carwheel', null); raise notice 'carwheel withdraw ok'; exception when others then raise notice 'carwheel withdraw: %', sqlerrm; end $$;
 \set ON_ERROR_STOP 0
 select wheel_bet('carwheel', 'apple', 1000);  -- not a car
 \set ON_ERROR_STOP 1
@@ -926,8 +923,6 @@ do $$ declare r jsonb; begin
   r := wheel_bet('luxcar', 'aurion', 1000);
   raise notice 'luxcar bet ok %', r->'my_bets';
   r := wheel_bet('luxcar', 'velora', 100);
-  r := wheel_undo('luxcar');
-  raise notice 'luxcar undo ok %', r->'my_bets';
 exception when others then raise notice 'luxcar bet (closed window is fine): %', sqlerrm; end $$;
 \set ON_ERROR_STOP 0
 select wheel_bet('luxcar', 'g_aurion', 1000);  -- no group bets
@@ -1313,3 +1308,27 @@ begin
   if public._vip_now(b) <> 7 or public._vip_now(a) <> 0 then raise exception 'vip level wrong'; end if;
 end $$;
 \echo -- vip perks OK
+
+-- money audit: no taking bets back, no coins to earners, payback stays under 100%
+do $$
+declare a uuid := '00000000-0000-0000-0000-00000000000a'; ok boolean; g text; worst numeric; bonus numeric;
+begin
+  if has_function_privilege('authenticated', 'public.wheel_withdraw(text,text)', 'execute')
+     or has_function_privilege('authenticated', 'public.wheel_undo(text)', 'execute') then
+    raise exception 'bets can still be taken back';
+  end if;
+  bonus := 1.7 * public.setting_num('chest_reward_pct', 0.01)
+         + (select sum(v::numeric) from jsonb_array_elements_text(public.setting_json('room_box_pct', '[]')) v)
+         + public.setting_num('game_jackpot_pct', 0.005);
+  foreach g in array array['greedy','fruit','fruit777','carwheel','luxcar','car8'] loop
+    select 1 / sum(1 / mult) into worst from public._wheel_items(g);
+    if worst + bonus >= 1 then raise exception 'game % pays back %', g, worst + bonus; end if;
+  end loop;
+  insert into public.hosts(user_id, status) values (a, 'active') on conflict (user_id) do update set status = 'active';
+  ok := false;
+  begin
+    insert into public.transactions(user_id, kind, coins, diamonds, ref) values (a, 'luckybag_grab', 1, 0, 't');
+  exception when others then ok := true; end;
+  if not ok then raise exception 'a host could take coins from a user'; end if;
+end $$;
+\echo -- money guards OK

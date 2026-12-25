@@ -24,7 +24,7 @@ class TermsRules extends StatelessWidget {
     'No harassment, hate, nudity or sexual content in rooms, chats or reels',
   ];
   static const _rules = [
-    'Only approved hosts can withdraw, and only from gifts paid with purchased coins, after a 14-day hold and within weekly limits',
+    'Nobody can withdraw coins, diamonds or gifts. Hosts and team members are appointed by Adda and paid a salary',
     'Coin purchases are final once delivered',
     'Adda is for adults 18 and older',
   ];
