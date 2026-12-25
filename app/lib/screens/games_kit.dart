@@ -49,6 +49,20 @@ class Sfx {
     } catch (_) {}
   }
 
+  /// Loads the tap sounds ahead of time, so the very first tap in a game is not silent while the file loads.
+  static Future<void> preload() async {
+    for (final name in const ['pop', 'tick', 'dice', 'whoosh', 'coin', 'win', 'boom']) {
+      try {
+        final list = _pool.putIfAbsent(name, () => []);
+        while (list.length < 3) {
+          final p = AudioPlayer(handleAudioSessionActivation: false);
+          await p.setAsset('assets/sfx/$name.wav');
+          list.add(p);
+        }
+      } catch (_) {}
+    }
+  }
+
   /// [always] plays even when game sound is off (gift sounds in rooms)
   static Future<void> play(String name, {double volume = 1, bool always = false}) async {
     if ((muted && !always) || roomSoundOff.value) return;

@@ -104,20 +104,32 @@ class _BigSixGameState extends State<BigSixGame> with SingleTickerProviderStateM
     });
     final stake = _total;
     App.i.coins.value -= stake;
+    // the wheel starts turning at once; the server's answer decides where it stops
+    final whirl = Tween(begin: _angle, end: _angle + 3).animate(_c);
+    setState(() => _spin = whirl);
+    _c.repeat(period: const Duration(milliseconds: 3000));
+    Sfx.play('whoosh', volume: .5);
     Map<String, dynamic> r;
     try {
       r = Map<String, dynamic>.from(await App.i.rpc('bigsix_spin', {'p_bets': _bets}) as Map);
     } catch (e) {
       App.i.coins.value += stake;
       if (mounted) {
+        _c.stop();
         toast(context, errText(e), bad: true);
-        setState(() => _spinning = false);
+        setState(() {
+          _angle = whirl.value;
+          _spin = null;
+          _spinning = false;
+        });
       }
       return;
     }
     final idx = (r['index'] as num).toInt();
     // segment idx must end under the pointer at the top: rotation = -(idx + .5) / 54 turns (mod 1)
-    final start = _angle;
+    if (!mounted) return;
+    final start = whirl.value;
+    _c.stop();
     var target = -(idx + .5) / _segs.length;
     target = target - target.floorToDouble();
     final base = start.floorToDouble();

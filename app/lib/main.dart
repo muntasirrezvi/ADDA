@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'screens/games_kit.dart' show Sfx;
 import 'screens/intro_screen.dart';
 import 'screens/auth_screens.dart';
 import 'screens/shell.dart';
@@ -95,6 +96,7 @@ Future<void> main() async {
     ErrorReporter.report(e, st, where: 'BackgroundAudio.init');
   }
   runApp(const AddaApp());
+  unawaited(Sfx.preload()); // game tap sounds ready before the first tap
   Future.delayed(const Duration(seconds: 4), ErrorReporter.reportLastExit);
 }
 
