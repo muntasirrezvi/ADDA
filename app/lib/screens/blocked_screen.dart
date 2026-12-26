@@ -7,6 +7,7 @@ import '../ui/kit.dart';
 import '../ui/page_kit.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
+import '../widgets/styles.dart' show shownId;
 
 class BlockedScreen extends StatefulWidget {
   const BlockedScreen({super.key});

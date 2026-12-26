@@ -6,6 +6,7 @@ import '../ui/auth_kit.dart';
 import '../ui/page_kit.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
+import '../widgets/styles.dart' show shownId;
 
 class ReportScreen extends StatefulWidget {
   const ReportScreen({super.key, required this.userId});
