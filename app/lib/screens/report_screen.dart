@@ -88,7 +88,7 @@ class _AppealPanelState extends State<AppealPanel> {
 
   Future<void> _load() async {
     try {
-      final r = await db.from('ban_appeals').select().eq('user_id', myId).order('created_at', ascending: false).limit(1).maybeSingle();
+      final r = await db.from('ban_appeals').select().eq('user_id', myId!).order('created_at', ascending: false).limit(1).maybeSingle();
       if (mounted) setState(() => _appeal = r);
     } catch (_) {}
   }
