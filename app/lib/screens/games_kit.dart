@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/api.dart';
 import '../services/room_sound.dart';
+import '../ui/backdrop.dart' show Fx;
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'wallet_screen.dart';
@@ -51,6 +52,7 @@ class Sfx {
 
   /// Loads the tap sounds ahead of time, so the very first tap in a game is not silent while the file loads.
   static Future<void> preload() async {
+    if (Fx.still) return;
     for (final name in const ['pop', 'tick', 'dice', 'whoosh', 'coin', 'win', 'boom']) {
       try {
         final list = _pool.putIfAbsent(name, () => []);
@@ -65,7 +67,8 @@ class Sfx {
 
   /// [always] plays even when game sound is off (gift sounds in rooms)
   static Future<void> play(String name, {double volume = 1, bool always = false}) async {
-    if ((muted && !always) || roomSoundOff.value) return;
+    // tests have no sound plugin
+    if ((muted && !always) || roomSoundOff.value || Fx.still) return;
     try {
       final list = _pool.putIfAbsent(name, () => []);
       if (list.length < 3) {

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../ui/motion.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
@@ -410,7 +411,7 @@ class _ItemCard extends StatelessWidget {
     final premium = item['currency'] == 'diamonds' || item['premium'] == true;
     return GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: Rim(radius: 18, child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
           gradient: LinearGradient(
@@ -487,7 +488,7 @@ class _ItemCard extends StatelessWidget {
             ]),
           ),
         ]),
-      ),
+      )),
     );
   }
 }

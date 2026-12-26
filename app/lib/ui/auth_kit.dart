@@ -147,7 +147,7 @@ class AuthButton extends StatelessWidget {
           )),
         ),
       );
-  Widget _shining(Widget child) => onTap == null || busy ? child : Shine(child: child);
+  Widget _shining(Widget child) => onTap == null || busy ? child : Pulse(child: Shine(child: child));
 }
 
 /// Two or three choices in one glass bar. [gold] paints the chosen one gold.
@@ -157,6 +157,7 @@ class AuthSeg extends StatelessWidget {
   final int index;
   final bool gold;
   final ValueChanged<int> onChanged;
+  Widget _lit(bool on, Widget child) => on ? Pulse(radius: 12, spread: 10, child: child) : child;
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(4),
@@ -166,14 +167,14 @@ class AuthSeg extends StatelessWidget {
             Expanded(
               child: Tap(
                 onTap: () => onChanged(i),
-                child: Container(
+                child: _lit(i == index && gold, Container(
                   height: 40,
                   alignment: Alignment.center,
                   decoration: i != index
                       ? null
                       : BoxDecoration(gradient: gold ? U.gbtn : null, color: gold ? null : const Color(0x14FFFFFF), borderRadius: BorderRadius.circular(12)),
                   child: Text(labels[i], style: jost(14, FontWeight.w700, i != index ? U.mute : (gold ? const Color(0xFF2B1803) : U.gold))),
-                ),
+                )),
               ),
             ),
         ]),

@@ -5,6 +5,7 @@ library;
 
 import 'package:adda/screens/visitors_screen.dart';
 import 'package:adda/widgets/medals.dart';
+import 'dart:async';
 import 'dart:io';
 
 import 'package:adda/screens/agent_desk.dart';
@@ -136,12 +137,20 @@ void main() {
           stdout.writeln('OVERFLOW ${s.$1}: $line');
         }
       };
-      await t.pumpWidget(MaterialApp(theme: buildTheme(), builder: (_, c) => FitScreen(child: c!), home: s.$2()));
+      // there is no server here: a screen's failed requests must not fail the layout check
+      Future<void>? shown;
+      runZonedGuarded(() {
+        shown = t.pumpWidget(MaterialApp(theme: buildTheme(), builder: (_, c) => FitScreen(child: c!), home: s.$2()));
+      }, (e, _) {});
+      await shown;
       for (var i = 0; i < 4; i++) {
         await t.pump(const Duration(milliseconds: 500));
       }
       await t.pumpWidget(const SizedBox());
-      await t.pump(const Duration(seconds: 30));
+      // closing a live channel starts a late "disconnect" timer; let every such timer run out
+      for (var i = 0; i < 4; i++) {
+        await t.pump(const Duration(seconds: 60));
+      }
       FlutterError.onError = old;
       t.takeException();
     }, timeout: const Timeout(Duration(seconds: 40)));

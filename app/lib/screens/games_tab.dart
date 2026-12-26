@@ -187,7 +187,7 @@ class _GamesLobbyState extends State<GamesLobby> {
         label: name,
         child: Tap(
           onTap: onTap,
-          child: Container(
+          child: Rim(radius: 24, child: Container(
             decoration: BoxDecoration(
               gradient: cssGradient(160, [color, const Color(0xFF120D18)], const [0, .88]),
               borderRadius: BorderRadius.circular(24),
@@ -237,7 +237,7 @@ class _GamesLobbyState extends State<GamesLobby> {
                   ),
                 ),
             ]),
-          ),
+          )),
         ),
       );
 
@@ -297,7 +297,7 @@ class _GamesLobbyState extends State<GamesLobby> {
                   margin: const EdgeInsets.only(top: 12),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(color: const Color(0x66000000), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0x22FFFFFF))),
-                  child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Text(_wins, style: jost(12, FontWeight.w400, const Color(0xFFE8E0F4)))),
+                  child: Marquee(Text(_wins, maxLines: 1, softWrap: false, style: jost(12, FontWeight.w400, const Color(0xFFE8E0F4)))),
                 ),
               _heading('Coin games', 'Play with coins · most played first'),
               _grid([for (final t in _sorted) _tile(t.art, t.name, t.sub, t.color, t.tag, () => widget.onPlay(t.key), playing: _count('playing', t.key))]),

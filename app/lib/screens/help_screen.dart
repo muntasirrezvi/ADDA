@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/api.dart';
-import '../widgets/common.dart' show sendAppeal;
+import 'report_screen.dart';
 import 'support_screen.dart';
 import '../ui/auth_kit.dart';
 import '../ui/page_kit.dart';
@@ -113,7 +113,7 @@ class _HelpScreenState extends State<HelpScreen> {
         const PageLabel('Common questions'),
         if (found.isEmpty) Padding(padding: const EdgeInsets.all(20), child: Text('No article found. Contact support below.', textAlign: TextAlign.center, style: jost(13, FontWeight.w400, U.mute))),
         if (DateTime.tryParse('${App.i.me.value?['muted_until'] ?? ''}')?.isAfter(DateTime.now()) == true)
-          TextButton(onPressed: () => sendAppeal(context), child: Text('You are muted. Send an appeal', style: jost(13, FontWeight.w700, U.ink, 1.25))),
+          TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportScreen(appeal: true))), child: Text('You are muted. Send an appeal', style: jost(13, FontWeight.w700, U.ink, 1.25))),
         for (final f in found)
           Container(
             key: ValueKey(f.$1),

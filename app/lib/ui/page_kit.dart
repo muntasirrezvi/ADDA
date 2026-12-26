@@ -37,16 +37,17 @@ class Group extends StatelessWidget {
   const Group(this.rows, {super.key});
   final List<Widget> rows;
   @override
-  Widget build(BuildContext context) => Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          gradient: cssGradient(165, const [Color(0xE62A1747), Color(0xE6160D28), Color(0xE60F0A1C)], const [0, .55, 1]),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: const Color(0x55B27CFF)),
+  Widget build(BuildContext context) => Rim(
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            gradient: cssGradient(165, const [Color(0xE62A1747), Color(0xE6160D28), Color(0xE60F0A1C)], const [0, .55, 1]),
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Column(children: [
+            for (var i = 0; i < rows.length; i++) ...[if (i > 0) const Divider(height: 1, color: Color(0x0FFFFFFF)), rows[i]],
+          ]),
         ),
-        child: Column(children: [
-          for (var i = 0; i < rows.length; i++) ...[if (i > 0) const Divider(height: 1, color: Color(0x0FFFFFFF)), rows[i]],
-        ]),
       );
 }
 
@@ -130,7 +131,7 @@ class Seg extends StatelessWidget {
                   height: 36,
                   alignment: Alignment.center,
                   padding: const EdgeInsets.symmetric(horizontal: 4),
-                  decoration: i == index ? BoxDecoration(borderRadius: BorderRadius.circular(14), gradient: U.gbtn) : null,
+                  decoration: i == index ? BoxDecoration(borderRadius: BorderRadius.circular(14), gradient: U.gbtn, boxShadow: const [BoxShadow(color: Color(0x88FFCF6B), blurRadius: 10)]) : null,
                   child: FittedBox(fit: BoxFit.scaleDown, child: Text(labels[i], style: jost(12, FontWeight.w800, i == index ? U.dark : U.mute))),
                 ),
               ),
