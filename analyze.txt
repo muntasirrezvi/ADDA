@@ -1,0 +1,80 @@
+Analyzing app...                                                
+
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/main.dart:197:18 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/screens/agent_desk.dart:43:20 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/screens/avatar_studio.dart:69:20 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/screens/bd_screen.dart:40:18 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/screens/chat_extras.dart:298:20 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/screens/cp_screen.dart:157:20 • curly_braces_in_flow_control_structures
+   info • The import of 'dart:ui' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/material.dart'. Try removing the import directive • lib/screens/events_screen.dart:4:8 • unnecessary_import
+   info • Unnecessary use of string interpolation. Try replacing the string literal with the variable name • lib/screens/events_screen.dart:21:26 • unnecessary_string_interpolations
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/screens/family_screen.dart:54:18 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/screens/family_screen.dart:95:20 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/screens/family_screen.dart:176:20 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/screens/family_screen.dart:498:20 • curly_braces_in_flow_control_structures
+warning • Unused import: '../widgets/common.dart'. Try removing the import directive • lib/screens/greedy_invoice.dart:4:8 • unused_import
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/screens/greedy_invoice.dart:70:20 • curly_braces_in_flow_control_structures
+   info • Invalid use of a private type in a public API. Try making the private type public, or making the API that uses the private type also be private • lib/screens/greedy_live.dart:34:95 • library_private_types_in_public_api
+   info • Invalid use of a private type in a public API. Try making the private type public, or making the API that uses the private type also be private • lib/screens/greedy_live.dart:34:115 • library_private_types_in_public_api
+   info • Invalid use of a private type in a public API. Try making the private type public, or making the API that uses the private type also be private • lib/screens/greedy_live.dart:42:14 • library_private_types_in_public_api
+   info • Invalid use of a private type in a public API. Try making the private type public, or making the API that uses the private type also be private • lib/screens/greedy_live.dart:43:9 • library_private_types_in_public_api
+   info • Invalid use of a private type in a public API. Try making the private type public, or making the API that uses the private type also be private • lib/screens/greedy_live.dart:44:9 • library_private_types_in_public_api
+warning • A value for optional parameter 'selected' isn't ever given. Try removing the unused parameter • lib/screens/greedy_live.dart:1511:67 • unused_element_parameter
+warning • A value for optional parameter 'key' isn't ever given. Try removing the unused parameter • lib/screens/greedy_live.dart:1578:26 • unused_element_parameter
+warning • Unused import: '../theme.dart'. Try removing the import directive • lib/screens/history_screen.dart:4:8 • unused_import
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/screens/inbox_screen.dart:94:18 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/screens/inbox_screen.dart:775:18 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/screens/level_wealth.dart:54:20 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/screens/level_wealth.dart:408:20 • curly_braces_in_flow_control_structures
+warning • Unused import: 'casino_kit.dart'. Try removing the import directive • lib/screens/luxury_car.dart:9:8 • unused_import
+warning • A value for optional parameter 'tip' isn't ever given. Try removing the unused parameter • lib/screens/luxury_car.dart:210:61 • unused_element_parameter
+   info • Invalid use of a private type in a public API. Try making the private type public, or making the API that uses the private type also be private • lib/screens/luxury_car.dart:778:52 • library_private_types_in_public_api
+   info • Invalid use of a private type in a public API. Try making the private type public, or making the API that uses the private type also be private • lib/screens/luxury_car.dart:778:77 • library_private_types_in_public_api
+   info • Invalid use of a private type in a public API. Try making the private type public, or making the API that uses the private type also be private • lib/screens/luxury_car.dart:781:9 • library_private_types_in_public_api
+   info • Invalid use of a private type in a public API. Try making the private type public, or making the API that uses the private type also be private • lib/screens/luxury_car.dart:783:9 • library_private_types_in_public_api
+   info • The import of '../widgets/badges.dart' is unnecessary because all of the used elements are also provided by the import of '../widgets/common.dart'. Try removing the import directive • lib/screens/me_page.dart:13:8 • unnecessary_import
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/screens/mod_panel.dart:36:20 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/screens/moments_screen.dart:117:20 • curly_braces_in_flow_control_structures
+   info • The import of 'package:url_launcher/url_launcher.dart' is unnecessary because all of the used elements are also provided by the import of 'package:supabase_flutter/supabase_flutter.dart'. Try removing the import directive • lib/screens/profile_screen.dart:10:8 • unnecessary_import
+warning • Unused import: 'leaderboard_screen.dart'. Try removing the import directive • lib/screens/profile_screen.dart:31:8 • unused_import
+warning • Unused import: 'rewards.dart'. Try removing the import directive • lib/screens/profile_screen.dart:34:8 • unused_import
+warning • Unused import: 'wallet_screen.dart'. Try removing the import directive • lib/screens/profile_screen.dart:35:8 • unused_import
+warning • Unused import: 'wallet_tools.dart'. Try removing the import directive • lib/screens/profile_screen.dart:36:8 • unused_import
+warning • Unused import: 'history_screen.dart'. Try removing the import directive • lib/screens/profile_screen.dart:37:8 • unused_import
+warning • Unused import: 'host_center.dart'. Try removing the import directive • lib/screens/profile_screen.dart:38:8 • unused_import
+warning • Unused import: 'tasks_screen.dart'. Try removing the import directive • lib/screens/profile_screen.dart:41:8 • unused_import
+warning • Unused import: 'agent_desk.dart'. Try removing the import directive • lib/screens/profile_screen.dart:47:8 • unused_import
+warning • Unused import: 'diamond_tasks.dart'. Try removing the import directive • lib/screens/profile_screen.dart:49:8 • unused_import
+warning • Unused import: 'bd_screen.dart'. Try removing the import directive • lib/screens/profile_screen.dart:53:8 • unused_import
+   info • Angle brackets will be interpreted as HTML. Try using backticks around the content with angle brackets, or try replacing `<` with `&lt;` and `>` with `&gt;` • lib/screens/profile_screen.dart:358:20 • unintended_html_in_doc_comment
+warning • The value of the local variable 'support' isn't used. Try removing the variable or using it • lib/screens/profile_screen.dart:790:11 • unused_local_variable
+warning • Returning a 'Future' without 'await' inside a try block. Try adding an 'await' • lib/screens/reels_screen.dart:124:9 • unawaited_return_in_try_block
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/screens/reels_screen.dart:573:18 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/screens/room_people.dart:59:18 • curly_braces_in_flow_control_structures
+   info • Angle brackets will be interpreted as HTML. Try using backticks around the content with angle brackets, or try replacing `<` with `&lt;` and `>` with `&gt;` • lib/screens/room_screen.dart:1770:30 • unintended_html_in_doc_comment
+   info • Angle brackets will be interpreted as HTML. Try using backticks around the content with angle brackets, or try replacing `<` with `&lt;` and `>` with `&gt;` • lib/screens/room_screen.dart:1770:43 • unintended_html_in_doc_comment
+   info • Use the null-aware operator '?.' rather than an explicit 'null' comparison. Try using '?.' • lib/screens/salary.dart:45:18 • prefer_null_aware_operators
+   info • The import of '../widgets/badges.dart' is unnecessary because all of the used elements are also provided by the import of '../widgets/common.dart'. Try removing the import directive • lib/screens/social_vip.dart:13:8 • unnecessary_import
+   info • The private field _grid could be 'final'. Try making the field 'final' • lib/screens/super_gems.dart:27:16 • prefer_final_fields
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/screens/super_gems.dart:100:20 • curly_braces_in_flow_control_structures
+warning • The library 'package:adda/widgets/common.dart' doesn't export a member with the shown name 'errText'. Try removing the name from the list of shown members • lib/screens/support_screen.dart:8:45 • undefined_shown_name
+   info • The import of 'dart:ui' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/material.dart'. Try removing the import directive • lib/screens/wallet_screen.dart:3:8 • unnecessary_import
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/screens/wallet_screen.dart:99:18 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/screens/wallet_tools.dart:403:20 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/screens/wallet_tools.dart:408:20 • curly_braces_in_flow_control_structures
+   info • The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/foundation.dart'. Try removing the import directive • lib/services/api.dart:3:8 • unnecessary_import
+   info • Angle brackets will be interpreted as HTML. Try using backticks around the content with angle brackets, or try replacing `<` with `&lt;` and `>` with `&gt;` • lib/widgets/entry_fx.dart:67:56 • unintended_html_in_doc_comment
+   info • Angle brackets will be interpreted as HTML. Try using backticks around the content with angle brackets, or try replacing `<` with `&lt;` and `>` with `&gt;` • lib/widgets/entry_fx.dart:696:65 • unintended_html_in_doc_comment
+   info • Angle brackets will be interpreted as HTML. Try using backticks around the content with angle brackets, or try replacing `<` with `&lt;` and `>` with `&gt;` • lib/widgets/gift_fx.dart:58:45 • unintended_html_in_doc_comment
+   info • Angle brackets will be interpreted as HTML. Try using backticks around the content with angle brackets, or try replacing `<` with `&lt;` and `>` with `&gt;` • lib/widgets/gift_fx.dart:58:89 • unintended_html_in_doc_comment
+   info • The import of 'badges.dart' is unnecessary because all of the used elements are also provided by the import of 'common.dart'. Try removing the import directive • lib/widgets/medals.dart:7:8 • unnecessary_import
+   info • Angle brackets will be interpreted as HTML. Try using backticks around the content with angle brackets, or try replacing `<` with `&lt;` and `>` with `&gt;` • lib/widgets/real_fx.dart:5:59 • unintended_html_in_doc_comment
+   info • The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/foundation.dart'. Try removing the import directive • lib/widgets/svga_player.dart:10:8 • unnecessary_import
+   info • Angle brackets will be interpreted as HTML. Try using backticks around the content with angle brackets, or try replacing `<` with `&lt;` and `>` with `&gt;` • lib/widgets/theme_fx.dart:8:79 • unintended_html_in_doc_comment
+   info • The import of 'package:flutter/rendering.dart' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/material.dart'. Try removing the import directive • test/auth_preview_test.dart:21:8 • unnecessary_import
+   info • The import of 'package:flutter/rendering.dart' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/material.dart'. Try removing the import directive • test/me_preview_test.dart:7:8 • unnecessary_import
+warning • Unused import: 'package:adda/screens/badge_wall.dart'. Try removing the import directive • test/shots_test.dart:15:8 • unused_import
+   info • The import of 'package:flutter/rendering.dart' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/material.dart'. Try removing the import directive • test/shots_test.dart:62:8 • unnecessary_import
+   info • The import of 'package:flutter/rendering.dart' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/material.dart'. Try removing the import directive • test/ui_preview_test.dart:16:8 • unnecessary_import
+
+76 issues found. (ran in 12.3s)

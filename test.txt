@@ -1,0 +1,76 @@
+
+::group::✅ Passing tests
+✅ loading /home/runner/work/ADDA/ADDA/app/test/ui_preview_test.dart
+Warning: A tag was used that wasn't specified in dart_test.yaml.
+  preview was used in the suite itself
+
+✅ loading /home/runner/work/ADDA/ADDA/app/test/auth_preview_test.dart
+Warning: A tag was used that wasn't specified in dart_test.yaml.
+  preview was used in the suite itself
+
+✅ /home/runner/work/ADDA/ADDA/app/test/auth_preview_test.dart: login
+✅ /home/runner/work/ADDA/ADDA/app/test/auth_preview_test.dart: signup
+✅ /home/runner/work/ADDA/ADDA/app/test/ui_preview_test.dart: home
+✅ /home/runner/work/ADDA/ADDA/app/test/auth_preview_test.dart: forgot
+✅ /home/runner/work/ADDA/ADDA/app/test/auth_preview_test.dart: checkin
+✅ /home/runner/work/ADDA/ADDA/app/test/ui_preview_test.dart: room
+✅ /home/runner/work/ADDA/ADDA/app/test/auth_preview_test.dart: intro
+✅ /home/runner/work/ADDA/ADDA/app/test/auth_preview_test.dart: plus
+✅ /home/runner/work/ADDA/ADDA/app/test/ui_preview_test.dart: theme
+✅ /home/runner/work/ADDA/ADDA/app/test/auth_preview_test.dart: lucky77
+✅ /home/runner/work/ADDA/ADDA/app/test/ui_preview_test.dart: day
+✅ /home/runner/work/ADDA/ADDA/app/test/auth_preview_test.dart: fruit
+✅ loading /home/runner/work/ADDA/ADDA/app/test/fit_preview_test.dart
+Warning: A tag was used that wasn't specified in dart_test.yaml.
+  preview was used in the suite itself
+
+✅ /home/runner/work/ADDA/ADDA/app/test/fit_preview_test.dart: every device gets a drawing area that fits
+✅ /home/runner/work/ADDA/ADDA/app/test/auth_preview_test.dart: rocket
+✅ /home/runner/work/ADDA/ADDA/app/test/fit_preview_test.dart: day writer on tiny
+✅ /home/runner/work/ADDA/ADDA/app/test/fit_preview_test.dart: day writer on small
+✅ /home/runner/work/ADDA/ADDA/app/test/fit_preview_test.dart: day writer on normal
+✅ /home/runner/work/ADDA/ADDA/app/test/fit_preview_test.dart: day writer on large
+✅ /home/runner/work/ADDA/ADDA/app/test/auth_preview_test.dart: car
+✅ /home/runner/work/ADDA/ADDA/app/test/fit_preview_test.dart: day writer on long
+✅ /home/runner/work/ADDA/ADDA/app/test/fit_preview_test.dart: day writer on fold
+✅ /home/runner/work/ADDA/ADDA/app/test/fit_preview_test.dart: day writer on tablet
+✅ /home/runner/work/ADDA/ADDA/app/test/fit_preview_test.dart: day writer on tablet_wide
+✅ /home/runner/work/ADDA/ADDA/app/test/fit_preview_test.dart: day writer on sideways
+✅ /home/runner/work/ADDA/ADDA/app/test/fit_preview_test.dart: meme maker on tiny
+✅ /home/runner/work/ADDA/ADDA/app/test/fit_preview_test.dart: meme maker on small
+✅ /home/runner/work/ADDA/ADDA/app/test/fit_preview_test.dart: meme maker on normal
+✅ /home/runner/work/ADDA/ADDA/app/test/fit_preview_test.dart: meme maker on large
+✅ /home/runner/work/ADDA/ADDA/app/test/fit_preview_test.dart: meme maker on long
+✅ /home/runner/work/ADDA/ADDA/app/test/fit_preview_test.dart: meme maker on fold
+✅ /home/runner/work/ADDA/ADDA/app/test/fit_preview_test.dart: meme maker on tablet
+✅ /home/runner/work/ADDA/ADDA/app/test/fit_preview_test.dart: meme maker on tablet_wide
+✅ /home/runner/work/ADDA/ADDA/app/test/fit_preview_test.dart: meme maker on sideways
+✅ /home/runner/work/ADDA/ADDA/app/test/auth_preview_test.dart: greedy
+✅ /home/runner/work/ADDA/ADDA/app/test/auth_preview_test.dart: treasure
+✅ /home/runner/work/ADDA/ADDA/app/test/auth_preview_test.dart: games
+✅ /home/runner/work/ADDA/ADDA/app/test/auth_preview_test.dart: chicken
+✅ /home/runner/work/ADDA/ADDA/app/test/me_preview_test.dart: me
+me-step: server ready
+me-step: slow picture assets/store/frame_high_roller.webp
+me-step: slow picture assets/store/badge_official.webp
+me-step: slow picture assets/store/badge_moderator.webp
+me-step: slow picture assets/store/frame_black_dragon.webp
+me-step: slow picture assets/store/frame_super_admin.webp
+me-step: slow picture assets/store/frame_neon_pulse.webp
+me-step: slow picture assets/store/badge_bd.webp
+me-step: slow picture assets/store/badge_superintendent.webp
+me-step: slow picture assets/store/badge_agent.webp
+me-step: slow picture assets/store/frame_diamond_wings.webp
+me-step: slow picture assets/store/badge_host.webp
+me-step: slow picture assets/store/badge_super_admin.webp
+me-step: slow picture assets/store/frame_official.webp
+me-step: slow picture assets/store/frame_phoenix_flame.webp
+me-step: slow picture assets/store/frame_stardust.webp
+me-step: slow picture assets/store/frame_galaxy_amethyst.webp
+me-step: pictures loaded
+me-step: page built
+me-step: page drawn
+me-step: picture saved
+::endgroup::
+
+🎉 38 tests passed.

@@ -1,0 +1,58 @@
+
+::group::✅ Passing tests
+✅ loading /home/runner/work/ADDA/ADDA/app/test/screens_preview_test.dart
+Warning: A tag was used that wasn't specified in dart_test.yaml.
+  preview was used in the suite itself
+
+✅ fits BdScreen
+✅ fits HelpScreen
+✅ fits SearchScreen
+✅ fits RoomEditor
+✅ fits MemeScreen
+Shell: OVERFLOW selfcheck: A RenderFlex overflowed by 506 pixels on the right. |   Row:file:///home/runner/work/ADDA/ADDA/app/test/screens_preview_test.dart:78:46
+✅ fits selfcheck
+✅ fits AgentDeskScreen
+✅ fits LoginScreen
+✅ fits SignupScreen
+✅ fits ForgotScreen
+✅ fits LevelGuideScreen
+✅ fits CpScreen
+✅ fits DiamondTasksScreen
+✅ fits TasksScreen
+✅ fits WheelScreen
+✅ fits RechargeEventScreen
+✅ fits FamilyScreen
+✅ fits GiftWallScreen
+✅ fits HistoryScreen
+✅ fits HomeScreen
+✅ fits HostSalaryScreen
+✅ fits InboxScreen
+✅ fits ChatScreen
+✅ fits NotificationsScreen
+✅ fits LeaderboardScreen
+✅ fits LevelWealthScreen
+✅ fits HostCenterScreen
+✅ fits FamilyNewScreen
+✅ fits MedalsScreen
+✅ fits ModPanelScreen
+✅ fits MomentsScreen
+✅ fits PlusScreen
+✅ fits PostCreateScreen
+✅ fits MeScreen
+✅ fits ProfileScreen
+✅ fits EditProfileScreen
+✅ fits RankingJackpotScreen
+✅ fits SavedReelsScreen
+✅ fits PremiumScreen
+✅ fits VisitorsScreen
+✅ fits ReferralScreen
+✅ fits StoreScreen
+✅ fits WalletScreen
+✅ fits TopupHistoryScreen
+✅ fits SendScreen
+✅ fits ExchangeScreen
+✅ fits EarningsScreen
+✅ fits AvatarStudio
+::endgroup::
+
+🎉 48 tests passed.
