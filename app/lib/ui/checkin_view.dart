@@ -73,7 +73,17 @@ class CheckinView extends StatelessWidget {
           ),
           child: Row(children: [
             Image.asset('assets/ui/x-checkin.webp', width: 84, height: 84),
-            Padding(
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('STREAK', style: jost(11, FontWeight.w400, const Color(0xFFD9CDB5))),
+                Text('Day $streak', style: cinzel(28, U.ink, 1.2)),
+                Text('Come back every day. Miss one and it starts again.', style: jost(11, FontWeight.w400, const Color(0xFFD9CDB5))),
+              ]),
+            ),
+          ]),
+        ),
+        Padding(
           padding: const EdgeInsets.only(top: 14),
           child: Row(children: [
             Text('Free coins every day', style: jost(12, FontWeight.w700, U.mute)),
@@ -85,17 +95,7 @@ class CheckinView extends StatelessWidget {
             ),
           ]),
         ),
-        const SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('STREAK', style: jost(11, FontWeight.w400, const Color(0xFFD9CDB5))),
-                Text('Day $streak', style: cinzel(28, U.ink, 1.2)),
-                Text('Come back every day. Miss one and it starts again.', style: jost(11, FontWeight.w400, const Color(0xFFD9CDB5))),
-              ]),
-            ),
-          ]),
-        ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 8),
         LayoutBuilder(builder: (_, box) {
           final w = (box.maxWidth - 24) / 4;
           return Wrap(spacing: 8, runSpacing: 8, children: [
