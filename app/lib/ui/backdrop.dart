@@ -1,5 +1,5 @@
 // The moving background of the approved design, and the Graphics quality choice that controls it.
-import 'dart:io' show Platform;
+import 'dart:io' show File, Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
