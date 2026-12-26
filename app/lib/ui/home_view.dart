@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'backdrop.dart';
 import 'tokens.dart';
 
 /// Draws a person's face in a circle of the given size.
@@ -123,8 +124,7 @@ class HomeView extends StatelessWidget {
       ],
     );
     return Stack(children: [
-      const Positioned.fill(child: ColoredBox(color: U.bg)),
-      const Positioned.fill(child: Image(image: AssetImage('assets/ui/bg.webp'), fit: BoxFit.cover, alignment: Alignment.topCenter)),
+      const Positioned.fill(child: Backdrop()),
       const Positioned.fill(child: IgnorePointer(child: _Drift())),
       SafeArea(
         bottom: false,

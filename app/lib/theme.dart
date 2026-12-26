@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
+import 'ui/backdrop.dart';
 
 class C {
   static const bg = Color(0xFF07060A);
@@ -30,7 +31,7 @@ class _PageWithBackground extends PageTransitionsBuilder {
   final PageTransitionsBuilder motion;
   @override
   Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) =>
-      motion.buildTransitions(route, context, animation, secondaryAnimation, DecoratedBox(decoration: pageBackground, child: child));
+      motion.buildTransitions(route, context, animation, secondaryAnimation, Stack(fit: StackFit.expand, children: [const Backdrop(), BackdropScope(child: child)]));
 }
 
 ThemeData buildTheme() {

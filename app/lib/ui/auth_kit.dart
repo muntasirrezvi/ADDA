@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'backdrop.dart';
 import 'tokens.dart';
 
 /// The purple night background behind every signed-out screen.
@@ -11,8 +12,7 @@ class AuthBg extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) => Stack(children: [
-        const Positioned.fill(child: ColoredBox(color: U.bg)),
-        const Positioned.fill(child: Image(image: AssetImage('assets/ui/bg.webp'), fit: BoxFit.cover, alignment: Alignment.topCenter)),
+        const Positioned.fill(child: Backdrop()),
         Positioned.fill(child: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: U.maxWidth), child: child)))),
       ]);
 }

@@ -28,6 +28,7 @@ import 'widgets/common.dart' show sendAppeal;
 import 'widgets/room_bubble.dart';
 import 'widgets/global_banners.dart';
 import 'widgets/svga_player.dart' show SvgaMovie;
+import 'ui/backdrop.dart';
 import 'ui/fit.dart';
 
 final navKey = GlobalKey<NavigatorState>();
@@ -59,6 +60,7 @@ Future<void> main() async {
         androidAudioFocusGainType: AndroidAudioFocusGainType.gainTransientMayDuck,
         androidWillPauseWhenDucked: false,
       ))).catchError((_) {}));
+  unawaited(Fx.load().catchError((_) {}));
   // the screens are drawn for an upright phone
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.light));

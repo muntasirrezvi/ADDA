@@ -4,6 +4,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
+import '../ui/backdrop.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -346,7 +347,7 @@ class _SparklesState extends State<Sparkles> with SingleTickerProviderStateMixin
   }
 
   @override
-  Widget build(BuildContext context) => IgnorePointer(
+  Widget build(BuildContext context) => Fx.level == 'low' ? const SizedBox.shrink() : IgnorePointer(
         child: RepaintBoundary(
           child: AnimatedBuilder(animation: _c, builder: (_, __) => CustomPaint(painter: _SparklePainter(_c.value, widget.count, widget.color, widget.up), size: Size.infinite)),
         ),
