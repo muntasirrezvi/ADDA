@@ -1,4 +1,5 @@
 // Colours, type and shared pieces of the approved "Adda 3D" design. Sizes are the prototype's CSS px.
+import 'motion.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -53,7 +54,7 @@ class _TapState extends State<Tap> {
           onTapDown: (_) => setState(() => _down = true),
           onTapUp: (_) => setState(() => _down = false),
           onTapCancel: () => setState(() => _down = false),
-          child: AnimatedScale(scale: _down ? .96 : 1, duration: const Duration(milliseconds: 120), child: widget.child),
+          child: AnimatedScale(scale: _down ? .93 : 1, duration: const Duration(milliseconds: 160), curve: _down ? Curves.easeOut : const Cubic(.3, 1.6, .5, 1), child: widget.onTap == null ? widget.child : Ripple(child: widget.child)),
         ),
       );
 }

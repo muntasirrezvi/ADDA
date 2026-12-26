@@ -209,7 +209,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final events = List<Map<String, dynamic>>.from(HomeData.feed['events'] ?? const []);
     final hot = _rooms['hot'] ?? const <Map<String, dynamic>>[];
     return Scaffold(
-      backgroundColor: U.bg,
+      backgroundColor: Colors.transparent,
       body: ListenableBuilder(
         listenable: Listenable.merge([App.i.coins, App.i.unread]),
         builder: (context, _) => HomeView(

@@ -83,7 +83,19 @@ class CheckinView extends StatelessWidget {
             ),
           ]),
         ),
-        const SizedBox(height: 14),
+        Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: Row(children: [
+            Text('Free coins every day', style: jost(12, FontWeight.w700, U.mute)),
+            const Spacer(),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(gradient: U.gg, borderRadius: BorderRadius.circular(8)),
+              child: Text('FREE', style: jost(10, FontWeight.w800, U.dark)),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 8),
         LayoutBuilder(builder: (_, box) {
           final w = (box.maxWidth - 24) / 4;
           return Wrap(spacing: 8, runSpacing: 8, children: [

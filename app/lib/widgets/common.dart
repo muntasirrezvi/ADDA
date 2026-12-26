@@ -180,6 +180,8 @@ const coverTemplates = <String, (List<Color>, IconData)>{
   'garden': ([Color(0xFF4F8A3B), Color(0xFF0F2108)], Icons.park),
 };
 
+const coverPictures = {'lantern': 'em-stage', 'dunes': 'x-controller', 'lotus': 'me-rose', 'neon': 'p-music', 'mic': 'x-mic', 'stars': 'x-galaxy', 'waves': 'x-headset', 'garden': 'x-gems'};
+
 class CoverArt extends StatelessWidget {
   const CoverArt({super.key, this.imageUrl, this.template = 'lantern', this.radius = 16, this.iconSize = 40});
   final String? imageUrl;
@@ -193,7 +195,7 @@ class CoverArt extends StatelessWidget {
     final art = Container(
       decoration: BoxDecoration(gradient: LinearGradient(colors: t.$1, begin: Alignment.topLeft, end: Alignment.bottomRight)),
       alignment: Alignment.center,
-      child: Icon(t.$2, size: iconSize, color: Colors.white.withValues(alpha: .35)),
+      child: FractionallySizedBox(widthFactor: .72, heightFactor: .72, child: Image.asset('assets/ui/${coverPictures[template] ?? 'em-stage'}.webp', fit: BoxFit.contain)),
     );
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),

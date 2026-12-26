@@ -103,7 +103,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final h = MediaQuery.sizeOf(context).height;
     final k = ((h - 540) / 300).clamp(.55, 1.0).toDouble();
     return Scaffold(
-      backgroundColor: U.bg,
+      backgroundColor: Colors.transparent,
       body: AuthBg(
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 20, 16, 24), children: [
           Center(child: MicOrbit(scale: k)),
@@ -257,7 +257,7 @@ class _SignupScreenState extends State<SignupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: U.bg,
+      backgroundColor: Colors.transparent,
       body: AuthBg(
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 24), children: [
           const AuthHeader('Create account'),
@@ -378,7 +378,7 @@ class _ForgotScreenState extends State<ForgotScreen> {
   Widget build(BuildContext context) {
     final sent = _sentTo != null;
     return Scaffold(
-      backgroundColor: U.bg,
+      backgroundColor: Colors.transparent,
       body: AuthBg(
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 24), children: [
           const AuthHeader('Reset password'),

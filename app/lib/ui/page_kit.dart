@@ -1,4 +1,5 @@
 // Page frame, grouped rows and switch used by the plain pages of the approved design.
+import 'motion.dart';
 import 'package:flutter/material.dart';
 
 import 'auth_kit.dart';
@@ -13,11 +14,11 @@ class PageShell extends StatelessWidget {
   final Widget? bottom;
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: U.bg,
+        backgroundColor: Colors.transparent,
         body: AuthBg(
           child: Column(children: [
             Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 0), child: AuthHeader(title, trailing: trailing)),
-            Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: children)),
+            Expanded(child: Stagger(builder: (_, pop) => ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [for (var i = 0; i < children.length; i++) pop(i, children[i])]))),
             if (bottom != null) Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 10), child: bottom!),
           ]),
         ),
@@ -67,7 +68,7 @@ class SettingRow extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(children: [
-              Image.asset('assets/ui/$prefix-$icon.webp', width: 34, height: 34),
+              Bob(phase: (title.length % 3) / 3, child: Image.asset('assets/ui/$prefix-$icon.webp', width: 34, height: 34)),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

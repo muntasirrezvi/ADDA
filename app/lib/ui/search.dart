@@ -106,7 +106,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final rooms = widget.rooms.where((r) => '${r['name']} ${r['owner_name']} ${r['topic']} ${r['id']}'.toLowerCase().contains(q)).toList();
     final showRooms = _tab != 2 && rooms.isNotEmpty, showPeople = _tab != 1 && _people.isNotEmpty;
     return Scaffold(
-      backgroundColor: U.bg,
+      backgroundColor: Colors.transparent,
       body: AuthBg(
         child: Column(children: [
           Padding(
