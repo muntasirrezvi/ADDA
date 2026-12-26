@@ -4,6 +4,9 @@ import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../ui/tokens.dart';
+import '../ui/page_kit.dart';
+import '../ui/auth_kit.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -500,6 +503,17 @@ class _ReelPostState extends State<_ReelPost> {
   final _caption = TextEditingController();
   bool _donations = true;
   String? _topic;
+  int _who = 0;
+  static const _tags = ['#adda', '#music', '#bangla', '#funny', '#party'];
+
+  /// a tag is part of the caption: tap to add it, tap again to take it out
+  void _tag(String t) {
+    final words = _caption.text.split(' ').where((w) => w.isNotEmpty).toList();
+    words.contains(t) ? words.remove(t) : words.add(t);
+    final next = words.join(' ');
+    if (next.length > 150) return;
+    setState(() => _caption.text = next);
+  }
   bool _busy = false;
 
   @override
@@ -543,6 +557,8 @@ class _ReelPostState extends State<_ReelPost> {
         'track_id': widget.track?['id'],
         'allow_donations': _donations,
         if (_topic != null) 'topic': _topic,
+        // sent only when limited, so posting keeps working on an older database
+        if (_who > 0) 'audience': const ['all', 'fans', 'me'][_who],
       });
     }, ok: 'Reel posted');
     if (!mounted) return;
@@ -552,40 +568,60 @@ class _ReelPostState extends State<_ReelPost> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Post reel')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
+    return PageShell(
+      title: 'New reel',
+      bottom: AuthButton(_busy ? 'Uploading…' : 'Post reel', busy: _busy, onTap: _post),
+      children: [
+        const SizedBox(height: 12),
         Center(
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(20),
             child: SizedBox(
-              height: 380,
-              child: _v.value.isInitialized ? AspectRatio(aspectRatio: _v.value.aspectRatio, child: VideoPlayer(_v)) : const SizedBox(width: 220, child: Center(child: CircularProgressIndicator(color: C.gold))),
+              height: 300,
+              child: _v.value.isInitialized ? AspectRatio(aspectRatio: _v.value.aspectRatio, child: VideoPlayer(_v)) : const SizedBox(width: 180, child: Center(child: CircularProgressIndicator(color: C.gold))),
             ),
           ),
         ),
-        if (widget.track != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              const Icon(Icons.music_note, size: 16, color: C.gold),
-              Text(' ${widget.track!['title']} · ${widget.track!['artist']}', style: const TextStyle(color: C.mute)),
-            ]),
-          ),
-        const SizedBox(height: 16),
-        TextField(controller: _caption, maxLength: 150, maxLines: 2, decoration: const InputDecoration(labelText: 'Caption')),
+        const PageLabel('Caption'),
+        TextField(controller: _caption, maxLength: 150, maxLines: 2, onChanged: (_) => setState(() {}), decoration: const InputDecoration(hintText: 'Say something about your reel')),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final t in _tags)
+            Tap(
+              onTap: () => _tag(t),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  gradient: _caption.text.split(' ').contains(t) ? U.gbtn : null,
+                  color: _caption.text.split(' ').contains(t) ? null : const Color(0x14FFFFFF),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(t, style: jost(12, FontWeight.w700, _caption.text.split(' ').contains(t) ? U.dark : U.ink)),
+              ),
+            ),
+        ]),
+        if (widget.track != null) ...[
+          const PageLabel('Music'),
+          Group([SettingRow(icon: 'headset', title: '${widget.track!['title']}', sub: '${widget.track!['artist']}', trailing: const SizedBox.shrink())]),
+        ],
+        const SizedBox(height: 12),
         TopicPicker(value: _topic, onChanged: (t) => setState(() => _topic = t)),
-        SwitchListTile(
-          value: _donations,
-          onChanged: (v) => setState(() => _donations = v),
-          contentPadding: EdgeInsets.zero,
-          activeColor: C.gold,
-          title: const Text('Allow coin gifts on this reel'),
-          subtitle: const Text('You keep 80% of what fans send', style: TextStyle(color: C.mute, fontSize: 12)),
-        ),
-        const SizedBox(height: 8),
-        GoldButton(label: _busy ? 'Uploading…' : 'Post', icon: Icons.send, busy: _busy, onTap: _post),
-      ]),
+        const SizedBox(height: 12),
+        Group([
+          SettingRow(
+            icon: 'giftbox',
+            title: 'Allow coin gifts',
+            sub: 'Fans can send coins on this reel',
+            trailing: GoldSwitch(on: _donations, onChanged: (v) => setState(() => _donations = v)),
+          ),
+          Column(children: [
+            const SettingRow(icon: 'eye', prefix: 'mm', title: 'Who can watch', trailing: SizedBox.shrink()),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: AuthSeg(gold: true, labels: const ['Everyone', 'Fans', 'Only me'], index: _who, onChanged: (i) => setState(() => _who = i)),
+            ),
+          ]),
+        ]),
+      ],
     );
   }
 }

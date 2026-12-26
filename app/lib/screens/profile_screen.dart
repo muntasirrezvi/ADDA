@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -21,6 +22,7 @@ import '../ui/tokens.dart';
 import '../ui/room_view.dart' show HostWings;
 import '../ui/kit.dart';
 import '../widgets/common.dart';
+import '../widgets/gift_picker.dart';
 import '../ui/me_view.dart' show meBg;
 import 'me_page.dart';
 import 'badge_wall.dart';
@@ -291,14 +293,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       _action(Icons.chat_bubble, 'Message', () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(userId: widget.userId)))),
                       _action(Icons.call, 'Call', () => CallService.i.call(context, widget.userId, video: false)),
                       _action(Icons.videocam, 'Video', () => CallService.i.call(context, widget.userId, video: true)),
-                      _action(Icons.card_giftcard, 'Gift', () {
-                        // gifts are sent inside a voice room
-                        if (_live?['room_id'] != null) {
-                          openRoom(context, (_live!['room_id'] as num).toInt());
-                        } else {
-                          toast(context, 'You can send a gift when they are on a mic in a room');
-                        }
-                      }),
+                      _action(Icons.card_giftcard, 'Gift', () => sendGiftTo(context, widget.userId)),
                     ])
                   else
                     const Text('You blocked this person.', style: TextStyle(color: C.ruby)),
@@ -657,6 +652,69 @@ class _VerifyScreenState extends State<VerifyScreen> {
       );
 }
 
+/// Shown in Settings; keep in step with pubspec.yaml.
+const appVersion = '1.0.0';
+
+/// Sign in with Google or Facebook as well as the phone number.
+class LinkedAccountsScreen extends StatefulWidget {
+  const LinkedAccountsScreen({super.key});
+  @override
+  State<LinkedAccountsScreen> createState() => _LinkedAccountsScreenState();
+}
+
+class _LinkedAccountsScreenState extends State<LinkedAccountsScreen> with WidgetsBindingObserver {
+  Set<String> _linked = {};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // back from the browser
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final ids = await db.auth.getUserIdentities();
+      if (mounted) setState(() => _linked = {for (final i in ids) i.provider});
+    } catch (_) {}
+  }
+
+  Future<void> _link(OAuthProvider p, bool open) async {
+    if (!open) {
+      toast(context, 'Not available yet');
+      return;
+    }
+    await attempt(context, () => db.auth.linkIdentity(p, redirectTo: 'adda://login', authScreenLaunchMode: LaunchMode.externalApplication));
+  }
+
+  @override
+  Widget build(BuildContext context) => PageShell(title: 'Linked accounts', children: [
+        const PageLabel('Sign in faster'),
+        Group([
+          for (final (p, key, name) in const [(OAuthProvider.google, 'login_google', 'Google'), (OAuthProvider.facebook, 'login_facebook', 'Facebook')])
+            SettingRow(
+              icon: 'handshake',
+              title: name,
+              sub: _linked.contains(p.name) ? 'Linked' : (App.i.feature(key) ? 'Tap to link' : 'Coming soon'),
+              trailing: _linked.contains(p.name) ? const GoldPill('Linked', size: 11) : null,
+              onTap: _linked.contains(p.name) ? null : () => _link(p, App.i.feature(key)),
+            ),
+        ]),
+      ]);
+}
+
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
   @override
@@ -668,16 +726,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _bgAlways = BackgroundAudio.alwaysAllowed;
   bool _hidden = false;
   int _dmFrom = 0, _blockedCount = 0;
+  bool _ntfGifts = true, _ntfInvites = true;
   String _phone = '';
   static const _dmChoices = ['everyone', 'friends', 'none'];
 
   Future<void> _loadPrivacy() async {
     try {
-      final p = await db.from('user_prefs').select('hidden_visits, dm_from').eq('user_id', myId!).maybeSingle();
+      final p = await db.from('user_prefs').select('hidden_visits, dm_from, ntf_gifts, ntf_invites').eq('user_id', myId!).maybeSingle();
       final b = await db.from('blocks').select('blocked_id').eq('blocker_id', myId!);
       if (!mounted) return;
       setState(() {
         _hidden = p?['hidden_visits'] == true;
+        _ntfGifts = p?['ntf_gifts'] != false;
+        _ntfInvites = p?['ntf_invites'] != false;
         _dmFrom = _dmChoices.indexOf('${p?['dm_from'] ?? 'everyone'}').clamp(0, 2);
         _blockedCount = b.length;
       });
@@ -739,6 +800,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           trailing: verified ? const GoldPill('Verified', size: 11) : null,
           onTap: verified ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VerifyScreen())),
         ),
+        SettingRow(icon: 'handshake', title: 'Linked accounts', sub: 'Google · Facebook', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LinkedAccountsScreen()))),
       ]),
       const PageLabel('Privacy'),
       Group([
@@ -794,6 +856,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
           },
         ),
       ]),
+      const PageLabel('Notifications'),
+      Group([
+        const SettingRow(icon: 'headset', title: 'Push notifications', sub: 'Coming soon: phone alerts when Adda is closed', trailing: GoldSwitch(on: false)),
+        SettingRow(
+          icon: 'giftbox',
+          title: 'Gifts and rewards',
+          trailing: GoldSwitch(on: _ntfGifts, onChanged: (v) async {
+            if (await attempt(context, () => App.i.rpc('set_notify_pref', {'p_key': 'gifts', 'p_on': v})) && mounted) setState(() => _ntfGifts = v);
+          }),
+        ),
+        SettingRow(
+          icon: 'handshake',
+          title: 'Room invites',
+          trailing: GoldSwitch(on: _ntfInvites, onChanged: (v) async {
+            if (await attempt(context, () => App.i.rpc('set_notify_pref', {'p_key': 'invites', 'p_on': v})) && mounted) setState(() => _ntfInvites = v);
+          }),
+        ),
+      ]),
       const PageLabel('App'),
       Group([
         SettingRow(
@@ -808,10 +888,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
             },
           ),
         ),
+        ValueListenableBuilder<bool>(
+          valueListenable: Fx.saver,
+          builder: (_, on, __) => SettingRow(icon: 'crystal', title: 'Data saver', sub: 'Lighter effects and images', trailing: GoldSwitch(on: on, onChanged: Fx.setSaver)),
+        ),
         SettingRow(icon: 'handshake', title: 'Help and support', sub: 'Questions and contact', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpScreen()))),
         SettingRow(icon: 'lock', title: 'Privacy policy', onTap: () => LegalScreen.open(context)),
         SettingRow(icon: 'receipt', title: 'Terms of service', onTap: () => LegalScreen.open(context, terms: true)),
         SettingRow(icon: 'photo', title: 'Art credits', onTap: _artCredits),
+        SettingRow(icon: 'check', title: 'Version', trailing: Text(appVersion, style: jost(13, FontWeight.w700, U.mute))),
       ]),
       const FxCard(),
       const SizedBox(height: 18),

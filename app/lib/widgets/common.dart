@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
+import '../ui/motion.dart' show Halo;
 import '../ui/tokens.dart';
 import 'badges.dart';
 import 'frame_fx.dart';
@@ -77,7 +78,7 @@ class Avatar extends StatelessWidget {
     if (!decor || size < 30) return base;
     final frame = activeDecor(profile, 'frame');
     // crowns are no longer drawn on photos (Rezvi: they never sat right on frames)
-    if (frame == null) return base;
+    if (frame == null) return size >= 40 ? Halo(child: base) : base;
     final svga = svgaFrames[frame] != null && size >= 40;
     final ps = photoScale(frame, svga: svga);
     final fs = frameScaleFor(frame, svga: svga);
@@ -439,11 +440,4 @@ class AdminIcon extends StatelessWidget {
           child: Icon(Icons.shield, size: size * .62, color: Colors.white),
         ),
       );
-}
-
-/// A banned or muted person asks the Adda team to look again.
-Future<void> sendAppeal(BuildContext context) async {
-  final text = await askText(context, 'Appeal to the Adda team', hint: 'Tell us what happened');
-  if (text == null || !context.mounted) return;
-  await attempt(context, () => App.i.rpc('submit_appeal', {'p_message': text}), ok: 'Appeal sent. The team will check it.');
 }

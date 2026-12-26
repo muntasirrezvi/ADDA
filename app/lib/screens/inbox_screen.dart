@@ -13,6 +13,8 @@ import '../ui/page_kit.dart';
 import '../ui/auth_kit.dart';
 import '../ui/kit.dart';
 import '../widgets/common.dart';
+import '../widgets/gift_picker.dart';
+import '../widgets/gift_fx.dart' show GiftIcon;
 import 'chat_extras.dart';
 import 'profile_screen.dart';
 import 'family_screen.dart';
@@ -506,6 +508,35 @@ class _ChatScreenState extends State<ChatScreen> {
       );
 
   /// One-tap lines above the typing bar, as in the prototype.
+  /// A gift in the chat: the gold card of the design.
+  Widget _giftMsg(Map<String, dynamic> m, bool mine) {
+    final meta = m['meta'] as Map?;
+    final body = '${m['body'] ?? 'Gift'}';
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .8),
+        margin: const EdgeInsets.symmetric(vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          gradient: cssGradient(135, const [Color(0xFF3A2410), Color(0xFF7A4E1B)]),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0x66E8C47C)),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          GiftIcon(gift: {'id': meta?['gift'] ?? '', 'icon_url': meta?['icon_url']}, size: 44),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${mine ? 'You sent' : 'Sent you'} $body', style: jost(13, FontWeight.w800, const Color(0xFFFFE3A0))),
+              Text(shortTime('${m['created_at']}'), style: jost(10, FontWeight.w500, const Color(0xFFD9CDB5))),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
   Widget _quickRow() {
     final last = _msgs.where((m) => m['sender_id'] == _o && '${m['body'] ?? ''}'.trim().isNotEmpty && m['kind'] == 'text').firstOrNull;
     Widget chip(String label, VoidCallback onTap) => Padding(
@@ -528,6 +559,10 @@ class _ChatScreenState extends State<ChatScreen> {
       height: 42,
       child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(10, 4, 4, 6), children: [
         if (App.i.feature('translate') && last != null) chip('Translate', () => showTranslation(context, '${last['body']}')),
+        if (_canChat)
+          chip('🎁 Send gift', () async {
+            if (await sendGiftTo(context, _o, inChat: true) && mounted) await _loadDm();
+          }),
         chip('👋 Hi', () => say('👋 Hi')),
         chip('🎤 Join my room', () => say('🎤 Join my room')),
         chip('⚔️ PK tonight?', () => say('⚔️ PK tonight?')),
@@ -627,6 +662,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                 );
               }
+              if (m['kind'] == 'gift') return _giftMsg(m, mine);
               return Align(
                 alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
                 child: Container(

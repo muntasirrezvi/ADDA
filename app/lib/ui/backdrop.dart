@@ -13,16 +13,32 @@ class Fx {
   static const choices = ['auto', 'low', 'mid', 'high'];
   static final pref = ValueNotifier<String>('auto');
 
+  /// Data saver: lighter effects on top of whatever quality is chosen.
+  static final saver = ValueNotifier<bool>(false);
+
   /// What Auto means on this phone: weak phones get Low, the rest Medium.
   static String get auto => Platform.numberOfProcessors <= 4 ? 'low' : 'mid';
-  static String get level => pref.value == 'auto' ? auto : pref.value;
+  static String get level => saver.value ? 'low' : (pref.value == 'auto' ? auto : pref.value);
 
   /// picture tests stay still
   static final bool still = Platform.environment.containsKey('FLUTTER_TEST');
 
   static Future<void> load() async {
-    final v = (await SharedPreferences.getInstance()).getString('adda_fx');
+    final p = await SharedPreferences.getInstance();
+    final v = p.getString('adda_fx');
+    saver.value = p.getBool('adda_saver') ?? false;
     if (v != null && choices.contains(v)) pref.value = v;
+  }
+
+  static Future<void> setSaver(bool on) async {
+    saver.value = on;
+    // fewer pictures kept in memory
+    PaintingBinding.instance.imageCache.maximumSizeBytes = (on ? 40 : 100) << 20;
+    // tell everything that follows the quality choice
+    final keep = pref.value;
+    pref.value = keep == 'low' ? 'auto' : 'low';
+    pref.value = keep;
+    (await SharedPreferences.getInstance()).setBool('adda_saver', on);
   }
 
   static Future<void> set(String v) async {
@@ -88,6 +104,7 @@ class _MotionState extends State<_Motion> with SingleTickerProviderStateMixin {
                   final t = _c.value * _cycle;
                   return Stack(fit: StackFit.expand, children: [
                     if (level != 'low') CustomPaint(painter: _SkyPainter(t, glows: level == 'high')),
+                    if (level == 'high') CustomPaint(painter: _ScenePainter(t)),
                     for (var i = 0; i < _floats.length; i++) _floating(i, t, box.biggest),
                   ]);
                 },
@@ -189,6 +206,109 @@ class _SkyPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SkyPainter old) => old.t != t || old.glows != glows;
+}
+
+/// The High setting's 3D scene from the design: gold rings with beads, glossy balls, a big tilted ring,
+/// and gold and violet specks, drawn with real perspective (no 3D engine needed).
+class _ScenePainter extends CustomPainter {
+  _ScenePainter(this.t);
+  final double t;
+
+  static const _camY = -.6, _camZ = 10.0;
+  static const _orbs = [
+    (-3.2, 3.6, -3.0, 1.1, Color(0xFF7C4DFF)),
+    (3.0, 4.6, -5.0, .6, Color(0xFFFFC94D)),
+    (3.6, -1.2, -6.0, .85, Color(0xFFFF5FA8)),
+    (-2.8, -4.2, -6.0, .4, Color(0xFFFF4F7B)),
+    (1.2, -5.0, -6.0, .9, Color(0xFF8A5CFF)),
+    (-3.8, .4, -7.0, .8, Color(0xFF3FA9FF)),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final f = (s.height / 2) / math.tan(25 * math.pi / 180);
+    // a point of the scene on the screen, and how big one unit is there
+    (Offset, double) see(double x, double y, double z) {
+      final k = f / (_camZ - z);
+      return (Offset(s.width / 2 + x * k, s.height / 2 - (y - _camY) * k), k);
+    }
+
+    // specks
+    final speck = Paint()..blendMode = BlendMode.plus;
+    for (var i = 0; i < 220; i++) {
+      double r(int n) => ((i * n + 7 * n) % 997) / 997;
+      final x = (r(131) - .5) * 16, z = -r(373) * 12 + 2;
+      final y = (r(211) - .5) * 22 + (t * .15) % 2;
+      final p = see(x, y, z);
+      speck.color = (i % 10 > 2 ? const Color(0xFFFFE3A0) : const Color(0xFFC9B0FF)).withValues(alpha: .55);
+      canvas.drawCircle(p.$1, math.max(.6, .03 * p.$2), speck);
+    }
+
+    for (var i = 0; i < _orbs.length; i++) {
+      final o = _orbs[i];
+      final p = see(o.$1, o.$2 + math.sin(t * .6 + i * 1.3) * .35, o.$3);
+      _ball(canvas, p.$1, o.$4 * p.$2, o.$5, .5);
+    }
+
+    // the big tilted ring, lower left
+    _ring(canvas, see, const (-2.4, -2.6, -4.0), 3.4, 1.1, .3, t * .12, .05, .55);
+
+    // three rings around one centre, upper right, with five beads going round
+    const c = (2.6, 3.4, -2.0);
+    const scale = .55;
+    for (var j = 0; j < 3; j++) {
+      _ring(canvas, see, c, (1.6 + j * .35) * scale, math.pi / 2 + .35 * (j - 1) + math.sin(t * .5 + j) * .15, .5 * j, t * (.4 + j * .25) * (j.isOdd ? -1 : 1), (.035 - j * .007) * scale * 1.6, .85);
+    }
+    for (var j = 0; j < 5; j++) {
+      final a = t * .9 + j * 1.256;
+      final p = see(c.$1 + math.cos(a) * 1.95 * scale, c.$2 + math.sin(a * 1.3) * .5 * scale, c.$3 + math.sin(a) * 1.95 * scale);
+      _ball(canvas, p.$1, .13 * scale * p.$2, j.isOdd ? const Color(0xFFFF4F7B) : const Color(0xFFF0C86E), .95);
+    }
+  }
+
+  void _ball(Canvas canvas, Offset at, double r, Color color, double alpha) {
+    final box = Rect.fromCircle(center: at, radius: r);
+    canvas.drawCircle(
+        at,
+        r,
+        Paint()
+          ..shader = RadialGradient(center: const Alignment(-.35, -.4), radius: 1.05, colors: [
+            Color.lerp(color, Colors.white, .75)!.withValues(alpha: alpha),
+            color.withValues(alpha: alpha),
+            Color.lerp(color, Colors.black, .72)!.withValues(alpha: alpha),
+          ], stops: const [0, .38, 1]).createShader(box));
+  }
+
+  /// a circle of [radius] tipped by [rx], turned by [ry] and spun by [rz]
+  void _ring(Canvas canvas, (Offset, double) Function(double, double, double) see, (double, double, double) c, double radius, double rx, double ry, double rz, double tube, double alpha) {
+    final path = Path();
+    var unit = 1.0;
+    for (var i = 0; i <= 72; i++) {
+      final a = i / 72 * 2 * math.pi;
+      // turn in the order Z, Y, X
+      final x0 = radius * math.cos(a + rz), y0 = radius * math.sin(a + rz);
+      final x1 = x0 * math.cos(ry), z1 = -x0 * math.sin(ry);
+      final y2 = y0 * math.cos(rx) - z1 * math.sin(rx), z2 = y0 * math.sin(rx) + z1 * math.cos(rx);
+      final p = see(c.$1 + x1, c.$2 + y2, c.$3 + z2);
+      unit = p.$2;
+      i == 0 ? path.moveTo(p.$1.dx, p.$1.dy) : path.lineTo(p.$1.dx, p.$1.dy);
+    }
+    final b = path.getBounds().inflate(1);
+    canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(1, tube * 2 * unit)
+          ..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [
+            const Color(0xFFFFF0C2).withValues(alpha: alpha),
+            const Color(0xFFF0C86E).withValues(alpha: alpha),
+            const Color(0xFF8A5F22).withValues(alpha: alpha),
+            const Color(0xFFF0C86E).withValues(alpha: alpha),
+          ]).createShader(b));
+  }
+
+  @override
+  bool shouldRepaint(_ScenePainter old) => old.t != t;
 }
 
 /// The Graphics quality card (Settings and game rules).

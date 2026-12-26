@@ -9,7 +9,7 @@ import '../ui/auth_kit.dart';
 import '../ui/motion.dart';
 import '../ui/kit.dart' show panel;
 import '../ui/tokens.dart';
-import '../widgets/common.dart' show sendAppeal;
+import 'report_screen.dart' show AppealPanel;
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -94,7 +94,7 @@ class _BannedScreenState extends State<BannedScreen> {
         ]),
       ),
       const SizedBox(height: 16),
-      AuthButton('Send an appeal', onTap: () => sendAppeal(context)),
+      const AppealPanel(),
       TextButton(onPressed: () => App.i.signOut(), child: const Text('Sign out', style: TextStyle(color: C.mute))),
     ]);
   }

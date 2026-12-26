@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/gift_picker.dart';
 import 'active_room.dart';
 import 'api.dart';
 import 'rtc.dart';
@@ -243,6 +244,16 @@ class _CallScreenState extends State<CallScreen> {
               const SizedBox(height: 6),
               Text(label, style: const TextStyle(color: Colors.white70)),
               const Spacer(),
+              if (!ringingIn && _status == 'active')
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: OutlinedButton.icon(
+                    onPressed: () => sendGiftTo(context, _otherId, inChat: true),
+                    style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFFE3A0), side: const BorderSide(color: Color(0x88E8C47C)), shape: const StadiumBorder()),
+                    icon: Image.asset('assets/gifts/rose.webp', width: 24, height: 24, errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard)),
+                    label: const Text('Send a gift'),
+                  ),
+                ),
               if (ringingIn)
                 Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
                   _btn(Icons.call_end, C.ruby, 'Decline', _decline),

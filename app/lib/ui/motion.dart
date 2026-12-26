@@ -3,6 +3,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import 'backdrop.dart';
 
@@ -226,5 +227,181 @@ class _BobState extends State<Bob> with SingleTickerProviderStateMixin {
             },
           );
         },
+      );
+}
+
+/// One clock for all the slow glows, so a long list does not start a hundred of them.
+/// It runs only while something is listening.
+class GlowClock extends ChangeNotifier {
+  GlowClock._();
+  static final i = GlowClock._();
+  Ticker? _ticker;
+  Duration _now = Duration.zero;
+  int _users = 0;
+
+  /// seconds since it started
+  double get t => _now.inMicroseconds / 1e6;
+
+  /// 0 → 1 → 0 once every [seconds]
+  double wave(double seconds) => (1 - math.cos(t / seconds * 2 * math.pi)) / 2;
+
+  @override
+  void addListener(VoidCallback listener) {
+    super.addListener(listener);
+    if (_users++ == 0) {
+      _ticker ??= Ticker((d) {
+        // 30 pictures a second is plenty for a slow glow
+        if ((d - _now).inMilliseconds.abs() < 32) return;
+        _now = d;
+        notifyListeners();
+      });
+      _now = Duration.zero;
+      _ticker!.start();
+    }
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    super.removeListener(listener);
+    if (--_users == 0) _ticker?.stop();
+  }
+}
+
+/// Glows follow the Graphics setting: none on Low, in tests or with animations off.
+bool glowing(BuildContext context) => moving(context) && Fx.level != 'low';
+
+/// A soft light breathing around a box: gold buttons and the chosen tab.
+class Pulse extends StatelessWidget {
+  const Pulse({super.key, required this.child, this.color = const Color(0xFFFFCF6B), this.radius = 999, this.seconds = 2.4, this.spread = 18});
+  final Widget child;
+  final Color color;
+  final double radius, seconds, spread;
+  @override
+  Widget build(BuildContext context) {
+    if (!glowing(context)) return child;
+    return RepaintBoundary(child: CustomPaint(painter: _PulsePainter(color, radius, seconds, spread), child: child));
+  }
+}
+
+class _PulsePainter extends CustomPainter {
+  _PulsePainter(this.color, this.radius, this.seconds, this.spread) : super(repaint: GlowClock.i);
+  final Color color;
+  final double radius, seconds, spread;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = GlowClock.i.wave(seconds);
+    final r = RRect.fromRectAndRadius((Offset.zero & size).shift(Offset(0, spread * .3)).deflate(4), Radius.circular(math.min(radius, size.height / 2)));
+    canvas.drawRRect(r, Paint()
+      ..color = color.withValues(alpha: .15 + .6 * k)
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, spread * (.45 + .35 * k)));
+  }
+
+  @override
+  bool shouldRepaint(_PulsePainter old) => old.color != color || old.radius != radius;
+}
+
+/// The coloured edge that slowly turns around a card.
+class Rim extends StatelessWidget {
+  const Rim({super.key, required this.child, this.radius = 22, this.seconds = 7});
+  final Widget child;
+  final double radius, seconds;
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(
+        valueListenable: Fx.pref,
+        builder: (context, _, __) => CustomPaint(foregroundPainter: _RimPainter(radius, seconds, glowing(context)), child: child),
+      );
+}
+
+class _RimPainter extends CustomPainter {
+  _RimPainter(this.radius, this.seconds, this.turn) : super(repaint: turn ? GlowClock.i : null);
+  final double radius, seconds;
+  final bool turn;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = (Offset.zero & size).deflate(.75);
+    final a = turn ? GlowClock.i.t / seconds * 2 * math.pi : 0.0;
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(box, Radius.circular(radius)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..shader = SweepGradient(
+            colors: const [Color(0x99B27CFF), Color(0x88FF4F9A), Color(0xAAFFD98A), Color(0x883FC4FF), Color(0x99B27CFF)],
+            transform: GradientRotation(a),
+          ).createShader(box));
+  }
+
+  @override
+  bool shouldRepaint(_RimPainter old) => old.turn != turn || old.radius != radius;
+}
+
+/// The purple light that comes and goes around a photo.
+class Halo extends StatelessWidget {
+  const Halo({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    if (!glowing(context)) return child;
+    return CustomPaint(painter: _HaloPainter(), child: child);
+  }
+}
+
+class _HaloPainter extends CustomPainter {
+  _HaloPainter() : super(repaint: GlowClock.i);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = GlowClock.i.wave(4);
+    if (k < .02) return;
+    canvas.drawCircle(size.center(Offset.zero), size.shortestSide / 2, Paint()
+      ..color = const Color(0xFFB27CFF).withValues(alpha: .55 * k)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.outer, 7));
+  }
+
+  @override
+  bool shouldRepaint(_HaloPainter old) => false;
+}
+
+/// A line of text that runs from right to left, over and over.
+class Marquee extends StatefulWidget {
+  const Marquee(this.child, {super.key});
+  final Widget child;
+  @override
+  State<Marquee> createState() => _MarqueeState();
+}
+
+class _MarqueeState extends State<Marquee> {
+  final _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _run());
+  }
+
+  Future<void> _run() async {
+    while (mounted && !Fx.still && _scroll.hasClients && MediaQuery.maybeDisableAnimationsOf(context) != true) {
+      _scroll.jumpTo(0);
+      final far = _scroll.position.maxScrollExtent;
+      if (far <= 0) return;
+      // about the speed of the design
+      await _scroll.animateTo(far, duration: Duration(milliseconds: (far * 22).round()), curve: Curves.linear);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (_, box) => SingleChildScrollView(
+          controller: _scroll,
+          scrollDirection: Axis.horizontal,
+          physics: const NeverScrollableScrollPhysics(),
+          // the line starts off the right edge and leaves by the left one
+          child: Padding(padding: EdgeInsets.symmetric(horizontal: moving(context) ? box.maxWidth : 0), child: widget.child),
+        ),
       );
 }

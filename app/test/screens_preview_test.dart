@@ -141,7 +141,10 @@ void main() {
         await t.pump(const Duration(milliseconds: 500));
       }
       await t.pumpWidget(const SizedBox());
-      await t.pump(const Duration(seconds: 30));
+      // closing a live channel starts a late "disconnect" timer; let every such timer run out
+      for (var i = 0; i < 4; i++) {
+        await t.pump(const Duration(seconds: 60));
+      }
       FlutterError.onError = old;
       t.takeException();
     }, timeout: const Timeout(Duration(seconds: 40)));

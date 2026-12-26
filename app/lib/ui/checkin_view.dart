@@ -1,5 +1,6 @@
 // The 7-day check-in page of the approved design. Pure picture: the data and the claim come from outside.
 import 'package:flutter/material.dart';
+import 'motion.dart';
 
 import 'auth_kit.dart';
 import 'page_kit.dart';
@@ -32,7 +33,7 @@ class CheckinView extends StatelessWidget {
     final amount = FittedBox(fit: BoxFit.scaleDown, child: Text(wide ? '${_n(d.amount)} coins' : _n(d.amount), style: jost(wide ? 18 : 13, FontWeight.w800)));
     return Opacity(
       opacity: got ? .55 : 1,
-      child: Container(
+      child: Rim(radius: 18, child: Container(
         height: 104,
         padding: const EdgeInsets.fromLTRB(6, 8, 6, 6),
         decoration: BoxDecoration(
@@ -51,7 +52,7 @@ class CheckinView extends StatelessWidget {
                 Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Day ${d.day} · big gift', style: jost(11, FontWeight.w400, U.mute)), amount])),
               ])
             : Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('Day ${d.day}', style: jost(11, FontWeight.w400, U.mute)), img, amount]),
-      ),
+      )),
     );
   }
 

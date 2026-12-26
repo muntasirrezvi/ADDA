@@ -8,9 +8,28 @@ import { face, LockTag, useAsk } from "@/components/kit";
 import { Loading, useAsync } from "@/components/ui";
 
 type Person = { username: string; public_id: number; avatar_url?: string | null; avatar_preset?: number | null };
-type R = { id: number; reason: string; details: string | null; status: string; action: string | null; created_at: string; target_user: string | null; target_room: number | null; target_reel: string | null;
+type R = { id: number; reason: string; details: string | null; status: string; action: string | null; created_at: string; target_user: string | null; target_room: number | null; target_reel: string | null; shots?: string[] | null;
   reporter: { username: string } | null; target: Person | null };
-type Ap = { id: number; message: string; status: string; created_at: string; user: (Person & { banned_until: string | null; muted_until: string | null }) | null };
+type Ap = { id: number; shots?: string[] | null; message: string; status: string; created_at: string; user: (Person & { banned_until: string | null; muted_until: string | null }) | null };
+
+/** Screenshots are private: each one is opened with a link that works for one hour. */
+function Shots({ paths }: { paths?: string[] | null }) {
+  const links = useAsync(async () => {
+    if (!paths?.length) return [];
+    const { data, error } = await supabase.storage.from("evidence").createSignedUrls(paths, 3600);
+    if (error) throw error;
+    return data.map((d) => d.signedUrl).filter((u): u is string => !!u);
+  }, [paths?.join()]);
+  if (!paths?.length) return null;
+  return (
+    <div style={{ display: "flex", gap: 8, width: "100%" }}>
+      {(links.data ?? []).map((u) => (
+        <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt="screenshot" style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 10 }} /></a>
+      ))}
+      {links.err && <small>Screenshots could not be opened</small>}
+    </div>
+  );
+}
 
 export default function Reports() {
   const run = useRun();
@@ -43,6 +62,7 @@ export default function Reports() {
             <div key={r.id} style={{ flexWrap: "wrap" }}>
               <img src={A.flag} alt="" />
               <div className="t" style={{ minWidth: 160 }}><b>{r.reason}</b><small>{who(r)} · by {r.reporter?.username ?? "deleted user"} · {when(r.created_at)}</small>{r.details && <small>“{r.details}”</small>}</div>
+              <Shots paths={r.shots} />
               {r.status === "new" ? (
                 <div className="acts">
                   {r.target_user && <>
@@ -64,7 +84,8 @@ export default function Reports() {
           <div className="list">{appeals.data.map((a) => (
             <div key={a.id} style={{ flexWrap: "wrap" }}>
               <img src={face(a.user ?? {})} alt="" style={{ borderRadius: "50%" }} />
-              <div className="t" style={{ minWidth: 160 }}><b>{a.user?.username} · {a.user?.banned_until && new Date(a.user.banned_until) > new Date() ? "Banned" : "Muted"}</b><small>“{a.message}”</small></div>
+              <div className="t" style={{ minWidth: 160 }}><b>{a.user?.username} · {a.user?.banned_until && new Date(a.user.banned_until) > new Date() ? "Banned" : "Muted"}</b><small style={{ whiteSpace: "pre-line" }}>“{a.message}”</small></div>
+              <Shots paths={a.shots} />
               <div className="acts">
                 <button type="button" className="btn ghost" onClick={() => decide(a, false)}>Keep</button>
                 <button type="button" className="btn green" onClick={() => decide(a, true)}>Lift</button>

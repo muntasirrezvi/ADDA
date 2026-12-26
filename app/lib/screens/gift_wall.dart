@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../ui/motion.dart';
 
 import 'cp_screen.dart';
 import '../ui/page_kit.dart';
@@ -159,7 +160,7 @@ class _GiftWallScreenState extends State<GiftWallScreen> {
           crossAxisSpacing: 8,
           childAspectRatio: .76,
           children: [
-            for (final g in gifts) _tile(g, (g['count'] as num?) ?? 0),
+            for (final g in gifts) Rim(radius: 16, child: _tile(g, (g['count'] as num?) ?? 0)),
             for (final g in unlit) _tile(g, 0),
           ],
         ),
