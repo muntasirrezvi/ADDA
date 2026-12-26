@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../ui/backdrop.dart';
 import '../services/api.dart';
 import '../services/background.dart';
 import '../services/calls.dart';
@@ -819,6 +820,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         SettingRow(icon: 'receipt', title: 'Terms of service', onTap: () => LegalScreen.open(context, terms: true)),
         SettingRow(icon: 'photo', title: 'Art credits', onTap: _artCredits),
       ]),
+      const FxCard(),
       const SizedBox(height: 18),
       AuthButton('Sign out', onTap: () async {
         await App.i.signOut();

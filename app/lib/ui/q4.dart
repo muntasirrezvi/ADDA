@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../screens/games_kit.dart' show Sfx;
 import 'gx.dart' show showGxSheet;
+import 'backdrop.dart';
 import 'tokens.dart';
 
 class Q4Screen extends StatelessWidget {
@@ -223,5 +224,6 @@ void showQ4Rules(BuildContext context, String title, List<(List<String>, String)
             ]),
           ),
         Text('Game coins only · just for fun · coins never become cash', textAlign: TextAlign.center, style: jost(12, FontWeight.w600, const Color(0xFFB9AFC6))),
+        const FxCard(),
       ]),
     );
