@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'screens/notice_screens.dart';
 import 'dart:convert';
 
 import 'package:audio_session/audio_session.dart';
@@ -24,7 +25,6 @@ import 'screens/wallet_screen.dart' show PlayBilling;
 import 'services/calls.dart';
 import 'services/tour.dart';
 import 'theme.dart';
-import 'widgets/common.dart' show sendAppeal;
 import 'widgets/room_bubble.dart';
 import 'widgets/global_banners.dart';
 import 'widgets/svga_player.dart' show SvgaMovie;
@@ -222,7 +222,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     if (App.i.flag('maintenance')) {
-      return const Scaffold(body: Center(child: Padding(padding: EdgeInsets.all(32), child: Text('Adda is being upgraded.\nPlease come back in a little while.', textAlign: TextAlign.center))));
+      return const MaintenanceScreen();
     }
     if (_clockOff != null) return _WrongClock(off: _clockOff!, onRetry: () => unawaited(db.auth.refreshSession().then((_) {}, onError: (_) {})));
     if (_loading) return const _Splash();
@@ -241,18 +241,9 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
     }
     final me = App.i.me.value;
     if (me != null && me['banned_until'] != null && DateTime.tryParse(me['banned_until'])?.isAfter(DateTime.now()) == true) {
-      return Scaffold(
-        body: Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.block, size: 48, color: C.ruby),
-            const SizedBox(height: 12),
-            const Text('Your account is suspended for breaking the community rules.', textAlign: TextAlign.center),
-            const SizedBox(height: 8),
-            TextButton(onPressed: () => sendAppeal(context), child: const Text('Send an appeal', style: TextStyle(color: C.gold, fontWeight: FontWeight.w700))),
-            TextButton(onPressed: () => App.i.signOut(), child: const Text('Sign out', style: TextStyle(color: C.gold))),
-          ]),
-        ),
-      );
+      return BannedScreen(until: DateTime.parse(me['banned_until']), onEnded: () {
+        if (mounted) setState(() {});
+      });
     }
     // everyone must accept the current terms and confirm 18+ before using the app
     final needTerms = App.i.number('terms_version', termsVersion).toInt();

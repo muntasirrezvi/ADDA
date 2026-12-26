@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'report_screen.dart';
 import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -179,17 +180,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ListTile(
             leading: const Icon(Icons.flag, color: C.ruby),
             title: const Text('Report'),
-            onTap: () async {
+            onTap: () {
               Navigator.pop(ctx);
-              final reason = await showDialog<String>(
-                context: context,
-                builder: (d) => SimpleDialog(title: Text('Why are you reporting?', style: serif(19)), children: [
-                  for (final r in const ['Harassment', 'Hate speech', 'Sexual content', 'Scam or fraud', 'Underage user', 'Other'])
-                    SimpleDialogOption(onPressed: () => Navigator.pop(d, r), child: Text(r)),
-                ]),
-              );
-              if (reason == null || !mounted) return;
-              await attempt(context, () => db.from('reports').insert({'reporter_id': myId, 'target_user': widget.userId, 'reason': reason}), ok: 'Thanks. Our team will review this.');
+              Navigator.push(context, MaterialPageRoute(builder: (_) => ReportScreen(userId: widget.userId)));
             },
           ),
         ]),
@@ -218,7 +211,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final gender = '${p['gender'] ?? ''}';
     final idLine = ['ID ${shownId(p) ?? ''}', if (country.isNotEmpty) country, if (gender.isNotEmpty) '${gender[0].toUpperCase()}${gender.substring(1)}'].join(' · ');
     return Scaffold(
-      backgroundColor: U.bg,
+      backgroundColor: Colors.transparent,
       body: AuthBg(
         child: RefreshIndicator(
           color: C.gold,

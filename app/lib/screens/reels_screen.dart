@@ -1,4 +1,5 @@
 import 'dart:ui' show ImageFilter;
+import 'meme.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
@@ -208,6 +209,22 @@ class _ReelsScreenState extends State<ReelsScreen> {
                   child: widget.title ?? Text('Reels', style: serif(24, color: Colors.white)),
                 ),
                 if (widget.initial != null) const Positioned(left: 4, child: BackButton(color: Colors.white)),
+                Positioned(
+                  right: 62,
+                  child: Tooltip(
+                    message: 'Meme maker',
+                    child: GestureDetector(
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MemeScreen())),
+                      child: Container(
+                        width: 42,
+                        height: 42,
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0x66000000), border: Border.all(color: const Color(0x33FFFFFF))),
+                        child: Image.asset('assets/ui/mm-mask.webp'),
+                      ),
+                    ),
+                  ),
+                ),
                 Positioned(
                   right: 12,
                   child: Tooltip(

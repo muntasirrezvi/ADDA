@@ -68,7 +68,7 @@ class _IntroSlidesState extends State<IntroSlides> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: U.bg,
+        backgroundColor: Colors.transparent,
         body: AuthBg(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),

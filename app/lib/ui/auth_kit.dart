@@ -1,4 +1,5 @@
 // The signed-out screens' pieces (intro, sign in, sign up, reset), as in the approved design.
+import 'motion.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -42,10 +43,7 @@ class AuthHeader extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: ShaderMask(
-              shaderCallback: (r) => cssGradient(100, const [Color(0xFFFFF4D1), Color(0xFFFFD98A), Colors.white, Color(0xFFE8C47C), Color(0xFFFFF4D1)], const [.2, .35, .45, .55, .8]).createShader(r),
-              child: FittedBox(alignment: Alignment.centerLeft, fit: BoxFit.scaleDown, child: Text(title, style: cinzel(24, Colors.white, 1.4))),
-            ),
+            child: Shimmer(child: FittedBox(alignment: Alignment.centerLeft, fit: BoxFit.scaleDown, child: Text(title, style: cinzel(24, Colors.white, 1.4)))),
           ),
           if (trailing != null) trailing!,
         ]),
@@ -138,7 +136,7 @@ class AuthButton extends StatelessWidget {
         opacity: onTap == null ? .4 : 1,
         child: Tap(
           onTap: busy ? null : onTap,
-          child: Container(
+          child: _shining(Container(
             height: 50,
             margin: const EdgeInsets.only(bottom: 5),
             alignment: Alignment.center,
@@ -146,9 +144,10 @@ class AuthButton extends StatelessWidget {
             child: busy
                 ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: U.dark))
                 : Text(label, style: jost(16, FontWeight.w800, const Color(0xFF2B1803), 1.3)),
-          ),
+          )),
         ),
       );
+  Widget _shining(Widget child) => onTap == null || busy ? child : Shine(child: child);
 }
 
 /// Two or three choices in one glass bar. [gold] paints the chosen one gold.

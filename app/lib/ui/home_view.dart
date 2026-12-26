@@ -125,7 +125,6 @@ class HomeView extends StatelessWidget {
     );
     return Stack(children: [
       const Positioned.fill(child: Backdrop()),
-      const Positioned.fill(child: IgnorePointer(child: _Drift())),
       SafeArea(
         bottom: false,
         child: MediaQuery.withClampedTextScaling(
@@ -742,31 +741,6 @@ class GoLiveButton extends StatelessWidget {
             Image.asset('assets/ui/i-plus.webp', width: 20, height: 20, color: const Color(0xFF2B1803)),
             const SizedBox(width: 8),
             Text('Go live', style: jost(15, FontWeight.w800, const Color(0xFF2B1803))),
-          ]),
-        ),
-      );
-}
-
-/// A few small pictures slowly floating behind the page.
-class _Drift extends StatelessWidget {
-  const _Drift();
-  // picture, place (share of the screen), size
-  static const _items = [('star', .62, .32, 34.0), ('diamond', .08, .49, 20.0), ('gems', .23, .64, 36.0), ('diamond', .84, .88, 34.0)];
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (_, box) => Loop(
-          seconds: 16,
-          builder: (_, t, __) => Stack(children: [
-            for (var i = 0; i < _items.length; i++)
-              Positioned(
-                left: box.maxWidth * _items[i].$2 + 14 * math.sin((t + i / 4) * 2 * math.pi),
-                top: box.maxHeight * _items[i].$3 + 22 * math.cos((t + i / 4) * 2 * math.pi),
-                child: Opacity(
-                  opacity: .35,
-                  child: Transform.rotate(angle: .4 * math.sin((t + i / 3) * 2 * math.pi), child: Image.asset('assets/ui/${_items[i].$1}.webp', width: _items[i].$4)),
-                ),
-              ),
           ]),
         ),
       );

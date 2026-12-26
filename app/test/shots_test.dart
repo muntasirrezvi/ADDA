@@ -195,7 +195,7 @@ void main() {
           home: const SizedBox(),
         ));
         final root = s.$1 == 'home' || s.$1 == 'login';
-        unawaited(nav.currentState!.push(PageRouteBuilder<void>(pageBuilder: (_, __, ___) => home, transitionDuration: Duration.zero)));
+        unawaited(nav.currentState!.push(MaterialPageRoute<void>(builder: (_) => home)));
         if (root) await t.pump();
         for (var i = 0; i < 30; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 100));

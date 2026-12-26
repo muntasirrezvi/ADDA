@@ -73,7 +73,19 @@ class CheckinView extends StatelessWidget {
           ),
           child: Row(children: [
             Image.asset('assets/ui/x-checkin.webp', width: 84, height: 84),
-            const SizedBox(width: 14),
+            Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: Row(children: [
+            Text('Free coins every day', style: jost(12, FontWeight.w700, U.mute)),
+            const Spacer(),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(gradient: U.gg, borderRadius: BorderRadius.circular(8)),
+              child: Text('FREE', style: jost(10, FontWeight.w800, U.dark)),
+            ),
+          ]),
+        ),
+        const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('STREAK', style: jost(11, FontWeight.w400, const Color(0xFFD9CDB5))),

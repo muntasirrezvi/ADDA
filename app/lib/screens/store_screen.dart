@@ -1219,7 +1219,7 @@ class SpecialIdScreen extends StatelessWidget {
   const SpecialIdScreen({super.key});
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: U.bg,
+        backgroundColor: Colors.transparent,
         body: AuthBg(
           child: Column(children: [
             const Padding(padding: EdgeInsets.fromLTRB(16, 14, 16, 0), child: AuthHeader('Special ID')),

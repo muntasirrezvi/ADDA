@@ -1,3 +1,5 @@
+import '../ui/backdrop.dart';
+import '../ui/motion.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11,6 +13,14 @@ import 'ranking_jackpot.dart';
 import 'wallet_screen.dart';
 
 /// The Games tab: coin games anyone can play on their own, and free games to play with friends.
+/// Keeps a background when this tab is drawn without a route of its own.
+class AuthlessBg extends StatelessWidget {
+  const AuthlessBg({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [const Backdrop(), child]);
+}
+
 class GamesTab extends StatefulWidget {
   const GamesTab({super.key, required this.openRooms});
   final VoidCallback openRooms;
@@ -194,7 +204,7 @@ class _GamesLobbyState extends State<GamesLobby> {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(8, 14, 8, 11),
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Expanded(child: Center(child: Opacity(opacity: onTap == null ? .75 : 1, child: Image.asset('assets/ui/$art.webp', width: 88, height: 88, fit: BoxFit.contain)))),
+                    Expanded(child: Center(child: Opacity(opacity: onTap == null ? .75 : 1, child: Bob(phase: (art.length % 3) / 3, child: Image.asset('assets/ui/$art.webp', width: 88, height: 88, fit: BoxFit.contain))))),
                     const SizedBox(height: 6),
                     Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(15, FontWeight.w800)),
                     Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(11, FontWeight.w400, const Color(0xFFE0D8EC))),
@@ -244,9 +254,8 @@ class _GamesLobbyState extends State<GamesLobby> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: U.bg,
-        body: DecoratedBox(
-          decoration: const BoxDecoration(image: DecorationImage(image: AssetImage('assets/ui/bg.webp'), fit: BoxFit.cover)),
+        backgroundColor: Colors.transparent,
+        body: AuthlessBg(
           child: SafeArea(
             bottom: false,
             child: ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 120), children: [

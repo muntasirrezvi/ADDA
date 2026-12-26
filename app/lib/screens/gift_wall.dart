@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'cp_screen.dart';
+import '../ui/page_kit.dart';
 import '../ui/tokens.dart';
 import '../services/api.dart';
 import '../theme.dart';
@@ -83,6 +85,7 @@ class GiftWallScreen extends StatefulWidget {
 
 class _GiftWallScreenState extends State<GiftWallScreen> {
   Map<String, dynamic>? _d;
+  List<Map<String, dynamic>> _catalog = const [];
   String? _err;
 
   @override
@@ -93,69 +96,94 @@ class _GiftWallScreenState extends State<GiftWallScreen> {
     }, onError: (e) {
       if (mounted) setState(() => _err = errText(e));
     });
+    // gifts not received yet are shown unlit
+    _loadCatalog();
   }
+
+  Future<void> _loadCatalog() async {
+    try {
+      final rows = List<Map<String, dynamic>>.from(await db.from('gifts').select().eq('active', true).order('sort'));
+      if (mounted) setState(() => _catalog = rows);
+    } catch (_) {}
+  }
+
+  Widget _tile(Map<String, dynamic> g, num count) => Opacity(
+        opacity: count > 0 ? 1 : .35,
+        child: Container(
+          padding: const EdgeInsets.all(6),
+          decoration: panel(16),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            GiftIcon(gift: g, size: 38),
+            const SizedBox(height: 4),
+            Text('${g['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(11, FontWeight.w700)),
+            Text(count > 0 ? 'x${compact(count)}' : 'Not yet', style: jost(11, FontWeight.w800, count > 0 ? U.gold : U.mute)),
+          ]),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
     final p = Profiles.get(widget.userId);
     final gifts = List<Map<String, dynamic>>.from(((_d?['gifts'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)));
     final senders = List<Map<String, dynamic>>.from(((_d?['senders'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)));
-    return Scaffold(
-      appBar: AppBar(title: Text(p?['username'] != null ? "${p!['username']}'s gifts" : 'Gifts received')),
-      body: _err != null
-          ? Center(child: Text(_err!, style: const TextStyle(color: C.mute)))
-          : _d == null
-              ? const Center(child: CircularProgressIndicator())
-              : ListView(padding: const EdgeInsets.all(14), children: [
-                  Row(children: [
-                    _stat(grouped((_d?['count'] as num?) ?? 0), 'Gifts'),
-                    _stat('${_d?['kinds'] ?? 0}', 'Kinds'),
-                    _stat(compact((_d?['value'] as num?) ?? 0), 'Coins value'),
-                  ]),
-                  if (senders.isNotEmpty) ...[
-                    const Section('Top senders'),
-                    for (var i = 0; i < senders.length; i++)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Text(const ['🥇', '🥈', '🥉'][i], style: const TextStyle(fontSize: 22)),
-                          const SizedBox(width: 6),
-                          Avatar(profile: senders[i], size: 36, decor: false),
-                        ]),
-                        title: Text('${senders[i]['username'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                        trailing: CoinText(compact((senders[i]['total'] as num?) ?? 0)),
-                      ),
-                  ],
-                  const Section('All gifts'),
-                  if (gifts.isEmpty)
-                    const EmptyState('No gifts yet', icon: Icons.redeem)
-                  else
-                    GridView.count(
-                      crossAxisCount: 4,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      mainAxisSpacing: 10,
-                      crossAxisSpacing: 10,
-                      childAspectRatio: .72,
-                      children: [
-                        for (final g in gifts)
-                          Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
-                            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                              GiftIcon(gift: g, size: 44),
-                              const SizedBox(height: 4),
-                              Text('${g['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                              Text('x${grouped((g['count'] as num?) ?? 0)}', style: const TextStyle(fontSize: 12, color: C.gold, fontWeight: FontWeight.w900)),
-                            ]),
-                          ),
-                      ],
-                    ),
+    final got = {for (final g in gifts) '${g['id']}'};
+    final unlit = [for (final g in _catalog) if (!got.contains('${g['id']}')) g];
+    final mine = widget.userId == myId;
+    return PageShell(title: mine ? 'Gift wall & CP' : "${p?['username'] ?? 'Their'}'s gifts", children: [
+      if (_err != null)
+        Padding(padding: const EdgeInsets.all(40), child: Center(child: Text(_err!, style: jost(13, FontWeight.w500, U.mute))))
+      else if (_d == null)
+        const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: C.gold)))
+      else ...[
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: panel(22),
+          child: Row(children: [
+            _stat(grouped((_d?['count'] as num?) ?? 0), 'Gifts'),
+            _stat('${_d?['kinds'] ?? 0}', 'Kinds'),
+            _stat(compact((_d?['value'] as num?) ?? 0), 'Coins value'),
+          ]),
+        ),
+        if (mine) ...[
+          const SizedBox(height: 10),
+          Group([SettingRow(icon: 'cphearts', title: 'CP partner', sub: 'Couple level and love points', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CpScreen())))]),
+        ],
+        PageLabel(_catalog.isEmpty ? 'Gift wall' : 'Gift wall · ${got.length} of ${got.length + unlit.length} lit'),
+        GridView.count(
+          crossAxisCount: 4,
+          padding: EdgeInsets.zero,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          childAspectRatio: .76,
+          children: [
+            for (final g in gifts) _tile(g, (g['count'] as num?) ?? 0),
+            for (final g in unlit) _tile(g, 0),
+          ],
+        ),
+        if (senders.isNotEmpty) ...[
+          const PageLabel('Top senders'),
+          Group([
+            for (var i = 0; i < senders.length; i++)
+              Padding(
+                padding: const EdgeInsets.all(10),
+                child: Row(children: [
+                  Text(i < 3 ? const ['🥇', '🥈', '🥉'][i] : '${i + 1}', style: const TextStyle(fontSize: 20)),
+                  const SizedBox(width: 10),
+                  Avatar(profile: senders[i], size: 38, decor: false),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text('${senders[i]['username'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: jost(13.5, FontWeight.w800))),
+                  CoinText(compact((senders[i]['total'] as num?) ?? 0)),
                 ]),
-    );
+              ),
+          ]),
+        ],
+      ],
+    ]);
   }
 
   Widget _stat(String v, String l) => Expanded(
-        child: Column(children: [Text(v, style: serif(20)), Text(l, style: const TextStyle(color: C.mute, fontSize: 12))]),
+        child: Column(children: [Text(v, style: cinzel(20, U.ink, 1.2)), Text(l, style: jost(12, FontWeight.w500, U.mute))]),
       );
 }
