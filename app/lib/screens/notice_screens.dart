@@ -7,6 +7,7 @@ import '../services/api.dart';
 import '../theme.dart';
 import '../ui/auth_kit.dart';
 import '../ui/motion.dart';
+import '../ui/kit.dart' show panel;
 import '../ui/tokens.dart';
 import '../widgets/common.dart' show sendAppeal;
 

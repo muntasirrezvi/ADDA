@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'cp_screen.dart';
 import '../ui/page_kit.dart';
+import '../ui/kit.dart' show panel;
 import '../ui/tokens.dart';
 import '../services/api.dart';
 import '../theme.dart';

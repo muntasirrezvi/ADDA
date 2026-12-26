@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../services/api.dart';
 import '../ui/auth_kit.dart';
 import '../ui/page_kit.dart';
+import '../ui/kit.dart' show panel;
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/styles.dart' show shownId;
