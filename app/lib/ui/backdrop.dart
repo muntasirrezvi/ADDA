@@ -16,8 +16,26 @@ class Fx {
   /// Data saver: lighter effects on top of whatever quality is chosen.
   static final saver = ValueNotifier<bool>(false);
 
-  /// What Auto means on this phone: weak phones get Low, the rest Medium.
-  static String get auto => Platform.numberOfProcessors <= 4 ? 'low' : 'mid';
+  /// What Auto means on this phone: one step below what it could run, so nothing lags.
+  static final String auto = autoFor(Platform.numberOfProcessors, _ramKb(), ios: Platform.isIOS);
+
+  /// A strong phone (8 cores and 8 GB memory, which reports a little over 7) gets Medium, every other phone Low.
+  /// iPhones do not tell their memory; six cores is enough for Medium there.
+  @visibleForTesting
+  static String autoFor(int cores, int? ramKb, {bool ios = false}) {
+    final strong = ios ? cores >= 6 : cores >= 8 && (ramKb ?? 0) >= 7 * 1024 * 1024;
+    return strong ? 'mid' : 'low';
+  }
+
+  /// Total memory as Android reports it; null where it cannot be read.
+  static int? _ramKb() {
+    try {
+      final m = RegExp(r'MemTotal:\s+(\d+)').firstMatch(File('/proc/meminfo').readAsStringSync());
+      return m == null ? null : int.parse(m.group(1)!);
+    } catch (_) {
+      return null;
+    }
+  }
   static String get level => saver.value ? 'low' : (pref.value == 'auto' ? auto : pref.value);
 
   /// picture tests stay still
