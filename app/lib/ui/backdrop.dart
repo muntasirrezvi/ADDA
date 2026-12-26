@@ -65,6 +65,15 @@ class Backdrop extends StatelessWidget {
       ]);
 }
 
+/// One still picture of the High background, so screenshot tests can show it.
+@visibleForTesting
+Widget highSceneAt(double t) => Stack(fit: StackFit.expand, children: [
+      const ColoredBox(color: U.bg),
+      const Image(image: AssetImage('assets/ui/bg.webp'), fit: BoxFit.cover, alignment: Alignment.topCenter),
+      CustomPaint(painter: _SkyPainter(t, glows: true)),
+      CustomPaint(painter: _ScenePainter(t)),
+    ]);
+
 class _Motion extends StatefulWidget {
   const _Motion();
   @override

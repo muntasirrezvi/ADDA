@@ -56,6 +56,8 @@ import 'package:adda/ui/fit.dart';
 import 'package:adda/ui/search.dart';
 import 'package:adda/widgets/common.dart' show previewAvatar;
 import 'package:adda/widgets/medals.dart';
+import 'package:adda/screens/report_screen.dart';
+import 'package:adda/ui/backdrop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show debugDisableShadows;
 import 'package:flutter/services.dart';
@@ -111,6 +113,9 @@ void main() {
     ('profile', () async => ProfileScreen(userId: await user('Nadia'))),
     ('editp', () async => EditProfileScreen()),
     ('settings', () async => SettingsScreen()),
+    ('report', () async => ReportScreen(userId: await user('Nadia'))),
+    ('appeal', () async => const ReportScreen(appeal: true)),
+    ('high3d', () async => highSceneAt(3)),
     ('inbox', () async => InboxScreen()),
     ('chat', () async => ChatScreen(userId: await user('Nadia'))),
     ('notif', () async => NotificationsScreen()),
