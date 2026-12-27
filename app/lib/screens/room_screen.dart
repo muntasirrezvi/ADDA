@@ -37,6 +37,7 @@ import '../widgets/styles.dart';
 import '../widgets/treasure_box.dart';
 import 'gift_wall.dart' show GiftWallScreen;
 import 'home_screen.dart' show HomeData;
+import 'inbox_screen.dart';
 import 'party_games.dart';
 import 'room_settings.dart';
 import 'pk.dart';
@@ -1023,10 +1024,7 @@ class _RoomScreenState extends State<RoomScreen> {
                         if (!mounted) return;
                         final ok = await attempt(context, () async {
                           final res = Map<String, dynamic>.from(await App.i.rpc('room_set_theme', {'p_room': _id, 'p_theme': id}) as Map);
-                          if (_room?['bg_url'] != null && _isOwner) {
-                            await App.i.rpc('room_set_bg', {'p_room': _id, 'p_url': null});
-                            _r?.room?['bg_url'] = null;
-                          }
+                          _r?.room?['bg_url'] = null;
                           _r?.room?['theme'] = res['theme'];
                           _r?.themeImage = res['image_url'] as String?;
                         }, ok: 'Theme changed for everyone');
@@ -1249,10 +1247,7 @@ class _RoomScreenState extends State<RoomScreen> {
     if (!mounted) return false;
     final ok = await attempt(context, () async {
       final res = Map<String, dynamic>.from(await App.i.rpc('room_set_theme', {'p_room': _id, 'p_theme': id}) as Map);
-      if (_room?['bg_url'] != null && _isOwner) {
-        await App.i.rpc('room_set_bg', {'p_room': _id, 'p_url': null});
-        _r?.room?['bg_url'] = null;
-      }
+      _r?.room?['bg_url'] = null; // the server takes the room photo off, so the theme shows
       _r?.room?['theme'] = res['theme'];
       _r?.themeImage = res['image_url'] as String?;
     }, ok: 'Theme changed for everyone');
@@ -1572,7 +1567,37 @@ class _RoomScreenState extends State<RoomScreen> {
     _r?.sendEmoji(to, '❤️');
   }
 
-  /// Sound on/off (only for me) and, for admins, the mic request queue.
+  /// Every alert and new inbox message, with a red light while something is unseen.
+  Widget _bell() => ListenableBuilder(
+        listenable: Listenable.merge([App.i.unread, App.i.unreadDm]),
+        builder: (_, __) => Stack(clipBehavior: Clip.none, children: [
+          SideButton(
+            label: 'Alerts',
+            colors: const [Color(0xFF8E7CC8), Color(0xFF34205A)],
+            glow: const Color(0xFF7C4DFF),
+            size: 38,
+            onTap: () async {
+              await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+              await App.i.refreshUnread();
+            },
+            child: Image.asset('assets/ui/i-bell.webp', width: 20, height: 20),
+          ),
+          if (App.i.unread.value > 0 || App.i.unreadDm.value > 0)
+            Positioned(
+              top: 0,
+              right: 2,
+              child: IgnorePointer(
+                child: Container(
+                  width: 11,
+                  height: 11,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFFFF3B4E), border: Border.all(color: Colors.white, width: 1.5), boxShadow: const [BoxShadow(color: Color(0xAAFF3B4E), blurRadius: 8)]),
+                ),
+              ),
+            ),
+        ]),
+      );
+
+  /// Sound on/off (only for me), alerts and, for admins, the mic request queue.
   Widget _leftButtons() => Column(mainAxisSize: MainAxisSize.min, children: [
         ValueListenableBuilder<bool>(
           valueListenable: roomSoundOff,
@@ -1589,6 +1614,8 @@ class _RoomScreenState extends State<RoomScreen> {
             child: roomIcon(off ? 'i-mute' : 'i-sound', 18),
           ),
         ),
+        const SizedBox(height: 8),
+        _bell(),
         if (_isAdmin && (_applyMode || (_r?.micQueue.isNotEmpty ?? false))) ...[
           const SizedBox(height: 8),
           SideButton(

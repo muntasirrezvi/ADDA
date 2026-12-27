@@ -156,6 +156,20 @@ class _ReelsScreenState extends State<ReelsScreen> {
     super.dispose();
   }
 
+  Widget _headButton(String label, String art, VoidCallback onTap) => Tooltip(
+        message: label,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            width: 42,
+            height: 42,
+            padding: const EdgeInsets.all(7),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0x66000000), border: Border.all(color: const Color(0x33FFFFFF))),
+            child: Image.asset(art),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -205,47 +219,27 @@ class _ReelsScreenState extends State<ReelsScreen> {
               height: 52,
               child: Stack(alignment: Alignment.center, children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 52),
+                  padding: EdgeInsets.symmetric(horizontal: widget.initial != null ? 52 : 8),
                   child: widget.title ?? Text('Reels', style: serif(24, color: Colors.white)),
                 ),
                 if (widget.initial != null) const Positioned(left: 4, child: BackButton(color: Colors.white)),
-                Positioned(
-                  right: 62,
-                  child: Tooltip(
-                    message: 'Meme maker',
-                    child: GestureDetector(
-                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MemeScreen())),
-                      child: Container(
-                        width: 42,
-                        height: 42,
-                        padding: const EdgeInsets.all(7),
-                        decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0x66000000), border: Border.all(color: const Color(0x33FFFFFF))),
-                        child: Image.asset('assets/ui/mm-mask.webp'),
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  right: 12,
-                  child: Tooltip(
-                    message: 'New reel',
-                    child: GestureDetector(
-                      onTap: () => widget.videosOnly
-                          ? Navigator.push(context, MaterialPageRoute(builder: (_) => const ReelCreateScreen()))
-                          : showCreatePost(context, () => const ReelCreateScreen()),
-                      child: Container(
-                        width: 42,
-                        height: 42,
-                        padding: const EdgeInsets.all(7),
-                        decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0x66000000), border: Border.all(color: const Color(0x33FFFFFF))),
-                        child: Image.asset('assets/ui/p-upload.webp'),
-                      ),
-                    ),
-                  ),
-                ),
               ]),
             ),
             _topicBar(),
+            // under the topics, on the left: clear of the tabs above and the like/gift column on the right
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 0, 0),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  _headButton('Meme maker', 'assets/ui/mm-mask.webp', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MemeScreen()))),
+                  const SizedBox(height: 10),
+                  _headButton('New reel', 'assets/ui/p-upload.webp', () => widget.videosOnly
+                      ? Navigator.push(context, MaterialPageRoute(builder: (_) => const ReelCreateScreen()))
+                      : showCreatePost(context, () => const ReelCreateScreen())),
+                ]),
+              ),
+            ),
           ]),
         ),
       ]),

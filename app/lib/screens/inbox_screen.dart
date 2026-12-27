@@ -762,11 +762,36 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen> {
   List<Map<String, dynamic>> _rows = [];
   bool _loading = true;
+  /// people with inbox messages I have not opened: (their profile, newest text, how many)
+  List<(Map<String, dynamic>, String, int)> _mail = [];
 
   @override
   void initState() {
     super.initState();
     _load();
+    App.i.unreadDm.addListener(_loadMail);
+    _loadMail();
+  }
+
+  @override
+  void dispose() {
+    App.i.unreadDm.removeListener(_loadMail);
+    super.dispose();
+  }
+
+  Future<void> _loadMail() async {
+    try {
+      final rows = await db.from('direct_messages').select('sender_id, kind, body').eq('receiver_id', myId!).isFilter('read_at', null).order('id', ascending: false).limit(200);
+      final by = <String, (String, int)>{};
+      for (final m in List<Map<String, dynamic>>.from(rows)) {
+        final from = '${m['sender_id']}';
+        final had = by[from];
+        by[from] = (had?.$1 ?? (m['kind'] == 'text' ? '${m['body'] ?? ''}' : 'Sent you a ${m['kind']}'), (had?.$2 ?? 0) + 1);
+      }
+      final people = by.isEmpty ? const [] : await db.from('profiles').select('id, username, avatar_url, avatar_preset').inFilter('id', by.keys.toList());
+      final of = {for (final p in List<Map<String, dynamic>>.from(people)) '${p['id']}': p};
+      if (mounted) setState(() => _mail = [for (final e in by.entries) if (of[e.key] != null) (of[e.key]!, e.value.$1, e.value.$2)]);
+    } catch (_) {}
   }
 
   Future<void> _load() async {
@@ -935,10 +960,26 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       AuthSeg(labels: _tabs, index: _tab, gold: true, onChanged: (i) => setState(() => _tab = i)),
       if (_loading)
         const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: C.gold)))
-      else if (rows.isEmpty)
+      else if (rows.isEmpty && (_mail.isEmpty || _tab == 1 || _tab == 3))
         const Padding(padding: EdgeInsets.only(top: 60), child: EmptyState('Nothing yet', icon: Icons.notifications_none))
-      else
+      else ...[
+        // unread inbox messages first, in All and Social
+        if (_tab == 0 || _tab == 2)
+          for (final m in _mail)
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              leading: Avatar(profile: m.$1, size: 44),
+              title: Text('${m.$1['username']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text(m.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.text)),
+              trailing: CircleAvatar(radius: 10, backgroundColor: C.ruby, child: Text('${m.$3}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white))),
+              onTap: () async {
+                await Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(userId: '${m.$1['id']}')));
+                await App.i.refreshUnreadDm();
+                await _loadMail();
+              },
+            ),
         for (final n in rows) _row(n),
+      ],
     ]);
   }
 }

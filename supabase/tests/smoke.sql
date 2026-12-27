@@ -1409,3 +1409,17 @@ do $$ declare g record; d0 bigint; d1 bigint; c0 bigint; c1 bigint; begin
   if c1 <> 30000 or d1 <> 0 then raise exception '30%% exchange wrong: % coins % diamonds', c1, d1; end if;
 end $$;
 \echo -- 30% exchange OK
+
+-- overview cards: every list opens for the owner
+do $$
+declare boss uuid; k text;
+begin
+  select id into boss from profiles where is_owner limit 1;
+  if boss is null then select id into boss from profiles where role = 'admin' limit 1; end if;
+  if boss is null then raise notice 'overview detail: no admin to test with'; return; end if;
+  perform set_config('request.jwt.claim.sub', boss::text, true);
+  foreach k in array array['revenue', 'topups', 'online', 'new_users', 'reports'] loop
+    perform admin_overview_detail(k);
+  end loop;
+  raise notice 'overview detail OK';
+end $$;

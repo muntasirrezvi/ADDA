@@ -261,6 +261,11 @@ class _MusicSheetState extends State<_MusicSheet> {
             padding: EdgeInsets.symmetric(horizontal: 16),
             child: Text('Songs from your phone play in the room for everyone while you are on the mic.', style: TextStyle(color: C.mute, fontSize: 12)),
           ),
+          if (widget.rtc?.isLiveKit ?? false)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 6, 16, 0),
+              child: Text('Phone music is off for now: the current voice server cannot play it.', style: TextStyle(color: C.gold, fontSize: 12, fontWeight: FontWeight.w700)),
+            ),
           const SizedBox(height: 6),
           Expanded(
             child: ValueListenableBuilder<List<PlatformFile>>(

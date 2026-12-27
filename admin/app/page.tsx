@@ -6,7 +6,10 @@ import { useMe } from "@/components/Shell";
 import { canOpen, roleKey } from "@/components/roles";
 import { A, type ArtKey } from "@/lib/art";
 import { face, LockTag, short, taka } from "@/components/kit";
-import { Loading, useAsync } from "@/components/ui";
+import { Empty, Loading, Modal, useAsync } from "@/components/ui";
+import Link from "next/link";
+import { useState } from "react";
+import { fmt, when } from "@/lib/supabase";
 import VoiceMinutes from "@/components/VoiceMinutes";
 
 type O = {
@@ -32,10 +35,48 @@ function Spark({ a, c }: { a: number[]; c: string }) {
   return <svg className="spark" viewBox="0 0 100 32" preserveAspectRatio="none"><polyline points={pts} fill="none" stroke={c} strokeWidth="2.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" style={{ filter: `drop-shadow(0 0 4px ${c})` }} /></svg>;
 }
 
+type Card = "revenue" | "topups" | "online" | "new_users" | "margin" | "reports";
+/** title and the full page behind each card */
+const PAGES: Record<Card, [string, string]> = {
+  revenue: ["Revenue today", "/money/"], topups: ["Top-ups today", "/topups/"], online: ["Online now", "/rooms/"],
+  new_users: ["New users today", "/users/"], margin: ["Profit margin (plan)", "/finance/"], reports: ["Open reports", "/reports/"],
+};
+
+function Details({ card, go, onClose }: { card: Card; go: boolean; onClose: () => void }) {
+  const [title, page] = PAGES[card];
+  const { data, loading, err } = useAsync(async () => card === "margin"
+    ? SPLIT.map(([part, share]) => ({ part, percent: share + "%", "of every ৳100": "৳" + share }))
+    : await rpc<Record<string, unknown>[]>("admin_overview_detail", { p_kind: card }), [card]);
+  const rows: Record<string, unknown>[] = data ?? [];
+  const cols = Object.keys(rows[0] ?? {}).filter((c) => c !== "user_id" && c !== "room_id");
+  const show = (c: string, v: unknown, r: Record<string, unknown>) => {
+    if (v === null || v === undefined || v === "") return "—";
+    if (c === "user" && r.user_id) return <Link href={`/users/view/?id=${r.user_id}`}><b>{String(v)}</b></Link>;
+    if (c === "at") return when(String(v));
+    if (c === "bdt") return taka(Number(v));
+    if (c === "coins" || c === "amount") return fmt(Number(v));
+    return String(v);
+  };
+  return (
+    <Modal title={title} onClose={onClose} wide>
+      {loading || err ? <Loading err={err} /> : !rows.length ? <Empty>Nothing yet today</Empty> : (
+        <div className="tw" style={{ maxHeight: 460 }}>
+          <table>
+            <thead><tr>{cols.map((c) => <th key={c}>{c === "at" ? "When" : c.replace(/_/g, " ")}</th>)}</tr></thead>
+            <tbody>{rows.map((r, i) => <tr key={i}>{cols.map((c) => <td key={c}>{show(c, r[c], r)}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      )}
+      {go && <div className="row end" style={{ marginTop: 12 }}><Link href={page}><button type="button" className="sm gold">Open the full page →</button></Link></div>}
+    </Modal>
+  );
+}
+
 export default function Overview() {
   const me = useMe()!;
   const router = useRouter();
   const k = roleKey(me);
+  const [open, setOpen] = useState<Card | null>(null);
   const { data: o, loading, err } = useAsync(() => rpc<O>("admin_overview"));
   const hr = new Date().getHours();
   const greet = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
@@ -45,13 +86,13 @@ export default function Overview() {
   const days = o.days ?? [];
   const money = o.days !== null;
   const today = days[days.length - 1]?.bdt ?? 0, yesterday = days[days.length - 2]?.bdt ?? 0;
-  const kpis: { l: string; v: string; d: string; up: boolean; art: ArtKey; spark?: number[] }[] = [
-    ...(money ? [{ l: "REVENUE TODAY", v: taka(today), d: vs(today, yesterday), up: today >= yesterday, art: "cash" as ArtKey, spark: days.map((x) => Number(x.bdt)) }] : []),
-    { l: "TOP-UPS TODAY", v: short(o.topup_coins) + " coins", d: vs(o.topup_coins, o.topup_coins_yesterday), up: o.topup_coins >= o.topup_coins_yesterday, art: "coinstack", spark: o.hours?.slice(0, hr + 1) },
-    { l: "ONLINE NOW", v: String(o.online), d: `${o.live_rooms} live rooms`, up: true, art: "group" },
-    { l: "NEW USERS", v: String(o.new_users), d: `${o.new_users - o.new_users_yesterday >= 0 ? "+" : ""}${o.new_users - o.new_users_yesterday} vs yesterday`, up: o.new_users >= o.new_users_yesterday, art: "handshake" },
-    ...(k === "superadmin" ? [{ l: "PROFIT MARGIN", v: "41%", d: "Plan, not measured yet", up: true, art: "target" as ArtKey }] : []),
-    { l: "OPEN REPORTS", v: String(o.open_reports), d: `${o.appeals} appeals waiting`, up: false, art: "flag" },
+  const kpis: { id: Card; l: string; v: string; d: string; up: boolean; art: ArtKey; spark?: number[] }[] = [
+    ...(money ? [{ id: "revenue" as Card, l: "REVENUE TODAY", v: taka(today), d: vs(today, yesterday), up: today >= yesterday, art: "cash" as ArtKey, spark: days.map((x) => Number(x.bdt)) }] : []),
+    { id: "topups" as Card, l: "TOP-UPS TODAY", v: short(o.topup_coins) + " coins", d: vs(o.topup_coins, o.topup_coins_yesterday), up: o.topup_coins >= o.topup_coins_yesterday, art: "coinstack", spark: o.hours?.slice(0, hr + 1) },
+    { id: "online" as Card, l: "ONLINE NOW", v: String(o.online), d: `${o.live_rooms} live rooms`, up: true, art: "group" },
+    { id: "new_users" as Card, l: "NEW USERS", v: String(o.new_users), d: `${o.new_users - o.new_users_yesterday >= 0 ? "+" : ""}${o.new_users - o.new_users_yesterday} vs yesterday`, up: o.new_users >= o.new_users_yesterday, art: "handshake" },
+    ...(k === "superadmin" ? [{ id: "margin" as Card, l: "PROFIT MARGIN", v: "41%", d: "Plan, not measured yet", up: true, art: "target" as ArtKey }] : []),
+    { id: "reports" as Card, l: "OPEN REPORTS", v: String(o.open_reports), d: `${o.appeals} appeals waiting`, up: false, art: "flag" },
   ];
 
   const W = 640, H = 200, mx = Math.max(1, ...days.map((d) => Number(d.bdt))) * 1.1;
@@ -92,12 +133,15 @@ export default function Overview() {
       </div>
       <div className="kpis">
         {kpis.map((x, i) => (
-          <div key={x.l} className="card kpi tilt" style={{ ["--i" as string]: i + 1 }}>
+          <div key={x.l} className="card kpi tilt" style={{ ["--i" as string]: i + 1, cursor: "pointer" }} role="button" tabIndex={0} title="See details"
+            onClick={() => setOpen(x.id)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setOpen(x.id)}>
             <img src={A[x.art]} alt="" /><small>{x.l}</small><b>{x.v}</b><span className={"d " + (x.up ? "up" : "dn")}>{x.d}</span>
             {x.spark && <Spark a={x.spark} c={x.up ? "#7ff0cf" : "#ff8aa5"} />}
           </div>
         ))}
       </div>
+
+      {open && <Details card={open} go={canOpen(k, PAGES[open][1])} onClose={() => setOpen(null)} />}
 
       {money && (
         <div className="g2">

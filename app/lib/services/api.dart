@@ -41,6 +41,8 @@ class App {
   final coins = ValueNotifier<int>(0);
   final diamonds = ValueNotifier<int>(0);
   final unread = ValueNotifier<int>(0);
+  /// inbox messages I have not opened yet (the bell in a room shows both)
+  final unreadDm = ValueNotifier<int>(0);
   Map<String, dynamic> settings = {};
   RealtimeChannel? _ch;
 
@@ -150,6 +152,16 @@ class App {
     if (id == null) return;
     final r = await db.from('notifications').select('id').eq('user_id', id).eq('read', false).count(CountOption.exact);
     unread.value = r.count;
+    await refreshUnreadDm();
+  }
+
+  Future<void> refreshUnreadDm() async {
+    final id = myId;
+    if (id == null) return;
+    try {
+      final r = await db.from('direct_messages').select('id').eq('receiver_id', id).isFilter('read_at', null).count(CountOption.exact);
+      unreadDm.value = r.count;
+    } catch (_) {}
   }
 
   int _coinHold = 0;
@@ -207,6 +219,14 @@ class App {
             unread.value = unread.value + 1;
             notifications.add(p.newRecord);
           },
+        )
+        // a new inbox message, or one I have just read
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'direct_messages',
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'receiver_id', value: id),
+          callback: (_) => refreshUnreadDm(),
         )
         .subscribe();
   }

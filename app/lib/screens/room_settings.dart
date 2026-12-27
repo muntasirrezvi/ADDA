@@ -166,7 +166,7 @@ class _RoomSettingsScreenState extends State<RoomSettingsScreen> {
       children: [
         for (final t in list)
           Tap(
-            onTap: !(a.isOwner || a.isAdmin) || t['id'] == cur ? null : () async {
+            onTap: !(a.isOwner || a.isAdmin) || (t['id'] == cur && _room['bg_url'] == null) ? null : () async {
               if (await a.onTheme(t) && mounted) setState(() {});
             },
             child: Container(
