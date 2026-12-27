@@ -379,6 +379,36 @@ String compact(num n) {
   return '$n';
 }
 
+/// Is this price shown exactly, with 9 as its last digit (99, 79K, 4.9M)? Same rule as the server's _ends_nine.
+bool _endsNine(int v) {
+  if (v <= 0) return false;
+  final u = v >= 1000000000 ? 1000000000 : (v >= 1000000 ? 1000000 : (v >= 1000 ? 1000 : 1));
+  final x = v / u;
+  var d = u == 1 || x >= 100 ? 0 : (x >= 10 ? 1 : 2);
+  final p = d == 2 ? 100 : (d == 1 ? 10 : 1);
+  if ((v * p) % u != 0) return false;
+  var m = (v * p) ~/ u;
+  while (d > 0 && m % 10 == 0) {
+    m ~/= 10;
+    d--;
+  }
+  return m % 10 == 9;
+}
+
+/// The nearest price at or below [n] that ends in 9 (the server's _nine).
+int nine(int n) {
+  if (n < 10 || _endsNine(n)) return n;
+  var best = -1;
+  for (var step = 1000000000000; step >= 1; step ~/= 10) {
+    final v = ((n ~/ step + 1) ~/ 10) * 10 * step - step;
+    if (v > 0 && v <= n && _endsNine(v)) {
+      if (v >= n * 0.95) return v;
+      if (v > best) best = v;
+    }
+  }
+  return best > 0 ? best : n;
+}
+
 String grouped(num n) {
   final s = n.toInt().abs().toString();
   final b = StringBuffer(n < 0 ? '-' : '');

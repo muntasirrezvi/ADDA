@@ -511,7 +511,7 @@ class _ItemSheetState extends State<_ItemSheet> {
   /// price for 7, 14 or 30 days (same rule as the server's _store_price)
   int _price(Map<String, dynamic> it, int d) {
     final w = (it['price_7'] as num).toDouble();
-    return switch (d) { 3 => (w * .5).ceil(), 14 => (w * 1.9).ceil(), 15 => (w * 2).ceil(), 30 => (it['price_30'] as num).toInt(), 3650 => (w * 12).round(), _ => w.round() };
+    return nine(switch (d) { 3 => (w * .5).ceil(), 14 => (w * 1.9).ceil(), 15 => (w * 2).ceil(), 30 => (it['price_30'] as num).toInt(), 3650 => (w * 12).round(), _ => w.round() });
   }
 
   bool _canPay(int price, bool premium) {

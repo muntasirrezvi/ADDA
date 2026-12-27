@@ -205,7 +205,7 @@ class _WalletScreenState extends State<WalletScreen> {
           const Section('Buy coins'),
           Text.rich(TextSpan(style: jost(12, FontWeight.w500, U.mute), children: [
             const TextSpan(text: 'Pay by card, bank or mobile banking. '),
-            TextSpan(text: '1,000,000 coins = \$1', style: jost(12, FontWeight.w700, const Color(0xFFFFE3A0))),
+            TextSpan(text: '1,000,000 coins = \$0.99', style: jost(12, FontWeight.w700, const Color(0xFFFFE3A0))),
           ])),
           const SizedBox(height: 10),
           if (_loading)
