@@ -7,6 +7,7 @@ import { canOpen, roleKey } from "@/components/roles";
 import { A, type ArtKey } from "@/lib/art";
 import { face, LockTag, short, taka } from "@/components/kit";
 import { Loading, useAsync } from "@/components/ui";
+import VoiceMinutes from "@/components/VoiceMinutes";
 
 type O = {
   days: { day: string; bdt: number }[] | null; topup_coins: number; topup_coins_yesterday: number; online: number; live_rooms: number;
@@ -160,6 +161,7 @@ export default function Overview() {
           </div>
         </div>
       </div>
+      {(k === "superadmin" || k === "admin") && <VoiceMinutes />}
       {!money && <div style={{ marginTop: 14 }}><LockTag>Revenue figures are for Super Admin, Admin and Superintendent</LockTag></div>}
     </div>
   );
