@@ -181,7 +181,7 @@ for name, line in (("android/build.gradle.kts", 'apply(from = "lint_fix.gradle")
 
 # keep Agora's native classes when the release build shrinks code
 (root / "android/app/proguard-rules.pro").write_text(
-    "-keep class io.agora.** { *; }\n-dontwarn io.agora.**\n-keep class com.google.android.play.core.** { *; }\n-dontwarn com.google.android.play.core.**\n"
+    "-keep class io.agora.** { *; }\n-dontwarn io.agora.**\n-keep class io.livekit.** { *; }\n-keep class livekit.** { *; }\n-keep class org.webrtc.** { *; }\n-dontwarn org.webrtc.**\n-keep class com.google.android.play.core.** { *; }\n-dontwarn com.google.android.play.core.**\n"
 )
 
 # ---------- iOS: permission texts ----------

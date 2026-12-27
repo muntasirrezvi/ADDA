@@ -297,6 +297,10 @@ class _RoomScreenState extends State<RoomScreen> {
       Navigator.push(context, MaterialPageRoute(builder: (_) => const PlusScreen()));
       return;
     }
+    if (_rtc?.isLiveKit ?? false) {
+      toast(context, 'Voice changer is not available on the current voice server');
+      return;
+    }
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: const Color(0xFF150F1E),

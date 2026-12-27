@@ -15,12 +15,18 @@ export default function Settings() {
   const ask = useAsk();
   const owner = roleKey(me) === "superadmin";
   const data = useAsync(async () => {
-    const [s, g] = await Promise.all([supabase.from("app_settings").select("key, value"), supabase.from("gifts").select("active").eq("id", "mystery").maybeSingle()]);
+    const [s, g, v] = await Promise.all([
+      supabase.from("app_settings").select("key, value"),
+      supabase.from("gifts").select("active").eq("id", "mystery").maybeSingle(),
+      supabase.functions.invoke("agora-token", { body: { kind: "status" } }),
+    ]);
     if (s.error) throw s.error;
-    return { s: Object.fromEntries(s.data.map((r) => [r.key, r.value])) as Record<string, unknown>, mystery: g.data?.active as boolean | undefined };
+    return { s: Object.fromEntries(s.data.map((r) => [r.key, r.value])) as Record<string, unknown>, mystery: g.data?.active as boolean | undefined, livekit: v.data?.livekit === true };
   });
   if (data.loading || data.err || !data.data) return <Loading err={data.err} />;
-  const { s, mystery } = data.data;
+  const { s, mystery, livekit } = data.data;
+  const voice = s.voice_provider === "livekit" ? "livekit" : "agora";
+  const setVoice = (v: string) => ask(`Switch voice to ${v === "livekit" ? "LiveKit" : "Agora"}?`, "People in rooms and calls move over within about 30 seconds, with a short gap in sound.", "warn", () => run(async () => { await rpc("admin_set_setting", { p_key: "voice_provider", p_value: v }); data.reload(); }, "Voice server changed"));
   const set = (key: string, value: boolean, label: string) => run(async () => { await rpc("admin_set_setting", { p_key: key, p_value: value }); data.reload(); }, `${value ? "On" : "Off"}: ${label}`);
   const sw = (label: string, on: boolean, change: (v: boolean) => void) => <button type="button" className={"sw" + (on ? " on" : "")} aria-label={label} aria-pressed={on} onClick={() => change(!on)} />;
   const maint = truthy(s.maintenance, false);
@@ -39,7 +45,11 @@ export default function Settings() {
     }, `${v ? "On" : "Off"}: Mystery gift`))],
     ["shield18", "Sign-up checks", "Terms and 18+ boxes", <LockTag key="l">Always on</LockTag>],
     ["key", "Salary systems", "Host salary, kept in the app", owner ? sw("Salary systems", salary, (v) => set("host_salary_enabled", v, "Host salary")) : <LockTag key="l">Super Admin only</LockTag>],
-    ["vipmic", "Voice server", "Agora now · LiveKit is not set up yet", <LockTag key="l">Agora</LockTag>],
+    ["vipmic", "Voice server", !livekit ? "Agora now · LiveKit is not set up yet" : voice === "livekit" ? "LiveKit now · no voice changer or room music" : "Agora now · LiveKit is ready",
+      !owner ? <LockTag key="l">Super Admin only</LockTag> : <select key="v" aria-label="Voice server" value={voice} onChange={(e) => setVoice(e.target.value)}>
+        <option value="agora">Agora</option>
+        <option value="livekit" disabled={!livekit}>LiveKit</option>
+      </select>],
   ];
 
   return (
