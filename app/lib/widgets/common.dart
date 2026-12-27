@@ -17,6 +17,9 @@ export 'frame_fx.dart' show aiFrames, photoScale, frameScaleFor, FrameFlap, anim
 /// avatar frames that are SVGA animations (svgastore.com free pack)
 const svgaFrames = {
   'frame_rich': 'assets/svga/frame_rich.svga',
+  'frame_spring_bunnies': 'assets/svga/frame_spring_bunnies.svga',
+  'frame_sapphire_mosque': 'assets/svga/frame_sapphire_mosque.svga',
+  'frame_pink_moon': 'assets/svga/frame_pink_moon.svga',
   'frame_top1': 'assets/svga/frame_top1.svga',
   'frame_top2': 'assets/svga/frame_top2.svga',
   'frame_top3': 'assets/svga/frame_top3.svga',

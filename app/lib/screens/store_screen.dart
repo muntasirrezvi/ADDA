@@ -327,7 +327,7 @@ class _Featured extends StatelessWidget {
 }
 
 /// frames whose picture moves
-const _moving = {'frame_rich', 'frame_top1', 'frame_top2', 'frame_top3', 'frame_phoenix_flame', 'frame_black_dragon', 'frame_galaxy_amethyst', 'frame_neon_pulse'};
+const _moving = {'frame_spring_bunnies', 'frame_sapphire_mosque', 'frame_pink_moon', 'frame_rich', 'frame_top1', 'frame_top2', 'frame_top3', 'frame_phoenix_flame', 'frame_black_dragon', 'frame_galaxy_amethyst', 'frame_neon_pulse'};
 
 class _Tabs extends SliverPersistentHeaderDelegate {
   _Tabs(this.bar);
