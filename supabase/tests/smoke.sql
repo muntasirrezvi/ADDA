@@ -1191,7 +1191,10 @@ do $$ begin
 end $$;
 select pg_temp.must_fail($q$select admin_set_voice_plan('agora', -1, 0)$q$, '0 or more');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000f7');
-select pg_temp.must_fail($q$select admin_voice_usage()$q$, 'super admins');
+select pg_temp.must_fail($q$select admin_voice_usage()$q$, 'Super Admin');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
+select pg_temp.must_fail($q$select admin_voice_usage()$q$, 'Super Admin');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f7');
 select pg_temp.must_fail($q$select admin_set_voice_plan('agora', 1, 0)$q$, 'Super Admin');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select admin_set_setting('feature_big_room', 'true');

@@ -161,7 +161,7 @@ export default function Overview() {
           </div>
         </div>
       </div>
-      {(k === "superadmin" || k === "admin") && <VoiceMinutes />}
+      {k === "superadmin" && <VoiceMinutes />}
       {!money && <div style={{ marginTop: 14 }}><LockTag>Revenue figures are for Super Admin, Admin and Superintendent</LockTag></div>}
     </div>
   );
