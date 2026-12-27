@@ -205,7 +205,7 @@ class _WalletScreenState extends State<WalletScreen> {
           const Section('Buy coins'),
           Text.rich(TextSpan(style: jost(12, FontWeight.w500, U.mute), children: [
             const TextSpan(text: 'Pay by card, bank or mobile banking. '),
-            TextSpan(text: '100,000 coins = \$1', style: jost(12, FontWeight.w700, const Color(0xFFFFE3A0))),
+            TextSpan(text: '1,000,000 coins = \$1', style: jost(12, FontWeight.w700, const Color(0xFFFFE3A0))),
           ])),
           const SizedBox(height: 10),
           if (_loading)
@@ -236,7 +236,7 @@ class _WalletScreenState extends State<WalletScreen> {
   Widget _packTile(int i) {
     final p = _packs[i];
     final usd = num.tryParse('${p['usd']}') ?? 0;
-    final base = (usd * 100000).round();
+    final base = (usd * 1000000).round();
     final coins = (p['coins'] as num).toInt();
     final bonus = base > 0 && coins > base ? coins - base : 0;
     final off = (p['discount_pct'] as num).toInt();

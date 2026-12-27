@@ -47,14 +47,14 @@ class _PlusScreenState extends State<PlusScreen> {
   Future<void> _claimBonus() => attempt(context, () async {
         await App.i.rpc('plus_claim_bonus');
         await App.i.refreshWallet();
-      }, ok: '100,000 bonus coins are in your wallet');
+      }, ok: '1,000,000 bonus coins are in your wallet');
 
   static const _groups = [
     ('Chat', [('chat', 'Unlimited messages', 'Free: 20 to each person'), ('audio', 'Audio calls', 'Call anyone from inbox'), ('video', 'Video calls', 'See each other live'), ('trans', 'Auto translate', 'Read messages in your language')]),
     ('Privacy', [('seen', 'Who saw your profile', 'Names and photos of visitors'), ('ghost', 'Hidden visits', 'Look around without showing your name')]),
     ('Your style', [('name', 'Coloured name and badge', 'You shine in every room'), ('fr-heart', 'Frame of the month', 'New every month, yours forever'), ('g-castle', 'Plus gifts', '3 gifts only members can send')]),
     ('Your room', [('voice', 'Voice changer', '6 fun voices for the mic'), ('room', 'Up to 21 seats', 'Free rooms have 13'), ('lock', 'Private room', 'Lock it with a password'), ('theme', 'Moving themes', 'Aurora, fireflies and ocean')]),
-    ('Every month', [('coins', '100,000 bonus coins', 'For games and small gifts')]),
+    ('Every month', [('coins', '1,000,000 bonus coins', 'For games and small gifts')]),
   ];
 
   /// Perks still switched off in the console are not shown, so nobody pays for them.

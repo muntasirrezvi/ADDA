@@ -10,7 +10,7 @@ import 'games_kit.dart';
 
 /// Lucky Wheel: the casino Big Six wheel. 54 segments; bet on which one the pointer stops on.
 class BigSixGame extends StatefulWidget {
-  const BigSixGame({super.key, this.minBet = 1000});
+  const BigSixGame({super.key, this.minBet = 10000});
   final int minBet;
   @override
   State<BigSixGame> createState() => _BigSixGameState();
@@ -33,7 +33,7 @@ class _BigSixGameState extends State<BigSixGame> with SingleTickerProviderStateM
   Map<String, num> _mults = const {};
   Map<String, dynamic>? _chests;
   List _history = [];
-  int _chip = 10000;
+  int _chip = 100000;
   Map<String, int> _bets = {};
   Map<String, int> _last = {};
   bool _spinning = false;
@@ -49,7 +49,7 @@ class _BigSixGameState extends State<BigSixGame> with SingleTickerProviderStateM
   void initState() {
     super.initState();
     App.i.holdCoins(true);
-    _chip = casinoChips.firstWhere((c) => c >= math.max(widget.minBet, 10000), orElse: () => casinoChips.first);
+    _chip = casinoChips.firstWhere((c) => c >= math.max(widget.minBet, 100000), orElse: () => casinoChips.first);
     _load();
   }
 

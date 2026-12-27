@@ -88,8 +88,8 @@ class Sfx {
   }
 }
 
-const gameChips = [10000, 50000, 100000, 500000, 1000000, 5000000, 10000000, 20000000];
-const _chipArt = {10000: 'chip_10k', 50000: 'chip_50k', 100000: 'chip_100k', 500000: 'chip_500k', 1000000: 'chip_1m', 5000000: 'chip_5m', 10000000: 'chip_10m', 20000000: 'chip_20m'};
+const gameChips = [100000, 500000, 1000000, 5000000, 10000000, 50000000, 100000000, 200000000];
+const _chipArt = {100000: 'chip_10k', 500000: 'chip_50k', 1000000: 'chip_100k', 5000000: 'chip_500k', 10000000: 'chip_1m', 50000000: 'chip_5m', 100000000: 'chip_10m', 200000000: 'chip_20m'};
 
 Future<Map<String, dynamic>?> playGame(BuildContext context, String game, {int bet = 0, Map<String, dynamic>? pick, int? roomId}) async {
   try {

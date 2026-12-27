@@ -195,7 +195,7 @@ class Q4Chips extends StatelessWidget {
       );
 }
 
-String _k(int v) => v >= 1000000 ? '${v ~/ 1000000}M' : (v >= 1000 ? '${v ~/ 1000}K' : '$v');
+String _k(int v) => v >= 1000000000 ? '${v ~/ 1000000000}B' : v >= 1000000 ? '${v ~/ 1000000}M' : (v >= 1000 ? '${v ~/ 1000}K' : '$v');
 
 /// A small gold "what I have on it" badge.
 Widget q4Badge(String text) => Container(

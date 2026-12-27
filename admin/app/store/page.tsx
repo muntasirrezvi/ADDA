@@ -47,7 +47,7 @@ export default function Store() {
 
   return (
     <div className="card">
-      <h3>Gifts and store prices <small>100,000 coins = $1 · about ৳122</small></h3>
+      <h3>Gifts and store prices <small>1,000,000 coins = $1 · about ৳122</small></h3>
       {list.loading || list.err ? <Loading err={list.err} /> : (
         <div className="tw"><table className="tbl">
           <thead><tr><th>Item</th><th>Type</th><th>Price (coins)</th><th>On sale</th></tr></thead>

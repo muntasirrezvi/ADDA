@@ -63,12 +63,12 @@ select featured, cover_url from admin_update_room(200, '{"featured":true,"cover_
 select admin_stats(7)->>'revenue_usd' rev, admin_stats(7)->>'total_users' users;
 select username, coins from admin_find_users('cara');
 reset role; update profiles set is_owner = true where id = '00000000-0000-0000-0000-00000000000a'; select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
-select admin_adjust_coins('00000000-0000-0000-0000-00000000000c', 5000, 'test');
+select admin_adjust_coins('00000000-0000-0000-0000-00000000000c', 50000, 'test');
 update room_cover_templates set image_url='https://x/storage/v1/object/public/room-covers/admin/lantern.jpg' where id='lantern';
-select admin_set_role('00000000-0000-0000-0000-00000000000b','agent'); select admin_add_agent_stock('00000000-0000-0000-0000-00000000000b', 10000000);
+select admin_set_role('00000000-0000-0000-0000-00000000000b','agent'); select admin_add_agent_stock('00000000-0000-0000-0000-00000000000b', 100000000);
 reset role; update profiles set is_owner = false where id = '00000000-0000-0000-0000-00000000000a';
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
-select agent_sell((select public_id from profiles where username='cara'), 2000000, 'bkash', 500);
+select agent_sell((select public_id from profiles where username='cara'), 20000000, 'bkash', 500);
 reset role;
 select action, target from audit_log order by id;
 select kind, count(*) from transactions group by 1 order by 1;
@@ -133,24 +133,24 @@ create or replace function pg_temp.as_user(u text) returns void language plpgsql
   reset role; perform set_config('request.jwt.claim.sub', u, false); execute 'set role authenticated'; end $$;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 \set ON_ERROR_STOP 0
-select play_game('slots', 10000);
+select play_game('slots', 100000);
 \set ON_ERROR_STOP 1
 select accept_games();
 select my_game_status();
 reset role; update wallets set coins = 100000000000 where user_id = '00000000-0000-0000-0000-00000000000c'; update app_settings set value='1000000000000' where key='daily_game_loss_cap';
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
-select play_game('greedy', 0, '{"bets":{"tomato":10000,"steak":20000}}');
-select play_game('dice', 10000, '{"side":"seven"}');
-select play_game('crash', 10000, '{"target":2}');
+select play_game('greedy', 0, '{"bets":{"tomato":100000,"steak":200000}}');
+select play_game('dice', 100000, '{"side":"seven"}');
+select play_game('crash', 100000, '{"target":2}');
 \set ON_ERROR_STOP 0
-select play_game('slots', 5000);
-select play_game('greedy', 0, '{"bets":{"pizza":10000}}');
+select play_game('slots', 50000);
+select play_game('greedy', 0, '{"bets":{"pizza":100000}}');
 \set ON_ERROR_STOP 1
 -- simulate return-to-player over many plays
 do $$ declare g text; i int; begin
   foreach g in array array['greedy','slots','dice','crash'] loop
     for i in 1..200 loop
-      perform play_game(g, 10000, case g when 'greedy' then '{"bets":{"tomato":2500,"corn":2500,"fish":2500,"chicken":2500}}'::jsonb when 'dice' then '{"side":"big"}'::jsonb when 'crash' then '{"target":2}'::jsonb else '{}'::jsonb end);
+      perform play_game(g, 100000, case g when 'greedy' then '{"bets":{"tomato":25000,"corn":25000,"fish":25000,"chicken":25000}}'::jsonb when 'dice' then '{"side":"big"}'::jsonb when 'crash' then '{"target":2}'::jsonb else '{}'::jsonb end);
     end loop; end loop; end $$;
 reset role;
 select game, count(*), round(sum(payout)::numeric / sum(bet), 3) as rtp from game_plays group by 1 order by 1;
@@ -173,13 +173,13 @@ insert into room_seats(room_id, seat, user_id) select (select min(id) from rooms
   on conflict (room_id, seat) do update set user_id = excluded.user_id;
 select min(id) as rid from rooms \gset
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
-select play_game('fruit', 0, '{"bets":{"apple":10000,"banana":10000}}');
-select play_game('gems', 10000, '{"gem":"ruby"}');
-select play_game('wheel', 10000);
+select play_game('fruit', 0, '{"bets":{"apple":100000,"banana":100000}}');
+select play_game('gems', 100000, '{"gem":"ruby"}');
+select play_game('wheel', 100000);
 do $$ declare g text; i int; begin
   foreach g in array array['fruit','gems','wheel'] loop
     for i in 1..300 loop
-      perform play_game(g, 10000, case g when 'fruit' then '{"bets":{"apple":2500,"grape":2500,"cherry":2500,"banana":2500}}'::jsonb when 'gems' then '{"gem":"topaz"}'::jsonb else '{}'::jsonb end);
+      perform play_game(g, 100000, case g when 'fruit' then '{"bets":{"apple":25000,"grape":25000,"cherry":25000,"banana":25000}}'::jsonb when 'gems' then '{"gem":"topaz"}'::jsonb else '{}'::jsonb end);
     end loop; end loop; end $$;
 reset role;
 select game, count(*), round(sum(payout)::numeric / sum(bet), 3) as rtp from game_plays group by 1 order by 1;
@@ -190,9 +190,9 @@ select kind, status, state ? 'target' as has_target from party_create(:rid, 'bot
 reset role;
 update app_settings set value = '0' where key = 'luckybag_wait_seconds';
 -- lucky bags take bought coins only
-update wallets set paid_coins = least(coins, 100000) where user_id = '00000000-0000-0000-0000-00000000000d';
+update wallets set paid_coins = least(coins, 1000000) where user_id = '00000000-0000-0000-0000-00000000000d';
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
-select id as bag from party_create(:rid, 'luckybag', '{"total":100000,"count":3}') \gset
+select id as bag from party_create(:rid, 'luckybag', '{"total":1000000,"count":3}') \gset
 reset role;
 -- staked party games are for normal users (team accounts cannot take coins from users)
 insert into user_devices(device_id, user_id) values ('DEV-dina', '00000000-0000-0000-0000-00000000000d') on conflict do nothing;
@@ -205,10 +205,10 @@ select luckybag_grab(:bag);
 select luckybag_grab(:bag);
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select luckybag_grab(:bag);
-select sum(amount) = 100000 as bag_ok, count(*) from luckybag_grabs where game_id = :bag;
+select sum(amount) = 1000000 as bag_ok, count(*) from luckybag_grabs where game_id = :bag;
 -- tic-tac-toe: c (X) beats d (O) on the top row
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
-select id as t from party_create(:rid, 'ttt', '{"stake":10000}') \gset
+select id as t from party_create(:rid, 'ttt', '{"stake":100000}') \gset
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
 select status from party_join(:t);
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');  select (party_move(:t, '{"cell":0}')).state->'board';
@@ -232,7 +232,7 @@ select id as pk from party_create(:rid, 'pk', jsonb_build_object('a','00000000-0
 select pk_scores(:pk);
 -- ludo: two players play to the end with random rolls
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
-select id as lu from party_create(:rid, 'ludo', '{"stake":10000,"players":2}') \gset
+select id as lu from party_create(:rid, 'ludo', '{"stake":100000,"players":2}') \gset
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');  select status, state->'colors' from party_join(:lu);
 reset role;
 grant select on room_games to authenticated;
@@ -258,18 +258,18 @@ select u.username, w.coins from wallets w join profiles u on u.id=w.user_id orde
 reset role;
 update profiles p set role = r.role from _roles r where p.id = r.id;
 drop table _roles;
-update wallets set diamonds = 20000000 where user_id = '00000000-0000-0000-0000-00000000000c';
+update wallets set diamonds = 80000000 where user_id = '00000000-0000-0000-0000-00000000000c';
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 select (withdraw_status())->'can' as can_before, jsonb_path_query_array(withdraw_status()->'checks', '$[*] ? (@.ok == false).key') as failing;
 \set ON_ERROR_STOP 0
-select request_withdrawal(6250000, 'bkash', '01700000000', 'Test');
+select request_withdrawal(25000000, 'bkash', '01700000000', 'Test');
 \set ON_ERROR_STOP 1
 reset role;
 update profiles set verified = true, created_at = now() - interval '30 days' where id = '00000000-0000-0000-0000-00000000000c';
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 -- withdrawals are switched off: every request must fail
 \set ON_ERROR_STOP 0
-select request_withdrawal(6250000, 'bkash', '01700000000', 'Test');
+select request_withdrawal(25000000, 'bkash', '01700000000', 'Test');
 \set ON_ERROR_STOP 1
 select count(*) as payouts_after from payouts;
 -- daily reward: day 1 today, then simulate a streak
@@ -306,33 +306,33 @@ select jsonb_array_length(room_people(:rid)->'left') as left_n;
 -- admin grants unlimited coins + diamonds, makes c an agent and fills the store
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 reset role; update profiles set is_owner = true where id = '00000000-0000-0000-0000-00000000000a'; select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
-select admin_grant('00000000-0000-0000-0000-00000000000d', 999000000000, 5000, 'test');
+select admin_grant('00000000-0000-0000-0000-00000000000d', 9990000000000, 20000, 'test');
 select admin_set_role('00000000-0000-0000-0000-00000000000c', 'agent');
-select admin_stock('00000000-0000-0000-0000-00000000000c', 50000000, 1000, 'load');
+select admin_stock('00000000-0000-0000-0000-00000000000c', 500000000, 4000, 'load');
 reset role; update profiles set is_owner = false where id = '00000000-0000-0000-0000-00000000000a'; select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select (find_user((select public_id from profiles where id = '00000000-0000-0000-0000-00000000000b')))->>'username' as found;
 -- agent sends from store
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
-select store_transfer((select public_id from profiles where id = '00000000-0000-0000-0000-00000000000d'), 1000000, 10, 'promo');
+select store_transfer((select public_id from profiles where id = '00000000-0000-0000-0000-00000000000d'), 10000000, 10, 'promo');
 select (my_store())->'coins' as store_coins_left, (my_store())->'diamonds' as store_dia_left;
 \set ON_ERROR_STOP 0
-select store_transfer((select public_id from profiles where id = '00000000-0000-0000-0000-00000000000d'), 999999999999, 0);
-select store_transfer((select public_id from profiles where id = '00000000-0000-0000-0000-00000000000c'), 1000, 0);
+select store_transfer((select public_id from profiles where id = '00000000-0000-0000-0000-00000000000d'), 9999999999990, 0);
+select store_transfer((select public_id from profiles where id = '00000000-0000-0000-0000-00000000000c'), 10000, 0);
 \set ON_ERROR_STOP 1
 -- user to user: normal users cannot, staff can
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
 \set ON_ERROR_STOP 0
-select user_transfer((select public_id from profiles where id = '00000000-0000-0000-0000-00000000000b'), 50000, 3, 'hi'); -- refused
+select user_transfer((select public_id from profiles where id = '00000000-0000-0000-0000-00000000000b'), 500000, 3, 'hi'); -- refused
 \set ON_ERROR_STOP 1
 reset role;
 update profiles set role = 'moderator' where id = '00000000-0000-0000-0000-00000000000d';
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
-select user_transfer((select public_id from profiles where id = '00000000-0000-0000-0000-00000000000b'), 50000, 3, 'event');
+select user_transfer((select public_id from profiles where id = '00000000-0000-0000-0000-00000000000b'), 500000, 3, 'event');
 \set ON_ERROR_STOP 0
-select user_transfer((select public_id from profiles where id = '00000000-0000-0000-0000-00000000000d'), 50000, 0);
+select user_transfer((select public_id from profiles where id = '00000000-0000-0000-0000-00000000000d'), 500000, 0);
 \set ON_ERROR_STOP 1
 select exchange_coins(2);
-select custom_topup_quote('coins', 223456), custom_topup_quote('diamonds', 1);
+select custom_topup_quote('coins', 2234560), custom_topup_quote('diamonds', 2);
 select jsonb_array_length((wallet_info())->'recent') as my_transfers;
 reset role;
 update profiles set role = 'user' where id = '00000000-0000-0000-0000-00000000000d';
@@ -411,7 +411,7 @@ select send_gift(200, array['00000000-0000-0000-0000-00000000000b']::uuid[], 'cp
 select (send_gift(200, array['00000000-0000-0000-0000-00000000000d']::uuid[], 'vip_crown', 1))->>'total' as vip_gift_ok;
 select (send_gift(200, array['00000000-0000-0000-0000-00000000000d']::uuid[], 'lucky_coin', 99)) ? 'lucky_mult' as lucky_ok;
 select (my_visitors())->>'premium' as cara_premium, (my_visitors())->'list'->0->>'username' is not null as sees_who;
-select (event_bag_create(200, 200000, 10, 30, 'Welcome party'))->>'id' is not null as event_made;
+select (event_bag_create(200, 2000000, 10, 30, 'Welcome party'))->>'id' is not null as event_made;
 select jsonb_array_length(live_bags()) as live_bags;
 reset role;
 -- referrals: Dina refers Eve-like new user via code; purchase pays 10% in taka
@@ -428,12 +428,12 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 select (wheel_state('fruit777'))->>'phase' is not null as f777, (wheel_state('sicbo'))->>'phase' is not null as sb;
 \set ON_ERROR_STOP 0
 -- may say "betting is closed" during the 10 s show phase
-select (wheel_bet('fruit777', 'seven', 10000))->>'coins' is not null as f777_bet;
-select (wheel_bet('sicbo', 'big', 10000))->>'coins' is not null as sb_bet, (wheel_bet('sicbo', 'total_10', 5000)) is not null as sb_bet2;
+select (wheel_bet('fruit777', 'seven', 100000))->>'coins' is not null as f777_bet;
+select (wheel_bet('sicbo', 'big', 100000))->>'coins' is not null as sb_bet, (wheel_bet('sicbo', 'total_10', 50000)) is not null as sb_bet2;
 \set ON_ERROR_STOP 1
-select jsonb_array_length((slot_gems_spin(10000))->'grid') as gems_cells;
-select jsonb_array_length((slot_ace_spin(10000))->'steps') >= 1 as ace_steps;
-select (fish_shoot(10000, 'shark'))->>'caught' is not null as fish;
+select jsonb_array_length((slot_gems_spin(100000))->'grid') as gems_cells;
+select jsonb_array_length((slot_ace_spin(100000))->'steps') >= 1 as ace_steps;
+select (fish_shoot(100000, 'shark'))->>'caught' is not null as fish;
 reset role;
 select _sicbo_mult('big', '456') as big15, _sicbo_mult('total_15', '456') as t15, _sicbo_mult('single_4', '446') as s4, _sicbo_mult('big', '666') as big_triple;
 -- every column the app selects from rooms must be readable
@@ -443,7 +443,7 @@ reset role;
 -- weekly referral salary
 select _salary_week('2026-11-29 03:00+06') = '2026-11-28 00:00+06'::timestamptz as week_sat;
 insert into referral_earnings(referrer_id, buyer_id, coins, paid_bdt, bdt, created_at)
-select r.id, b.id, 25000000, 1200, 120, _salary_week(now()) - interval '2 days'
+select r.id, b.id, 250000000, 1200, 120, _salary_week(now()) - interval '2 days'
   from profiles r, profiles b where r.username = 'rezvi' and b.id <> r.id limit 2;
 select pg_temp.as_user((select id::text from profiles where username = 'rezvi'));
 select (my_salary())->'current'->>'week_start' is not null as salary_now, jsonb_array_length((my_salary())->'history') >= 1 as salary_hist;
@@ -454,7 +454,7 @@ select (admin_salary_pay((select id from salary_sheets order by id desc limit 1)
 reset role;
 -- auto chests, worldwide bags, PK
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
-select jsonb_array_length((slot_gems_spin(5000000))->'chests'->'opened') >= 1 as chest_auto;
+select jsonb_array_length((slot_gems_spin(50000000))->'chests'->'opened') >= 1 as chest_auto;
 reset role;
 select pk_state((select id from rooms limit 1)) is null or true as pk_state_ok;
 -- store: frames and crowns
@@ -472,7 +472,7 @@ reset role;
 select item as gitem from _wheel_items('greedy') limit 1 \gset
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 \set ON_ERROR_STOP 0
-select wheel_bet('greedy', :'gitem', 6000000);
+select wheel_bet('greedy', :'gitem', 600000000);
 \set ON_ERROR_STOP 1
 reset role;
 -- diamond tasks & premium store & delete room
@@ -566,7 +566,7 @@ select (store_list())->>'entrance' as equipped_entrance;
 select (store_equip('entrance', null))->>'ok' as unequipped;
 reset role;
 -- an agent moving coins to his own invited friend earns nothing
-select _wallet_add('00000000-0000-0000-0000-00000000000b', 1000000000, 0, 'store_transfer', '00000000-0000-0000-0000-00000000000d', '{}') is not null as agent_moved;
+select _wallet_add('00000000-0000-0000-0000-00000000000b', 10000000000, 0, 'store_transfer', '00000000-0000-0000-0000-00000000000d', '{}') is not null as agent_moved;
 select count(*) filter (where t.kind = 'store_transfer') as commission_on_agent_moves from referral_earnings e join transactions t on t.id = e.tx_id;
 -- owner and admins
 update profiles set role = 'admin' where username = 'cara';
@@ -610,7 +610,7 @@ select kind, title from global_banners order by id;
 select count(*) as rocket_rewards from transactions where kind = 'rocket_reward';
 -- room support: last week's numbers let the owner claim, a plain user can't
 select (room_support(200))->>'coins' as support_coins_this_week, (room_support(200))->>'users' as support_users;
-insert into room_support_week(room_id, week, coins, users) values (200, _support_week() - 7, 6000000, 25);
+insert into room_support_week(room_id, week, coins, users) values (200, _support_week() - 7, 60000000, 25);
 select pg_temp.as_user((select owner_id::text from rooms where id = 200));
 select (room_support(200))->'last'->>'level' as last_level, (room_support(200))->>'role' as my_role;
 select room_support_claim(200) as owner_claim;
@@ -712,7 +712,7 @@ select (carrom_info())->'bets' as carrom_bets;
 \set ON_ERROR_STOP 0
 select carrom_open(200, 777);  -- not an allowed stake
 \set ON_ERROR_STOP 1
-select id as cg from carrom_open(200, 5000) \gset
+select id as cg from carrom_open(200, 50000) \gset
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 select status, bet from carrom_join(:cg);
 \set ON_ERROR_STOP 0
@@ -756,7 +756,7 @@ select (select coins from wallets where user_id = '00000000-0000-0000-0000-00000
        (select coins from wallets where user_id = '00000000-0000-0000-0000-00000000000b') - :b0 as bob_net;
 -- a table nobody joins: stake comes back
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
-select id as cg2 from carrom_open(200, 1000) \gset
+select id as cg2 from carrom_open(200, 10000) \gset
 select status, settled from carrom_leave(:cg2);
 reset role;
 select (select coins from wallets where user_id = '00000000-0000-0000-0000-00000000000b') - :b0 as bob_net_after_refund;
@@ -821,7 +821,7 @@ reset role;
 
 -- ===== Store: 14 days, send as a present, mic skin / bubble / floating, Unique ID
 reset role;
-update wallets set coins = coins + 500000000, diamonds = diamonds + 100000000 where user_id in ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000c');
+update wallets set coins = coins + 5000000000, diamonds = diamonds + 400000000 where user_id in ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000c');
 update profiles set mic_until = null, bubble_until = null, float_until = null, frame_until = null where id = '00000000-0000-0000-0000-00000000000c';
 select coins as sb0 from wallets where user_id = '00000000-0000-0000-0000-00000000000b' \gset
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
@@ -859,7 +859,7 @@ reset role;
 -- ===== Treasure Box: gifts fill it; level 1 opens and pays the top gifter + lucky people present
 reset role;
 insert into rooms(owner_id, name) values ('00000000-0000-0000-0000-00000000000a', 'Treasure test') returning id as troom \gset
-update app_settings set value = '[{"lv":1,"need":20000,"item":null},{"lv":2,"need":50000,"item":null},{"lv":3,"need":100000,"item":"frame_angel"}]' where key = 'treasure_levels';
+update app_settings set value = '[{"lv":1,"need":200000,"item":null},{"lv":2,"need":500000,"item":null},{"lv":3,"need":1000000,"item":"frame_angel"}]' where key = 'treasure_levels';
 insert into room_presence(room_id, user_id) values (:troom, '00000000-0000-0000-0000-00000000000c') on conflict (room_id, user_id) do update set left_at = null, last_ping = now();
 select coins as tb0 from wallets where user_id = '00000000-0000-0000-0000-00000000000b' \gset
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
@@ -869,8 +869,8 @@ select jsonb_array_length((room_treasure_state(:troom))->'opens') as opens;
 reset role;
 select count(*) >= 3 as treasure_msgs from room_messages where room_id = :troom and body like 'opened Treasure Box%';
 select frame_id = 'frame_angel' or exists (select 1 from user_items where user_id = '00000000-0000-0000-0000-00000000000b' and item_id = 'frame_angel') as top_got_frame from profiles where id = '00000000-0000-0000-0000-00000000000b';
-select (select coalesce(sum(coins), 0) from transactions where kind = 'treasure' and meta->>'room' = :'troom') = floor(100000 * 0.03) as treasure_paid_3pct;
-update app_settings set value = '[{"lv":1,"need":300000,"item":null},{"lv":2,"need":1000000,"item":null},{"lv":3,"need":3000000,"item":"frame_angel"},{"lv":4,"need":8000000,"item":"ent_silver"},{"lv":5,"need":20000000,"item":"ent_heli"}]' where key = 'treasure_levels';
+select (select coalesce(sum(coins), 0) from transactions where kind = 'treasure' and meta->>'room' = :'troom') = floor(1000000 * 0.03) as treasure_paid_3pct;
+update app_settings set value = '[{"lv":1,"need":3000000,"item":null},{"lv":2,"need":10000000,"item":null},{"lv":3,"need":30000000,"item":"frame_angel"},{"lv":4,"need":80000000,"item":"ent_silver"},{"lv":5,"need":200000000,"item":"ent_heli"}]' where key = 'treasure_levels';
 
 -- ===== 777 combo, naming privilege
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
@@ -882,10 +882,10 @@ select count(*) as combo_msg from room_messages where room_id = 200 and body lik
 -- ===== Car Wheel
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select (wheel_state('carwheel'))->>'phase' in ('bet', 'show') as carwheel_live;
-do $$ begin perform wheel_bet('carwheel', 'gold', 1000); exception when others then raise notice 'carwheel bet: %', sqlerrm; end $$;
-do $$ begin perform wheel_bet('carwheel', 'g_small', 1000); exception when others then raise notice 'carwheel group bet: %', sqlerrm; end $$;
+do $$ begin perform wheel_bet('carwheel', 'gold', 10000); exception when others then raise notice 'carwheel bet: %', sqlerrm; end $$;
+do $$ begin perform wheel_bet('carwheel', 'g_small', 10000); exception when others then raise notice 'carwheel group bet: %', sqlerrm; end $$;
 \set ON_ERROR_STOP 0
-select wheel_bet('carwheel', 'apple', 1000);  -- not a car
+select wheel_bet('carwheel', 'apple', 10000);  -- not a car
 \set ON_ERROR_STOP 1
 reset role;
 select count(*) as carwheel_items, round(sum(1 / mult)::numeric, 4) as k from _wheel_items('carwheel');
@@ -930,13 +930,13 @@ select coins as lc0 from wallets where user_id = '00000000-0000-0000-0000-000000
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select (wheel_state('luxcar'))->>'phase' in ('bet', 'show') as luxcar_live;
 do $$ declare r jsonb; begin
-  r := wheel_bet('luxcar', 'aurion', 1000);
+  r := wheel_bet('luxcar', 'aurion', 10000);
   raise notice 'luxcar bet ok %', r->'my_bets';
   r := wheel_bet('luxcar', 'velora', 100);
 exception when others then raise notice 'luxcar bet (closed window is fine): %', sqlerrm; end $$;
 \set ON_ERROR_STOP 0
-select wheel_bet('luxcar', 'g_aurion', 1000);  -- no group bets
-select wheel_bet('luxcar', 'apple', 1000);     -- not a car
+select wheel_bet('luxcar', 'g_aurion', 10000);  -- no group bets
+select wheel_bet('luxcar', 'apple', 10000);     -- not a car
 \set ON_ERROR_STOP 1
 reset role;
 -- settle: close the current round and let wheel_state pay it out
@@ -950,7 +950,7 @@ select (select count(*) from greedy_results gr join greedy_rounds r on r.id = gr
 update app_settings set value = 'false'::jsonb where key = 'luxcar_enabled';
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 \set ON_ERROR_STOP 0
-select wheel_bet('luxcar', 'aurion', 1000);  -- switched off
+select wheel_bet('luxcar', 'aurion', 10000);  -- switched off
 \set ON_ERROR_STOP 1
 reset role;
 update app_settings set value = 'true'::jsonb where key = 'luxcar_enabled';
@@ -969,23 +969,23 @@ update greedy_secret set result = 'pizza' where round_id = :grnd;
 delete from greedy_results where round_id = :grnd;
 delete from greedy_bets where round_id = :grnd;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
-select jsonb_typeof((wheel_bet_many('greedy', '{"apple":1000,"lemon":1000,"strawberry":2000,"mango":1000,"fish":1000,"pizza":5000,"g_pizza":3000}'))->'my_bets') = 'object' as greedy_confirm6;
+select jsonb_typeof((wheel_bet_many('greedy', '{"apple":10000,"lemon":10000,"strawberry":20000,"mango":10000,"fish":10000,"pizza":50000,"g_pizza":30000}'))->'my_bets') = 'object' as greedy_confirm6;
 \set ON_ERROR_STOP 0
-select wheel_bet_many('greedy', '{"chicken":1000}');       -- 7th food: blocked
-select wheel_bet_many('greedy', '{"burger":1000,"apple":-5}'); -- bad amount: nothing placed
+select wheel_bet_many('greedy', '{"chicken":10000}');       -- 7th food: blocked
+select wheel_bet_many('greedy', '{"burger":10000,"apple":-5}'); -- bad amount: nothing placed
 \set ON_ERROR_STOP 1
 select not ((wheel_state('greedy'))->'my_bets') ? 'burger' as greedy_all_or_nothing;
 reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
-select (wheel_bet_many('greedy', '{"chicken":1000}')) is not null as greedy_other_player_bet;
+select (wheel_bet_many('greedy', '{"chicken":10000}')) is not null as greedy_other_player_bet;
 select (wheel_state('greedy'))->'all_bets' = '{}'::jsonb as greedy_others_hidden;
 reset role;
 update greedy_rounds set bet_until = now() - interval '1 second' where id = :grnd;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select coalesce((wheel_state('greedy'))->'top', 'null'::jsonb) = 'null'::jsonb as greedy_no_winners_list;
 select game_top_winners('greedy') = '[]'::jsonb as greedy_no_ticker, (game_top30('greedy'))->'top' = '[]'::jsonb as greedy_no_ranking;
-select (greedy_invoice()->'rounds'->0->>'win')::bigint = 137900 as greedy_invoice_win_right,
-       (greedy_invoice()->'rounds'->0->>'bet')::bigint = 14000 as greedy_invoice_bet_right,
+select (greedy_invoice()->'rounds'->0->>'win')::bigint = 1379000 as greedy_invoice_win_right,
+       (greedy_invoice()->'rounds'->0->>'bet')::bigint = 140000 as greedy_invoice_bet_right,
        jsonb_array_length(greedy_invoice()->'rounds'->0->'bets'->'chicken') is null as greedy_invoice_only_mine;
 select jsonb_array_length(greedy_invoice_days()) >= 1 as greedy_days_ok, (greedy_today()->>'round_no')::int >= 1 as greedy_counter_ok;
 reset role;
@@ -1013,7 +1013,7 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select (admin_official_remove('00000000-0000-0000-0000-00000000000c'))->>'ok' = 'true' as mod_removes;
 reset role;
 select not official and frame_id is null as official_off from profiles where id = '00000000-0000-0000-0000-00000000000c';
-select price = 10000000 as carriage_10m from gifts where id = 'royal_carriage';
+select price = 100000000 as carriage_10m from gifts where id = 'royal_carriage';
 update profiles set role = 'user' where id = '00000000-0000-0000-0000-00000000000a';
 
 -- per-user lanes: a coin change by someone else pings the owner; own change does not
@@ -1100,11 +1100,11 @@ reset role;
 \set ON_ERROR_STOP 1
 reset role;
 update wallets set coins = 500000000 where user_id = '00000000-0000-0000-0000-0000000000a5';
-insert into app_settings(key, value) values ('staff_transfer_monthly_max_coins', '2000000'::jsonb) on conflict (key) do update set value = excluded.value;
+insert into app_settings(key, value) values ('staff_transfer_monthly_max_coins', '20000000'::jsonb) on conflict (key) do update set value = excluded.value;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a5');
-select pg_temp.must_fail($q$select user_transfer((select public_id from profiles where username='plain2'), 5000, 0, '')$q$, 'reason');
-select user_transfer((select public_id from profiles where username='plain2'), 1500000, 0, 'event prize');
-select pg_temp.must_fail($q$select user_transfer((select public_id from profiles where username='plain2'), 600000, 0, 'event prize')$q$, 'monthly staff limit');
+select pg_temp.must_fail($q$select user_transfer((select public_id from profiles where username='plain2'), 50000, 0, '')$q$, 'reason');
+select user_transfer((select public_id from profiles where username='plain2'), 15000000, 0, 'event prize');
+select pg_temp.must_fail($q$select user_transfer((select public_id from profiles where username='plain2'), 6000000, 0, 'event prize')$q$, 'monthly staff limit');
 select pg_temp.must_fail($q$select host_withdraw(1000)$q$, 'Withdrawals are not available');
 reset role;
 \echo -- staff limit + no withdraw OK
@@ -1148,7 +1148,7 @@ do $$ begin if (select badge from profiles where id = '00000000-0000-0000-0000-0
 -- a non-owner admin cannot make coins out of nothing
 \set ON_ERROR_STOP 1
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
-select pg_temp.must_fail($q$select store_transfer((select public_id from profiles where username='plain2'), 1000000, 0, 'x')$q$, 'own wallet');
+select pg_temp.must_fail($q$select store_transfer((select public_id from profiles where username='plain2'), 10000000, 0, 'x')$q$, 'own wallet');
 select pg_temp.must_fail($q$select admin_stock('00000000-0000-0000-0000-0000000000a6', 1000000, 0)$q$, 'only the owner');
 reset role;
 \echo -- admin no minting OK
@@ -1367,8 +1367,8 @@ begin
   update profiles set verified = true where id = h;
   update profiles set is_owner = true, role = 'admin' where id = boss;
   insert into hosts(user_id, status) values (h, 'active');
-  update wallets set coins = 1000000, paid_coins = 1000000 where user_id = s;
-  select id, gifts.price into g, price from gifts where category not in ('lucky','cp','friend') and gifts.price between 100 and 100000 order by gifts.price desc limit 1;
+  update wallets set coins = 10000000, paid_coins = 10000000 where user_id = s;
+  select id, gifts.price into g, price from gifts where category not in ('lucky','cp','friend') and gifts.price between 100 and 1000000 order by gifts.price desc limit 1;
   select id into rid from rooms where status = 'open' limit 1;
   insert into room_members(room_id, user_id) values (rid, s), (rid, h) on conflict do nothing;
   perform set_config('request.jwt.claim.sub', s::text, true);
@@ -1376,7 +1376,7 @@ begin
   update diamond_holds set status = 'pending', created_at = wk + interval '1 day' where host_id = h;
   perform set_config('request.jwt.claim.sub', boss::text, true);
   j := _staff_week(h, wk);
-  if abs((j->>'gift_bdt')::numeric - price * 0.3 / 100000 * setting_num('usd_to_bdt', 122)) > 0.05 then raise exception 'host share wrong: % for %', j, price; end if;
+  if abs((j->>'gift_bdt')::numeric - price * 0.3 / 1000000 * setting_num('usd_to_bdt', 122)) > 0.05 then raise exception 'host share wrong: % for %', j, price; end if;
   select diamonds into d0 from wallets where user_id = h;
   perform set_config('request.jwt.claim.sub', h::text, true);
   ok := false;
@@ -1392,3 +1392,20 @@ begin
   update profiles set is_owner = false where id = boss;
 end $$;
 \echo -- staff pay OK
+
+-- 1,000,000 coins = $1; a gift of N coins gives N diamonds, and diamonds turn back into 30% coins
+reset role;
+\set ON_ERROR_STOP 1
+do $$ declare g record; d0 bigint; d1 bigint; c0 bigint; c1 bigint; begin
+  if setting_num('coins_per_usd', 0) <> 1000000 then raise exception 'coin rate wrong'; end if;
+  if setting_num('diamond_rate', 0) <> 1 or setting_num('diamond_to_coins', 0) <> 0.3 then raise exception 'diamond rule wrong'; end if;
+  if setting_num('lucky_diamond_rate', 0) <> 0.5 then raise exception 'lucky rate wrong'; end if;
+  update app_settings set value = 'true'::jsonb where key = 'diamond_exchange_enabled';
+  update app_settings set value = '0'::jsonb where key = 'diamond_exchange_daily_max';
+  update wallets set diamonds = 100000, coins = 0 where user_id = '00000000-0000-0000-0000-00000000000c';
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', true);
+  perform exchange_diamonds(100000);
+  select coins, diamonds into c1, d1 from wallets where user_id = '00000000-0000-0000-0000-00000000000c';
+  if c1 <> 30000 or d1 <> 0 then raise exception '30%% exchange wrong: % coins % diamonds', c1, d1; end if;
+end $$;
+\echo -- 30% exchange OK

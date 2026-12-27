@@ -21,8 +21,8 @@ import '../ui/page_kit.dart';
 import '../ui/tokens.dart';
 
 // =====================================================================  VIP premium
-const _vipCoins = [1000000, 3000000, 6000000, 12000000, 20000000, 40000000, 80000000, 160000000, 300000000, 600000000];
-const _vipDays = [(200000, 3), (1000000, 5), (3000000, 7), (10000000, 15), (30000000, 30)];
+const _vipCoins = [10000000, 30000000, 60000000, 120000000, 200000000, 400000000, 800000000, 1600000000, 3000000000, 6000000000];
+const _vipDays = [(2000000, 3), (10000000, 5), (30000000, 7), (100000000, 15), (300000000, 30)];
 
 class PremiumScreen extends StatefulWidget {
   const PremiumScreen({super.key});
@@ -961,7 +961,7 @@ class BagStrip extends StatelessWidget {
 }
 
 Future<void> showEventBagSetup(BuildContext context, int roomId) async {
-  final total = TextEditingController(text: '200000');
+  final total = TextEditingController(text: '2000000');
   final count = TextEditingController(text: '20');
   final title = TextEditingController(text: 'Welcome party');
   var minutes = 30;

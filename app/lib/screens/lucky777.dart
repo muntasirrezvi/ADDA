@@ -12,7 +12,7 @@ import '../widgets/gift_fx.dart' show MetalText;
 
 /// Lucky 777: three reels, three rows, five lines. The result comes from the server. Coins only.
 class Lucky777 extends StatefulWidget {
-  const Lucky777({super.key, this.minBet = 1000});
+  const Lucky777({super.key, this.minBet = 10000});
   final int minBet;
   @override
   State<Lucky777> createState() => _Lucky777State();
@@ -29,7 +29,7 @@ const _symArt = {
 };
 const _syms = ['seven', 'bar', 'bell', 'melon', 'grape', 'lemon', 'cherry'];
 const _pays = {'seven': 500, 'bar': 150, 'bell': 90, 'melon': 45, 'grape': 28, 'lemon': 18, 'cherry': 13};
-const _bets = [1000, 5000, 10000, 50000, 100000, 500000, 1000000, 5000000, 10000000, 50000000, 100000000, 500000000, 1000000000];
+const _bets = [10000, 50000, 100000, 500000, 1000000, 5000000, 10000000, 50000000, 100000000, 500000000, 1000000000, 5000000000, 10000000000];
 
 class _Lucky777State extends State<Lucky777> with TickerProviderStateMixin {
   final _rnd = math.Random();

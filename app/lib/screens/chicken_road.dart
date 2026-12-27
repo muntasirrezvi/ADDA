@@ -22,7 +22,7 @@ class ChickenRoad extends StatefulWidget {
   State<ChickenRoad> createState() => _ChickenRoadState();
 }
 
-const _bets = [1000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000];
+const _bets = [10000, 50000, 100000, 200000, 500000, 1000000, 2000000, 5000000, 10000000];
 // emoji, chance of getting over one lane, number of lanes, colour (same numbers as the server)
 const _levels = [
   ('🔥', .86, 20, Color(0xFF3FCF5A)),

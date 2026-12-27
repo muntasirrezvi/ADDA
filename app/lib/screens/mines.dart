@@ -11,7 +11,7 @@ import 'games_kit.dart';
 /// Gems (Mines): 25 tiles hide gems and bombs. Each gem you find raises the multiplier.
 /// Cash out any time; hit a bomb and the bet is lost. Coins only.
 class MinesGame extends StatefulWidget {
-  const MinesGame({super.key, this.minBet = 1000});
+  const MinesGame({super.key, this.minBet = 10000});
   final int minBet;
   @override
   State<MinesGame> createState() => _MinesGameState();
@@ -23,7 +23,7 @@ class _MinesGameState extends State<MinesGame> {
   Map<String, dynamic>? _g; // current or last game
   Map<String, dynamic>? _chests;
   List _history = [];
-  int _bet = 10000;
+  int _bet = 100000;
   int _bombs = 3;
   bool _busy = false;
   bool _loaded = false;
@@ -38,7 +38,7 @@ class _MinesGameState extends State<MinesGame> {
   void initState() {
     super.initState();
     App.i.holdCoins(true);
-    _bet = math.max(widget.minBet, 10000);
+    _bet = math.max(widget.minBet, 100000);
     _load();
   }
 

@@ -34,7 +34,7 @@ Future<Map<String, dynamic>?> _call(BuildContext context, String fn, Map<String,
 
 /// Entry point from the games sheet.
 Future<void> startPartyGame(BuildContext context, {required int roomId, required String kind, ActiveRoom? room}) async {
-  final minBet = App.i.number('min_bet', 10000).toInt();
+  final minBet = App.i.number('min_bet', 100000).toInt();
   switch (kind) {
     case 'rang':
       final g = await _call(context, 'rang_open', {'p_room': roomId});
@@ -134,7 +134,7 @@ class _LuckyBagSetup extends StatefulWidget {
 }
 
 class _LuckyBagSetupState extends State<_LuckyBagSetup> {
-  int _total = 10000;
+  int _total = 100000;
   @override
   Widget build(BuildContext context) {
     return SafeArea(
@@ -147,7 +147,7 @@ class _LuckyBagSetupState extends State<_LuckyBagSetup> {
           const Text('Send coins to the room. 5 people share it.', textAlign: TextAlign.center, style: TextStyle(color: C.mute, fontSize: 12.5)),
           const SizedBox(height: 14),
           Row(children: [
-            for (final s in const [10000, 50000, 100000])
+            for (final s in const [100000, 500000, 1000000])
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),

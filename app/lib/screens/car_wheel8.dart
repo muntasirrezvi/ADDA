@@ -15,7 +15,7 @@ import 'live_round.dart';
 
 /// clockwise from the top
 const _cars = [('yellow', 40), ('white', 4), ('red', 10), ('blue', 4), ('orange', 20), ('green', 4), ('black', 15), ('purple', 30)];
-const _chips = [(10000, 'g-chgreen'), (100000, 'g-chblue'), (500000, 'g-chpurple'), (1000000, 'g-chred'), (5000000, 'g-chblack')];
+const _chips = [(100000, 'g-chgreen'), (1000000, 'g-chblue'), (5000000, 'g-chpurple'), (10000000, 'g-chred'), (50000000, 'g-chblack')];
 
 class CarWheel8 extends StatefulWidget {
   const CarWheel8({super.key, required this.minBet});

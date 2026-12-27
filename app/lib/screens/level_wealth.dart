@@ -544,7 +544,7 @@ class _LevelRewardsScreenState extends State<LevelRewardsScreen> {
     final look = _levelLook[level];
     final title = look?.$1 ?? (coins > 0 ? '${grouped(coins)} free coins' : 'Welcome gift');
     final sub = look?.$2 ?? (coins > 0 ? 'Free coins · work in games and small gifts' : 'Given when you joined');
-    final art = look?.$3 ?? (coins >= 10000 ? 'rw-chest' : coins >= 5000 ? 'rw-st10' : coins >= 3000 ? 'rw-st6' : 'rw-st3');
+    final art = look?.$3 ?? (coins >= 100000 ? 'rw-chest' : coins >= 50000 ? 'rw-st10' : coins >= 30000 ? 'rw-st6' : 'rw-st3');
     final locked = mine < level;
     return Opacity(
       opacity: locked ? .6 : (mine >= level ? .85 : 1),

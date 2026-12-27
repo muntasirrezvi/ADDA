@@ -17,7 +17,7 @@ mixin LiveRound<T extends StatefulWidget> on State<T> {
   int get minBet;
 
   Map<String, dynamic>? live;
-  int chip = 1000;
+  int chip = 10000;
   int _offset = 0;
   Timer? _tick, _poll;
   int _fails = 0;

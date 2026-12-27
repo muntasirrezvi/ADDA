@@ -123,7 +123,7 @@ class _TasksScreenState extends State<TasksScreen> {
 
   Widget _welcome(Map d) {
     final today = (d['free_today'] as num?) ?? 0;
-    final cap = (d['free_cap'] as num?) ?? 6000;
+    final cap = (d['free_cap'] as num?) ?? 60000;
     return _box(
       child: Column(children: [
         Row(children: [

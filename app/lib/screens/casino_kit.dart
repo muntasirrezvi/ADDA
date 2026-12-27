@@ -8,7 +8,7 @@ import 'casino_fx.dart' show CoinBurst;
 import 'games_kit.dart';
 
 /// Chip values for the live games (no maximum: the big chips go up to 100M).
-const casinoChips = [1000, 5000, 10000, 50000, 100000, 500000, 1000000, 5000000, 10000000, 50000000, 100000000];
+const casinoChips = [10000, 50000, 100000, 500000, 1000000, 5000000, 10000000, 50000000, 100000000, 500000000, 1000000000];
 
 Color chipColor(int v) {
   if (v >= 100000000) return const Color(0xFF111111);
@@ -137,7 +137,7 @@ class _ChestBarState extends State<ChestBar> {
     final onClaim = widget.onClaim;
     final s = widget.state;
     final bet = (s?['bet'] as num? ?? 0).toInt();
-    final levels = [for (final l in (s?['levels'] as List? ?? const [1000000, 10000000, 50000000, 100000000, 500000000])) (l as num).toInt()];
+    final levels = [for (final l in (s?['levels'] as List? ?? const [10000000, 100000000, 500000000, 1000000000, 5000000000])) (l as num).toInt()];
     final rewards = [for (final r in (s?['rewards'] as List? ?? const [])) (r as num).toInt()];
     final opened = {for (final o in (s?['opened'] as List? ?? const [])) (o as num).toInt()};
     // progress across equal steps, so the small chests are easy to see
