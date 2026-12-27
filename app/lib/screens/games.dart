@@ -62,7 +62,7 @@ Future<int?> gamesGate(BuildContext context) async {
     }
   }
   if (!context.mounted) return null;
-  return (st['min_bet'] as num? ?? 1000).toInt();
+  return (st['min_bet'] as num? ?? 10000).toInt();
 }
 
 /// A room tool shown under the games (Music, Clean Chat, Effect, My Items).

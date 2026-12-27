@@ -5,7 +5,7 @@ import '../screens/games_kit.dart' show Sfx;
 import 'tokens.dart';
 
 String gameNum(num v) => v.round().toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
-String gameShort(num v) => v >= 1000000 ? '${_trim(v / 1000000)}M' : (v >= 1000 ? '${_trim(v / 1000)}K' : '${v.round()}');
+String gameShort(num v) => v >= 1000000000 ? '${_trim(v / 1000000000)}B' : v >= 1000000 ? '${_trim(v / 1000000)}M' : (v >= 1000 ? '${_trim(v / 1000)}K' : '${v.round()}');
 String _trim(double d) => d == d.roundToDouble() ? '${d.round()}' : d.toStringAsFixed(1);
 
 class GameTop extends StatefulWidget {

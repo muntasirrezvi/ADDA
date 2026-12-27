@@ -14,7 +14,7 @@ class FamilyNewScreen extends StatefulWidget {
 }
 
 class _FamilyNewScreenState extends State<FamilyNewScreen> {
-  static const cost = 1000000;
+  static const cost = 10000000;
   static const _emblems = ['shieldfam', 'trophycup', 'starmedal', 'swords', 'crystal', 'heroglobe'];
   static const _levels = [(0, 'Any level'), (5, 'Lv 5+'), (10, 'Lv 10+'), (20, 'Lv 20+')];
   static const _join = [('open', 'Anyone'), ('apply', 'With approval'), ('invite', 'Invite only')];
@@ -88,7 +88,7 @@ class _FamilyNewScreenState extends State<FamilyNewScreen> {
           height: 48,
           alignment: Alignment.center,
           decoration: BoxDecoration(gradient: U.gg, borderRadius: BorderRadius.circular(18)),
-          child: Text(_busy ? 'Creating…' : 'Create family · 1M', style: jost(14, FontWeight.w800, U.dark)),
+          child: Text(_busy ? 'Creating…' : 'Create family · 10M', style: jost(14, FontWeight.w800, U.dark)),
         ),
       ),
       children: [
@@ -150,7 +150,7 @@ class _FamilyNewScreenState extends State<FamilyNewScreen> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('ONE-TIME COST', style: jost(11, FontWeight.w700, U.mute)),
-                Text('1,000,000 coins', style: jost(13, FontWeight.w800)),
+                Text('10,000,000 coins', style: jost(13, FontWeight.w800)),
               ]),
             ),
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [

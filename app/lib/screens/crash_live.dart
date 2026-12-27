@@ -17,7 +17,7 @@ import 'live_round.dart' show liveRpcForTests;
 /// Rocket: live crash rounds for everyone. Bet in the 7 s window, the rocket takes off and the
 /// multiplier climbs. Cash out before it explodes. Coins only.
 class CrashLive extends StatefulWidget {
-  const CrashLive({super.key, this.minBet = 1000});
+  const CrashLive({super.key, this.minBet = 10000});
   final int minBet;
   @override
   State<CrashLive> createState() => _CrashLiveState();
@@ -26,7 +26,7 @@ class CrashLive extends StatefulWidget {
 class _CrashLiveState extends State<CrashLive> {
   Map<String, dynamic>? _s;
   int _offset = 0;
-  int _amount = 10000;
+  int _amount = 100000;
   bool _autoOn = false;
   double _auto = 2.0;
   bool _busy = false;
@@ -47,7 +47,7 @@ class _CrashLiveState extends State<CrashLive> {
   void initState() {
     super.initState();
     App.i.holdCoins(true);
-    _amount = math.max(widget.minBet, 10000);
+    _amount = math.max(widget.minBet, 100000);
     _load();
     _loadPodium();
     _frame = Timer.periodic(const Duration(milliseconds: 50), (_) => _onFrame());
@@ -249,7 +249,7 @@ class _CrashLiveState extends State<CrashLive> {
     );
   }
 
-  static const _cans = [(10000, 0), (100000, 1), (500000, 2), (1000000, 3)];
+  static const _cans = [(100000, 0), (1000000, 1), (5000000, 2), (10000000, 3)];
 
   @override
   Widget build(BuildContext context) {

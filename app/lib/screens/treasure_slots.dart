@@ -23,7 +23,7 @@ class TreasureSlots extends StatefulWidget {
 }
 
 const _art = ['schest', 'swild', 'scompass', 'spistol', 'sswords', 'smap'];
-const _lineBets = [1000, 2000, 5000, 10000, 20000, 50000];
+const _lineBets = [10000, 20000, 50000, 100000, 200000, 500000];
 const _lines = [
   [1, 1, 1, 1, 1], [0, 0, 0, 0, 0], [2, 2, 2, 2, 2], [0, 1, 2, 1, 0], [2, 1, 0, 1, 2], //
   [0, 0, 1, 2, 2], [2, 2, 1, 0, 0], [1, 0, 0, 0, 1], [1, 2, 2, 2, 1], [0, 1, 1, 1, 0],

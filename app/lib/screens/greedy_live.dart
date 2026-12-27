@@ -17,7 +17,7 @@ import 'greedy_invoice.dart';
 /// Greedy / Fruit Party / Car Wheel: one live round for everyone. 25 s to place chips, then the light runs
 /// around the wheel and stops on the winner. Played with coins only.
 class GreedyLive extends StatefulWidget {
-  const GreedyLive({super.key, this.minBet = 1000, this.cfg = greedyCfg, this.preview});
+  const GreedyLive({super.key, this.minBet = 10000, this.cfg = greedyCfg, this.preview});
   final int minBet;
   final WheelCfg cfg;
   /// fixed state for the preview test (no server, no timers)
@@ -154,7 +154,7 @@ const _groupPizza = _Food('g_pizza', 'group_pizza', 4.3);
 
 class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
   Map<String, dynamic>? _s;
-  int _chip = 1000;
+  int _chip = 10000;
   int _offset = 0; // server clock minus phone clock (ms)
   Timer? _tick;
   Timer? _poll;
@@ -250,7 +250,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
       _light = (widget.preview!['_light'] as num? ?? -1).toInt();
       if (!_confirmMode) {
         _winners = [
-          {'username': 'alvi', 'win': 100000000000},
+          {'username': 'alvi', 'win': 1000000000000},
         ];
       }
       final td = widget.preview!['_today'];
@@ -316,7 +316,7 @@ class _GreedyLiveState extends State<GreedyLive> with TickerProviderStateMixin {
           final others = (v(newAll) - v(oldAll)) - (v(newMine) - v(oldMine));
           if (others > 0) {
             any = true;
-            final n = others >= 1000000 ? 3 : (others >= 50000 ? 2 : 1);
+            final n = others >= 10000000 ? 3 : (others >= 500000 ? 2 : 1);
             for (var k = 0; k < n; k++) {
               Future.delayed(Duration(milliseconds: 120 * k + _rnd.nextInt(500)), () => _fly(i, mine: false));
             }
@@ -1483,7 +1483,7 @@ const _gold = Color(0xFFF7C948);
 TextStyle _lil(double size, Color color, {double? height, List<Shadow>? shadows}) =>
     jost(size, FontWeight.w900, color, height ?? 1.2).copyWith(shadows: shadows);
 
-const _protoChips = [1000, 10000, 50000, 100000, 500000, 1000000];
+const _protoChips = [10000, 100000, 500000, 1000000, 5000000, 10000000];
 
 Color _protoColor(int v) => switch (v) {
       1000 => const Color(0xFF2F9E44),

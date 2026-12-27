@@ -43,9 +43,9 @@ const _ring = [
   'regent', 'velora', 'rangemont', 'taurex', 'velora', 'kaiser', 'stellan', 'velora', 'lionhart', 'rangemont', 'velora', 'mayfair',
 ];
 
-const _defaultChips = [1000, 10000, 100000, 1000000, 5000000, 10000000, 50000000];
+const _defaultChips = [10000, 100000, 1000000, 10000000, 50000000, 100000000, 500000000];
 
-/// coin amounts (set by the admin in settings: luxcar_chips), else 1K / 10K / 100K / 1M / 5M / 10M / 50M
+/// coin amounts (set by the admin in settings: luxcar_chips), else 10K / 100K / 1M / 10M / 50M / 100M / 500M
 List<int> get _chips {
   final v = App.i.settings['luxcar_chips'];
   if (v is List && v.isNotEmpty) {
@@ -59,7 +59,7 @@ class _LuxuryCarState extends State<LuxuryCar> with TickerProviderStateMixin, Li
   @override
   String get liveGame => 'luxcar';
   @override
-  int get minBet => 1000;
+  int get minBet => 10000;
 
   late final _spin = AnimationController(vsync: this, duration: const Duration(milliseconds: 5600), animationBehavior: AnimationBehavior.preserve);
   late final _glow = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400), animationBehavior: AnimationBehavior.preserve)..repeat(reverse: true);
@@ -645,7 +645,7 @@ class _LuxuryCarState extends State<LuxuryCar> with TickerProviderStateMixin, Li
           title: const Text('Luxury Car'),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('1. Pick a coin (1K, 10K, 100K, 1M, 5M, 10M or 50M).\n'
+              const Text('1. Pick a coin (10K, 100K, 1M, 10M, 50M, 100M or 500M).\n'
                   '2. Tap a car in the middle of the board to bet on it. Tap again to add more. Hold a car to take that bet back, or tap Undo.\n'
                   '3. When the clock reaches 0, the light runs round the outer ring and stops on a car.\n'
                   '4. Bets on that car pay its multiplier. A new round starts by itself every 35 seconds.\n'
@@ -927,17 +927,17 @@ class LuxCoin extends StatelessWidget {
   final bool selected;
   final double size;
 
-  static Color faceFor(int v) => v >= 50000000
+  static Color faceFor(int v) => v >= 500000000
       ? const Color(0xFF1A1A1A)
-      : v >= 10000000
+      : v >= 100000000
           ? const Color(0xFF6A1FB8)
-          : v >= 5000000
+          : v >= 50000000
               ? const Color(0xFFC2185B)
-              : v >= 1000000
+              : v >= 10000000
                   ? const Color(0xFFD84315)
-                  : v >= 100000
+                  : v >= 1000000
                       ? const Color(0xFF1565C0)
-                      : v >= 10000
+                      : v >= 100000
                           ? const Color(0xFF00897B)
                           : const Color(0xFF2E7D32);
 

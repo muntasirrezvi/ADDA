@@ -42,7 +42,7 @@ const _kinds = [
   _Kind('dragon', 200, .5, .06, 1),
 ];
 
-const _fishBets = [1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000];
+const _fishBets = [10000, 20000, 50000, 100000, 200000, 500000, 1000000, 2000000, 5000000, 10000000];
 
 class _Fish {
   _Fish(this.id, this.kind, this.y, this.dir, this.phase, this.amp);

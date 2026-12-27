@@ -12,7 +12,7 @@ import 'live_round.dart';
 
 /// Dice: live Sic Bo. Everyone bets on the same three dice; a new roll every 35 seconds. Coins only.
 class SicBoGame extends StatefulWidget {
-  const SicBoGame({super.key, this.minBet = 1000});
+  const SicBoGame({super.key, this.minBet = 10000});
   final int minBet;
   @override
   State<SicBoGame> createState() => _SicBoGameState();

@@ -28,7 +28,7 @@ const _ring = <_Fruit>[
 
 /// where each ring position sits in the 3x3 grid (the middle holds the timer)
 const _cell = [0, 1, 2, 5, 8, 7, 6, 3];
-const _chips = [(10000, 'g-chgreen'), (100000, 'g-chblue'), (500000, 'g-chpurple'), (1000000, 'g-chred')];
+const _chips = [(100000, 'g-chgreen'), (1000000, 'g-chblue'), (5000000, 'g-chpurple'), (10000000, 'g-chred')];
 
 class FruitParty extends StatefulWidget {
   const FruitParty({super.key, required this.minBet});
