@@ -74,9 +74,29 @@ async function jwt(key: string, secret: string, claims: Record<string, unknown>,
   const head = part({ alg: "HS256", typ: "JWT" }) + "." + part({ iss: key, nbf: now - 10, exp: now + ttl, ...claims });
   return head + "." + b64url(await hmac(enc.encode(secret), enc.encode(head)));
 }
-function livekit() {
+// The keys come from the function secrets, or else from Supabase Vault (read with the service role).
+type LiveKit = { url: string; key: string; secret: string };
+let fromVault: { at: number; lk: LiveKit | null } | null = null;
+async function livekit(): Promise<LiveKit | null> {
   const url = Deno.env.get("LIVEKIT_URL") ?? "", key = Deno.env.get("LIVEKIT_API_KEY") ?? "", secret = Deno.env.get("LIVEKIT_API_SECRET") ?? "";
-  return url && key && secret ? { url, key, secret } : null;
+  if (url && key && secret) return { url, key, secret };
+  if (fromVault && Date.now() - fromVault.at < 60_000) return fromVault.lk;
+  try {
+    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/livekit_keys`, {
+      method: "POST",
+      headers: { apikey: service, Authorization: `Bearer ${service}`, "Content-Type": "application/json" },
+      body: "{}",
+    });
+    if (!r.ok) throw new Error(`livekit_keys ${r.status}`);
+    const v = await r.json();
+    const lk = v.livekit_url && v.livekit_api_key && v.livekit_api_secret ? { url: v.livekit_url, key: v.livekit_api_key, secret: v.livekit_api_secret } : null;
+    fromVault = { at: Date.now(), lk };
+    return lk;
+  } catch (e) {
+    console.error(e);
+    return null;
+  }
 }
 /** Someone already connected took or left a seat: tell LiveKit, so no reconnect is needed. */
 async function setPermission(lk: { url: string; key: string; secret: string }, room: string, identity: string, speaker: boolean) {
@@ -99,7 +119,7 @@ Deno.serve(async (req) => {
     const auth = req.headers.get("Authorization") ?? "";
     if (!auth) return json({ error: "Sign in first" }, 401);
     const { kind, id, lk: knowsLiveKit, refresh } = await req.json().catch(() => ({}));
-    if (kind === "status") return json({ livekit: livekit() !== null });
+    if (kind === "status") return json({ livekit: (await livekit()) !== null });
     const url = Deno.env.get("SUPABASE_URL")!;
     const r = await fetch(`${url}/rest/v1/rpc/agora_access`, {
       method: "POST",
@@ -114,7 +134,7 @@ Deno.serve(async (req) => {
       return json({ error: status === 401 ? "Session expired, sign in again" : msg }, status);
     }
     const wanted = body.provider === "livekit" ? "livekit" : "agora";
-    const lk = wanted === "livekit" ? livekit() : null;
+    const lk = wanted === "livekit" ? await livekit() : null;
     if (lk) {
       // an old app only speaks Agora: it would sit alone in a silent room, so ask for the update instead
       if (knowsLiveKit !== true) return json({ error: "Voice is not available in this version. Please update Adda." }, 426);
