@@ -5,17 +5,20 @@
 -- multiplied by 4. Free diamond rewards are multiplied by 2, so their value in coins stays the same.
 -- Lucky gifts pay part of the coins back to the sender, so their receiver gets half (15% after exchange, as before);
 -- with the full 30% the two together would return more than was spent.
+set local statement_timeout = '900s';
+
 do $mig$
 declare
-  t record; cols text; col text; d text; k text; v jsonb; f record; hits int;
+  t record; cols text; cond text; col text; d text; k text; v jsonb; f record; hits int;
 begin
   if coalesce((select (value #>> '{}')::numeric from app_settings where key = 'coins_per_usd'), 100000) >= 1000000 then
     raise notice 'coin rate already converted'; return;
   end if;
 
-  create function pg_temp.c(x numeric) returns bigint language sql immutable as 'select (x * 10)::bigint';
-  create function pg_temp.d(x numeric) returns bigint language sql immutable as 'select (x * 4)::bigint';
-  create function pg_temp.r(x numeric) returns bigint language sql immutable as 'select (x * 2)::bigint';
+  -- (test-time entries of a quadrillion or more stay as they are: ten times that does not fit in the column)
+  create function pg_temp.c(x numeric) returns bigint language sql immutable as 'select (case when abs(x) >= 1000000000000000 then x else x * 10 end)::bigint';
+  create function pg_temp.d(x numeric) returns bigint language sql immutable as 'select (case when abs(x) >= 1000000000000000 then x else x * 4 end)::bigint';
+  create function pg_temp.r(x numeric) returns bigint language sql immutable as 'select (case when abs(x) >= 1000000000000000 then x else x * 2 end)::bigint';
 
   -- 1) balances, history, running totals and prices
   for t in select * from (values
@@ -42,9 +45,9 @@ begin
     ('gifts', 'c', 'price'), ('room_themes', 'c', 'price'), ('room_cover_templates', 'c', 'price'),
     ('fancy_ids', 'c', 'price_30'), ('coin_packs', 'c', 'coins')
   ) as x(tbl, f, c) loop
-    select string_agg(format('%I = pg_temp.%s(%I)', trim(c), t.f, trim(c)), ', ') into cols from unnest(string_to_array(t.c, ',')) c;
+    select string_agg(format('%I = pg_temp.%s(%I)', trim(c), t.f, trim(c)), ', '), string_agg(format('%I <> 0', trim(c)), ' or ') into cols, cond from unnest(string_to_array(t.c, ',')) c;
     execute format('alter table public.%I disable trigger user', t.tbl);
-    execute format('update public.%I set %s', t.tbl, cols);
+    execute format('update public.%I set %s where %s', t.tbl, cols, cond);
     execute format('alter table public.%I enable trigger user', t.tbl);
   end loop;
   for t in select * from (values ('store_items'), ('style_items')) as x(tbl) loop
