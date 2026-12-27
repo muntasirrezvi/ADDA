@@ -43,6 +43,9 @@ export function face(p: { avatar_url?: string | null; avatar_preset?: number | n
 
 export const short = (n: number | string | null | undefined) => {
   const v = Number(n ?? 0);
+  const a = Math.abs(v);
+  const u = a >= 1e12 ? 0 : a >= 1e9 ? 1e9 : a >= 1e6 ? 1e6 : a >= 1e3 ? 1e3 : 0;
+  if (u && a % (u / 100) === 0 && (a / (u / 100)) % 10 === 9) return (v < 0 ? "-" : "") + (a / u).toFixed(2) + (u === 1e9 ? "B" : u === 1e6 ? "M" : "K");
   const f = (x: number) => (x >= 100 ? Math.round(x) : Math.round(x * 10) / 10).toString();
   return Math.abs(v) >= 1e9 ? f(v / 1e9) + "B" : Math.abs(v) >= 1e6 ? f(v / 1e6) + "M" : Math.abs(v) >= 1e3 ? f(v / 1e3) + "K" : String(Math.round(v));
 };

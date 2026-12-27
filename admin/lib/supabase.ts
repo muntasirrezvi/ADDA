@@ -28,6 +28,8 @@ export const fmt = (n: number | string | null | undefined) => {
   const v = Number(n ?? 0);
   const a = Math.abs(v);
   const sign = v < 0 ? "-" : "";
+  const u = a >= 1e12 ? 0 : a >= 1e9 ? 1e9 : a >= 1e6 ? 1e6 : a >= 1e3 ? 1e3 : 0;
+  if (u && a % (u / 100) === 0 && (a / (u / 100)) % 10 === 9) return sign + (a / u).toFixed(2) + (u === 1e9 ? "B" : u === 1e6 ? "M" : "K");
   const f = (x: number, s: string) => {
     const d = x >= 100 ? 0 : x >= 10 ? 1 : 2;
     const m = 10 ** d;

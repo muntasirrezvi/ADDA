@@ -23,7 +23,7 @@ const dayBgs = [
 LinearGradient _bg(int i) => LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: dayBgs[i % dayBgs.length]);
 
 /// gifts that can be sent from a Day (id, name, price)
-const _dayGifts = [('rose', 'Rose', 999), ('love', 'Love', 4900), ('star', 'Star', 9900), ('couple_hearts', 'Couple Hearts', 19000)];
+const _dayGifts = [('rose', 'Rose', 999), ('love', 'Love', 4990), ('star', 'Star', 9990), ('couple_hearts', 'Couple Hearts', 19990)];
 
 /// Everything posted in the last 24 hours that I am allowed to see.
 class Days {

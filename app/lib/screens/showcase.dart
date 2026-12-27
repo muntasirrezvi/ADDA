@@ -26,7 +26,7 @@ class _ShowcaseCardState extends State<ShowcaseCard> {
 
   int _stars(Map it) {
     final p = (it['price'] as num? ?? 0).toDouble() * ('${it['currency']}' == 'diamonds' ? 1.0 : 1);
-    return p >= 15900000 ? 3 : p >= 5900000 ? 2 : 1;
+    return p >= 15990000 ? 3 : p >= 5990000 ? 2 : 1;
   }
 
   @override

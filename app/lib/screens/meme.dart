@@ -184,7 +184,7 @@ class _MemeScreenState extends State<MemeScreen> {
         const SizedBox(height: 14),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Text('Templates', style: jost(15, FontWeight.w800)),
-          Text(t.$4 ? 'Premium · 499K coins per use' : 'Free', style: jost(12, FontWeight.w600, U.mute)),
+          Text(t.$4 ? 'Premium · 499.99K coins per use' : 'Free', style: jost(12, FontWeight.w600, U.mute)),
         ]),
         const SizedBox(height: 8),
         SizedBox(
@@ -212,7 +212,7 @@ class _MemeScreenState extends State<MemeScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                         decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), gradient: m.$4 ? U.gg : null, color: m.$4 ? null : const Color(0xFF22C39A)),
-                        child: Text(m.$4 ? '499K' : 'FREE', style: jost(9, FontWeight.w800, m.$4 ? U.dark : Colors.white, 1.4)),
+                        child: Text(m.$4 ? '499.99K' : 'FREE', style: jost(9, FontWeight.w800, m.$4 ? U.dark : Colors.white, 1.4)),
                       ),
                     ),
                   ]),
@@ -234,7 +234,7 @@ class _MemeScreenState extends State<MemeScreen> {
             setState(() => _noMark = on);
           },
           title: const Text('Remove watermark'),
-          subtitle: const Text('VIP only · 199K coins each time'),
+          subtitle: const Text('VIP only · 199.99K coins each time'),
         ),
         const SizedBox(height: 8),
         Row(children: [

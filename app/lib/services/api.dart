@@ -362,6 +362,13 @@ class Profiles {
 /// 1,250,000 → "1.25M", 4,000,000,000 → "4B": for showing balances; exact numbers are used when spending.
 String compact(num n) {
   final v = n.abs();
+  // a price like 4.99M, 17.49M or 79.99K is shown in full
+  final i = v.toInt();
+  final u = i >= 1000000000000 ? 0 : (i >= 1000000000 ? 1000000000 : (i >= 1000000 ? 1000000 : (i >= 1000 ? 1000 : 0)));
+  if (u > 0 && i % (u ~/ 100) == 0 && (i ~/ (u ~/ 100)) % 10 == 9) {
+    final d = (i % u) ~/ (u ~/ 100);
+    return '${n < 0 ? '-' : ''}${i ~/ u}.${d.toString().padLeft(2, '0')}${u == 1000000000 ? 'B' : (u == 1000000 ? 'M' : 'K')}';
+  }
   String f(double x, String s) {
     // floor (never show more than someone has), up to 2 decimals for small values
     final d = x >= 100 ? 0 : (x >= 10 ? 1 : 2);
@@ -395,11 +402,21 @@ bool _endsNine(int v) {
   return m % 10 == 9;
 }
 
-/// The nearest price at or below [n] that ends in 9 (the server's _nine).
+/// A round price minus .01 of its unit (5M → 4.99M, 80K → 79.99K); whole coins up to 1,000 end in 9.
+/// Same rule as the server's _nine.
 int nine(int n) {
-  if (n < 10 || _endsNine(n)) return n;
+  if (n < 10) return n;
+  final u = n > 1000000000 ? 1000000000 : (n > 1000000 ? 1000000 : (n > 1000 ? 1000 : 1));
+  if (u > 1) {
+    final h = u ~/ 100;
+    final m = n ~/ h;
+    if (n % h == 0 && m % 10 == 9) return n;
+    if (n % h == 0 && m % 10 == 0) return n - h;
+    return (m % 10 == 0 ? m - 1 : m ~/ 10 * 10 + 9) * h;
+  }
+  if (_endsNine(n)) return n;
   var best = -1;
-  for (var step = 1000000000000; step >= 1; step ~/= 10) {
+  for (var step = 100; step >= 1; step ~/= 10) {
     final v = ((n ~/ step + 1) ~/ 10) * 10 * step - step;
     if (v > 0 && v <= n && _endsNine(v)) {
       if (v >= n * 0.95) return v;
