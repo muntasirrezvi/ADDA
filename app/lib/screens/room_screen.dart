@@ -132,6 +132,9 @@ class _RoomScreenState extends State<RoomScreen> {
 
   static const _emojiList = ['😂', '😍', '🔥', '👏', '🎉', '❤️', '😮', '😢', '🙏', '💯', '🌹', '👋', '😘', '🥰', '😎', '🤣', '😡', '👑', '💋', '🤗', '😴', '🥳', '💔', '🤝'];
 
+  /// the moving emojis (assets/svga/emoji). Sent as 'a:<name>'.
+  static const _moving = ['like', 'cool', 'handsome', 'yeah', 'snicker', 'shy', 'flower', 'celebrate', 'smokes', 'dissatisfied'];
+
   void _onEmoji(Map<String, dynamic> m) {
     final to = m['to'] as String?;
     if (!mounted || to == null) return;
@@ -2052,14 +2055,33 @@ class _RoomScreenState extends State<RoomScreen> {
       context: context,
       backgroundColor: const Color(0xFF141019),
       builder: (ctx) => DefaultTabController(
-        length: 2,
+        length: 3,
         child: SafeArea(
           child: SizedBox(
             height: 330,
             child: Column(children: [
-              const TabBar(indicatorColor: C.gold, labelColor: C.gold, unselectedLabelColor: C.mute, tabs: [Tab(text: '😊 Emoji'), Tab(text: '👑 VIP')]),
+              const TabBar(indicatorColor: C.gold, labelColor: C.gold, unselectedLabelColor: C.mute, tabs: [Tab(text: '✨ Animated'), Tab(text: '😊 Emoji'), Tab(text: '👑 VIP')]),
               Expanded(
                 child: TabBarView(children: [
+                  GridView.count(
+                    padding: const EdgeInsets.all(14),
+                    crossAxisCount: 5,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    children: [
+                      for (final n in _moving)
+                        InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            // it plays over your photo, so you need a seat
+                            if (_mySeat == null) return toast(context, 'Take a seat on the mic to use animated emojis');
+                            _r?.sendEmoji(myId!, 'a:$n');
+                          },
+                          child: Image.asset('assets/svga/emoji/$n.webp'),
+                        ),
+                    ],
+                  ),
                   GridView.count(
                     padding: const EdgeInsets.all(14),
                     crossAxisCount: 6,
@@ -2592,6 +2614,16 @@ class _EmojiOnPhotoState extends State<EmojiOnPhoto> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) {
+    if (widget.emoji.startsWith('a:')) {
+      // a moving emoji plays once over the photo, with its own motion
+      return IgnorePointer(
+        child: SizedBox(
+          width: widget.size,
+          height: widget.size,
+          child: SvgaView(source: 'assets/svga/emoji/${widget.emoji.substring(2)}.svga', fit: BoxFit.contain),
+        ),
+      );
+    }
     return IgnorePointer(
       child: AnimatedBuilder(
         animation: _c,

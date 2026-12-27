@@ -93,6 +93,7 @@ flutter:
     - assets/themes/
     - assets/3d/
     - assets/svga/
+    - assets/svga/emoji/
     - assets/home/
     - assets/ui/
     - assets/levels/
