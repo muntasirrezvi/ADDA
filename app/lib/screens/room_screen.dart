@@ -1998,7 +1998,6 @@ class _RoomScreenState extends State<RoomScreen> {
     return RoomBar(
       mic: mic,
       onSay: () => setState(() => _typing = true),
-      onGames: () => openGames(context, roomId: _id, tools: _tools()),
       onEmoji: _quickEmoji,
       onLike: _like,
       onMore: _more,

@@ -215,7 +215,7 @@ void main() {
                 say(1, 'Omar', 33, 'Who is joining PK tonight?'),
                 say(5, 'Tania', 9, 'Salam from Dubai'),
               ]),
-              bar: RoomBar(mic: const RoundGlassButton(icon: 'i-mic'), onSay: () {}, onGames: () {}, onEmoji: () {}, onLike: () {}, onMore: () {}, onGift: () {}),
+              bar: RoomBar(mic: const RoundGlassButton(icon: 'i-mic'), onSay: () {}, onEmoji: () {}, onLike: () {}, onMore: () {}, onGift: () {}),
               right: [
                 side('Treasure', 'chest', const [Color(0xFFFFE3A0), Color(0xFFA8792F)], U.gold),
                 side('Lucky bag', 'luckybag', const [Color(0xFFFF8A8A), Color(0xFFB0154A)], U.ruby),

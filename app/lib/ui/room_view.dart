@@ -477,8 +477,8 @@ class SideButton extends StatelessWidget {
 }
 
 class RoomBar extends StatelessWidget {
-  const RoomBar({super.key, required this.onSay, required this.mic, required this.onGames, required this.onEmoji, required this.onLike, required this.onMore, required this.onGift});
-  final VoidCallback onSay, onGames, onEmoji, onLike, onMore, onGift;
+  const RoomBar({super.key, required this.onSay, required this.mic, required this.onEmoji, required this.onLike, required this.onMore, required this.onGift});
+  final VoidCallback onSay, onEmoji, onLike, onMore, onGift;
   /// the seat / mic button (it changes with where I am sitting)
   final Widget mic;
 
@@ -503,8 +503,6 @@ class RoomBar extends StatelessWidget {
           ),
           SizedBox(width: gap),
           SizedBox(width: d, height: d, child: FittedBox(child: mic)),
-          SizedBox(width: gap),
-          RoundGlassButton(size: d, icon: 'i-game', label: 'Play games', onTap: onGames),
           SizedBox(width: gap),
           RoundGlassButton(size: d, icon: 'i-smile', label: 'Emoji', onTap: onEmoji),
           SizedBox(width: gap),
