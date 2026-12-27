@@ -327,7 +327,7 @@ class _Featured extends StatelessWidget {
 }
 
 /// frames whose picture moves
-const _moving = {'frame_phoenix_flame', 'frame_black_dragon', 'frame_galaxy_amethyst', 'frame_neon_pulse'};
+const _moving = {'frame_rich', 'frame_top1', 'frame_top2', 'frame_top3', 'frame_phoenix_flame', 'frame_black_dragon', 'frame_galaxy_amethyst', 'frame_neon_pulse'};
 
 class _Tabs extends SliverPersistentHeaderDelegate {
   _Tabs(this.bar);
@@ -591,6 +591,8 @@ class _ItemSheetState extends State<_ItemSheet> {
     final locked = need > widget.vip;
     final price = _price(it, _days);
     final premium = it['currency'] == 'diamonds';
+    // won, never sold: the weekly family prize frames
+    final prize = '${it['id']}'.startsWith('frame_top');
     final cost = '${compact(price)}${premium ? ' diamonds' : ''} · ${_days == 3650 ? 'forever' : '$_days days'}';
     return PageShell(
       title: 'Try it on',
@@ -613,7 +615,10 @@ class _ItemSheetState extends State<_ItemSheet> {
                     ),
                   ),
                 ),
-              GoldButton(
+              if (prize)
+                Text('Win it: finish in the week\'s top 3 families', textAlign: TextAlign.center, style: jost(13, FontWeight.w700, U.gold))
+              else
+                GoldButton(
                 label: _gift ? 'Send · $cost' : (owned ? 'Add · $cost' : cost),
                 icon: _gift ? Icons.card_giftcard : Icons.shopping_bag,
                 busy: _busy,
@@ -689,6 +694,7 @@ class _ItemSheetState extends State<_ItemSheet> {
             ),
           ],
         ]),
+        if (!prize) ...[
         const PageLabel('Duration'),
         Container(
           padding: const EdgeInsets.all(4),
@@ -718,6 +724,7 @@ class _ItemSheetState extends State<_ItemSheet> {
             onTap: () => setState(() => _gift = !_gift),
           ),
         ]),
+        ],
       ],
     );
   }

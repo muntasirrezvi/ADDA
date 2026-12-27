@@ -1423,3 +1423,11 @@ begin
   end loop;
   raise notice 'overview detail OK';
 end $$;
+
+-- family top frames: settles once a week
+select _family_top_settle();
+select _family_top_settle();
+do $$ begin
+  if (select count(*) from family_top_weeks) <> 1 then raise exception 'family top settle ran twice'; end if;
+  raise notice 'family top OK';
+end $$;

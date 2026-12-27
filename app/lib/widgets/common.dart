@@ -16,6 +16,10 @@ export 'frame_fx.dart' show aiFrames, photoScale, frameScaleFor, FrameFlap, anim
 
 /// avatar frames that are SVGA animations (svgastore.com free pack)
 const svgaFrames = {
+  'frame_rich': 'assets/svga/frame_rich.svga',
+  'frame_top1': 'assets/svga/frame_top1.svga',
+  'frame_top2': 'assets/svga/frame_top2.svga',
+  'frame_top3': 'assets/svga/frame_top3.svga',
   'pframe_gold_flame': 'assets/svga/gold_flame_ring.svga',
   'pframe_amethyst_crown': 'assets/svga/amethyst_crown_frame.svga',
 };

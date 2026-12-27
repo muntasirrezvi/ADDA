@@ -44,7 +44,7 @@ const double _insideScale = 1.12;
 /// photo size for those frames (share of the frame's width), measured so the round photo's edge lies under the ring
 const _insidePhoto = {'frame_superintendent': .68, 'frame_bd': .62, 'frame_moderator': .64, 'frame_newbie': .74, 'frame_diamond_wings': .895, 'frame_stardust': .84};
 /// frames that already move by themselves (animated pictures) — no extra flapping
-const animatedFrames = {'frame_super_admin', 'frame_official', 'frame_high_roller', 'frame_superintendent', 'frame_bd', 'frame_moderator', 'frame_newbie', 'frame_diamond_wings', 'frame_stardust'};
+const animatedFrames = {'frame_rich', 'frame_top1', 'frame_top2', 'frame_top3', 'frame_super_admin', 'frame_official', 'frame_high_roller', 'frame_superintendent', 'frame_bd', 'frame_moderator', 'frame_newbie', 'frame_diamond_wings', 'frame_stardust'};
 
 /// Every frame picture, measured pixel by pixel (tool: media/frames/measure_frames.py):
 /// (hole centre x, hole centre y, ring's inner radius, art's reach from the hole centre, height / width),
@@ -52,6 +52,11 @@ const animatedFrames = {'frame_super_admin', 'frame_official', 'frame_high_rolle
 /// way: its art reaches exactly [frameOuter] × the avatar box (all frames equally big, nothing cut), the hole's
 /// centre sits on the photo's centre and the photo fills the hole, its edge just under the ring.
 const _geo = <String, (double, double, double, double, double)>{
+  // measured from the SVGA art's first frame
+  'frame_rich': (0.5010, 0.4940, 0.3438, 0.4235, 1.0000),
+  'frame_top1': (0.4895, 0.5105, 0.3150, 0.5080, 1.0000),
+  'frame_top2': (0.4895, 0.5100, 0.3150, 0.5100, 1.0000),
+  'frame_top3': (0.4895, 0.4959, 0.3150, 0.4959, 1.0000),
   'frame_gold_jewel': (0.4985, 0.5006, 0.3257, 0.5006, 1.0000),
   'frame_golden_wing': (0.4960, 0.5179, 0.2800, 0.4679, 1.0000),
   'frame_plus_heart': (0.4988, 0.4987, 0.2785, 0.4126, 1.0000),
