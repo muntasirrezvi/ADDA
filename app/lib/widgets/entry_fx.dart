@@ -27,7 +27,7 @@ const entranceTiers = {
   'ent_spark': 2, 'ent_silver': 2, 'ent_ruby': 3, 'ent_fox': 3, 'ent_flame_car': 4, 'ent_black': 4, 'ent_heli': 4, 'ent_jet': 4,
   'ent_yacht': 5, 'ent_gold': 5, 'ent_rocket': 5, 'ent_royal': 6, 'ent_tiger': 5,
   'ent_magic_door': 3, 'ent_city_car': 3, 'ent_super_bike': 4, 'ent_yellow_ferrari': 5, 'ent_premium_3d': 6, 'ent_special_vip': 6,
-  'ent_red_dragon': 5, 'ent_sky_eagle': 5, 'ent_golden_bike': 5, 'ent_admin': 6,
+  'ent_red_dragon': 5, 'ent_sky_eagle': 5, 'ent_golden_bike': 5, 'ent_admin': 6, 'ent_white_swan': 5,
 };
 /// one-picture entrances (AI art): (picture, sound, line under the name, glow colour, effects)
 const _stillEntrances = <String, (String, String, String, Color, List<String>)>{
@@ -53,6 +53,7 @@ const _svgaEntrances = {
   'ent_sky_eagle': 'assets/svga/sky_eagle.svga',
   'ent_golden_bike': 'assets/svga/golden_bike.svga',
   'ent_admin': 'assets/svga/admin_entrance.svga',
+  'ent_white_swan': 'assets/svga/white_swan_moon.svga', // from Rezvi
 };
 /// how each SVGA entrance is shown: (picture height / width, how long, times played, play the car sound).
 /// Rezvi's files are played exactly as given (their own pictures, colours and music); only the flame car,
@@ -63,6 +64,7 @@ const _svgaEntranceSpec = <String, (double, int, int, bool)>{
   'ent_sky_eagle': (1334 / 750, 5200, 1, false),
   'ent_golden_bike': (1334 / 750, 6200, 1, false),
   'ent_admin': (68 / 310, 6200, 2, false),
+  'ent_white_swan': (1280 / 720, 5200, 1, false), // 80 frames at 20 fps, then holds the last one
 };
 /// rendered 3D art for each entrance (assets/entrance/<folder>/f_01..60.webp)
 const _art = {

@@ -22,10 +22,12 @@ const svgaGifts = {
   'cupid_love': 'assets/svga/cupid_love.svga', // from Rezvi, used exactly as given
   'pink_lips': 'assets/svga/pink_lips.svga', // from Rezvi, used exactly as given
   'love_witch': 'assets/svga/love_witch.svga', // from Rezvi, used exactly as given
+  'star_postman': 'assets/svga/star_postman.svga', // from Rezvi, used exactly as given
+  'star_moon_box': 'assets/svga/star_moon_box.svga', // from Rezvi (its own music too)
 };
 
 /// how long the built-in SVGA gifts run (ms), so the show lasts as long as the animation
-const _svgaLength = {'crown_shower': 4400, 'crystal_rose': 4800, 'heart_balloons': 9300, 'celestial_angel': 9700, 'pink_heart_rocket': 8000, 'cupid_love': 4000, 'pink_lips': 3300, 'love_witch': 6150};
+const _svgaLength = {'crown_shower': 4400, 'crystal_rose': 4800, 'heart_balloons': 9300, 'celestial_angel': 9700, 'pink_heart_rocket': 8000, 'cupid_love': 4000, 'pink_lips': 3300, 'love_witch': 6150, 'star_postman': 14800, 'star_moon_box': 12000};
 
 String? svgaSourceOf(Map gift) {
   final a = '${gift['animation_url'] ?? ''}';
@@ -58,7 +60,7 @@ const giftLook = <String, (IconData, List<Color>)>{
 /// Gifts with bundled 3D art (assets/gifts/<id>.webp) and full-screen animations (anim_<id>.webp).
 const _bundledGifts = {
   'royal_carriage', 'star', 'love', 'rocket', 'galaxy', 'mystery', 'couple_hearts', 'plus_orb', 'plus_heart', 'plus_castle',
-  'crown_shower', 'crystal_rose', 'heart_balloons', 'celestial_angel', 'pink_heart_rocket', 'cupid_love', 'pink_lips', 'love_witch', 'dolphin3d', 'whale3d', 'horse3d', 'trex3d',
+  'crown_shower', 'crystal_rose', 'heart_balloons', 'celestial_angel', 'pink_heart_rocket', 'cupid_love', 'pink_lips', 'love_witch', 'star_postman', 'star_moon_box', 'dolphin3d', 'whale3d', 'horse3d', 'trex3d',
   'rose', 'coffee', 'kiss', 'perfume', 'teddy', 'snowflake', 'moon', 'firework', 'ring', 'crown', 'car', 'falcon', 'yacht', 'jet', 'palace', 'dragon', 'phoenix',
   'lipstick', 'chocolate', 'cake', 'champagne', 'handbag', 'watch', 'briefcase', 'gold_bars', 'diamond', 'ferris', 'treasure', 'throne', 'helicopter',
   'castle', 'cruise', 'galaxy_rocket', 'lucky_coin', 'lucky_clover', 'lucky_box', 'lucky_star', 'friend_cheers', 'friend_band', 'friend_trophy',
