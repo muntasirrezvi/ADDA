@@ -83,9 +83,16 @@ class RoomMusic {
       },
     );
     rtc.engine?.registerEventHandler(_handler!);
+    // the voice service is being switched: the song stops with the old one
+    rtc.onSwitch = () {
+      current.value = null;
+      paused.value = false;
+      _handler = null;
+    };
   }
 
   Future<String?> play(RtcSession? rtc, int index) async {
+    if (rtc?.isLiveKit ?? false) return 'Room music is not available on the current voice server';
     if (rtc?.engine == null) return 'Join the room first';
     if (!rtc!.speaker) return 'Take a seat on the mic to play music';
     final list = songs.value;

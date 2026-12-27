@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show Widget, SizedBox;
 import 'package:permission_handler/permission_handler.dart';
 
 import 'api.dart';
 import 'errors.dart';
+import 'rtc_livekit.dart';
 
-/// One Agora session (a voice room or a 1-to-1 call).
+/// One voice session (a voice room or a 1-to-1 call), on Agora or LiveKit, whichever the console chose.
 /// Tokens come from the `agora-token` server function; the uid is the user's public ID.
 class RtcSession {
   RtcSession({required this.kind, required this.id, this.video = false});
@@ -17,6 +19,16 @@ class RtcSession {
   final bool video;
 
   RtcEngine? engine;
+  /// set instead of [engine] while LiveKit is in use
+  LiveKitLink? live;
+  bool get isLiveKit => live != null;
+  bool get ready => engine != null || live != null;
+  /// the console's choice when we joined ('agora' or 'livekit')
+  String _wanted = 'agora';
+  bool _roomSoundOff = false;
+  DateTime _lastSwitchCheck = DateTime.now();
+  /// called when the voice service is switched while connected (room music stops with it)
+  VoidCallback? onSwitch;
   String channel = '';
   int uid = 0;
   bool speaker = false;
@@ -33,6 +45,7 @@ class RtcSession {
   Future<void> muteForMe(int uid, bool mute) async {
     mutedForMe.value = mute ? {...mutedForMe.value, uid} : ({...mutedForMe.value}..remove(uid));
     try {
+      await live?.applyMutes(_roomSoundOff, mutedForMe.value);
       await engine?.muteRemoteAudioStream(uid: uid, mute: mute);
     } catch (_) {}
   }
@@ -59,8 +72,8 @@ class RtcSession {
   final Map<int, DateTime> _lastHeard = {};
   Timer? _prune;
 
-  Future<Map<String, dynamic>> _token() async {
-    final r = await App.i.fn('agora-token', {'kind': kind, 'id': id});
+  Future<Map<String, dynamic>> _token({bool refreshing = false}) async {
+    final r = await App.i.fn('agora-token', {'kind': kind, 'id': id, 'lk': true, if (refreshing) 'refresh': true});
     return Map<String, dynamic>.from(r as Map);
   }
 
@@ -93,11 +106,11 @@ class RtcSession {
   }
 
   /// Token with a few quick retries (a weak network or a busy server should not mean no voice).
-  Future<Map<String, dynamic>> _tokenRetry() async {
+  Future<Map<String, dynamic>> _tokenRetry({bool refreshing = false}) async {
     Object? last;
     for (var i = 0; i < 4 && !_stopped; i++) {
       try {
-        return await _token();
+        return await _token(refreshing: refreshing);
       } catch (e) {
         last = e;
         // no point retrying when the server said no (ended call, banned, not in the room)
@@ -125,8 +138,13 @@ class RtcSession {
     channel = t['channel'] as String;
     uid = (t['uid'] as num).toInt();
     speaker = t['role'] == 'speaker';
+    _wanted = t['wanted'] as String? ?? 'agora';
     if (_stopped) return;
 
+    if (t['provider'] == 'livekit') {
+      await _startLive(t);
+      return;
+    }
     final e = createAgoraRtcEngine();
     await e.initialize(RtcEngineContext(appId: t['appId'] as String, channelProfile: ChannelProfileType.channelProfileLiveBroadcasting));
     e.registerEventHandler(RtcEngineEventHandler(
@@ -219,16 +237,91 @@ class RtcSession {
       return;
     }
     // watchdog: if the voice connection stays down for 12 s (network change, server hiccup), join again
-    _watch = Timer.periodic(const Duration(seconds: 4), (_) {
-      final d = _downSince;
-      if (!_stopped && d != null && DateTime.now().difference(d).inSeconds >= 12) _rejoin('down ${DateTime.now().difference(d).inSeconds}s');
-    });
+    _startWatch();
     _prune = Timer.periodic(const Duration(milliseconds: 300), (_) {
       final now = DateTime.now();
       _lastHeard.removeWhere((_, t) => now.difference(t).inMilliseconds > 700);
       final set = _lastHeard.keys.toSet();
       if (!setEquals(set, talking.value)) talking.value = set;
     });
+  }
+
+  void _startWatch() {
+    _watch?.cancel();
+    _watch = Timer.periodic(const Duration(seconds: 4), (_) {
+      final d = _downSince;
+      if (!_stopped && d != null && DateTime.now().difference(d).inSeconds >= 12) _rejoin('down ${DateTime.now().difference(d).inSeconds}s');
+      _checkSwitch();
+    });
+  }
+
+  /// Every 30 s: was the voice service changed in the console? Then leave and join on the new one,
+  /// so everybody in the room ends up on the same service.
+  Future<void> _checkSwitch() async {
+    final now = DateTime.now();
+    if (_stopped || now.difference(_lastSwitchCheck).inSeconds < 30) return;
+    _lastSwitchCheck = now;
+    try {
+      final row = await db.from('app_settings').select('value').eq('key', 'voice_provider').maybeSingle();
+      final want = row?['value'] == 'livekit' ? 'livekit' : 'agora';
+      if (_stopped || want == _wanted) return;
+      await _moveTo(want);
+    } catch (e) {
+      _log('switch failed: $e');
+    }
+  }
+
+  /// Leave the current voice service and join on the chosen one, keeping mic and mute settings.
+  Future<void> _moveTo(String want) async {
+    _wanted = want;
+    onSwitch?.call();
+    await _inQueue(_restart);
+  }
+
+  /// Leave and start again. If joining fails, the watchdog tries again after 12 s.
+  Future<void> _restart() async {
+    if (_stopped) return;
+    await _close();
+    mixing = false;
+    try {
+      await _start();
+    } catch (_) {
+      _downSince = DateTime.now();
+      _startWatch();
+      rethrow;
+    }
+    if (speaker) await setMic(micOn.value);
+    if (mutedForMe.value.isNotEmpty || _roomSoundOff) await setRoomSound(_roomSoundOff);
+  }
+
+  Future<void> _startLive(Map<String, dynamic> t) async {
+    final link = LiveKitLink(
+      video: video,
+      talking: talking,
+      remotes: remotes,
+      onConnected: (on) {
+        connected.value = on;
+        if (on) {
+          _downSince = null;
+        } else {
+          _downSince ??= DateTime.now();
+        }
+      },
+      onDropped: (why) => _rejoin('livekit $why'),
+    );
+    try {
+      await link.join(t['url'] as String, t['token'] as String, speaker: speaker, micOn: micOn.value);
+    } catch (e) {
+      await link.close();
+      rethrow;
+    }
+    if (_stopped) {
+      await link.close();
+      return;
+    }
+    live = link;
+    await link.applyMutes(_roomSoundOff, mutedForMe.value);
+    _startWatch();
   }
 
   /// Renew before the token runs out; keep trying (every 15 s) until it works.
@@ -267,9 +360,21 @@ class RtcSession {
     _log('rejoin: $why');
     try {
       await _inQueue(() async {
+        if (_stopped) return;
         final e = engine;
-        if (e == null || _stopped) return;
+        // LiveKit, or an earlier join that failed: start again from the beginning
+        if (e == null || live != null) {
+          await _restart();
+          return;
+        }
         final t = await _tokenRetry();
+        if (t['provider'] == 'livekit') {
+          _wanted = 'livekit';
+          onSwitch?.call();
+          _prefetched = t;
+          await _restart();
+          return;
+        }
         speaker = t['role'] == 'speaker';
         try {
           await e.leaveChannel();
@@ -305,10 +410,25 @@ class RtcSession {
 
   /// Ask for a fresh token (after taking or leaving a seat, or before expiry) and switch role.
   Future<void> refresh() async {
+    final link = live;
+    if (link != null) {
+      // the server changes our permission in the running room; we then open or close the microphone
+      final t = await _tokenRetry(refreshing: true);
+      if (_stopped || live != link) return;
+      // the console switched the voice service meanwhile: move over now
+      if (t['provider'] != 'livekit') return _moveTo(t['wanted'] as String? ?? 'agora');
+      final now = t['role'] == 'speaker';
+      if (now != speaker) {
+        speaker = now;
+        if (!await link.setSpeaker(speaker, micOn: micOn.value)) await _rejoin('seat changed');
+      }
+      return;
+    }
     final e = engine;
     if (e == null) return;
     final t = await _tokenRetry();
     if (_stopped || engine != e) return;
+    if (t['provider'] == 'livekit') return _moveTo('livekit');
     final nowSpeaker = t['role'] == 'speaker';
     await e.renewToken(t['token'] as String);
     if (nowSpeaker != speaker) {
@@ -326,6 +446,10 @@ class RtcSession {
 
   Future<void> setMic(bool on) async {
     micOn.value = on;
+    if (live != null) {
+      if (speaker) await live!.setMic(on);
+      return;
+    }
     final e = engine;
     if (e == null) return;
     if (mixing) {
@@ -344,23 +468,62 @@ class RtcSession {
     await setMic(micOn.value);
   }
 
-  Future<void> setSpeakerphone(bool on) async => engine?.setEnableSpeakerphone(on);
-  Future<void> switchCamera() async => engine?.switchCamera();
-  Future<void> setCamera(bool on) async => engine?.muteLocalVideoStream(!on);
+  Future<void> setSpeakerphone(bool on) async => live != null ? live!.setSpeakerphone(on) : engine?.setEnableSpeakerphone(on);
+  Future<void> switchCamera() async => live != null ? live!.switchCamera() : engine?.switchCamera();
+  Future<void> setCamera(bool on) async => live != null ? live!.setCamera(on) : engine?.muteLocalVideoStream(!on);
+
+  /// Room mute for me only: stop hearing voices and room music.
+  Future<void> setRoomSound(bool off) async {
+    _roomSoundOff = off;
+    try {
+      await live?.applyMutes(off, mutedForMe.value);
+      await engine?.muteAllRemoteAudioStreams(off);
+      // music I play myself is heard on my phone through the mixer, so silence that too (others still hear it)
+      await engine?.adjustAudioMixingPlayoutVolume(off ? 0 : 100);
+      if (!off) {
+        for (final u in mutedForMe.value) {
+          await engine?.muteRemoteAudioStream(uid: u, mute: true);
+        }
+      }
+    } catch (_) {}
+  }
+
+  /// The camera picture of me, or of the other person in a call.
+  Widget videoView({required bool local}) {
+    if (live != null) return live!.view(local: local);
+    final e = engine;
+    if (e == null) return const SizedBox.shrink();
+    return local
+        ? AgoraVideoView(controller: VideoViewController(rtcEngine: e, canvas: const VideoCanvas(uid: 0)))
+        : remotes.value.isEmpty
+            ? const SizedBox.shrink()
+            : AgoraVideoView(controller: VideoViewController.remote(rtcEngine: e, canvas: VideoCanvas(uid: remotes.value.first), connection: RtcConnection(channelId: channel)));
+  }
+
+  Future<void> _close() async {
+    _prune?.cancel();
+    _watch?.cancel();
+    _downSince = null;
+    connected.value = false;
+    talking.value = {};
+    remotes.value = {};
+    _lastHeard.clear();
+    final link = live;
+    live = null;
+    await link?.close();
+    final e = engine;
+    engine = null;
+    if (e == null) return;
+    try {
+      await e.leaveChannel();
+      await e.release();
+    } catch (_) {}
+  }
 
   Future<void> stop() {
     _stopped = true;
     _prune?.cancel();
     _watch?.cancel();
-    return _inQueue(() async {
-      final e = engine;
-      engine = null;
-      connected.value = false;
-      if (e == null) return;
-      try {
-        await e.leaveChannel();
-        await e.release();
-      } catch (_) {}
-    });
+    return _inQueue(_close);
   }
 }

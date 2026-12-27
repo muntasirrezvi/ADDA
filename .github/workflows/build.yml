@@ -258,6 +258,9 @@ jobs:
         env:
           AGORA_APP_ID: ${{ secrets.AGORA_APP_ID }}
           AGORA_APP_CERTIFICATE: ${{ secrets.AGORA_APP_CERTIFICATE }}
+          LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
+          LIVEKIT_API_KEY: ${{ secrets.LIVEKIT_API_KEY }}
+          LIVEKIT_API_SECRET: ${{ secrets.LIVEKIT_API_SECRET }}
           SSLCOMMERZ_STORE_ID: ${{ secrets.SSLCOMMERZ_STORE_ID }}
           SSLCOMMERZ_STORE_PASSWORD: ${{ secrets.SSLCOMMERZ_STORE_PASSWORD }}
           SSLCOMMERZ_LIVE: ${{ secrets.SSLCOMMERZ_LIVE }}
@@ -266,7 +269,7 @@ jobs:
           PUSH_WEBHOOK_SECRET: ${{ secrets.PUSH_WEBHOOK_SECRET }}
         run: |
           args=("APP_RETURN_URL=adda://wallet" "ANDROID_PACKAGE_NAME=app.adda.voice")
-          for name in AGORA_APP_ID AGORA_APP_CERTIFICATE SSLCOMMERZ_STORE_ID SSLCOMMERZ_STORE_PASSWORD SSLCOMMERZ_LIVE \
+          for name in AGORA_APP_ID AGORA_APP_CERTIFICATE LIVEKIT_URL LIVEKIT_API_KEY LIVEKIT_API_SECRET SSLCOMMERZ_STORE_ID SSLCOMMERZ_STORE_PASSWORD SSLCOMMERZ_LIVE \
                       GOOGLE_SERVICE_ACCOUNT_JSON FIREBASE_SERVICE_ACCOUNT_JSON PUSH_WEBHOOK_SECRET; do
             if [ -n "${!name}" ]; then args+=("$name=${!name}"); echo "will set $name"; fi
           done

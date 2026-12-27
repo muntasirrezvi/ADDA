@@ -18,7 +18,7 @@
       ],
       [
         "Microphone and voice",
-        "Adda uses your microphone only when you take a seat on a mic in a voice room. Voice is streamed live through our real-time audio provider (Agora) to the other people in the room. We do not record or store room audio. You can mute yourself or leave the seat at any time. While you are in a room the app may keep running in the background (with a notification) so the audio does not stop."
+        "Adda uses your microphone only when you take a seat on a mic in a voice room. Voice is streamed live through our real-time audio provider (Agora or LiveKit) to the other people in the room. We do not record or store room audio. You can mute yourself or leave the seat at any time. While you are in a room the app may keep running in the background (with a notification) so the audio does not stop."
       ],
       [
         "Photos, camera and storage",
@@ -38,7 +38,7 @@
       ],
       [
         "Sharing",
-        "We do not sell your personal information. We share data only with service providers that run Adda for us (Supabase for database, authentication and storage; Agora for real-time voice; payment and app-store providers when you buy coins), when the law requires it, or to protect users and the service. Your public profile, room activity and posts are visible to other users."
+        "We do not sell your personal information. We share data only with service providers that run Adda for us (Supabase for database, authentication and storage; Agora or LiveKit for real-time voice; payment and app-store providers when you buy coins), when the law requires it, or to protect users and the service. Your public profile, room activity and posts are visible to other users."
       ],
       [
         "Data retention",
