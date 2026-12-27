@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useMe, useRun } from "@/components/Shell";
 import { fmt, money, rpc, when } from "@/lib/supabase";
 import { Badge, Empty, Loading, Page, useAsync } from "@/components/ui";
+import { AccountCard, type U, UserActions } from "@/components/UserActions";
 
 type Row = Record<string, unknown>;
 type Detail = {
@@ -28,10 +29,13 @@ export default function UserViewPage() {
 
 function UserView() {
   const id = useSearchParams().get("id") ?? "";
+  const me = useMe();
+  const [ver, setVer] = useState(0);
   const [tab, setTab] = useState<keyof Detail>("transactions");
   const { data, loading, err, reload } = useAsync(() => rpc<Detail>("admin_user_detail", { p_user: id }), [id]);
   if (!id) return <Page title="User"><Empty>No user selected</Empty></Page>;
-  if (loading || err || !data) return <Page title="User"><Loading err={err} /></Page>;
+  const again = () => { reload(); setVer((n) => n + 1); };
+  if ((loading && !data) || err || !data) return <Page title="User"><Loading err={err} /></Page>;
   const p = data.profile ?? {};
   const a = data.auth ?? {};
   const v = data.private ?? {};
@@ -113,6 +117,16 @@ function UserView() {
           )}
         </div>
       </div>
+
+      <h3 className="mb">Change anything</h3>
+      {me?.is_owner
+        ? <div className="mb" key={"acc" + ver}><AccountCard full onDone={again} u={{ id, public_id: p.public_id as number, username: String(p.username), bio: String(p.bio ?? ""), country: (p.country as string) ?? "", email: (v.email ?? a.email ?? null) as string | null, phone: (v.phone ?? a.phone ?? null) as string | null }} /></div>
+        : <p className="muted">Password, email, phone and name can only be changed from the Super Admin account.</p>}
+      <UserActions key={"act" + ver} inline onClose={again} u={{
+        id, public_id: p.public_id as number, username: String(p.username), email: (v.email ?? a.email ?? null) as string | null, phone: (v.phone ?? a.phone ?? null) as string | null,
+        role: String(p.role), coins: Number(w.coins ?? 0), diamonds: Number(w.diamonds ?? 0), lifetime_usd: Number(p.lifetime_usd ?? 0), wealth_level: Number(p.wealth_level ?? 1),
+        verified: !!p.verified, banned_until: (p.banned_until as string) ?? null, deleted_at: (p.deleted_at as string) ?? null, created_at: String(p.created_at), is_owner: !!p.is_owner,
+      } as U} />
 
       <div className="tabs">
         {TABS.map(([k, label]) => (

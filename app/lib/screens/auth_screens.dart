@@ -358,15 +358,40 @@ class ForgotScreen extends StatefulWidget {
 
 class _ForgotScreenState extends State<ForgotScreen> {
   late final _id = TextEditingController(text: widget.initial);
+  final _code = TextEditingController();
+  final _pw = TextEditingController();
+  final _pw2 = TextEditingController();
   bool _busy = false;
   String? _sentTo;
+
+  Map<String, dynamic> get _who {
+    final v = _id.text.trim();
+    return {if (v.contains('@')) 'email': v else 'phone': v};
+  }
+
+  Future<void> _reset() async {
+    if (_code.text.trim().length < 6) return toast(context, 'Enter the code from the email', bad: true);
+    if (_pw.text.length < 8) return toast(context, 'The new password must be at least 8 characters', bad: true);
+    if (_pw.text != _pw2.text) return toast(context, 'The two passwords are not the same', bad: true);
+    setState(() => _busy = true);
+    try {
+      await App.i.fn('account-help', {'action': 'reset_code', ..._who, 'code': _code.text.trim(), 'password': _pw.text});
+      if (!mounted) return;
+      toast(context, 'Password changed. Sign in with the new one.');
+      Navigator.pop(context);
+      return;
+    } catch (e) {
+      if (mounted) toast(context, errText(e), bad: true);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
 
   Future<void> _send() async {
     final v = _id.text.trim();
     if (v.isEmpty) return toast(context, 'Enter your email or phone number', bad: true);
     setState(() => _busy = true);
     try {
-      final r = await App.i.fn('account-help', {'action': 'forgot', if (v.contains('@')) 'email': v else 'phone': v});
+      final r = await App.i.fn('account-help', {'action': 'forgot', ..._who});
       if (mounted) setState(() => _sentTo = '${(r as Map)['to'] ?? 'your email'}');
     } catch (e) {
       if (mounted) toast(context, errText(e), bad: true);
@@ -394,14 +419,24 @@ class _ForgotScreenState extends State<ForgotScreen> {
           Text(sent ? 'Check your email' : 'Forgot your password?', textAlign: TextAlign.center, style: cinzel(24, U.ink, 1.2)),
           const SizedBox(height: 6),
           Text(
-            sent ? 'We sent a link to $_sentTo. Open it, make a new password, then sign in.' : 'Enter the email or phone number you used to sign up.',
+            sent ? 'We sent a code to $_sentTo. Type it here with your new password.' : 'Enter the email or phone number you used to sign up.',
             textAlign: TextAlign.center,
             style: jost(13, FontWeight.w400, U.mute, 1.5),
           ),
           const SizedBox(height: 18),
           if (!sent) AuthField(controller: _id, hint: '01XXXXXXXXX or you@mail.com', height: 52, onSubmitted: (_) => _send()),
           const SizedBox(height: 16),
-          AuthButton(sent ? 'Back to sign in' : 'Send link', busy: _busy, onTap: sent ? () => Navigator.pop(context) : _send),
+          if (sent) ...[
+            AuthField(controller: _code, hint: 'Code from the email', height: 52, keyboard: TextInputType.number, maxLength: 10),
+            const SizedBox(height: 10),
+            AuthField(controller: _pw, hint: 'New password (8+ characters)', height: 52, password: true),
+            const SizedBox(height: 10),
+            AuthField(controller: _pw2, hint: 'New password again', height: 52, password: true, onSubmitted: (_) => _reset()),
+            const SizedBox(height: 16),
+          ],
+          AuthButton(sent ? 'Set new password' : 'Send code', busy: _busy, onTap: sent ? _reset : _send),
+          if (sent)
+            TextButton(onPressed: _busy ? null : _send, child: Text('Send the code again', style: jost(13, FontWeight.w600, U.gold))),
         ]),
       ),
     );
