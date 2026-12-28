@@ -22,8 +22,8 @@ import 'games_kit.dart' show PressButton, Sfx;
 
 const double kCoinR = .027;
 const double kStrikerR = .036;
-const double kPocketR = .05;
-const double kPocketInset = .042;
+const double kPocketR = .043;
+const double kPocketInset = .047;
 const double kBaseline = .845; // White's line; Black's is 1 - this
 const double kLineFrom = .22, kLineTo = .78;
 const _pockets = [Offset(kPocketInset, kPocketInset), Offset(1 - kPocketInset, kPocketInset), Offset(kPocketInset, 1 - kPocketInset), Offset(1 - kPocketInset, 1 - kPocketInset)];
@@ -131,21 +131,43 @@ CarromShot simulateCarrom(List<Map<String, dynamic>> coins, int player, double s
         final min = a.r + b.r;
         final d2 = dx * dx + dy * dy;
         if (d2 >= min * min || d2 == 0) continue;
-        final d = math.sqrt(d2);
-        final nx = dx / d, ny = dy / d;
-        // push apart
-        final over = (min - d) / (a.m + b.m);
-        a.x -= nx * over * b.m;
-        a.y -= ny * over * b.m;
-        b.x += nx * over * a.m;
-        b.y += ny * over * a.m;
+        // go back to the instant they touched, bounce there, then play out the rest of the step
+        final wx = b.vx - a.vx, wy = b.vy - a.vy;
+        final ww = wx * wx + wy * wy, dw = dx * wx + dy * wy;
+        var back = 0.0;
+        if (dw < 0 && ww > 0) {
+          back = (dw + math.sqrt(dw * dw - ww * (d2 - min * min))) / ww;
+          if (back < 0 || back > dt) back = 0;
+        }
+        a.x -= a.vx * back;
+        a.y -= a.vy * back;
+        b.x -= b.vx * back;
+        b.y -= b.vy * back;
+        final cx = b.x - a.x, cy = b.y - a.y;
+        final d = math.sqrt(cx * cx + cy * cy);
+        final nx = cx / d, ny = cy / d;
         final rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
-        if (rel >= 0) continue;
-        final jj = -(1 + .9) * rel / (1 / a.m + 1 / b.m);
-        a.vx -= jj * nx / a.m;
-        a.vy -= jj * ny / a.m;
-        b.vx += jj * nx / b.m;
-        b.vy += jj * ny / b.m;
+        if (rel < 0) {
+          final jj = -(1 + .9) * rel / (1 / a.m + 1 / b.m);
+          a.vx -= jj * nx / a.m;
+          a.vy -= jj * ny / a.m;
+          b.vx += jj * nx / b.m;
+          b.vy += jj * ny / b.m;
+        }
+        a.x += a.vx * back;
+        a.y += a.vy * back;
+        b.x += b.vx * back;
+        b.y += b.vy * back;
+        // still overlapping (a coin was put back on top of another): push apart
+        final ex = b.x - a.x, ey = b.y - a.y;
+        final e = math.sqrt(ex * ex + ey * ey);
+        if (e > 0 && e < min) {
+          final over = (min - e) / (a.m + b.m) / e;
+          a.x -= ex * over * b.m;
+          a.y -= ey * over * b.m;
+          b.x += ex * over * a.m;
+          b.y += ey * over * a.m;
+        }
         moving = true;
       }
     }
@@ -968,7 +990,7 @@ class _CarromTableState extends State<CarromTable> with TickerProviderStateMixin
                 '• Pocket the other colour and it counts for them.\n'
                 '• Queen: pocket one of your own coins in the same shot or the next one to cover it, or it goes back to the middle.\n'
                 '• Your last coin only counts after the queen is covered.\n'
-                '• Striker in a pocket is a foul: your turn ends and one of your coins goes back to the middle.\n'
+                '• Striker in a pocket is a foul: your turn ends, your coins from that shot come back, plus one more.\n'
                 '• First to pocket all 9 of their colour wins.\n\n'
                 'Each turn has a time limit. Miss 3 turns in a row and you lose.\n'
                 'Playing for coins: both stakes are held until the end; the winner gets both minus a 5% fee. Leaving counts as a loss.'),

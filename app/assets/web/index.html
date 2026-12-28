@@ -4476,7 +4476,7 @@ $('.app').insertAdjacentHTML('beforeend',`<style>
 <div class="cr_msg" id="crMsg"></div>
 <div class="cr_me" id="crMe"></div>
 <div class="cr_slw" id="crSlw"><svg class="i"><use href="#i-back"/></svg><input type="range" id="crSl" min="0" max="100" value="50" aria-label="Move striker"><svg class="i" style="transform:scaleX(-1)"><use href="#i-back"/></svg></div></section>`);
-const CR_A=16,CR_B=784,CR_PK=38,CR_PP=[[52,52],[748,52],[52,748],[748,748]],CR_RC=21,CR_RS=28;
+const CR_A=16,CR_B=784,CR_PK=33,CR_PP=[[52,52],[748,52],[52,748],[748,748]],CR_RC=21,CR_RS=28;
 const crBasePos=(s,u)=>s===0?{x:189+u*422,y:663}:s===1?{x:137,y:611-u*422}:s===2?{x:611-u*422,y:137}:{x:663,y:189+u*422};
 let CR=null,crGid=0,crRaf=0,crLast=0,crAcc=0;window.crSpeed=1;window.crDbg=()=>CR;
 const crLive=()=>CR&&CR.g===crGid&&$('#s-carrom').classList.contains('on');
@@ -5210,6 +5210,49 @@ crCoins=function(){const a=[{x:400,y:400,t:'q'}],at=(d,deg,t)=>a.push({x:400+Mat
  for(let k=0;k<6;k++)at(2.04,16+k*60,k%2?'w':'b');
  for(let k=0;k<12;k++)at(k%2?3.56:4.08,16+k*30,k%2?'b':'w');
  return a.map(o=>({x:o.x,y:o.y,vx:0,vy:0,r:CR_RC,m:1,t:o.t,alive:true}))};
+// ---- physics: a coin drops only when its middle is over the hole, and touching coins are stepped back to the
+// instant of contact so they leave exactly along the guide line. A potted coin slides into its pocket at once.
+crPhys=function(objs,ev){const N=4,dt=1/N;
+ for(let s=0;s<N;s++){
+  for(const o of objs){if(!o.alive)continue;o.x+=o.vx*dt;o.y+=o.vy*dt;
+   if(o.x<CR_A+o.r){o.x=CR_A+o.r;o.vx=Math.abs(o.vx)*.82}else if(o.x>CR_B-o.r){o.x=CR_B-o.r;o.vx=-Math.abs(o.vx)*.82}
+   if(o.y<CR_A+o.r){o.y=CR_A+o.r;o.vy=Math.abs(o.vy)*.82}else if(o.y>CR_B-o.r){o.y=CR_B-o.r;o.vy=-Math.abs(o.vy)*.82}}
+  for(const o of objs){if(!o.alive)continue;for(const p of CR_PP){const dx=o.x-p[0],dy=o.y-p[1];if(dx*dx+dy*dy<CR_PK*CR_PK){o.alive=false;o.pk=p;o.vx=o.vy=0;if(ev){ev.push(o);if(CR&&ev===CR.ev)CR.fx.push({x:o.x,y:o.y,t:o.t,r:o.r,pk:p,a:0})}break}}}
+  for(let i=0;i<objs.length;i++){const a=objs[i];if(!a.alive)continue;for(let j=i+1;j<objs.length;j++){const b=objs[j];if(!b.alive)continue;
+   let dx=b.x-a.x,dy=b.y-a.y;const mn=a.r+b.r,d2=dx*dx+dy*dy;if(d2>=mn*mn||d2<1e-6)continue;
+   const wx=b.vx-a.vx,wy=b.vy-a.vy,ww=wx*wx+wy*wy,dw=dx*wx+dy*wy;let back=0;
+   if(dw<0&&ww>0){back=(dw+Math.sqrt(dw*dw-ww*(d2-mn*mn)))/ww;if(back<0||back>dt)back=0}
+   a.x-=a.vx*back;a.y-=a.vy*back;b.x-=b.vx*back;b.y-=b.vy*back;
+   dx=b.x-a.x;dy=b.y-a.y;const d=Math.hypot(dx,dy),nx=dx/d,ny=dy/d,rel=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;
+   if(rel>0){const imp=1.9*rel/(1/a.m+1/b.m);a.vx-=imp*nx/a.m;a.vy-=imp*ny/a.m;b.vx+=imp*nx/b.m;b.vy+=imp*ny/b.m}
+   a.x+=a.vx*back;a.y+=a.vy*back;b.x+=b.vx*back;b.y+=b.vy*back;
+   const ex=b.x-a.x,ey=b.y-a.y,e=Math.hypot(ex,ey);
+   if(e>0&&e<mn){const ov=(mn-e)/(a.m+b.m)/e;a.x-=ex*ov*b.m;a.y-=ey*ov*b.m;b.x+=ex*ov*a.m;b.y+=ey*ov*a.m}}}
+ }
+ let mv=false;for(const o of objs){if(!o.alive)continue;const sp=Math.hypot(o.vx,o.vy);if(sp<.06){o.vx=o.vy=0}else{const f=sp<2?.94:.972;o.vx*=f;o.vy*=f;mv=true}}
+ return mv};
+// ---- rules (the same as the room game): queen needs a cover, the last coin needs the queen first,
+// a striker in the pocket brings back that shot's own coins and one more. No coin is ever lost.
+const putBack=t=>{for(let d=0;d<300;d+=7)for(let a=0;a<24;a++){const x=400+Math.cos(a*Math.PI/12)*d,y=400+Math.sin(a*Math.PI/12)*d;
+ if(CR.objs.every(o=>!o.alive||Math.hypot(o.x-x,o.y-y)>=o.r+CR_RC+1)){CR.objs.push({x,y,vx:0,vy:0,r:CR_RC,m:1,t,alive:true});return}}};
+crSettle=function(){const p=CR.shooter,tm=p%2,own=tm?'b':'w',other=tm?'w':'b';CR.state='settled';
+ let mineIn=0,opp=0,q=false,foul=false,note='';
+ for(const o of CR.ev){if(o.t==='s')foul=true;else if(o.t==='q')q=true;else if(o.t===own)mineIn++;else opp++}
+ CR.objs=CR.objs.filter(o=>o.alive&&o.t!=='s');
+ CR.left[1-tm]-=opp;let again=false;
+ if(foul){if(q||CR.qp===p){putBack('q');CR.qp=-1}
+  for(let i=0;i<mineIn;i++)putBack(own);
+  if(CR.left[tm]<9){CR.left[tm]++;putBack(own)}}
+ else{CR.left[tm]-=mineIn;
+  if(q){if(mineIn){CR.qBy=tm;note='Queen covered'}else{CR.qp=p;note='Queen in! Now cover it'}}
+  else if(CR.qp===p){if(mineIn){CR.qBy=tm;note='Queen covered'}else{putBack('q');note='Queen not covered, back to middle'}CR.qp=-1}
+  again=mineIn>0||q}
+ for(const k of [0,1])if(CR.left[k]<=0&&CR.qBy<0){CR.left[k]=1;putBack(k?'b':'w');if(k===tm){again=false;if(CR.qp===p){putBack('q');CR.qp=-1}}note='Cover the queen before your last coin'}
+ CR.tn++;const who=p===0?'You':CR.names[p];
+ crMsg(foul?'Foul! Striker in the pocket':note||(again?who+' pocketed · shoots again':opp?who+' pocketed opponent coin':who+' missed'));
+ const win=CR.left[0]<=0?0:CR.left[1]<=0?1:CR.tn>=140?(crPts(0)>=crPts(1)?0:1):-1;crUI();
+ if(win>=0){CR.done=true;CR.state='over';crStop();crT(()=>crFin(win),1200);return}
+ CR.turn=again?p:(p+1)%4;CR.state='wait';crT(crTurn,1900)};
 // ---- coins and striker (drawn once, then stamped)
 const circle=(g,x,y,r,fill,stroke,w)=>{g.beginPath();g.arc(x,y,r,0,7);if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=w;g.stroke()}};
 function paint(g,kind){ // radius 100 round 0,0
@@ -5266,7 +5309,7 @@ crDraw=function(){const cv=$('#crCv'),g=cv.getContext('2d');if(!CR.bg||cv.width!
  if(a&&S){const pow=Math.min(1,Math.max(0,(a.pw-7)/31)),col=`rgb(255,${Math.round(255-196*pow)},${Math.round(255-224*pow)})`,c=Math.cos(a.ang),s=Math.sin(a.ang),t=crRay(S,a.ang);
   for(let d=CR_RS+14;d<t;d+=22)circle(g,S.x+c*d,S.y+s*d,4.3,col);circle(g,S.x,S.y,CR_RS*(1.35+pow),null,col,3.6);
   const gx=S.x+c*t,gy=S.y+s*t,o=CR.objs.find(o=>o.alive&&o!==S&&Math.abs(Math.hypot(o.x-gx,o.y-gy)-(o.r+CR_RS))<1.5);
-  if(o){const dx=(o.x-gx)/(o.r+CR_RS),dy=(o.y-gy)/(o.r+CR_RS);circle(g,gx,gy,CR_RS,null,'#fff',3);g.beginPath();g.moveTo(o.x+dx*o.r,o.y+dy*o.r);g.lineTo(o.x+dx*122,o.y+dy*122);g.lineCap='round';g.strokeStyle='#fff';g.lineWidth=3;g.stroke()}}
+  if(o){const dx=(o.x-gx)/(o.r+CR_RS),dy=(o.y-gy)/(o.r+CR_RS);circle(g,gx,gy,CR_RS,null,'#fff',3);g.beginPath();g.moveTo(o.x+dx*o.r,o.y+dy*o.r);g.lineTo(o.x+dx*230,o.y+dy*230);g.lineCap='round';g.strokeStyle='#fff';g.lineWidth=3;g.stroke()}}
  if(show)stamp(g,at(S))};
 // ---- the table round the board
 const root=$('#s-carrom'),el=(cls,html)=>{const d=document.createElement('div');d.className=cls;if(html)d.innerHTML=html;return d};
@@ -5301,7 +5344,7 @@ const mine=()=>CR&&CR.turn===0&&CR.state==='aim';
 // ---- turn
 const turn0=crTurn;crTurn=function(){turn0();if(CR.done)return;stage.classList.toggle('my',CR.turn===0);ring();
  if(CR.turn===0){place(CR.u);clearTimeout(CR.tt);CR.tt=crT(crAuto,TURN*1000);crMsg('Slide to move Striker')}};
-const start0=crStart;crStart=function(){face=[null,null];start0();fit()};
+const start0=crStart;crStart=function(){face=[null,null];start0();CR.qp=-1;fit()};
 const shoot0=crShoot;crShoot=function(p,sh,noisy){if(CR.state!=='aim'||CR.turn!==p)return;
  if(CR.slide){CR.st.x=CR.slide.x1;CR.st.y=CR.slide.y1;CR.slide=null}
  const h=p%2===0,a=p===0||p===3?START:START+LINE,sign=p===0||p===3?1:-1,u=((h?CR.st.x:CR.st.y)-a)/LINE*sign,S=crBasePos(p,near(p,u));CR.st.x=S.x;CR.st.y=S.y;

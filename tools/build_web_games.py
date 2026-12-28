@@ -45,7 +45,7 @@ html = html.replace(hook, """window.addaPlay=k=>{tgMode='ai';window.ADDA=null;go
 # Carrom: the board is measured like the room game's table (see carrom_plus.js)
 for old, new in (
     ("const CR_A=44,CR_B=756,CR_PK=37,CR_PP=[[60,60],[740,60],[60,740],[740,740]],CR_RC=21,CR_RS=27;",
-     "const CR_A=16,CR_B=784,CR_PK=38,CR_PP=[[52,52],[748,52],[52,748],[748,748]],CR_RC=21,CR_RS=28;"),
+     "const CR_A=16,CR_B=784,CR_PK=33,CR_PP=[[52,52],[748,52],[52,748],[748,748]],CR_RC=21,CR_RS=28;"),
     ("s===0?{x:150+u*500,y:700}:s===1?{x:100,y:650-u*500}:s===2?{x:650-u*500,y:100}:{x:700,y:150+u*500}",
      "s===0?{x:189+u*422,y:663}:s===1?{x:137,y:611-u*422}:s===2?{x:611-u*422,y:137}:{x:663,y:189+u*422}"),
 ):

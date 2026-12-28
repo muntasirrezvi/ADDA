@@ -70,6 +70,7 @@ flutter:
           weight: 800
   assets:
     - assets/brand/
+    - assets/rocket/
     - assets/games/
     - assets/web/
     - assets/web/g/

@@ -612,7 +612,7 @@ class _PiecesPainter extends CustomPainter {
     c.drawCircle(at(ghost), s.strikerR * _surf, line);
     var go = (hit - ghost) / (hit - ghost).distance;
     if (s.flip) go = -go;
-    c.drawLine(at(hit) + go * (s.coinR * _surf), at(hit) + go * 170, line..strokeCap = StrokeCap.round);
+    c.drawLine(at(hit) + go * (s.coinR * _surf), at(hit) + go * 320, line..strokeCap = StrokeCap.round);
   }
 
   @override

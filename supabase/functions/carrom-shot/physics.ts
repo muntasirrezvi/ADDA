@@ -4,8 +4,8 @@
 
 export const kCoinR = 0.027;
 export const kStrikerR = 0.036;
-export const kPocketR = 0.05;
-export const kPocketInset = 0.042;
+export const kPocketR = 0.043;
+export const kPocketInset = 0.047;
 export const kBaseline = 0.845;
 export const kLineFrom = 0.22, kLineTo = 0.78;
 export const kMaxSpeed = 0.35 + 2.9;
@@ -85,20 +85,43 @@ export function simulate(coins: Coin[], player: number, sx: number, vx: number, 
         const min = a.r + b.r;
         const d2 = dx * dx + dy * dy;
         if (d2 >= min * min || d2 === 0) continue;
-        const d = Math.sqrt(d2);
-        const nx = dx / d, ny = dy / d;
-        const over = (min - d) / (a.m + b.m);
-        a.x -= nx * over * b.m;
-        a.y -= ny * over * b.m;
-        b.x += nx * over * a.m;
-        b.y += ny * over * a.m;
+        // go back to the instant they touched, bounce there, then play out the rest of the step
+        const wx = b.vx - a.vx, wy = b.vy - a.vy;
+        const ww = wx * wx + wy * wy, dw = dx * wx + dy * wy;
+        let back = 0.0;
+        if (dw < 0 && ww > 0) {
+          back = (dw + Math.sqrt(dw * dw - ww * (d2 - min * min))) / ww;
+          if (back < 0 || back > dt) back = 0;
+        }
+        a.x -= a.vx * back;
+        a.y -= a.vy * back;
+        b.x -= b.vx * back;
+        b.y -= b.vy * back;
+        const cx = b.x - a.x, cy = b.y - a.y;
+        const d = Math.sqrt(cx * cx + cy * cy);
+        const nx = cx / d, ny = cy / d;
         const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
-        if (rel >= 0) continue;
-        const jj = -(1 + 0.9) * rel / (1 / a.m + 1 / b.m);
-        a.vx -= jj * nx / a.m;
-        a.vy -= jj * ny / a.m;
-        b.vx += jj * nx / b.m;
-        b.vy += jj * ny / b.m;
+        if (rel < 0) {
+          const jj = -(1 + 0.9) * rel / (1 / a.m + 1 / b.m);
+          a.vx -= jj * nx / a.m;
+          a.vy -= jj * ny / a.m;
+          b.vx += jj * nx / b.m;
+          b.vy += jj * ny / b.m;
+        }
+        a.x += a.vx * back;
+        a.y += a.vy * back;
+        b.x += b.vx * back;
+        b.y += b.vy * back;
+        // still overlapping (a coin was put back on top of another): push apart
+        const ex = b.x - a.x, ey = b.y - a.y;
+        const e = Math.sqrt(ex * ex + ey * ey);
+        if (e > 0 && e < min) {
+          const over = (min - e) / (a.m + b.m) / e;
+          a.x -= ex * over * b.m;
+          a.y -= ey * over * b.m;
+          b.x += ex * over * a.m;
+          b.y += ey * over * a.m;
+        }
         moving = true;
       }
     }

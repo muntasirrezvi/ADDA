@@ -608,6 +608,22 @@ select (room_rocket(200))->'last'->>'pool' as last_pool;
 reset role;
 select kind, title from global_banners order by id;
 select count(*) as rocket_rewards from transactions where kind = 'rocket_reward';
+-- rocket rewards wait for Collect, pay once, and are added by themselves the next day
+do $$
+declare z rocket_prizes; before bigint; after bigint;
+begin
+  select * into z from rocket_prizes where claimed_at is null order by id limit 1;
+  if z.id is null then raise exception 'no rocket prize was created'; end if;
+  select coins into before from wallets where user_id = z.user_id;
+  perform set_config('request.jwt.claim.sub', z.user_id::text, true);
+  perform rocket_claim(z.id);
+  select coins into after from wallets where user_id = z.user_id;
+  if after - before <> z.coins then raise exception 'rocket claim paid % not %', after - before, z.coins; end if;
+  begin perform rocket_claim(z.id); raise exception 'claimed twice'; exception when others then if sqlerrm <> 'already collected' then raise; end if; end;
+  update rocket_prizes set day = day - 1 where claimed_at is null;
+  perform _rocket_settle();
+  if exists (select 1 from rocket_prizes where claimed_at is null) then raise exception 'rocket prizes left unpaid'; end if;
+end $$;
 -- room support: last week's numbers let the owner claim, a plain user can't
 select (room_support(200))->>'coins' as support_coins_this_week, (room_support(200))->>'users' as support_users;
 insert into room_support_week(room_id, week, coins, users) values (200, _support_week() - 7, 60000000, 25);
