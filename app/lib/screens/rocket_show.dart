@@ -6,7 +6,6 @@ import 'package:flutter/services.dart' show rootBundle;
 
 import '../services/api.dart';
 import '../theme.dart';
-import '../widgets/common.dart';
 import 'games_kit.dart' show Sfx;
 
 /// The collect animation of a Room Rocket level: countdown, lift-off, a flight that is different
@@ -577,6 +576,7 @@ class _ShowPainter extends CustomPainter {
       final at = Offset(360 - 300 + hx * 600, 380 - full / 2 + hy * full);
       final pos = Offset(360, 380) + (at - const Offset(360, 380)) * z;
       final r = hr * cw;
+      picture('crest', Rect.fromCenter(center: const Offset(360, 380), width: cw, height: ch));
       if (r > 0) {
         g.drawCircle(pos, r + 2, Paint()..color = const Color(0xFF3B2F75));
         final ph = photo;
@@ -591,7 +591,6 @@ class _ShowPainter extends CustomPainter {
           text(name.isEmpty ? 'A' : name.characters.first.toUpperCase(), pos.dx, pos.dy, 90, Colors.white, scale: _cl(z));
         }
       }
-      picture('crest', Rect.fromCenter(center: const Offset(360, 380), width: cw, height: ch));
     }
     final a = _sm((u - .35) * 3);
     text(name, 360, 690, 56, Colors.white.withValues(alpha: a));
