@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
@@ -178,38 +179,10 @@ class RocketSheet extends StatefulWidget {
 
 class _RocketSheetState extends State<RocketSheet> {
   Map<String, dynamic>? _d;
-  List<Map<String, dynamic>> _prizes = const [];
-  bool _busy = false;
-
-  Future<void> _loadPrizes() async {
-    try {
-      final v = await App.i.rpc('rocket_my_prizes', {'p_room': widget.roomId});
-      if (mounted) setState(() => _prizes = [for (final e in v as List) Map<String, dynamic>.from(e as Map)]);
-    } catch (_) {}
-  }
-
-  /// the coins go into the wallet first, then that level's launch plays
-  Future<void> _collect(Map<String, dynamic> prize) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      final r = Map<String, dynamic>.from(await App.i.rpc('rocket_claim', {'p_id': prize['id']}) as Map);
-      await _loadPrizes();
-      App.i.refreshWallet();
-      if (mounted) await showRocketCollect(context, level: (r['level'] as num).toInt(), coins: (r['coins'] as num).toInt());
-    } catch (e) {
-      if (mounted) toast(context, '$e'.contains('already collected') ? 'Already collected' : 'Could not collect. Check your internet and try again.');
-      await _loadPrizes();
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   @override
   void initState() {
     super.initState();
     _d = widget.first;
-    _loadPrizes();
     _load();
   }
 
@@ -266,10 +239,7 @@ class _RocketSheetState extends State<RocketSheet> {
             level: lvl,
             pct: pct,
             launchedToday: (d['launched_today'] as num?)?.toInt() ?? 0,
-            prizes: _prizes,
-            busy: _busy,
-            onCollect: _collect,
-            onReplay: (p) => showRocketCollect(context, level: (p['level'] as num).toInt(), coins: (p['coins'] as num).toInt()),
+            ratio: ((d['pool'] as num?) ?? 0) / (target == 0 ? 1 : target),
           ),
         const SizedBox(height: 16),
         const Text('Top fuelers', style: TextStyle(fontWeight: FontWeight.w900)),
@@ -302,8 +272,8 @@ class _RocketSheetState extends State<RocketSheet> {
         const Text(
           'How it works: every gift sent in this room adds fuel. When the tank is full the rocket launches — '
           'top 3 fuelers get 40% / 25% / 15% of the prize pool, and everyone else who sent a gift shares the rest. '
-          'Each launch unlocks a bigger level. Tap Collect on the level card to get your share and watch that rocket fly; '
-          'anything not collected is added by itself after midnight. The rocket resets every day.',
+          'Each launch unlocks a bigger level with its own rocket. Coins are added to the winners at once. '
+          'Tap a level card to see its mission and reward. The rocket resets every day.',
           style: TextStyle(color: Colors.white60, fontSize: 12, height: 1.4),
         ),
       ]),
@@ -311,16 +281,12 @@ class _RocketSheetState extends State<RocketSheet> {
   }
 }
 
-/// One card per level: that level's rocket, how full it is, and the Collect button once it has launched.
+/// One card per level: that level's rocket and how full it is. A tap shows the mission and reward.
 class _LevelCards extends StatefulWidget {
-  const _LevelCards({required this.levels, required this.level, required this.pct, required this.launchedToday,
-      required this.prizes, required this.busy, required this.onCollect, required this.onReplay});
+  const _LevelCards({required this.levels, required this.level, required this.pct, required this.launchedToday, required this.ratio});
   final List<num> levels;
   final int level, launchedToday;
-  final double pct;
-  final List<Map<String, dynamic>> prizes;
-  final bool busy;
-  final void Function(Map<String, dynamic>) onCollect, onReplay;
+  final double pct, ratio; // ratio: share of a level's mission that becomes its prize pool
   @override
   State<_LevelCards> createState() => _LevelCardsState();
 }
@@ -346,45 +312,62 @@ class _LevelCardsState extends State<_LevelCards> {
         ),
       );
 
+  bool _launched(int l) => l < widget.level || (l == widget.level && l == widget.levels.length && widget.launchedToday >= l);
+
+  void _info(int l) {
+    final need = widget.levels[l - 1];
+    final status = _launched(l)
+        ? 'Launched today ✓'
+        : l == widget.level
+            ? '${(widget.pct * 100).floor()}% full now'
+            : 'Opens after Lv ${l - 1} launches';
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF171146),
+        title: Text('Lv $l · ${rocketNames[(l - 1).clamp(0, 4)]}', style: const TextStyle(fontWeight: FontWeight.w900)),
+        content: Text(
+          'Mission: gifts worth ${grouped(need)} coins in this room.\n\n'
+          'Reward: ${grouped((need * widget.ratio).floor())} coins shared. Top 3 get 40% / 25% / 15% '
+          'plus gift items, other senders share the rest.\n\n'
+          'The rocket flies by itself when the mission is complete.\n\n$status',
+          style: const TextStyle(color: Colors.white70, height: 1.4),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+      ),
+    );
+  }
+
   Widget _card(int l) {
-    final mine = widget.prizes.where((p) => p['level'] == l).toList();
-    final open = mine.where((p) => p['claimed'] != true).firstOrNull;
-    final done = mine.lastOrNull;
     final current = l == widget.level;
-    final launched = l < widget.level || (current && l == widget.levels.length && widget.launchedToday >= l);
+    final launched = _launched(l);
     final tint = rocketTint[(l - 1).clamp(0, 4)];
     final Widget state;
-    if (open != null) {
-      state = _pill('COLLECT', const Color(0xFFFFC928), const Color(0xFF23180A));
-    } else if (done != null && !current) {
-      state = _pill('✓ Collected', const Color(0xFF1F9D58), Colors.white);
+    if (launched) {
+      state = _pill('Launched ✓', const Color(0xFF1F9D58), Colors.white);
     } else if (current) {
       state = Column(children: [
         ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: widget.pct, minHeight: 8, backgroundColor: Colors.white12, color: tint)),
         const SizedBox(height: 4),
         Text('${(widget.pct * 100).floor()}% of ${compact(widget.levels[l - 1])}', style: const TextStyle(fontSize: 10.5, color: Colors.white70)),
       ]);
-    } else if (launched) {
-      state = _pill('Launched ✓', Colors.white12, Colors.white70);
     } else {
       state = _pill('🔒 ${compact(widget.levels[l - 1])}', Colors.black54, Colors.white70);
     }
-    final tap = widget.busy ? null : (open != null ? () => widget.onCollect(open) : (done != null ? () => widget.onReplay(done) : null));
     return GestureDetector(
-      onTap: tap,
+      onTap: () => _info(l),
       child: Container(
         width: _w - 10,
         margin: const EdgeInsets.only(right: 10),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: open != null ? const Color(0xFFFFD23F) : (current ? tint : Colors.white12), width: open != null ? 2.6 : 1.4),
-          boxShadow: open != null ? [const BoxShadow(color: Color(0x88FFC928), blurRadius: 14)] : null,
+          border: Border.all(color: current ? tint : Colors.white12, width: current ? 2.2 : 1.4),
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(14),
           child: Stack(fit: StackFit.expand, children: [
             Image.asset(rocketCard(l), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF1A1446))),
-            if (l > widget.level && open == null && done == null) const ColoredBox(color: Color(0x88000010)),
+            if (l > widget.level) const ColoredBox(color: Color(0x88000010)),
             Positioned(
               left: 8,
               top: 8,
@@ -423,7 +406,7 @@ class _LevelCardsState extends State<_LevelCards> {
       );
 }
 
-/// Full-screen blast-off when a rocket launches in the room.
+/// Full-screen launch video of the level whose mission was just completed, then who won what.
 class RocketLaunchShow extends StatefulWidget {
   const RocketLaunchShow({super.key, required this.text, required this.onDone, this.roomId});
   final String text;
@@ -433,261 +416,84 @@ class RocketLaunchShow extends StatefulWidget {
   State<RocketLaunchShow> createState() => _RocketLaunchShowState();
 }
 
-class _RocketLaunchShowState extends State<RocketLaunchShow> with SingleTickerProviderStateMixin {
-  // slow launch (~3.5 s lift-off), then the results stay on screen so people can read who got what
-  // opens slowly: a long ignition and a gentle lift-off, then the reward panel
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 14000))
-    ..forward().whenComplete(_finish);
-  NavigatorState? _nav;
-
-  void _finish() {
-    final nav = _nav;
-    final res = _res;
-    widget.onDone();
-    if (nav != null && nav.mounted && res != null) showRocketReward(nav.context, res);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _nav = Navigator.maybeOf(context);
-  }
-  Map<String, dynamic>? _res;
+class _RocketLaunchShowState extends State<RocketLaunchShow> {
+  late final int _level = (int.tryParse(RegExp(r'Lv (\d+)').firstMatch(widget.text)?.group(1) ?? '') ?? 1).clamp(1, 5);
+  // no sound of its own, and it must not take the audio away from the voice room
+  late final VideoPlayerController _v =
+      VideoPlayerController.asset(rocketVideo(_level), videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
+  Timer? _limit;
+  bool _ready = false, _finished = false;
 
   @override
   void initState() {
     super.initState();
     Sfx.play('g_rocket', always: true);
-    if (widget.roomId != null) _loadResults();
+    _limit = Timer(const Duration(seconds: 14), _finish); // never stuck on screen
+    _start();
   }
 
-  Future<void> _loadResults() async {
-    // the launch row is written in the same step as the chat message, but give it a moment
-    for (var i = 0; i < 3 && mounted; i++) {
+  Future<void> _start() async {
+    try {
+      await _v.initialize();
+      if (!mounted) return;
+      _v.addListener(_watch);
+      await _v.play();
+      if (mounted) setState(() => _ready = true);
+    } catch (_) {
+      _finish();
+    }
+  }
+
+  void _watch() {
+    if (_v.value.isCompleted || _v.value.hasError) _finish();
+  }
+
+  Future<void> _finish() async {
+    if (_finished) return;
+    _finished = true;
+    Map<String, dynamic>? res;
+    if (widget.roomId != null) {
       try {
         final v = await App.i.rpc('rocket_last_launch', {'p_room': widget.roomId});
-        if (v is Map && mounted) {
-          setState(() => _res = Map<String, dynamic>.from(v));
-          return;
-        }
+        if (v is Map) res = Map<String, dynamic>.from(v);
       } catch (_) {}
-      await Future<void>.delayed(const Duration(milliseconds: 800));
     }
+    App.i.refreshWallet();
+    if (!mounted) return;
+    final nav = Navigator.maybeOf(context);
+    widget.onDone();
+    if (res != null && nav != null && nav.mounted) showRocketReward(nav.context, res);
   }
 
   @override
   void dispose() {
-    _c.dispose();
+    _limit?.cancel();
+    _v.removeListener(_watch);
+    _v.dispose();
     super.dispose();
   }
 
-  Widget _results(double show) {
-    final w = List<Map<String, dynamic>>.from((_res?['winners'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)));
-    if (w.isEmpty) return const SizedBox.shrink();
-    final top = w.where((e) => (e['rank'] as num? ?? 0) > 0).toList();
-    final rest = w.where((e) => (e['rank'] as num? ?? 0) == 0).toList();
-    final mine = w.where((e) => e['user_id'] == myId).firstOrNull;
-    const medal = ['🥇', '🥈', '🥉'];
-    return Opacity(
-      opacity: show,
-      child: Transform.translate(
-        offset: Offset(0, (1 - show) * 40),
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 22),
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-          decoration: BoxDecoration(
-            color: const Color(0xE6140C24),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: C.gold.withValues(alpha: .6)),
-            boxShadow: [BoxShadow(color: const Color(0xFFFF6A2B).withValues(alpha: .35), blurRadius: 20)],
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: AnimatedOpacity(
+          opacity: _ready ? 1 : 0,
+          duration: const Duration(milliseconds: 350),
+          child: ColoredBox(
+            color: const Color(0xFF05071C),
+            child: !_ready
+                ? const SizedBox.expand()
+                : SizedBox.expand(
+                    child: FittedBox(
+                      fit: BoxFit.cover,
+                      clipBehavior: Clip.hardEdge,
+                      child: SizedBox(width: _v.value.size.width, height: _v.value.size.height, child: VideoPlayer(_v)),
+                    ),
+                  ),
           ),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('${grouped((_res?['pool'] as num?) ?? 0)} coins shared', style: const TextStyle(color: C.gold, fontWeight: FontWeight.w900, fontSize: 16)),
-            const SizedBox(height: 8),
-            for (final e in top)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(children: [
-                  SizedBox(width: 26, child: Text(medal[((e['rank'] as num).toInt() - 1).clamp(0, 2)], style: const TextStyle(fontSize: 18))),
-                  Avatar(profile: e, size: 30, decor: false),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text('${e['username'] ?? 'Someone'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800))),
-                  Text('+${grouped(e['coins'] as num)}', style: const TextStyle(color: C.gold, fontWeight: FontWeight.w900)),
-                  const SizedBox(width: 3),
-                  const Text('🪙', style: TextStyle(fontSize: 13)),
-                ]),
-              ),
-            if (rest.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text('${rest.length} more ${rest.length == 1 ? 'person' : 'people'} got ${grouped(rest.first['coins'] as num)} coins each',
-                    textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
-              ),
-            if (mine != null)
-              Container(
-                margin: const EdgeInsets.only(top: 10),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                decoration: BoxDecoration(gradient: C.goldGrad, borderRadius: BorderRadius.circular(20)),
-                child: Text('You won ${grouped(mine['coins'] as num)} coins! Tap Collect', style: const TextStyle(color: Color(0xFF2A1A00), fontWeight: FontWeight.w900)),
-              ),
-          ]),
         ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final lvl = ((_res?['level'] as num?) ?? 1).toInt();
-    return IgnorePointer(
-      child: RepaintBoundary(
-        child: AnimatedBuilder(
-          animation: _c,
-          builder: (context, _) {
-            final t = _c.value;
-            final size = MediaQuery.of(context).size;
-            final fade = (t < .05 ? t / .05 : (t > .95 ? (1 - t) / .05 : 1.0)).clamp(0.0, 1.0);
-            // slow ignition (rumble, flame grows), then a gentle lift-off that speeds up
-            final ign = (t / .2).clamp(0.0, 1.0);
-            final lift = Curves.easeInCubic.transform(((t - .2) / .38).clamp(0.0, 1.0));
-            final shake = t < .2 ? sin(t * 360) * 2.2 * ign : (lift < .2 ? sin(t * 360) * 1.2 * (1 - lift * 5) : 0.0);
-            final rocketY = size.height * .52 - lift * size.height * 1.25;
-            final title = Curves.easeOutBack.transform(((t - .56) / .1).clamp(0.0, 1.0));
-            final show = Curves.easeOut.transform(((t - .6) / .08).clamp(0.0, 1.0));
-            return Opacity(
-              opacity: fade,
-              child: Stack(fit: StackFit.expand, children: [
-                Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xEE070418), Color(0xDD1A0B3A), Color(0xCC6A1F1A)]),
-                  ),
-                ),
-                // stars streaking past, smoke trail, burst and coin rain
-                CustomPaint(painter: _LaunchFx(t, lift, rocketY, size)),
-                if (lift < 1)
-                  Positioned(
-                    left: size.width / 2 - 60 + shake,
-                    top: rocketY,
-                    child: SizedBox(
-                      width: 120,
-                      height: 196,
-                      child: Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
-                        Positioned(top: 172, child: CustomPaint(size: Size(80, 120 + 160 * lift), painter: RocketFlame(t * 3, ign))),
-                        Image.asset(roomRocketArt(lvl), height: 196, filterQuality: FilterQuality.medium,
-                            errorBuilder: (_, __, ___) => const Text('🚀', style: TextStyle(fontSize: 120))),
-                      ]),
-                    ),
-                  ),
-                Align(
-                  alignment: const Alignment(0, -.15),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Transform.scale(
-                      scale: title,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 26),
-                        child: Text(
-                          widget.text,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white, shadows: [Shadow(color: Color(0xFFFF6A2B), blurRadius: 18)]),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    _results(show),
-                  ]),
-                ),
-              ]),
-            );
-          },
-        ),
-      ),
-    );
-  }
+      );
 }
 
-/// Everything around the rocket, drawn in one pass so it stays smooth.
-class _LaunchFx extends CustomPainter {
-  _LaunchFx(this.t, this.lift, this.rocketY, this.screen);
-  final double t, lift, rocketY;
-  final Size screen;
-
-  @override
-  void paint(Canvas c, Size s) {
-    final r = Random(11);
-    final cx = s.width / 2;
-    // stars: still at first, streaking down once the rocket flies
-    for (var i = 0; i < 80; i++) {
-      final x = r.nextDouble() * s.width;
-      final sp = .5 + r.nextDouble() * 1.5;
-      final y = (r.nextDouble() * s.height + lift * s.height * 3 * sp) % s.height;
-      final len = 1 + lift * 40 * sp;
-      c.drawLine(Offset(x, y), Offset(x, y - len), Paint()
-        ..color = Colors.white.withValues(alpha: .25 + .45 * r.nextDouble())
-        ..strokeWidth = 1.3);
-    }
-    // smoke clouds at the launch pad and along the trail
-    final pad = Offset(cx, s.height * .52 + 200);
-    for (var i = 0; i < 26; i++) {
-      final ph = r.nextDouble();
-      final grow = ((t - .04 - ph * .1) / .5).clamp(0.0, 1.0);
-      if (grow <= 0) continue;
-      final dir = (r.nextDouble() - .5) * 2;
-      final p = pad + Offset(dir * 160 * grow, -20 * grow + r.nextDouble() * 20);
-      final rad = 18 + 60 * grow * (.5 + r.nextDouble());
-      c.drawCircle(p, rad, Paint()
-        ..color = const Color(0xFFC9C2D9).withValues(alpha: .35 * (1 - grow * .8))
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18));
-    }
-    if (lift > 0 && lift < 1) {
-      for (var i = 0; i < 18; i++) {
-        final k = i / 18;
-        final y = rocketY + 196 + k * (s.height - rocketY);
-        final w = 14 + k * 50;
-        c.drawCircle(Offset(cx + sin(i * 1.7 + t * 20) * 6 * k, y), w, Paint()
-          ..color = const Color(0xFFE8E0F5).withValues(alpha: .22 * (1 - k))
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14));
-      }
-    }
-    // burst high up when the rocket has left the screen
-    final b = ((t - .54) / .24).clamp(0.0, 1.0);
-    if (b > 0 && b < 1) {
-      final centre = Offset(cx, s.height * .2);
-      c.drawCircle(centre, 40 + 200 * b, Paint()
-        ..color = const Color(0xFFFFE9A8).withValues(alpha: .5 * (1 - b))
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 40));
-      const cols = [Color(0xFFFFD36B), Color(0xFFFF6A8A), Color(0xFF7FD6FF), Color(0xFFB98BFF), Color(0xFFFFFFFF)];
-      for (var i = 0; i < 90; i++) {
-        final a = r.nextDouble() * 2 * pi;
-        final v = 120 + r.nextDouble() * 220;
-        final d = Curves.easeOutCubic.transform(b) * v;
-        final p = centre + Offset(cos(a) * d, sin(a) * d + 60 * b * b);
-        c.drawCircle(p, 2.6 * (1 - b) + .8, Paint()..color = cols[i % cols.length].withValues(alpha: 1 - b));
-      }
-    }
-    // gold coins raining down while the results show
-    final rain = ((t - .6) / .36).clamp(0.0, 1.0);
-    if (rain > 0) {
-      for (var i = 0; i < 46; i++) {
-        final x = r.nextDouble() * s.width;
-        final start = r.nextDouble() * .5;
-        final f = ((rain - start) / .5);
-        if (f <= 0 || f >= 1) continue;
-        final y = -20 + f * (s.height + 40);
-        final spin = cos((t * 30) + i).abs();
-        final rr = 7 + r.nextDouble() * 5;
-        c.drawOval(Rect.fromCenter(center: Offset(x, y), width: rr * 2 * (.3 + .7 * spin), height: rr * 2), Paint()
-          ..shader = const LinearGradient(colors: [Color(0xFFFFF1B0), Color(0xFFE9A020)]).createShader(Rect.fromCircle(center: Offset(x, y), radius: rr)));
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_LaunchFx o) => o.t != t;
-}
-
-// =====================================================================  room support
-/// Weekly Room Support: the room climbs levels by gift income + unique visitors.
-/// After the week ends the owner and the room admins (partners) claim coins.
 Future<void> showRoomSupport(BuildContext context, int roomId) => showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -903,7 +709,7 @@ Future<void> showRocketReward(BuildContext context, Map<String, dynamic> res) {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
             decoration: BoxDecoration(color: const Color(0xFF1C6A8A), borderRadius: BorderRadius.circular(14)),
-            child: Text(mine != null ? 'You won ${grouped(mine['coins'] as num)} coins. Collect on the level card!' : 'Better luck next time!',
+            child: Text(mine != null ? 'You won ${grouped(mine['coins'] as num)} coins!' : 'Better luck next time!',
                 style: TextStyle(fontWeight: FontWeight.w800, color: mine != null ? C.gold : Colors.white)),
           ),
           const SizedBox(height: 4),
