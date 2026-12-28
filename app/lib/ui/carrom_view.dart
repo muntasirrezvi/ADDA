@@ -140,7 +140,7 @@ class CarromView extends StatelessWidget {
       Positioned(
         left: sliderX - 40,
         top: 1296,
-        child: IgnorePointer(child: Opacity(opacity: mine ? 1 : .42, child: const SizedBox(width: 80, height: 80, child: CustomPaint(painter: CarromCoinPainter('s'))))),
+        child: IgnorePointer(child: Opacity(opacity: mine && tip == null ? 1 : .45, child: const SizedBox(width: 80, height: 80, child: CustomPaint(painter: CarromCoinPainter('s'))))),
       ),
       if (note != null || tip != null)
         Positioned(
@@ -353,7 +353,8 @@ class CarromBoardPainter extends CustomPainter {
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1 + rnd.nextDouble() * 3.2
-            ..color = (rnd.nextBool() ? const Color(0xFF9A5530) : const Color(0xFFF6BE96)).withValues(alpha: .05 + rnd.nextDouble() * .12));
+            ..color = (rnd.nextBool() ? const Color(0xFF9A5530) : const Color(0xFFF6BE96)).withValues(alpha: .03 + rnd.nextDouble() * .09)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2));
     }
     // shade along the edges
     c.drawRRect(woodR, Paint()
@@ -552,7 +553,7 @@ class _PiecesPainter extends CustomPainter {
   /// Yellow ring with four little turning arrows round the striker that is about to shoot.
   void _glow(Canvas c, Offset o, double r, double turn) {
     final rr = r * 1.36;
-    c.drawCircle(o, rr, Paint()..color = const Color(0x55FFB300));
+    c.drawCircle(o, rr, Paint()..color = const Color(0xB3FF9D00));
     c.drawCircle(o, rr, Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 9
