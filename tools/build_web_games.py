@@ -42,9 +42,17 @@ assert html.count(hook) == 1
 html = html.replace(hook, """window.addaPlay=k=>{tgMode='ai';window.ADDA=null;go(k);window.ADDA=k;
  ({ludo:()=>luStart(),carrom:()=>crStart(),c29:()=>c9Start(true),rang:()=>rcStart(),hazari:()=>hzStart(true)})[k]()};
 """ + hook)
+# Carrom: the board is measured like the room game's table (see carrom_plus.js)
+for old, new in (
+    ("const CR_A=44,CR_B=756,CR_PK=37,CR_PP=[[60,60],[740,60],[60,740],[740,740]],CR_RC=21,CR_RS=27;",
+     "const CR_A=16,CR_B=784,CR_PK=38,CR_PP=[[52,52],[748,52],[52,748],[748,748]],CR_RC=21,CR_RS=28;"),
+    ("s===0?{x:150+u*500,y:700}:s===1?{x:100,y:650-u*500}:s===2?{x:650-u*500,y:100}:{x:700,y:150+u*500}",
+     "s===0?{x:189+u*422,y:663}:s===1?{x:137,y:611-u*422}:s===2?{x:611-u*422,y:137}:{x:663,y:189+u*422}"),
+):
+    assert html.count(old) == 1, old
+    html = html.replace(old, new)
 # Carrom: fixes and easier controls on top of the prototype's game
 here = os.path.dirname(os.path.abspath(__file__))
-html += '<style>#crGo{display:none;flex:none;height:34px;padding:0 16px;border:0;border-radius:17px;font:800 13px Jost,sans-serif;letter-spacing:.6px;background:var(--gg);color:#231604;box-shadow:0 0 14px -2px #ffd666}#crGo.on{display:block}.cr9 .cr_pwb{height:16px;border-radius:9px;touch-action:none;cursor:pointer}</style>'
 plus = open(os.path.join(here, 'carrom_plus.js'), encoding='utf-8').read()
 plus += '\n' + open(os.path.join(here, 'rang_online.js'), encoding='utf-8').read()
 # at the very end of the prototype's script block: after the game, and able to replace its functions
