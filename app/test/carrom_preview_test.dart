@@ -33,7 +33,7 @@ void main() {
     ('carrom_room_half', const Size(390, 844), 480.0, CarromScene(pieces: _rack(), striker: const Offset(.5, .845), glow: true), 0, 'Slide to move Striker'),
     ('carrom_small_aiming', const Size(360, 640), 443.0, CarromScene(pieces: _rack(), striker: const Offset(.42, .845), glow: true, aimAng: -1.4, aimPow: .7), 0, null),
   ]) {
-    testWidgets(name, (t) async {
+    testWidgets(name, timeout: const Timeout(Duration(minutes: 2)), (t) async {
       final l = FontLoader('Jost');
       for (final w in [400, 500, 600, 700, 800, 900]) {
         l.addFont(Future.value(ByteData.sublistView(File('assets/fonts/Jost-$w.ttf').readAsBytesSync())));
@@ -56,16 +56,18 @@ void main() {
         onSlide: (_) {},
         onMenu: () {},
       );
+      // load the pictures first: an image first asked for by a widget never finishes in a test
+      await t.pumpWidget(const MaterialApp(home: SizedBox()));
+      await t.runAsync(() async {
+        for (var i = 0; i < 3; i++) {
+          await precacheImage(FileImage(File('test/ui_fixtures/av$i.webp')), t.element(find.byType(SizedBox).first));
+        }
+      });
       await t.pumpWidget(MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: ThemeData(fontFamily: 'Jost', brightness: Brightness.dark),
         home: Material(color: const Color(0xFF1B1030), child: Align(alignment: Alignment.bottomCenter, child: SizedBox(width: size.width, height: height, child: view))),
       ));
-      await t.runAsync(() async {
-        for (var i = 0; i < 3; i++) {
-          await precacheImage(FileImage(File('test/ui_fixtures/av$i.webp')), t.element(find.byType(CarromView)));
-        }
-      });
       await t.pump();
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('preview_ui/$name.png'));
       debugDisableShadows = true;
