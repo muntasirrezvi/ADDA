@@ -2,8 +2,8 @@
 // same constants, same order of operations, plain 64-bit floats, so phones and server agree.
 // Keep both in step when either changes.
 
-export const kCoinR = 0.0225;
-export const kStrikerR = 0.03;
+export const kCoinR = 0.027;
+export const kStrikerR = 0.036;
 export const kPocketR = 0.05;
 export const kPocketInset = 0.042;
 export const kBaseline = 0.845;

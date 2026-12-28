@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
+import '../ui/carrom_view.dart';
 import '../widgets/common.dart';
 import 'games.dart' show gamesGate;
 import 'games_kit.dart' show PressButton, Sfx;
@@ -19,8 +20,8 @@ import 'games_kit.dart' show PressButton, Sfx;
 
 // ---------------------------------------------------------------------- physics (board is 0..1 square)
 
-const double kCoinR = .0225;
-const double kStrikerR = .03;
+const double kCoinR = .027;
+const double kStrikerR = .036;
 const double kPocketR = .05;
 const double kPocketInset = .042;
 const double kBaseline = .845; // White's line; Black's is 1 - this
@@ -165,6 +166,68 @@ CarromShot simulateCarrom(List<Map<String, dynamic>> coins, int player, double s
 
 // ---------------------------------------------------------------------- open / join from the room
 
+/// The table that is open in the room right now. The room shows it over its lower half.
+class CarromOpen {
+  CarromOpen(this.roomId, this.game);
+  final int roomId;
+  final Map<String, dynamic> game;
+  int get id => (game['id'] as num).toInt();
+}
+
+final ValueNotifier<CarromOpen?> carromDock = ValueNotifier(null);
+
+void showCarrom(int roomId, Map<String, dynamic> game) => carromDock.value = CarromOpen(roomId, game);
+
+/// Bottom part of the room: the board, with the room still visible and usable above it.
+class CarromPanel extends StatelessWidget {
+  const CarromPanel({super.key, required this.roomId});
+  final int roomId;
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<CarromOpen?>(
+        valueListenable: carromDock,
+        builder: (context, open, _) {
+          if (open == null || open.roomId != roomId) return const SizedBox.shrink();
+          final mq = MediaQuery.of(context);
+          final height = math.min(mq.size.width * kCarromH / kCarromW, (mq.size.height - mq.padding.top) * .72);
+          // the back button puts the board away; the game goes on and the room chip opens it again
+          return PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (popped, _) {
+              if (!popped) carromDock.value = null;
+            },
+            child: Align(
+            alignment: Alignment.bottomCenter,
+            child: TweenAnimationBuilder<double>(
+              key: ValueKey(open.id),
+              tween: Tween(begin: 1, end: 0),
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeOutCubic,
+              builder: (_, v, child) => FractionalTranslation(translation: Offset(0, v), child: child),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {},
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+                  child: ColoredBox(
+                    color: const Color(0xFF540F05),
+                    child: Padding(
+                      padding: EdgeInsets.only(bottom: mq.padding.bottom),
+                      child: SizedBox(
+                        width: double.infinity,
+                        height: height,
+                        child: CarromTable(key: ValueKey(open.id), gameId: open.id, initial: open.game, onClose: () => carromDock.value = null),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          );
+        },
+      );
+}
+
 Future<void> startCarrom(BuildContext context, int roomId) async {
   try {
     final info = Map<String, dynamic>.from(await App.i.rpc('carrom_info') as Map);
@@ -175,7 +238,7 @@ Future<void> startCarrom(BuildContext context, int roomId) async {
     if (!context.mounted) return;
     final g = Map<String, dynamic>.from(await App.i.rpc('carrom_open', {'p_room': roomId, 'p_bet': bet}) as Map);
     if (!context.mounted) return;
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => CarromScreen(gameId: (g['id'] as num).toInt(), initial: g)));
+    showCarrom(roomId, g);
   } catch (e) {
     if (context.mounted) toast(context, errText(e), bad: true);
   }
@@ -300,7 +363,7 @@ class _CarromChipsState extends State<CarromChips> {
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: GestureDetector(
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CarromScreen(gameId: (g['id'] as num).toInt(), initial: g))),
+            onTap: () => showCarrom(widget.roomId, g),
             child: Container(
               width: 86,
               padding: const EdgeInsets.all(6),
@@ -333,10 +396,10 @@ class _MiniBoard extends CustomPainter {
   const _MiniBoard();
   @override
   void paint(Canvas c, Size s) {
-    _paintBoard(c, s);
+    const CarromBoardPainter().paint(c, s);
     final u = s.width;
-    for (final (dx, dy, col) in const [(.5, .5, 'q'), (.44, .5, 'w'), (.56, .5, 'b'), (.5, .44, 'b'), (.5, .56, 'w')]) {
-      _paintCoin(c, Offset(dx * u, dy * u), kCoinR * u * 1.6, col);
+    for (final (dx, dy, col) in const [(.5, .5, 'q'), (.41, .5, 'w'), (.59, .5, 'b'), (.5, .41, 'b'), (.5, .59, 'w')]) {
+      paintCarromCoin(c, Offset(dx * u, dy * u), u * .048, col);
     }
   }
 
@@ -346,15 +409,16 @@ class _MiniBoard extends CustomPainter {
 
 // ---------------------------------------------------------------------- the game screen
 
-class CarromScreen extends StatefulWidget {
-  const CarromScreen({super.key, required this.gameId, this.initial});
+class CarromTable extends StatefulWidget {
+  const CarromTable({super.key, required this.gameId, this.initial, required this.onClose});
   final int gameId;
   final Map<String, dynamic>? initial;
+  final VoidCallback onClose;
   @override
-  State<CarromScreen> createState() => _CarromScreenState();
+  State<CarromTable> createState() => _CarromTableState();
 }
 
-class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderStateMixin {
+class _CarromTableState extends State<CarromTable> with TickerProviderStateMixin {
   Map<String, dynamic>? _g;
   RealtimeChannel? _ch;
   Timer? _clock;
@@ -364,15 +428,18 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
   // aiming
   double _slider = .5; // striker position on my line, 0..1 from my left
   Offset? _drag; // finger position in board units while pulling back
-  double? _lockAng; // aim set by touching where to shoot; fired with STRIKE
-  double _power = .55;
   Offset _down = Offset.zero;
-  String? _mode; // what this touch is doing: start, slide, aim or pull
+  bool _moved = false; // has used the slider this turn
+  String? _note; // short message under the board (foul, queen)
+  Timer? _noteTimer;
+  final ValueNotifier<CarromScene> _sceneNow = ValueNotifier(const CarromScene());
+  late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(seconds: 3))..repeat();
+  double _t = 0; // position in the replay, in frames (1/60 s), with the part between two frames
+  int _sunk = 0; // coins already heard dropping
   // animation of a shot
   late final Ticker _ticker = createTicker(_onTick);
   CarromShot? _anim;
   Duration _animStart = Duration.zero;
-  int _frame = 0;
   int _shownSeq = -1; // last shot already animated
   VoidCallback? _afterAnim;
   // turn clock: when the current turn runs out, on this phone's clock
@@ -408,7 +475,10 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
   @override
   void dispose() {
     _clock?.cancel();
+    _noteTimer?.cancel();
     _ticker.dispose();
+    _spin.dispose();
+    _sceneNow.dispose();
     if (_ch != null) db.removeChannel(_ch!);
     super.dispose();
   }
@@ -416,7 +486,6 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
   Map<String, dynamic> get _st => Map<String, dynamic>.from((_g?['state'] as Map?) ?? const {});
   List<String> get _players => List<String>.from((_g?['players'] as List?) ?? const []);
   int get _me => _players.indexOf(myId ?? '');
-  Offset _grab = Offset.zero;
   bool get _flip => _me == 1; // Black sees the board turned round
   int get _turn => (_st['turn'] as num?)?.toInt() ?? 0;
   bool get _myTurn => _g?['status'] == 'playing' && _me >= 0 && _turn == _me && _anim == null;
@@ -443,18 +512,21 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
       final note = last?['note'] as String?;
       if (note != null && seq > _notedSeq && row['status'] == 'playing') {
         _notedSeq = seq;
-        toast(context, switch (note) {
+        _say(switch (note) {
           'foul' => 'Foul! Striker in the pocket',
-          'queen covered' => 'Queen covered 👑',
-          'cover the queen' => 'Queen in! Pocket one of your coins next to cover it',
-          'queen back' => 'Queen not covered — it goes back to the middle',
+          'queen covered' => 'Queen covered',
+          'cover the queen' => 'Queen in! Now cover it',
+          'queen back' => 'Queen not covered, back to middle',
           _ => 'Cover the queen before your last coin',
         });
       }
       final newTurn = (row['state'] as Map?)?['seq'] != _st['seq'];
       setState(() {
         _g = row;
-        if (newTurn) _lockAng = _drag = null;
+        if (newTurn) {
+          _drag = null;
+          _moved = false;
+        }
       });
       if (row['status'] == 'done' && !_celebrated) {
         _celebrated = true;
@@ -522,12 +594,22 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
     }
   }
 
+  void _say(String text) {
+    _noteTimer?.cancel();
+    setState(() => _note = text);
+    _noteTimer = Timer(const Duration(milliseconds: 2600), () {
+      if (mounted) setState(() => _note = null);
+    });
+  }
+
   void _play(CarromShot shot, List<Map<String, dynamic>> from, VoidCallback done) {
     Sfx.play('pop', volume: .7);
     setState(() {
       _animFrom = from;
       _anim = shot;
-      _frame = 0;
+      _t = 0;
+      _sunk = 0;
+      _sinkAt = _pocketTimes(shot);
       _afterAnim = done;
     });
     _animStart = Duration.zero;
@@ -535,16 +617,31 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
     _ticker.start();
   }
 
+  static const _sinkFrames = 14.0;
+
+  /// For every body, the frame in which it first is gone (dropped into a pocket), or null.
+  List<int?> _pocketTimes(CarromShot shot) => [
+        for (var i = 0; i < shot.frames.first.length; i++)
+          () {
+            final k = shot.frames.indexWhere((f) => f[i] == null);
+            return k < 0 ? null : k;
+          }()
+      ];
+  List<int?> _sinkAt = const [];
+
   void _onTick(Duration el) {
     final shot = _anim;
     if (shot == null) return;
     if (_animStart == Duration.zero) _animStart = el;
-    final f = ((el - _animStart).inMicroseconds / 16667).floor();
-    if (f >= shot.frames.length) {
+    // follows the screen's own refresh rate (60, 90 or 120 a second) by sliding between physics frames
+    _t = (el - _animStart).inMicroseconds / 16667;
+    final dropped = _sinkAt.where((k) => k != null && k <= _t).length;
+    if (dropped > _sunk) {
+      _sunk = dropped;
+      Sfx.play('coin', volume: .6);
+    }
+    if (_t >= shot.frames.length - 1 + _sinkFrames) {
       _ticker.stop();
-      for (var i = 0; i < shot.potted.length; i++) {
-        Future.delayed(Duration(milliseconds: 80 * i), () => Sfx.play('coin', volume: .6));
-      }
       if (shot.foul) Sfx.play('lose', volume: .5);
       final after = _afterAnim;
       setState(() {
@@ -554,7 +651,7 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
       after?.call();
       return;
     }
-    if (f != _frame) setState(() => _frame = f);
+    _sceneNow.value = _scene();
   }
 
   /// Where the striker stands: the chosen place, or the nearest one on my line that is not on top of a coin.
@@ -572,22 +669,25 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
     return want;
   }
 
-  /// In front of my striker, towards the middle of the board.
-  bool _ahead(Offset p) => _flip ? p.dy > strikerY(_me) + .03 : p.dy < strikerY(_me) - .03;
-
-  void _aimAt(Offset p) {
-    final v = p - Offset(_sx, strikerY(_me));
-    if (v.distance > .04) setState(() => _lockAng = math.atan2(v.dy, v.dx));
+  void _slide(double v) {
+    if (!_myTurn) return;
+    setState(() {
+      _slider = v;
+      _moved = true;
+    });
   }
 
-  void _slideTo(double x) {
-    final s = _flip ? 1 - x : x;
-    setState(() => _slider = ((s - kLineFrom) / (kLineTo - kLineFrom)).clamp(0.0, 1.0));
-  }
+  /// Board point under the finger, as the server sees the board (Black's screen is turned round).
+  Offset _seen(Offset p) => _flip ? Offset(1 - p.dx, 1 - p.dy) : p;
 
-  Offset _toBoard(Offset local, double size) {
-    final p = Offset(local.dx / size, local.dy / size);
-    return _flip ? Offset(1 - p.dx, 1 - p.dy) : p;
+  void _release() {
+    final d = _drag;
+    if (d == null) return;
+    setState(() => _drag = null);
+    final v = Offset(_sx, strikerY(_me)) - d;
+    final pow = (v.distance / .32).clamp(0.0, 1.0);
+    if (pow < .06) return; // brought back to where it started: no shot
+    _shoot(math.atan2(v.dy, v.dx), pow);
   }
 
   Future<void> _shoot(double ang, double pow) async {
@@ -597,7 +697,6 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
     final (vx, vy) = shotVelocity(ang, pow);
     final sx = _sx;
     final shot = simulateCarrom(before, _me, sx, vx, vy);
-    _lockAng = null;
     _drag = null;
     _shownSeq = seq;
     final done = Completer<void>();
@@ -635,480 +734,246 @@ class _CarromScreenState extends State<CarromScreen> with SingleTickerProviderSt
     if (mounted) setState(() => _busy = false);
   }
 
+  // colours of the coins in the order the simulation uses them (the board when the shot started)
+  List<Map<String, dynamic>> _animFrom = const [];
+
+  /// What is on the board at this instant.
+  CarromScene _scene() {
+    final shot = _anim;
+    if (shot != null) {
+      final last = shot.frames.length - 1;
+      final i = math.min(_t.floor(), last), j = math.min(i + 1, last);
+      final f = (_t - i).clamp(0.0, 1.0);
+      (Offset?, double) body(int k) {
+        final a = shot.frames[i][k], b = shot.frames[j][k];
+        if (a != null) return (b == null ? a : Offset.lerp(a, b, f), 0);
+        // gone: slide into the nearest pocket and shrink
+        final gone = _sinkAt[k]!;
+        final from = shot.frames[math.max(0, gone - 1)][k]!;
+        var pocket = _pockets.first;
+        for (final p in _pockets) {
+          if ((p - from).distanceSquared < (pocket - from).distanceSquared) pocket = p;
+        }
+        final u = ((_t - gone) / _sinkFrames).clamp(0.0, 1.0);
+        return (Offset.lerp(from, pocket, Curves.easeOut.transform(u)), u);
+      }
+
+      final bodies = shot.frames.first.length;
+      final pieces = <CarromPiece>[];
+      for (var k = 0; k < bodies - 1 && k < _animFrom.length; k++) {
+        final (p, sink) = body(k);
+        if (p != null && sink < 1) pieces.add(CarromPiece(p, '${_animFrom[k]['c']}', sink));
+      }
+      final (s, sink) = body(bodies - 1);
+      return CarromScene(pieces: pieces, striker: s, strikerSink: sink, flip: _flip, coinR: kCoinR, strikerR: kStrikerR);
+    }
+    final playing = _g?['status'] == 'playing';
+    final waiting = _g?['status'] == 'waiting';
+    final coins = waiting ? _rack : _coins;
+    Offset? striker;
+    if (playing) striker = _myTurn ? Offset(_sx, strikerY(_me)) : Offset(.5, strikerY(_turn));
+    double? ang, pow;
+    if (_myTurn && _drag != null) {
+      final v = Offset(_sx, strikerY(_me)) - _drag!;
+      pow = (v.distance / .32).clamp(0.0, 1.0);
+      ang = math.atan2(v.dy, v.dx);
+    }
+    return CarromScene(
+      pieces: [for (final c in coins) CarromPiece(Offset((c['x'] as num).toDouble(), (c['y'] as num).toDouble()), '${c['c']}')],
+      striker: striker,
+      glow: playing,
+      aimAng: ang,
+      aimPow: pow,
+      flip: _flip,
+      coinR: kCoinR,
+      strikerR: kStrikerR,
+    );
+  }
+
+  /// The opening layout, shown while waiting for the second player (the server makes the real one).
+  static final List<Map<String, dynamic>> _rack = () {
+    final out = <Map<String, dynamic>>[{'c': 'q', 'x': .5, 'y': .5}];
+    void at(double r, double deg, String c) => out.add({'c': c, 'x': .5 + r * kCoinR * math.cos(deg * math.pi / 180), 'y': .5 + r * kCoinR * math.sin(deg * math.pi / 180)});
+    for (var k = 0; k < 6; k++) {
+      at(2.04, 16.0 + k * 60, k.isEven ? 'b' : 'w');
+    }
+    for (var k = 0; k < 12; k++) {
+      at(k.isEven ? 4.08 : 3.56, 16.0 + k * 30, k.isEven ? 'w' : 'b');
+    }
+    return out;
+  }();
+
   @override
   Widget build(BuildContext context) {
     final g = _g;
-    if (g == null) return const Scaffold(body: Center(child: CircularProgressIndicator(color: C.gold)));
-    final status = '${g['status']}';
-    return Scaffold(
-      backgroundColor: const Color(0xFF1C0F07),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        title: const Text('Carrom'),
-        actions: [IconButton(icon: const Icon(Icons.help_outline), onPressed: _help)],
-      ),
-      body: Container(
-        decoration: const BoxDecoration(gradient: RadialGradient(center: Alignment(0, -.2), radius: 1.1, colors: [Color(0xFF5A3418), Color(0xFF1C0F07)])),
-        child: SafeArea(
-          child: switch (status) {
-            'waiting' => _lobby(g),
-            'cancelled' => const Center(child: Text('This table was closed.', style: TextStyle(color: C.mute))),
-            _ => _table(g),
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _lobby(Map<String, dynamic> g) {
-    final host = g['host_id'] == myId;
-    return Center(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const SizedBox(width: 170, height: 170, child: CustomPaint(painter: _MiniBoard())),
-        const SizedBox(height: 18),
-        Text(host ? 'Waiting for a player 1/2' : '${Profiles.get(g['host_id'] as String?)?['username'] ?? 'Someone'} wants to play Carrom', style: serif(19), textAlign: TextAlign.center),
-        const SizedBox(height: 6),
-        Text(
-          ((g['bet'] as num?) ?? 0) > 0
-              ? '1 vs 1 · 🪙 ${_coinsText(g['bet'] as num)} each · winner gets ${_coinsText(carromPot(g['bet'] as num, .05))}'
-              : '1 vs 1 · free to play',
-          style: const TextStyle(color: C.mute),
-        ),
-        if (host && ((g['bet'] as num?) ?? 0) > 0)
-          const Padding(padding: EdgeInsets.only(top: 4), child: Text('Your stake comes back if nobody joins', style: TextStyle(color: C.mute, fontSize: 12))),
-        const SizedBox(height: 22),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 50),
-          child: host
-              ? PressButton(label: 'CLOSE TABLE', color: C.ruby, busy: _busy, onTap: () async {
-                  await _rpc('carrom_leave', {'p_id': widget.gameId});
-                  if (mounted) Navigator.pop(context);
-                })
-              : PressButton(
-                  label: ((g['bet'] as num?) ?? 0) > 0 ? 'JOIN · 🪙 ${_coinsText(g['bet'] as num)}' : 'JOIN',
-                  busy: _busy,
-                  onTap: () async {
-                    final bet = (g['bet'] as num?) ?? 0;
-                    if (bet > 0) {
-                      if (await gamesGate(context) == null || !mounted) return;
-                      final sure = await confirm(context, 'Play for coins?', '${_coinsText(bet)} coins are held until the game ends. Win and you get ${_coinsText(carromPot(bet, .05))}.', yes: 'Play');
-                      if (!sure) return;
-                    }
-                    await _rpc('carrom_join', {'p_id': widget.gameId});
-                  },
-                ),
-        ),
-      ]),
-    );
-  }
-
-  Widget _table(Map<String, dynamic> g) {
+    if (g == null) return const Center(child: CircularProgressIndicator(color: C.gold));
+    _sceneNow.value = _scene();
     final st = _st;
-    final score = List<num>.from((st['score'] as List?) ?? const [0, 0]);
     final players = _players;
-    final done = g['status'] == 'done';
-    final left = _secondsLeft;
+    final status = '${g['status']}';
+    final score = List<num>.from((st['score'] as List?) ?? const [0, 0]);
     final misses = List<num>.from((st['misses'] as List?) ?? const [0, 0]);
-    final turnMisses = misses.length > _turn ? misses[_turn].toInt() : 0;
-    // top of the screen = the opponent (or Black for people watching)
-    final top = _flip ? 0 : 1, bottom = _flip ? 1 : 0;
-    return Stack(children: [
-      Column(children: [
-        _playerBar(players, top, score, st),
-        Expanded(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: AspectRatio(aspectRatio: 1, child: LayoutBuilder(builder: (_, box) => _board(box.maxWidth))),
-            ),
-          ),
-        ),
-        _playerBar(players, bottom, score, st),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
-          child: !_myTurn
-              ? const SizedBox(height: 48)
-              : _lockAng == null
-                  ? Row(children: [
-                      const Icon(Icons.swap_horiz, color: C.gold),
-                      Expanded(child: Slider(value: _slider, activeColor: C.gold, onChanged: (v) => setState(() => _slider = v))),
-                    ])
-                  : Row(children: [
-                      IconButton(tooltip: 'Cancel aim', icon: const Icon(Icons.close, color: C.mute), onPressed: () => setState(() => _lockAng = null)),
-                      const Icon(Icons.bolt, color: C.gold),
-                      Expanded(child: Slider(value: _power, min: .12, activeColor: Color.lerp(const Color(0xFF7CF5B5), const Color(0xFFFF4A3A), _power), onChanged: (v) => setState(() => _power = v))),
-                      FilledButton(
-                        style: FilledButton.styleFrom(backgroundColor: C.gold, foregroundColor: const Color(0xFF231604), textStyle: const TextStyle(fontWeight: FontWeight.w900)),
-                        onPressed: _busy ? null : () => _shoot(_lockAng!, _power),
-                        child: const Text('STRIKE'),
-                      ),
-                    ]),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text(
-            done
-                ? ''
-                : _anim != null
-                    ? ''
-                    : _myTurn
-                        ? 'Your turn · ${left}s — pull back, or tap where to shoot${turnMisses > 0 ? '\nMissed $turnMisses/3 — miss 3 turns and you lose' : ''}'
-                        : "${_name(players.length > _turn ? players[_turn] : null)} is aiming… ${left}s${turnMisses > 0 ? ' · missed $turnMisses/3' : ''}",
-            textAlign: TextAlign.center,
-            style: TextStyle(color: _myTurn ? C.gold : Colors.white70, fontWeight: FontWeight.w700),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
-          child: Row(children: [
-            if (_me >= 0 && !done)
-              TextButton.icon(
-                onPressed: _busy
-                    ? null
-                    : () async {
-                        final sure = await confirm(context, 'Leave the game?', ((g['bet'] as num?) ?? 0) > 0 ? 'Leaving a running game counts as a loss — the other player gets the pot.' : 'Leaving a running game counts as a loss.', yes: 'Leave', danger: true);
-                        if (!sure) return;
-                        await _rpc('carrom_leave', {'p_id': widget.gameId});
-                        if (mounted) Navigator.pop(context);
-                      },
-                icon: const Icon(Icons.logout, size: 18, color: C.mute),
-                label: const Text('Leave', style: TextStyle(color: C.mute)),
-              ),
-            const Spacer(),
-            if (((g['bet'] as num?) ?? 0) > 0)
-              Padding(
-                padding: const EdgeInsets.only(right: 10),
-                child: Text('Pot 🪙 ${_coinsText(carromPot(g['bet'] as num, .05))}', style: const TextStyle(color: C.gold, fontWeight: FontWeight.w800)),
-              ),
-          ]),
-        ),
-      ]),
-      if (done && _anim == null) Positioned.fill(child: _doneOverlay(g)),
-    ]);
+    final myMisses = _me >= 0 && misses.length > _me ? misses[_me].toInt() : 0;
+    // my own picture and score on the left; people watching see White on the left
+    final leftI = _me < 0 ? 0 : _me, rightI = 1 - leftI;
+    CarromSeat? seat(int i) {
+      if (i >= players.length) return null;
+      return CarromSeat(
+        face: Avatar(profile: Profiles.get(players[i]), size: 130, decor: false),
+        name: _name(players[i]),
+        coin: i == 0 ? 'w' : 'b',
+        score: score.length > i ? score[i].toInt() : 0,
+        queen: (st['queen'] as num?)?.toInt() == i,
+      );
+    }
+
+    final left = _secondsLeft;
+    return Material(
+      type: MaterialType.transparency,
+      child: CarromView(
+        scene: _sceneNow,
+        spin: _spin,
+        left: seat(leftI),
+        right: seat(rightI),
+        turnSide: status == 'playing' && _anim == null ? (_turn == leftI ? 0 : 1) : null,
+        turnKey: (st['seq'] as num?)?.toInt() ?? 0,
+        turnFrom: left / _turnSeconds,
+        turnLeft: Duration(seconds: left),
+        slider: _slider,
+        onSlide: _myTurn && !_busy ? _slide : null,
+        tip: !_myTurn || _drag != null
+            ? null
+            : myMisses > 0
+                ? 'Missed $myMisses/3 turns'
+                : _moved
+                    ? 'Pull back and let go'
+                    : 'Slide to move Striker',
+        note: _note,
+        overlay: status == 'waiting'
+            ? _lobby(g)
+            : status == 'cancelled'
+                ? _card([const Text('This table was closed.', style: TextStyle(color: Colors.white)), const SizedBox(height: 12), PressButton(label: 'OK', onTap: widget.onClose)])
+                : status == 'done' && _anim == null
+                    ? _doneCard(g)
+                    : null,
+        onMenu: _menu,
+        onDown: _myTurn && !_busy ? (p) => _down = _seen(p) : null,
+        // pull back from anywhere on the board: the further the finger travels, the harder the shot
+        onDrag: _myTurn && !_busy ? (p) => setState(() => _drag = Offset(_sx, strikerY(_me)) + (_seen(p) - _down)) : null,
+        onRelease: _myTurn && !_busy ? _release : null,
+      ),
+    );
   }
 
   String _name(String? id) => id == myId ? 'You' : '${Profiles.get(id)?['username'] ?? 'Player'}';
 
-  Widget _playerBar(List<String> players, int i, List<num> score, Map<String, dynamic> st) {
-    if (i >= players.length) return const SizedBox(height: 56);
-    final active = _turn == i && _g?['status'] == 'playing';
-    final queen = (st['queen'] as num?)?.toInt() == i;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: Row(children: [
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 250),
-          padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: active ? [BoxShadow(color: C.gold.withValues(alpha: .9), blurRadius: 14, spreadRadius: 1)] : null),
-          child: Avatar(profile: Profiles.get(players[i]), size: 40, decor: false),
+  /// A card in the middle of the board, sized in screen pixels so buttons stay easy to tap.
+  Widget _card(List<Widget> children) => Container(
+        alignment: Alignment.center,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SizedBox(
+            width: 960,
+            child: FittedBox(
+              child: Container(
+                width: 280,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: const Color(0xEE2A0C05), borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFFF6A08), width: 2)),
+                child: Column(mainAxisSize: MainAxisSize.min, children: children),
+              ),
+            ),
+          ),
         ),
-        const SizedBox(width: 10),
-        Expanded(child: Text(_name(players[i]), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, color: active ? C.gold : Colors.white))),
-        if (queen) const Padding(padding: EdgeInsets.only(right: 6), child: SizedBox(width: 18, height: 18, child: CustomPaint(painter: _CoinIcon('q')))),
-        SizedBox(width: 20, height: 20, child: CustomPaint(painter: _CoinIcon(i == 0 ? 'w' : 'b'))),
-        const SizedBox(width: 6),
-        Text('${score.length > i ? score[i] : 0}/9', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-      ]),
-    );
+      );
+
+  Widget _lobby(Map<String, dynamic> g) {
+    final host = g['host_id'] == myId;
+    final bet = (g['bet'] as num?) ?? 0;
+    return _card([
+      Text(host ? 'Waiting for a player 1/2' : '${Profiles.get(g['host_id'] as String?)?['username'] ?? 'Someone'} wants to play', style: serif(18), textAlign: TextAlign.center),
+      const SizedBox(height: 6),
+      Text(bet > 0 ? '1 vs 1 · 🪙 ${_coinsText(bet)} each · winner gets ${_coinsText(carromPot(bet, .05))}' : '1 vs 1 · free to play', style: const TextStyle(color: Colors.white70, fontSize: 12), textAlign: TextAlign.center),
+      if (host && bet > 0) const Padding(padding: EdgeInsets.only(top: 4), child: Text('Your stake comes back if nobody joins', style: TextStyle(color: Colors.white54, fontSize: 11))),
+      const SizedBox(height: 14),
+      host
+          ? PressButton(label: 'CLOSE TABLE', color: C.ruby, busy: _busy, onTap: () async {
+              await _rpc('carrom_leave', {'p_id': widget.gameId});
+              widget.onClose();
+            })
+          : PressButton(
+              label: bet > 0 ? 'JOIN · 🪙 ${_coinsText(bet)}' : 'JOIN',
+              busy: _busy,
+              onTap: () async {
+                if (bet > 0) {
+                  if (await gamesGate(context) == null || !mounted) return;
+                  final sure = await confirm(context, 'Play for coins?', '${_coinsText(bet)} coins are held until the game ends. Win and you get ${_coinsText(carromPot(bet, .05))}.', yes: 'Play');
+                  if (!sure) return;
+                }
+                await _rpc('carrom_join', {'p_id': widget.gameId});
+              },
+            ),
+    ]);
   }
 
-  Widget _board(double size) {
-    final shot = _anim;
-    List<(Offset, String)> pieces;
-    Offset? striker;
-    if (shot != null) {
-      final fr = shot.frames[_frame.clamp(0, shot.frames.length - 1)];
-      final ids = _animCoins;
-      pieces = [for (var i = 0; i < ids.length && i < fr.length - 1; i++) if (fr[i] != null) (fr[i]!, ids[i])];
-      striker = fr.last;
-    } else {
-      pieces = [for (final c in _coins) (Offset((c['x'] as num).toDouble(), (c['y'] as num).toDouble()), '${c['c']}')];
-      striker = _myTurn ? Offset(_sx, strikerY(_me)) : null;
-    }
-    double? aimAng, aimPow;
-    if (_myTurn && _drag != null) {
-      final s = Offset(_sx, strikerY(_me));
-      final v = s - _drag!;
-      aimPow = (v.distance / .32).clamp(0.0, 1.0);
-      aimAng = math.atan2(v.dy, v.dx);
-    } else if (_myTurn && _lockAng != null) {
-      aimAng = _lockAng;
-      aimPow = _power;
-    }
-    return GestureDetector(
-      onTapUp: _myTurn
-          ? (d) {
-              final p = _toBoard(d.localPosition, size);
-              if (_ahead(p)) _aimAt(p);
-            }
-          : null,
-      onPanDown: _myTurn ? (d) => _down = _toBoard(d.localPosition, size) : null,
-      onPanStart: _myTurn
-          ? (_) {
-              final s = Offset(_sx, strikerY(_me));
-              _mode = (_down - s).distance < .1 ? 'start' : (_ahead(_down) ? 'aim' : 'pull');
-              _grab = _down - s; // the pull is measured from where the finger went down
-              if (_mode != 'aim') _lockAng = null;
-            }
-          : null,
-      onPanUpdate: _myTurn
-          ? (d) {
-              final p = _toBoard(d.localPosition, size);
-              if (_mode == 'start') {
-                final m = p - _down;
-                if (m.distance < .02) return;
-                _mode = m.dx.abs() > m.dy.abs() * 2.2 ? 'slide' : 'pull';
-              }
-              if (_mode == 'slide') {
-                _slideTo(p.dx);
-              } else if (_mode == 'aim') {
-                _aimAt(p);
-              } else if (_mode == 'pull') {
-                setState(() => _drag = p - _grab);
-              }
-            }
-          : null,
-      onPanEnd: _myTurn
-          ? (_) {
-              final s = Offset(_sx, strikerY(_me));
-              final d = _drag;
-              final mode = _mode;
-              _mode = null;
-              setState(() => _drag = null);
-              if (mode != 'pull' || d == null) return;
-              final v = s - d;
-              final pow = (v.distance / .32).clamp(0.0, 1.0);
-              if (pow < .06) return;
-              _shoot(math.atan2(v.dy, v.dx), pow);
-            }
-          : null,
-      child: Transform.rotate(
-        angle: _flip ? math.pi : 0,
-        child: CustomPaint(
-          size: Size.square(size),
-          painter: _BoardPainter(pieces, striker, aimAng, aimPow, _flip),
-        ),
+  Widget _doneCard(Map<String, dynamic> g) {
+    final won = g['winner'] == myId;
+    final st = (g['state'] as Map?) ?? const {};
+    final pot = st['pot'] as num?;
+    return _card([
+      Avatar(profile: Profiles.get(g['winner'] as String?), size: 72, decor: false),
+      const SizedBox(height: 8),
+      Text(won ? 'You win! 🏆' : '${_name(g['winner'] as String?)} wins 🏆', style: serif(22), textAlign: TextAlign.center),
+      if (pot != null) Text(won ? '+${_coinsText(pot)} coins' : 'Pot ${_coinsText(pot)} coins', style: const TextStyle(color: C.gold, fontWeight: FontWeight.w900, fontSize: 16)),
+      if (st['why'] == 'time' || st['why'] == 'gone') const Text('The other player ran out of time', style: TextStyle(color: Colors.white54, fontSize: 12)),
+      const SizedBox(height: 14),
+      PressButton(label: 'BACK TO ROOM', onTap: widget.onClose),
+    ]);
+  }
+
+  Future<void> _menu() async {
+    final g = _g;
+    if (g == null) return;
+    final bet = (g['bet'] as num?) ?? 0;
+    final canLeave = _me >= 0 && g['status'] == 'playing';
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFF2A0C05),
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (bet > 0) ListTile(title: Text('Pot 🪙 ${_coinsText(carromPot(bet, .05))}', style: const TextStyle(color: C.gold, fontWeight: FontWeight.w900))),
+          ListTile(leading: const Icon(Icons.help_outline, color: C.gold), title: const Text('How to play'), onTap: () => Navigator.pop(ctx, 'help')),
+          ListTile(leading: const Icon(Icons.keyboard_arrow_down, color: C.gold), title: const Text('Hide board'), onTap: () => Navigator.pop(ctx, 'hide')),
+          if (canLeave) ListTile(leading: const Icon(Icons.logout, color: C.ruby), title: const Text('Leave game'), onTap: () => Navigator.pop(ctx, 'leave')),
+        ]),
       ),
     );
+    if (!mounted) return;
+    if (pick == 'help') _help();
+    if (pick == 'hide') widget.onClose();
+    if (pick == 'leave') {
+      final sure = await confirm(context, 'Leave the game?', bet > 0 ? 'Leaving a running game counts as a loss — the other player gets the pot.' : 'Leaving a running game counts as a loss.', yes: 'Leave', danger: true);
+      if (!sure || !mounted) return;
+      await _rpc('carrom_leave', {'p_id': widget.gameId});
+      widget.onClose();
+    }
   }
-
-  // colours of the coins in the order the simulation uses them (the board when the shot started)
-  List<String> get _animCoins => _animFrom.map((c) => '${c['c']}').toList();
-  List<Map<String, dynamic>> _animFrom = const [];
 
   void _help() => showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Carrom'),
-          content: const Text('White shoots first. Move the striker along your line: slide it with your finger or use the slider. Then either pull back and let go (the further you pull, the harder the shot), or tap where you want to shoot, set the power and press STRIKE.\n\n'
-              '• Pocket one of your own coins (or the red queen) and you shoot again.\n'
-              '• Pocket the other colour and it counts for them.\n'
-              '• Queen: pocket one of your own coins in the same shot or the next one to cover it, or it goes back to the middle.\n'
-              '• Your last coin only counts after the queen is covered.\n'
-              '• Striker in a pocket is a foul: your turn ends and one of your coins goes back to the middle.\n'
-              '• First to pocket all 9 of their colour wins.\n\n'
-              'Each turn has a time limit. Miss 3 turns in a row and you lose.\n'
-              'Playing for coins: both stakes are held until the end; the winner gets both minus a 5% fee. Leaving counts as a loss.'),
+          content: const SingleChildScrollView(
+            child: Text('White shoots first. Slide the bar to place the striker, then put your finger on the board, pull back and let go (the further you pull, the harder the shot).\n\n'
+                '• Pocket one of your own coins (or the red queen) and you shoot again.\n'
+                '• Pocket the other colour and it counts for them.\n'
+                '• Queen: pocket one of your own coins in the same shot or the next one to cover it, or it goes back to the middle.\n'
+                '• Your last coin only counts after the queen is covered.\n'
+                '• Striker in a pocket is a foul: your turn ends and one of your coins goes back to the middle.\n'
+                '• First to pocket all 9 of their colour wins.\n\n'
+                'Each turn has a time limit. Miss 3 turns in a row and you lose.\n'
+                'Playing for coins: both stakes are held until the end; the winner gets both minus a 5% fee. Leaving counts as a loss.'),
+          ),
           actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK', style: TextStyle(color: C.gold)))],
         ),
       );
-
-  Widget _doneOverlay(Map<String, dynamic> g) {
-    final won = g['winner'] == myId;
-    return Container(
-      color: Colors.black54,
-      alignment: Alignment.center,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Avatar(profile: Profiles.get(g['winner'] as String?), size: 80, decor: false),
-        const SizedBox(height: 10),
-        Text(won ? 'You win! 🏆' : '${_name(g['winner'] as String?)} wins 🏆', style: serif(26)),
-        if (((g['state'] as Map?)?['pot'] as num?) != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(won ? '+${_coinsText((g['state'] as Map)['pot'] as num)} coins' : 'Pot ${_coinsText((g['state'] as Map)['pot'] as num)} coins', style: const TextStyle(color: C.gold, fontWeight: FontWeight.w900, fontSize: 18)),
-          ),
-        if ((g['state'] as Map?)?['why'] == 'time' || (g['state'] as Map?)?['why'] == 'gone')
-          const Padding(padding: EdgeInsets.only(top: 4), child: Text('The other player ran out of time', style: TextStyle(color: C.mute))),
-        const SizedBox(height: 18),
-        PressButton(label: 'BACK TO ROOM', onTap: () => Navigator.pop(context)),
-      ]),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------- drawing
-
-void _paintBoard(Canvas c, Size s) {
-  final u = s.width;
-  final outer = Offset.zero & s;
-  // dark wood frame
-  c.drawRRect(RRect.fromRectAndRadius(outer, Radius.circular(u * .04)), Paint()..shader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF3A1A08), Color(0xFF6B3514), Color(0xFF2A1206)]).createShader(outer));
-  // play surface: light maple with grain
-  final inner = outer.deflate(u * .045);
-  final scale = inner.width;
-  c.save();
-  c.translate(inner.left, inner.top);
-  final surf = Offset.zero & Size.square(scale);
-  c.drawRect(surf, Paint()..shader = const RadialGradient(center: Alignment(-.2, -.3), radius: 1.1, colors: [Color(0xFFF6DDA8), Color(0xFFE2B978), Color(0xFFCB9A55)]).createShader(surf));
-  final grain = Paint()
-    ..color = const Color(0x18A0682A)
-    ..strokeWidth = 1;
-  final r = math.Random(4);
-  for (var i = 0; i < 40; i++) {
-    final y = r.nextDouble() * scale;
-    final path = Path()..moveTo(0, y);
-    for (var x = 0.0; x <= scale; x += scale / 8) {
-      path.lineTo(x, y + math.sin(x / scale * 6 + i) * scale * .006);
-    }
-    c.drawPath(path, grain..style = PaintingStyle.stroke);
-  }
-  final line = Paint()
-    ..style = PaintingStyle.stroke
-    ..color = const Color(0xFF2A1408)
-    ..strokeWidth = math.max(1, scale * .004);
-  final red = Paint()..color = const Color(0xFFB01818);
-  // base lines on all four sides (double lines with red circles at the ends)
-  for (var k = 0; k < 4; k++) {
-    c.save();
-    c.translate(scale / 2, scale / 2);
-    c.rotate(k * math.pi / 2);
-    c.translate(-scale / 2, -scale / 2);
-    final y1 = scale * (kBaseline - .025), y2 = scale * (kBaseline + .025);
-    c.drawLine(Offset(scale * kLineFrom, y1), Offset(scale * kLineTo, y1), line);
-    c.drawLine(Offset(scale * kLineFrom, y2), Offset(scale * kLineTo, y2), line);
-    for (final x in [kLineFrom, kLineTo]) {
-      c.drawCircle(Offset(scale * x, scale * kBaseline), scale * .025, red);
-      c.drawCircle(Offset(scale * x, scale * kBaseline), scale * .025, line);
-    }
-    // corner arrow towards the pocket
-    c.drawLine(Offset(scale * .3, scale * .7), Offset(scale * .13, scale * .87), line);
-    c.restore();
-  }
-  // centre circles and star
-  final cc = Offset(scale / 2, scale / 2);
-  c.drawCircle(cc, scale * .15, line);
-  c.drawCircle(cc, scale * .055, line);
-  final star = Path();
-  for (var i = 0; i < 16; i++) {
-    final a = i * math.pi / 8;
-    final rr = i.isEven ? scale * .14 : scale * .06;
-    final p = cc + Offset(math.cos(a) * rr, math.sin(a) * rr);
-    i == 0 ? star.moveTo(p.dx, p.dy) : star.lineTo(p.dx, p.dy);
-  }
-  star.close();
-  c.drawPath(star, Paint()..color = const Color(0x33B01818));
-  c.drawPath(star, line);
-  // pockets
-  for (final p in _pockets) {
-    final o = Offset(p.dx * scale, p.dy * scale);
-    c.drawCircle(o, kPocketR * scale * 1.05, Paint()..shader = RadialGradient(colors: const [Color(0xFF000000), Color(0xFF1A0E06), Color(0xFF3A2410)], stops: const [.6, .9, 1]).createShader(Rect.fromCircle(center: o, radius: kPocketR * scale * 1.05)));
-  }
-  c.restore();
-  // inner shadow of the frame
-  c.drawRect(inner, Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = u * .01
-    ..color = Colors.black.withValues(alpha: .35)
-    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
-}
-
-void _paintCoin(Canvas c, Offset o, double r, String kind) {
-  final (List<Color> cols, Color ring) = switch (kind) {
-    'w' => (const [Color(0xFFFFFDF2), Color(0xFFF0E2C0), Color(0xFFC9B48A)], const Color(0xFFB09A6E)),
-    'b' => (const [Color(0xFF5A4A40), Color(0xFF2A1E18), Color(0xFF0E0806)], const Color(0xFF6A5A4A)),
-    'q' => (const [Color(0xFFFF7A7A), Color(0xFFD01A2A), Color(0xFF7A0A12)], const Color(0xFFFFB0B0)),
-    _ => (const [Color(0xFFEAF6FF), Color(0xFF9FC8F0), Color(0xFF3A6AA0)], const Color(0xFFFFFFFF)), // striker
-  };
-  c.drawCircle(o + Offset(r * .12, r * .18), r, Paint()
-    ..color = Colors.black.withValues(alpha: .35)
-    ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * .25));
-  c.drawCircle(o, r, Paint()..shader = RadialGradient(center: const Alignment(-.35, -.4), radius: 1.1, colors: cols).createShader(Rect.fromCircle(center: o, radius: r)));
-  c.drawCircle(o, r * .68, Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = r * .1
-    ..color = ring.withValues(alpha: .8));
-  c.drawCircle(o, r * .32, Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = r * .08
-    ..color = ring.withValues(alpha: .6));
-  c.drawCircle(o + Offset(-r * .35, -r * .38), r * .22, Paint()..color = Colors.white.withValues(alpha: kind == 'b' ? .18 : .45));
-}
-
-class _CoinIcon extends CustomPainter {
-  const _CoinIcon(this.kind);
-  final String kind;
-  @override
-  void paint(Canvas c, Size s) => _paintCoin(c, s.center(Offset.zero), s.width / 2 * .9, kind);
-  @override
-  bool shouldRepaint(_CoinIcon o) => o.kind != kind;
-}
-
-class _BoardPainter extends CustomPainter {
-  _BoardPainter(this.pieces, this.striker, this.aimAng, this.aimPow, this.flip);
-  final List<(Offset, String)> pieces;
-  final Offset? striker;
-  final double? aimAng, aimPow;
-  final bool flip;
-
-  @override
-  void paint(Canvas c, Size s) {
-    _paintBoard(c, s);
-    final inset = s.width * .045;
-    final scale = s.width - inset * 2;
-    Offset at(Offset p) => Offset(inset + p.dx * scale, inset + p.dy * scale);
-    for (final (p, k) in pieces) {
-      _paintCoin(c, at(p), kCoinR * scale, k);
-    }
-    if (striker != null) {
-      final o = at(striker!);
-      if (aimAng != null && aimPow != null) {
-        // aim line forwards (up to the first coin in the way), power shown by its colour
-        final dir = Offset(math.cos(aimAng!), math.sin(aimAng!));
-        final col = Color.lerp(const Color(0xFF7CF5B5), const Color(0xFFFF4A3A), aimPow!)!;
-        var t = double.infinity;
-        Offset? hit;
-        for (final (p, _) in pieces) {
-          final m = striker! - p;
-          final bb = m.dx * dir.dx + m.dy * dir.dy;
-          final cc = m.distanceSquared - (kCoinR + kStrikerR) * (kCoinR + kStrikerR);
-          final ds = bb * bb - cc;
-          if (ds < 0) continue;
-          final tt = -bb - math.sqrt(ds);
-          if (tt > 0 && tt < t) {
-            t = tt;
-            hit = p;
-          }
-        }
-        final len = hit != null ? t * scale : scale * (.15 + .55 * aimPow!);
-        for (var d = kStrikerR * scale * 1.3; d < len; d += scale * .03) {
-          c.drawCircle(o + dir * d, scale * .006, Paint()..color = col.withValues(alpha: (1 - d / len * .4).clamp(0.0, 1.0)));
-        }
-        if (hit != null) {
-          // where the striker will meet the coin, and where that coin will go
-          final ghost = striker! + dir * t;
-          c.drawCircle(at(ghost), kStrikerR * scale, Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.5
-            ..color = Colors.white70);
-          final go = (hit - ghost) / (hit - ghost).distance;
-          final from = at(hit) + go * (kCoinR * scale), to = at(hit) + go * (scale * .17);
-          final green = Paint()
-            ..color = const Color(0xFF1B7F4A)
-            ..strokeWidth = 3
-            ..strokeCap = StrokeCap.round;
-          c.drawLine(from, to, green);
-          final side = Offset(-go.dy, go.dx) * (scale * .014);
-          c.drawPath(Path()..addPolygon([to + go * (scale * .022), to + side, to - side], true), green);
-        }
-        c.drawCircle(o, kStrikerR * scale * (1.4 + aimPow! * .6), Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = col);
-      }
-      _paintCoin(c, o, kStrikerR * scale, 's');
-    }
-  }
-
-  @override
-  bool shouldRepaint(_BoardPainter o) => true;
 }

@@ -38,6 +38,7 @@ import '../widgets/treasure_box.dart';
 import 'gift_wall.dart' show GiftWallScreen;
 import 'home_screen.dart' show HomeData;
 import 'inbox_screen.dart';
+import 'carrom.dart' show CarromPanel, carromDock;
 import 'party_games.dart';
 import 'room_settings.dart';
 import 'pk.dart';
@@ -370,6 +371,7 @@ class _RoomScreenState extends State<RoomScreen> {
   @override
   void dispose() {
     ActiveRoom.screenOpen.value = false;
+    if (carromDock.value?.roomId == _id) carromDock.value = null;
     _r?.removeListener(_changed);
     _r?.closedReason.removeListener(_closed);
     _joinSub?.cancel();
@@ -1521,6 +1523,8 @@ class _RoomScreenState extends State<RoomScreen> {
             ),
           ),
         Positioned.fill(child: ComboLayer(combo: _combo, bottom: MediaQuery.of(context).padding.bottom + 66, top: MediaQuery.of(context).padding.top + 56)),
+        // Carrom: the board over the lower half, the room stays visible above it
+        if (_r != null && !_typing) Positioned.fill(child: CarromPanel(roomId: _id)),
         // typing: the bar sits right on top of the keyboard so you always see what you type
         if (_typing)
           Positioned(
