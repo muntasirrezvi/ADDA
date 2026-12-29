@@ -77,12 +77,13 @@ class RoundGlassButton extends StatelessWidget {
 }
 
 class RoomHeader extends StatelessWidget {
-  const RoomHeader({super.key, required this.name, required this.id, required this.listeners, required this.top, this.onName, this.onPeople, this.onFollow, this.canEdit = false, required this.onMinimise, required this.onLeave});
+  const RoomHeader({super.key, required this.name, required this.id, required this.listeners, required this.top, this.onName, this.onPeople, this.onFollow, this.canEdit = false, required this.onMore, required this.onExit});
   final String name, id, listeners;
   /// today's top gifters
   final Widget top;
   final VoidCallback? onName, onPeople, onFollow;
-  final VoidCallback onMinimise, onLeave;
+  /// the room menu, and the power button (leave or minimise)
+  final VoidCallback onMore, onExit;
   final bool canEdit;
 
   @override
@@ -130,9 +131,9 @@ class RoomHeader extends StatelessWidget {
           const SizedBox(width: 5),
           top,
           const SizedBox(width: 5),
-          RoundGlassButton(icon: 'i-down', size: 32, iconSize: 16, label: 'Minimise', onTap: onMinimise),
+          RoundGlassButton(icon: 'i-more', size: 32, iconSize: 16, label: 'Room menu', onTap: onMore),
           const SizedBox(width: 4),
-          RoundGlassButton(icon: 'i-power', size: 32, iconSize: 16, label: 'Leave room', onTap: onLeave),
+          RoundGlassButton(icon: 'i-power', size: 32, iconSize: 16, label: 'Leave or minimise', onTap: onExit),
         ]),
       );
 }
@@ -417,7 +418,11 @@ class ChatBubble extends StatelessWidget {
                       else
                         Text(name, style: jost(11, FontWeight.w700, const Color(0xFFFFE3A0), 1.35)),
                     ]),
-                    Text(body, style: jost(13, FontWeight.w400, textColor ?? U.ink, 1.4)),
+                    Text.rich(TextSpan(children: [
+                      // "@name" mentions stand out
+                      for (final m in RegExp(r'@[^\s@]+|@|[^@]+').allMatches(body))
+                        TextSpan(text: m[0], style: m[0]!.length > 1 && m[0]!.startsWith('@') ? const TextStyle(color: Color(0xFFFFD98A), fontWeight: FontWeight.w800) : null),
+                    ]), style: jost(13, FontWeight.w400, textColor ?? U.ink, 1.4)),
                   ]),
                 ),
               ),
@@ -477,8 +482,10 @@ class SideButton extends StatelessWidget {
 }
 
 class RoomBar extends StatelessWidget {
-  const RoomBar({super.key, required this.onSay, required this.mic, required this.onEmoji, required this.onLike, required this.onMore, required this.onGift});
-  final VoidCallback onSay, onEmoji, onLike, onMore, onGift;
+  const RoomBar({super.key, required this.onSay, required this.mic, required this.onEmoji, required this.onSound, this.soundOff = false, required this.onGift});
+  final VoidCallback onSay, onEmoji, onSound, onGift;
+  /// I muted the whole room for myself
+  final bool soundOff;
   /// the seat / mic button (it changes with where I am sitting)
   final Widget mic;
 
@@ -506,9 +513,7 @@ class RoomBar extends StatelessWidget {
           SizedBox(width: gap),
           RoundGlassButton(size: d, icon: 'i-smile', label: 'Emoji', onTap: onEmoji),
           SizedBox(width: gap),
-          RoundGlassButton(size: d, icon: 'i-heart', color: const Color(0xFFFF7C9C), label: 'Send a heart', onTap: onLike),
-          SizedBox(width: gap),
-          RoundGlassButton(size: d, icon: 'i-more', label: 'Room menu', onTap: onMore),
+          RoundGlassButton(size: d, icon: soundOff ? 'i-mute' : 'i-sound', fill: soundOff ? U.ruby : null, label: soundOff ? 'Room sound on' : 'Mute room', onTap: onSound),
           SizedBox(width: gap),
           GiftButton(onTap: onGift),
         ]),

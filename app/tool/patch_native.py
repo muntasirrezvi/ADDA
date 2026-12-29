@@ -61,13 +61,43 @@ for kt in (root / "android/app/src/main/kotlin").rglob("MainActivity.kt"):
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
+import com.cloudwebrtc.webrtc.FlutterWebRTCPlugin
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {{
+    private var mixer: MusicMixer? = null
+    private var mixerAdded = false
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
         super.configureFlutterEngine(flutterEngine)
+        // room music: a song from the phone mixed into the voice stream
+        val music = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "adda/music")
+        val mix = MusicMixer {{ music.invokeMethod("ended", null) }}
+        mixer = mix
+        music.setMethodCallHandler {{ call, result ->
+            try {{
+                when (call.method) {{
+                    "play" -> {{
+                        val rtc = flutterEngine.plugins.get(FlutterWebRTCPlugin::class.java) as FlutterWebRTCPlugin?
+                        val processing = rtc?.getAudioProcessingController()
+                        if (processing == null) {{ result.success(false); return@setMethodCallHandler }}
+                        if (!mixerAdded) {{ processing.capturePostProcessing.addProcessor(mix); mixerAdded = true }}
+                        mix.play(call.argument<String>("path")!!)
+                    }}
+                    "pause" -> mix.paused = call.arguments as Boolean
+                    "volume" -> mix.volume = (call.arguments as Double).toFloat()
+                    "monitor" -> mix.monitor = (call.arguments as Double).toFloat()
+                    "mic" -> mix.micGain = if (call.arguments as Boolean) 1f else 0f
+                    "stop" -> {{ mix.stop(); mix.micGain = 1f }}
+                    else -> {{ result.notImplemented(); return@setMethodCallHandler }}
+                }}
+                result.success(true)
+            }} catch (e: Throwable) {{
+                result.error("music", e.message, null)
+            }}
+        }}
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "adda/exit").setMethodCallHandler {{ call, result ->
             if (call.method == "id") {{
                 // ANDROID_ID stays the same for this app on this phone, even after reinstalling
@@ -97,6 +127,9 @@ class MainActivity : FlutterActivity() {{
 }}
 """)
 
+    mixer = (root / "tool/native/MusicMixer.kt").read_text().replace("__PKG__", pkg)
+    (kt.parent / "MusicMixer.kt").write_text(mixer)
+
 # ---------- Android: app id, minimum Android version ----------
 for name in ("android/app/build.gradle.kts", "android/app/build.gradle"):
     g = root / name
@@ -105,6 +138,10 @@ for name in ("android/app/build.gradle.kts", "android/app/build.gradle"):
     t = g.read_text()
     t = re.sub(r'applicationId\s*=?\s*"[^"]+"', f'applicationId = "{APP_ID}"' if name.endswith(".kts") else f'applicationId "{APP_ID}"', t)
     t = re.sub(r'minSdk(Version)?\s*=?\s*(flutter\.minSdkVersion|\d+)', "minSdk = 24" if name.endswith(".kts") else "minSdkVersion 24", t)
+    # room music (MusicMixer.kt) uses flutter_webrtc's audio processing hook; same WebRTC version as flutter_webrtc
+    if "io.github.webrtc-sdk" not in t:
+        t += ('\ndependencies { compileOnly("io.github.webrtc-sdk:android:150.7871.04") }\n' if name.endswith(".kts")
+              else "\ndependencies { compileOnly 'io.github.webrtc-sdk:android:150.7871.04' }\n")
     # ADDA_ABI=arm64-v8a (or armeabi-v7a) keeps only that phone type's native libraries, so the APK stays small
     if "ADDA_ABI" not in t:
         line = ('        ((project.findProperty("addaAbi") as String?) ?: System.getenv("ADDA_ABI"))?.let { abi -> ndk { abiFilters.clear(); abiFilters += abi.split("+", ",") } }\n' if name.endswith(".kts")
@@ -181,7 +218,7 @@ for name, line in (("android/build.gradle.kts", 'apply(from = "lint_fix.gradle")
 
 # keep Agora's native classes when the release build shrinks code
 (root / "android/app/proguard-rules.pro").write_text(
-    "-keep class io.agora.** { *; }\n-dontwarn io.agora.**\n-keep class io.livekit.** { *; }\n-keep class livekit.** { *; }\n-keep class org.webrtc.** { *; }\n-dontwarn org.webrtc.**\n-keep class com.google.android.play.core.** { *; }\n-dontwarn com.google.android.play.core.**\n"
+    "-keep class io.agora.** { *; }\n-dontwarn io.agora.**\n-keep class io.livekit.** { *; }\n-keep class livekit.** { *; }\n-keep class org.webrtc.** { *; }\n-keep class com.cloudwebrtc.webrtc.** { *; }\n-dontwarn org.webrtc.**\n-keep class com.google.android.play.core.** { *; }\n-dontwarn com.google.android.play.core.**\n"
 )
 
 # ---------- iOS: permission texts ----------

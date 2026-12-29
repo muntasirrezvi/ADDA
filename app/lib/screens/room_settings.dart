@@ -22,6 +22,7 @@ class RoomSettingsActions {
     required this.onStats,
     required this.onInvite,
     required this.onTheme,
+    required this.onGallery,
     required this.onSeats,
     required this.onFreeMic,
     required this.onMuteAll,
@@ -31,7 +32,7 @@ class RoomSettingsActions {
   final Map<String, dynamic>? Function() room;
   final bool isOwner, isAdmin;
   final bool Function() freeMic;
-  final Future<void> Function() onAdmins, onPassword, onNotice, onPk, onStats, onInvite, onClose, onMore;
+  final Future<void> Function() onAdmins, onPassword, onNotice, onPk, onStats, onInvite, onClose, onMore, onGallery;
   final Future<bool> Function(Map<String, dynamic> theme) onTheme;
   final Future<bool> Function(int mics) onSeats;
   final Future<void> Function(bool free) onFreeMic;
@@ -164,6 +165,18 @@ class _RoomSettingsScreenState extends State<RoomSettingsScreen> {
       crossAxisSpacing: 8,
       childAspectRatio: 9 / 14,
       children: [
+        // a photo from the phone as the background
+        Tap(
+          onTap: !(a.isOwner || a.isAdmin) ? null : a.onGallery,
+          child: Container(
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0x66FFD98A), width: 2), color: const Color(0x14FFFFFF)),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              const Icon(Icons.add_photo_alternate_outlined, color: Color(0xFFFFD98A), size: 22),
+              const SizedBox(height: 4),
+              Text('Gallery', style: jost(9, FontWeight.w800)),
+            ]),
+          ),
+        ),
         for (final t in list)
           Tap(
             onTap: !(a.isOwner || a.isAdmin) || (t['id'] == cur && _room['bg_url'] == null) ? null : () async {

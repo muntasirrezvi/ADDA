@@ -73,6 +73,31 @@ class RoomMusic {
   }
   RtcEngineEventHandler? _handler;
 
+  /// true while the song goes through our own Android mixer (LiveKit)
+  bool _native = false;
+
+  /// LiveKit: the song is mixed into the microphone by the app's own Android code.
+  Future<String?> _playNative(RtcSession rtc, int index) async {
+    if (!rtc.speaker) return 'Take a seat on the mic to play music';
+    final list = songs.value;
+    if (index < 0 || index >= list.length || list[index].path == null) return 'Pick a song';
+    _rtc = rtc;
+    _native = true;
+    RoomMusicNative.channel.setMethodCallHandler((c) async {
+      if (c.method == 'ended' && _native) await next();
+    });
+    await RoomMusicNative.call('volume', volume.value);
+    await RoomMusicNative.call('monitor', roomSoundOff.value ? 0.0 : 1.0);
+    if (!await RoomMusicNative.call('play', {'path': list[index].path!})) return 'This song could not be played';
+    rtc.onSwitch = () {
+      stop();
+    };
+    await rtc.setMixing(true);
+    current.value = index;
+    paused.value = false;
+    return null;
+  }
+
   void _attach(RtcSession rtc) {
     if (identical(_rtc, rtc) && _handler != null) return;
     _rtc = rtc;
@@ -92,7 +117,7 @@ class RoomMusic {
   }
 
   Future<String?> play(RtcSession? rtc, int index) async {
-    if (rtc?.isLiveKit ?? false) return 'Room music is not available on the current voice server';
+    if (rtc?.isLiveKit ?? false) return _playNative(rtc!, index);
     if (rtc?.engine == null) return 'Join the room first';
     if (!rtc!.speaker) return 'Take a seat on the mic to play music';
     final list = songs.value;
@@ -112,6 +137,12 @@ class RoomMusic {
   }
 
   Future<void> toggle() async {
+    if (_native) {
+      if (current.value == null) return;
+      await RoomMusicNative.call('pause', !paused.value);
+      paused.value = !paused.value;
+      return;
+    }
     final e = _rtc?.engine;
     if (e == null || current.value == null) return;
     if (paused.value) {
@@ -152,6 +183,7 @@ class RoomMusic {
 
   Future<void> setVolume(double v) async {
     volume.value = v;
+    if (_native) await RoomMusicNative.call('volume', v);
     await _rtc?.engine?.adjustAudioMixingVolume((v * 100).round());
     if (roomSoundOff.value) await _rtc?.engine?.adjustAudioMixingPlayoutVolume(0);
   }
@@ -159,8 +191,12 @@ class RoomMusic {
   Future<void> stop() async {
     try {
       await _rtc?.engine?.stopAudioMixing();
-      await _rtc?.setMixing(false);
+      await _rtc?.setMixing(false); // first close the mic again if it was off, then drop the song
     } catch (_) {}
+    if (_native) {
+      _native = false;
+      await RoomMusicNative.call('stop');
+    }
     current.value = null;
     paused.value = false;
   }
@@ -261,11 +297,6 @@ class _MusicSheetState extends State<_MusicSheet> {
             padding: EdgeInsets.symmetric(horizontal: 16),
             child: Text('Songs from your phone play in the room for everyone while you are on the mic.', style: TextStyle(color: C.mute, fontSize: 12)),
           ),
-          if (widget.rtc?.isLiveKit ?? false)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 6, 16, 0),
-              child: Text('Phone music is off for now: the current voice server cannot play it.', style: TextStyle(color: C.gold, fontSize: 12, fontWeight: FontWeight.w700)),
-            ),
           const SizedBox(height: 6),
           Expanded(
             child: ValueListenableBuilder<List<PlatformFile>>(

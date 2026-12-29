@@ -129,7 +129,7 @@ void main() {
       return RoomSettingsScreen(a: RoomSettingsActions(
         room: () => r, isOwner: true, isAdmin: true, freeMic: () => true,
         onAdmins: none, onPassword: none, onNotice: none, onPk: none, onStats: none, onInvite: none, onClose: none, onMore: none,
-        onTheme: (_) async => false, onSeats: (_) async => false, onFreeMic: (_) async {}, onMuteAll: (_) async => false,
+        onTheme: (_) async => false, onSeats: (_) async => false, onFreeMic: (_) async {}, onMuteAll: (_) async => false, onGallery: none,
       ));
     }),
     ('store', () async => StoreScreen()),

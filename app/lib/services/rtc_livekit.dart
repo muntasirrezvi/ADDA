@@ -13,7 +13,7 @@ class LiveKitLink {
   final void Function(bool connected) onConnected;
   final void Function(String why) onDropped;
 
-  final _room = lk.Room(roomOptions: const lk.RoomOptions(adaptiveStream: true, dynacast: true));
+  final _room = lk.Room(roomOptions: const lk.RoomOptions(adaptiveStream: true, dynacast: true, defaultAudioPublishOptions: lk.AudioPublishOptions(dtx: false)));
   lk.EventsListener<lk.RoomEvent>? _events;
   bool _closed = false;
   bool _allOff = false;

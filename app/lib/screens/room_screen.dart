@@ -35,7 +35,7 @@ import '../widgets/svga_player.dart' show SvgaView;
 import 'gift_combo.dart';
 import '../widgets/room_music.dart';
 import '../widgets/styles.dart';
-import '../widgets/treasure_box.dart';
+import '../widgets/room_card.dart';
 import 'gift_wall.dart' show GiftWallScreen;
 import 'home_screen.dart' show HomeData;
 import 'inbox_screen.dart';
@@ -163,7 +163,9 @@ class _RoomScreenState extends State<RoomScreen> {
   late final PkLive _pk = PkLive(widget.roomId)..start();
   late final GiftCombo _combo = GiftCombo(widget.roomId);
   bool _typing = false;
-  final _treasureKey = GlobalKey<TreasureBoxButtonState>();
+  /// who I can mention: everyone in the room right now
+  List<Map<String, dynamic>> _here = [];
+  static const _quickTexts = ['Hi everyone 👋', 'Welcome 🌹', 'কেমন আছেন? 😊', 'আসসালামু আলাইকুম', 'ধন্যবাদ ❤️', 'দারুণ! 👏', 'গান হোক 🎵', 'মাইকে আসেন 🎙️', 'একটু পরে আসছি', 'Good night 🌙'];
   final _inputFocus = FocusNode();
   Map<String, dynamic>? get _room => _r?.room;
   List<Map<String, dynamic>> get _seats => _r?.seats ?? const [];
@@ -285,6 +287,7 @@ class _RoomScreenState extends State<RoomScreen> {
   /// Tools under the games, like Yari: Music, Clean Chat (host and room admins), Effect, My Items.
   List<RoomTool> _tools() => [
         RoomTool('Music', Icons.library_music, const Color(0xFFE0485A), () => showRoomMusic(context, _rtc)),
+        if (_canEdit) RoomTool('Theme', Icons.wallpaper, const Color(0xFF3F8CFF), _themeSheet),
         if (_canEdit)
           RoomTool('Clean Chat', Icons.cleaning_services, const Color(0xFF2A9D7F), () async {
             final yes = await confirm(context, 'Clear room messages?', 'Everyone in the room will see an empty chat.', yes: 'Clear');
@@ -294,7 +297,6 @@ class _RoomScreenState extends State<RoomScreen> {
         if (App.i.feature('voice_changer')) RoomTool('Voice', Icons.record_voice_over, const Color(0xFFE0489A), _voiceSheet),
         RoomTool('Effect', Icons.auto_awesome, const Color(0xFF7A4AD0), _effectsSheet, off: !RoomEffects.allOn),
         RoomTool('My Items', Icons.checkroom, const Color(0xFFB07CFF), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StoreScreen()))),
-        RoomTool('Treasure Box', Icons.redeem, const Color(0xFFC8902A), () => _treasureKey.currentState?.openSheet()),
       ];
 
   /// Adda Plus voice changer: the others hear the new voice.
@@ -664,8 +666,11 @@ class _RoomScreenState extends State<RoomScreen> {
   void _sheet(List<(String, IconData, VoidCallback)> items) {
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .75),
+          child: ListView(shrinkWrap: true, padding: const EdgeInsets.only(top: 6), children: [
           for (final it in items)
             ListTile(
               leading: Icon(it.$2, color: C.gold),
@@ -676,6 +681,7 @@ class _RoomScreenState extends State<RoomScreen> {
               },
             ),
         ]),
+        ),
       ),
     );
   }
@@ -686,9 +692,12 @@ class _RoomScreenState extends State<RoomScreen> {
     final seatRow = seat == null ? null : _seats.where((s) => s['seat'] == seat).firstOrNull;
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .85),
+          child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             styledAvatar(p, 72, Avatar(profile: p, size: 72, ring: C.gold)),
             const SizedBox(height: 8),
@@ -745,7 +754,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   final at = '@${p?['username'] ?? ''} ';
                   _input.text = _input.text.contains(at) ? _input.text : '$at${_input.text}';
                   _input.selection = TextSelection.collapsed(offset: _input.text.length);
-                  setState(() => _typing = true); // opens the typing bar (it focuses itself)
+                  _startTyping(); // opens the typing bar (it focuses itself)
                   _inputFocus.requestFocus();
                 }),
                 if (seat != null && _rtc != null && p?['public_id'] != null)
@@ -822,6 +831,7 @@ class _RoomScreenState extends State<RoomScreen> {
             ],
           ]),
         ),
+        ),
       ),
     );
   }
@@ -865,11 +875,20 @@ class _RoomScreenState extends State<RoomScreen> {
             child: ConstrainedBox(
               constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .75),
               child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), children: [
-                Text('Room admins (${admins.length}/${_roles?['max'] ?? 5})', style: serif(20)),
-                const Text('The host can pick up to 5 room admins. They manage the room with the host: rename it, change its picture, mute people, take them off the mic, lock seats and block people. Only the host can add or remove admins.',
+                Text('Room admins (${admins.length}/${_roles?['max'] ?? 10})', style: serif(20)),
+                Text('The host can pick up to ${_roles?['max'] ?? 10} room admins. They manage the room with the host: rename it, change its picture, mute people, take them off the mic, lock seats and block people. Only the host can add or remove admins.',
                     style: TextStyle(color: C.mute, fontSize: 12)),
                 const SizedBox(height: 6),
-                if (admins.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('No room admins yet. Tap someone in the room and choose "Make room admin".', style: TextStyle(color: C.mute))),
+                if (_isOwner)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: _tool(Icons.person_add_alt_1, 'Add room admin', () async {
+                      await _pickAdmin();
+                      await _loadRoles();
+                      if (ctx.mounted) set(() {});
+                    }),
+                  ),
+                if (admins.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('No room admins yet. Use Add room admin, or tap someone in the room.', style: TextStyle(color: C.mute))),
                 for (final a in admins)
                   person(a, _isOwner
                       ? TextButton(
@@ -901,6 +920,35 @@ class _RoomScreenState extends State<RoomScreen> {
         },
       ),
     );
+  }
+
+  /// Host: choose a new room admin from the people in the room.
+  Future<void> _pickAdmin() async {
+    await _loadHere();
+    if (!mounted) return;
+    final list = _here.where((p) => p['id'] != myId && p['id'] != _room?['owner_id'] && !_isRoomAdmin(p['id'] as String)).toList();
+    if (list.isEmpty) return toast(context, 'Nobody else is in the room to add');
+    final uid = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .7),
+          child: ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(vertical: 8), children: [
+            for (final p in list)
+              ListTile(
+                leading: Avatar(profile: p, size: 38),
+                title: Text('${p['username']}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text('ID ${p['public_id']}', style: const TextStyle(color: C.mute, fontSize: 12)),
+                trailing: const Icon(Icons.add_moderator, color: C.gold),
+                onTap: () => Navigator.pop(ctx, p['id'] as String),
+              ),
+          ]),
+        ),
+      ),
+    );
+    if (uid == null || !mounted) return;
+    await attempt(context, () => App.i.rpc('set_room_admin', {'p_room': _id, 'p_user': uid, 'p_admin': true}), ok: 'Room admin added');
   }
 
   Future<void> _openGifts({String? preselect}) async {
@@ -962,8 +1010,8 @@ class _RoomScreenState extends State<RoomScreen> {
               SizedBox(
                 height: 118,
                 child: ListView(scrollDirection: Axis.horizontal, children: [
-                  // the owner's own photo from the gallery
-                  if (_isOwner)
+                  // a photo from the gallery (host and room admins)
+                  if (_canEdit)
                     GestureDetector(
                       onTap: () async {
                         final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1080, imageQuality: 85);
@@ -1193,6 +1241,7 @@ class _RoomScreenState extends State<RoomScreen> {
       },
       onPassword: _password,
       onTheme: (t) => _applyTheme(context, t),
+      onGallery: _themeSheet,
       onSeats: (n) async {
         if ((n == 16 || n == 20) && !App.i.isPlus) {
           toast(context, '17 and 21 seats are for Adda Plus', bad: true);
@@ -1396,7 +1445,6 @@ class _RoomScreenState extends State<RoomScreen> {
             right: _typing
                 ? const []
                 : [
-                    SideButton(label: 'Treasure', colors: const [Color(0xFFFFE3A0), Color(0xFFA8792F)], glow: U.gold, onTap: () => _treasureKey.currentState?.openSheet(), child: Image.asset('assets/ui/chest.webp', width: 30, height: 30)),
                     SideButton(label: 'Lucky bag', colors: const [Color(0xFFFF8A8A), Color(0xFFB0154A)], glow: U.ruby, onTap: () => startPartyGame(context, roomId: _id, kind: 'luckybag', room: _r), child: Image.asset('assets/ui/luckybag.webp', width: 30, height: 30)),
                     SideButton(label: 'Games', colors: const [Color(0xFFC6B8FF), Color(0xFF5B3A8C)], glow: const Color(0xFF7C4DFF), onTap: () => openGames(context, roomId: _id, tools: _tools()), child: Image.asset('assets/ui/dice.webp', width: 28, height: 28)),
                   ],
@@ -1514,8 +1562,6 @@ class _RoomScreenState extends State<RoomScreen> {
               child: RoomRocketButton(roomId: _id, refresh: _r!.giftPulse),
             ),
           ),
-        // treasure box: no button on the room any more; it opens from Tools
-        if (_r != null) TreasureBoxButton(key: _treasureKey, roomId: _id, refresh: _r!.giftPulse, hidden: true),
         if (_r != null) Positioned.fill(child: PartyLayer(key: ValueKey('party${_r!.id}'), room: _r!)),
         if (_r != null) Positioned.fill(child: GiftStage(controller: _r!.stage)),
         if (_r != null)
@@ -1547,13 +1593,46 @@ class _RoomScreenState extends State<RoomScreen> {
         id: '$_id',
         listeners: compact(r['listeners'] as num? ?? 0),
         canEdit: _canEdit,
-        onName: _canEdit ? _quickEdit : _people,
+        onName: _roomCard,
         onPeople: _people,
         onFollow: _following || _isOwner ? null : _toggleFollow,
         top: RoomTopBar(roomId: _id, refresh: _r!.giftPulse),
-        onMinimise: _minimise,
-        onLeave: _leave,
+        onMore: _more,
+        onExit: _exitSheet,
       );
+
+  void _roomCard() => showRoomCard(context,
+      roomId: _id,
+      name: '${_room?['name'] ?? ''}',
+      onEdit: _canEdit ? _quickEdit : null,
+      onPeople: _people,
+      onUser: (uid) => _userSheet(uid, _seats.where((s) => s['user_id'] == uid).firstOrNull?['seat'] as int?));
+
+  /// The power button: leave the room, or keep it running while using the rest of the app.
+  void _exitSheet() => _sheet([
+        ('Leave room', Icons.power_settings_new, _leave),
+        ('Minimise room', Icons.keyboard_arrow_down, _minimise),
+      ]);
+
+  Future<void> _toggleSound() async {
+    final off = !roomSoundOff.value;
+    await _r?.setRoomSound(off);
+    if (!mounted) return;
+    toast(context, off ? 'Room muted for you. Others still hear everything. Tap again to listen.' : 'Room sound is back on');
+  }
+
+  Future<void> _loadHere() async {
+    try {
+      final r = Map<String, dynamic>.from(await App.i.rpc('room_people', {'p_room': _id}) as Map);
+      final list = [for (final e in (r['active'] as List? ?? const [])) Map<String, dynamic>.from(e as Map)];
+      if (mounted) setState(() => _here = list);
+    } catch (_) {}
+  }
+
+  void _startTyping() {
+    setState(() => _typing = true);
+    unawaited(_loadHere());
+  }
 
   void _people() => showRoomPeople(context, roomId: _id, onTapUser: (uid) => _userSheet(uid, _seats.where((s) => s['user_id'] == uid).firstOrNull?['seat'] as int?));
 
@@ -1566,18 +1645,6 @@ class _RoomScreenState extends State<RoomScreen> {
         _r!.following = !_r!.following;
         if (mounted) setState(() {});
       });
-
-  /// A free like: a heart pops up over the host's photo for everyone in the room.
-  DateTime _lastLike = DateTime(0);
-  void _like() {
-    final host = _seats.where((s) => s['seat'] == 0).firstOrNull?['user_id'] as String?;
-    final to = host ?? (_mySeat != null ? myId : null);
-    if (to == null) return toast(context, 'The host is not on the mic yet');
-    final now = DateTime.now();
-    if (now.difference(_lastLike) < const Duration(milliseconds: 900)) return;
-    _lastLike = now;
-    _r?.sendEmoji(to, '❤️');
-  }
 
   /// Every alert and new inbox message, with a red light while something is unseen.
   Widget _bell() => ListenableBuilder(
@@ -1611,20 +1678,13 @@ class _RoomScreenState extends State<RoomScreen> {
 
   /// Sound on/off (only for me), alerts and, for admins, the mic request queue.
   Widget _leftButtons() => Column(mainAxisSize: MainAxisSize.min, children: [
-        ValueListenableBuilder<bool>(
-          valueListenable: roomSoundOff,
-          builder: (_, off, __) => SideButton(
-            label: off ? 'Muted' : 'Sound',
-            colors: off ? const [Color(0xFFFF8A8A), Color(0xFF8A1A2A)] : const [Color(0xFF8E7CC8), Color(0xFF34205A)],
-            glow: const Color(0xFF7C4DFF),
-            size: 38,
-            onTap: () async {
-              await _r?.setRoomSound(!off);
-              if (!mounted) return;
-              toast(context, !off ? 'Room muted for you. Others still hear everything. Tap again to listen.' : 'Room sound is back on');
-            },
-            child: roomIcon(off ? 'i-mute' : 'i-sound', 18),
-          ),
+        SideButton(
+          label: 'Music',
+          colors: const [Color(0xFFFF9AB0), Color(0xFF8A1A3A)],
+          glow: const Color(0xFF7C4DFF),
+          size: 38,
+          onTap: () => showRoomMusic(context, _rtc),
+          child: const Icon(Icons.music_note, size: 20, color: Colors.white),
         ),
         const SizedBox(height: 8),
         _bell(),
@@ -1759,16 +1819,7 @@ class _RoomScreenState extends State<RoomScreen> {
             face: Avatar(profile: p, size: 28, decor: false),
             decoration: bubbleDecoration(style),
             textColor: bought?.text,
-            badges: [
-              LevelBadge(levelOf(p)),
-              if (isPremium(p)) VipBadge(p),
-              ...honorBadges(p, max: 1),
-              if (m['user_id'] == _room?['owner_id'])
-                const RoleBadge('owner', height: 20, tap: false)
-              else if (m['user_id'] is String && _isRoomAdmin(m['user_id'] as String))
-                const RoleBadge('admin', height: 20, tap: false),
-              if (isStaff(p)) StaffBadge(p, height: 16),
-            ],
+            badges: [_mainRole(m['user_id'] as String?, p)],
             name: '${p?['username'] ?? '…'}',
             goldName: vip >= 7,
             body: bought == null || bought.icon.isEmpty ? '${m['body'] ?? ''}' : '${m['body'] ?? ''} ${bought.icon}',
@@ -1834,8 +1885,7 @@ class _RoomScreenState extends State<RoomScreen> {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Avatar(profile: p, size: 26),
             const SizedBox(width: 6),
-            LevelBadge(levelOf(p)),
-            if (isPremium(p)) ...[const SizedBox(width: 4), VipBadge(p)],
+            _mainRole(uid, p),
             const SizedBox(width: 6),
             Flexible(
               child: Text.rich(
@@ -1918,8 +1968,7 @@ class _RoomScreenState extends State<RoomScreen> {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           GestureDetector(onTap: uid == null || uid == myId ? null : () => _userSheet(uid, null), child: Avatar(profile: p, size: 24)),
           const SizedBox(width: 6),
-          LevelBadge(levelOf(p)),
-          if (vip) ...[const SizedBox(width: 4), VipBadge(p)],
+          _mainRole(uid, p),
           const SizedBox(width: 6),
           Flexible(
             child: Text.rich(
@@ -1954,10 +2003,13 @@ class _RoomScreenState extends State<RoomScreen> {
   Widget _bottomBar() {
     final onSeat = _mySeat != null;
     if (_typing) {
-      return Container(
+      return TextFieldTapRegion(child: Container(
         padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
         color: Colors.black.withValues(alpha: .55),
-        child: Row(children: [
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          _suggestions(),
+          const SizedBox(height: 6),
+          Row(children: [
           Expanded(
             child: SizedBox(
               height: 42,
@@ -1999,7 +2051,8 @@ class _RoomScreenState extends State<RoomScreen> {
             ),
           ),
         ]),
-      );
+        ]),
+      ));
     }
     Widget mic;
     if (onSeat && _rtc != null) {
@@ -2034,14 +2087,70 @@ class _RoomScreenState extends State<RoomScreen> {
         },
       );
     }
-    return RoomBar(
-      mic: mic,
-      onSay: () => setState(() => _typing = true),
-      onEmoji: _quickEmoji,
-      onLike: _like,
-      onMore: _more,
-      onGift: () => _openGifts(),
+    return ValueListenableBuilder<bool>(
+      valueListenable: roomSoundOff,
+      builder: (_, off, __) => RoomBar(
+        mic: mic,
+        onSay: _startTyping,
+        onEmoji: _quickEmoji,
+        soundOff: off,
+        onSound: _toggleSound,
+        onGift: () => _openGifts(),
+      ),
     );
+  }
+
+  /// Above the typing field: people to mention while "@…" is being typed, quick texts otherwise.
+  Widget _suggestions() => ValueListenableBuilder<TextEditingValue>(
+        valueListenable: _input,
+        builder: (_, v, __) {
+          final at = RegExp(r'@([^@]*)$').firstMatch(v.text);
+          final q = at?.group(1)?.toLowerCase() ?? '';
+          final people = at == null ? const <Map<String, dynamic>>[] : _here.where((p) => p['id'] != myId && '${p['username']}'.toLowerCase().contains(q)).take(20).toList();
+          Widget chip(Widget child, VoidCallback onTap) => Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: Material(
+                  color: Colors.white.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(16),
+                  child: InkWell(borderRadius: BorderRadius.circular(16), onTap: onTap, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Center(child: child))),
+                ),
+              );
+          void put(String text) => _input.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+          return SizedBox(
+            height: 32,
+            child: ListView(scrollDirection: Axis.horizontal, children: [
+              if (people.isEmpty) ...[
+                chip(const Text('@', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: C.gold)), () {
+                  put(v.text.isEmpty || v.text.endsWith(' ') ? '${v.text}@' : '${v.text} @');
+                  unawaited(_loadHere());
+                }),
+                for (final t in _quickTexts)
+                  chip(Text(t, style: const TextStyle(fontSize: 12.5)), () {
+                    _input.text = t;
+                    _send();
+                    setState(() => _typing = false);
+                  }),
+              ] else
+                for (final p in people)
+                  chip(Row(mainAxisSize: MainAxisSize.min, children: [
+                    Avatar(profile: p, size: 22, decor: false),
+                    const SizedBox(width: 6),
+                    Text('${p['username']}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  ]), () => put('${v.text.substring(0, at!.start)}@${p['username']} ')),
+            ]),
+          );
+        },
+      );
+
+  /// One badge only beside a name in chat: the person's main role (or their best title).
+  Widget _mainRole(String? uid, Map<String, dynamic>? p) {
+    if (isStaff(p)) return StaffBadge(p, height: 18);
+    if (uid != null && uid == _room?['owner_id']) return const RoleBadge('owner', height: 20, tap: false);
+    if (uid != null && _isRoomAdmin(uid)) return const RoleBadge('admin', height: 20, tap: false);
+    final best = honorBadges(p, max: 1);
+    if (best.isNotEmpty) return best.first;
+    if (isPremium(p)) return VipBadge(p);
+    return LevelBadge(levelOf(p));
   }
 
   /// VIP-only emojis (locked for everyone else), like Yari

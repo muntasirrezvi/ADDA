@@ -185,12 +185,12 @@ void main() {
                 listeners: '1.2K',
                 onFollow: () {},
                 top: TopGifters(faces: [_face(1)(26), _face(3)(26), _face(2)(26)], label: 'Top'),
-                onMinimise: () {},
-                onLeave: () {},
+                onMore: () {},
+                onExit: () {},
               ),
               banners: const [NoticeBar('Weekend Gala tonight 10 PM · Be kind, no spam'), SizedBox(height: 8)],
               stage: Stack(children: [
-                Positioned(left: 8, top: 0, child: side('Sound', 'i-sound', const [Color(0xFF8E7CC8), Color(0xFF34205A)], const Color(0xFF7C4DFF), size: 38, w: 18)),
+                Positioned(left: 8, top: 0, child: side('Music', 'i-sound', const [Color(0xFF8E7CC8), Color(0xFF34205A)], const Color(0xFF7C4DFF), size: 38, w: 18)),
                 SizedBox(
                   width: double.infinity,
                   child: Column(children: [
@@ -215,9 +215,8 @@ void main() {
                 say(1, 'Omar', 33, 'Who is joining PK tonight?'),
                 say(5, 'Tania', 9, 'Salam from Dubai'),
               ]),
-              bar: RoomBar(mic: const RoundGlassButton(icon: 'i-mic'), onSay: () {}, onEmoji: () {}, onLike: () {}, onMore: () {}, onGift: () {}),
+              bar: RoomBar(mic: const RoundGlassButton(icon: 'i-mic'), onSay: () {}, onEmoji: () {}, onSound: () {}, onGift: () {}),
               right: [
-                side('Treasure', 'chest', const [Color(0xFFFFE3A0), Color(0xFFA8792F)], U.gold),
                 side('Lucky bag', 'luckybag', const [Color(0xFFFF8A8A), Color(0xFFB0154A)], U.ruby),
                 side('Games', 'dice', const [Color(0xFFC6B8FF), Color(0xFF5B3A8C)], const Color(0xFF7C4DFF), w: 28),
               ],

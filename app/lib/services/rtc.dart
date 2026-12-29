@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show Widget, SizedBox;
 import 'package:permission_handler/permission_handler.dart';
@@ -11,6 +12,21 @@ import 'rtc_livekit.dart';
 
 /// One voice session (a voice room or a 1-to-1 call), on Agora or LiveKit, whichever the console chose.
 /// Tokens come from the `agora-token` server function; the uid is the user's public ID.
+/// The Android side of room music on LiveKit (tool/native/MusicMixer.kt).
+class RoomMusicNative {
+  static const channel = MethodChannel('adda/music');
+
+  static Future<bool> call(String method, [Object? args]) async {
+    try {
+      return await channel.invokeMethod<bool>(method, args) ?? false;
+    } catch (_) {
+      return false; // an older APK, or not Android
+    }
+  }
+
+  static Future<bool> mic(bool on) => call('mic', on);
+}
+
 class RtcSession {
   RtcSession({required this.kind, required this.id, this.video = false});
 
@@ -420,6 +436,7 @@ class RtcSession {
       final now = t['role'] == 'speaker';
       if (now != speaker) {
         speaker = now;
+        if (!speaker) onSwitch?.call(); // left the seat: the song stops too
         if (!await link.setSpeaker(speaker, micOn: micOn.value)) await _rejoin('seat changed');
       }
       return;
@@ -447,7 +464,10 @@ class RtcSession {
   Future<void> setMic(bool on) async {
     micOn.value = on;
     if (live != null) {
-      if (speaker) await live!.setMic(on);
+      if (!speaker) return;
+      // while a song plays the microphone stays open for it; "mic off" only silences the voice
+      if (mixing) await RoomMusicNative.mic(on);
+      await live!.setMic(mixing || on);
       return;
     }
     final e = engine;
@@ -477,6 +497,7 @@ class RtcSession {
     _roomSoundOff = off;
     try {
       await live?.applyMutes(off, mutedForMe.value);
+      if (live != null && mixing) await RoomMusicNative.call('monitor', off ? 0.0 : 1.0);
       await engine?.muteAllRemoteAudioStreams(off);
       // music I play myself is heard on my phone through the mixer, so silence that too (others still hear it)
       await engine?.adjustAudioMixingPlayoutVolume(off ? 0 : 100);
