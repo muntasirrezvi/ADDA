@@ -12,6 +12,7 @@ import '../services/room_sound.dart';
 import '../services/active_room.dart';
 import '../services/api.dart';
 import 'room_rocket.dart';
+import '../widgets/cp_hearts.dart';
 import '../services/background.dart';
 import '../services/presence.dart';
 import '../services/rtc.dart';
@@ -1399,7 +1400,11 @@ class _RoomScreenState extends State<RoomScreen> {
                     SideButton(label: 'Lucky bag', colors: const [Color(0xFFFF8A8A), Color(0xFFB0154A)], glow: U.ruby, onTap: () => startPartyGame(context, roomId: _id, kind: 'luckybag', room: _r), child: Image.asset('assets/ui/luckybag.webp', width: 30, height: 30)),
                     SideButton(label: 'Games', colors: const [Color(0xFFC6B8FF), Color(0xFF5B3A8C)], glow: const Color(0xFF7C4DFF), onTap: () => openGames(context, roomId: _id, tools: _tools()), child: Image.asset('assets/ui/dice.webp', width: 28, height: 28)),
                   ],
-            stage: Stack(children: [
+            stage: CpHearts(
+              seated: {for (final s in [if (host != null) host, if (superMic != null) superMic, ...others]) if (s['user_id'] != null) (s['seat'] as num).toInt(): s['user_id'] as String},
+              seatKeys: _seatKeys,
+              ring: '${r['theme']}' == 'zodiac' && r['group_mode'] != true && others.length <= 12 ? others.length : 0,
+              child: Stack(children: [
               Positioned(left: 8, top: 0, child: _leftButtons()),
               SizedBox(width: double.infinity, child: Column(children: [
             if (host != null)
@@ -1486,7 +1491,7 @@ class _RoomScreenState extends State<RoomScreen> {
               ]),
             ),
               ])),
-            ]),
+            ])),
           ),
         ),
         if (_entries.isNotEmpty)
