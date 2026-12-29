@@ -190,7 +190,6 @@ void main() {
               ),
               banners: const [NoticeBar('Weekend Gala tonight 10 PM · Be kind, no spam'), SizedBox(height: 8)],
               stage: Stack(children: [
-                Positioned(left: 8, top: 0, child: side('Music', 'i-sound', const [Color(0xFF8E7CC8), Color(0xFF34205A)], const Color(0xFF7C4DFF), size: 38, w: 18)),
                 SizedBox(
                   width: double.infinity,
                   child: Column(children: [

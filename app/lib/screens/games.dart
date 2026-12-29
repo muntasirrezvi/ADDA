@@ -65,7 +65,7 @@ Future<int?> gamesGate(BuildContext context) async {
   return (st['min_bet'] as num? ?? 10000).toInt();
 }
 
-/// A room tool shown under the games (Music, Clean Chat, Effect, My Items).
+/// A room helper tool (Music, Theme, Clean Chat, Effect, My Items), opened from the room's 3-dot.
 class RoomTool {
   const RoomTool(this.title, this.icon, this.color, this.onTap, {this.off = false});
   final String title;
@@ -76,8 +76,8 @@ class RoomTool {
   final bool off;
 }
 
-/// Games sheet inside a room, like Yari: Lucky Games, Party Game, then Tools.
-Future<void> openGames(BuildContext context, {int? roomId, List<RoomTool> tools = const []}) async {
+/// Games sheet inside a room, like Yari: Lucky Games, then Party Game.
+Future<void> openGames(BuildContext context, {int? roomId}) async {
   final minBet = await gamesGate(context);
   if (minBet == null || !context.mounted) return;
   await showModalBottomSheet<void>(
@@ -119,40 +119,51 @@ Future<void> openGames(BuildContext context, {int? roomId, List<RoomTool> tools 
             _GameTile('Spin the Bottle', 'bottle', 'Truth or dare', const Color(0xFF0E5A4A), () => _party(ctx, context, roomId, 'bottle'), i: 14),
           ]),
         ],
-        if (tools.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          const _Section('Tools', 'Room helpers'),
-          _grid([
-            for (final (i, t) in tools.indexed)
-              _PopIn(
-                i: 16 + i,
-                child: GestureDetector(
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    t.onTap();
-                  },
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Container(
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: RadialGradient(center: const Alignment(-.3, -.4), colors: t.off ? const [Color(0xFF6A6A70), Color(0xFF2A2A30)] : [Color.lerp(t.color, Colors.white, .35)!, t.color]),
-                        boxShadow: [BoxShadow(color: t.color.withValues(alpha: t.off ? 0 : .45), blurRadius: 10, offset: const Offset(0, 3))],
-                      ),
-                      child: Icon(t.icon, color: Colors.white, size: 28),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(t.off ? '${t.title} · OFF' : t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
-                  ]),
-                ),
-              ),
-          ]),
-        ],
       ])),
     ),
   );
 }
+
+/// The room's helper tools, behind the 3-dot at the top of the room.
+Future<void> showRoomTools(BuildContext context, List<RoomTool> tools) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .75),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(10, 14, 10, 14),
+            child: LayoutBuilder(builder: (_, box) => Wrap(runSpacing: 14, children: [
+                  for (final t in tools)
+                    SizedBox(
+                      width: box.maxWidth / 4,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          t.onTap();
+                        },
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          Container(
+                            width: 52,
+                            height: 52,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: RadialGradient(center: const Alignment(-.3, -.4), colors: t.off ? const [Color(0xFF6A6A70), Color(0xFF2A2A30)] : [Color.lerp(t.color, Colors.white, .35)!, t.color]),
+                              boxShadow: [BoxShadow(color: t.color.withValues(alpha: t.off ? 0 : .45), blurRadius: 10, offset: const Offset(0, 3))],
+                            ),
+                            child: Icon(t.icon, color: Colors.white, size: 26),
+                          ),
+                          const SizedBox(height: 5),
+                          FittedBox(fit: BoxFit.scaleDown, child: Text(t.off ? '${t.title} · OFF' : t.title, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800))),
+                        ]),
+                      ),
+                    ),
+                ])),
+          ),
+        ),
+      ),
+    );
 
 /// Lucky games, shown in the Games tab and in the room games sheet.
 class LuckyGame {

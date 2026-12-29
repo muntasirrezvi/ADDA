@@ -1225,8 +1225,14 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   /// The prototype's Room settings page for the host and room admins; everyone else gets the short menu.
-  void _more() {
-    if (!(_isOwner || _isAdmin)) return _menu();
+  /// The 3-dot at the top: the helper tools, then room settings (host and admins) or more options.
+  void _more() => unawaited(showRoomTools(context, [
+        ..._tools(),
+        if (_isOwner || _isAdmin) RoomTool('Settings', Icons.settings, const Color(0xFF5A6A8A), _roomSettings),
+        RoomTool('More', Icons.more_horiz, const Color(0xFF6A5A4A), _menu),
+      ]));
+
+  void _roomSettings() {
     Navigator.push(context, MaterialPageRoute(builder: (_) => RoomSettingsScreen(a: RoomSettingsActions(
       room: () => _room,
       isOwner: _isOwner,
@@ -1446,7 +1452,7 @@ class _RoomScreenState extends State<RoomScreen> {
                 ? const []
                 : [
                     SideButton(label: 'Lucky bag', colors: const [Color(0xFFFF8A8A), Color(0xFFB0154A)], glow: U.ruby, onTap: () => startPartyGame(context, roomId: _id, kind: 'luckybag', room: _r), child: Image.asset('assets/ui/luckybag.webp', width: 30, height: 30)),
-                    SideButton(label: 'Games', colors: const [Color(0xFFC6B8FF), Color(0xFF5B3A8C)], glow: const Color(0xFF7C4DFF), onTap: () => openGames(context, roomId: _id, tools: _tools()), child: Image.asset('assets/ui/dice.webp', width: 28, height: 28)),
+                    SideButton(label: 'Games', colors: const [Color(0xFFC6B8FF), Color(0xFF5B3A8C)], glow: const Color(0xFF7C4DFF), onTap: () => openGames(context, roomId: _id), child: Image.asset('assets/ui/dice.webp', width: 28, height: 28)),
                   ],
             stage: CpHearts(
               seated: {for (final s in [if (host != null) host, if (superMic != null) superMic, ...others]) if (s['user_id'] != null) (s['seat'] as num).toInt(): s['user_id'] as String},
@@ -1678,15 +1684,6 @@ class _RoomScreenState extends State<RoomScreen> {
 
   /// Sound on/off (only for me), alerts and, for admins, the mic request queue.
   Widget _leftButtons() => Column(mainAxisSize: MainAxisSize.min, children: [
-        SideButton(
-          label: 'Music',
-          colors: const [Color(0xFFFF9AB0), Color(0xFF8A1A3A)],
-          glow: const Color(0xFF7C4DFF),
-          size: 38,
-          onTap: () => showRoomMusic(context, _rtc),
-          child: const Icon(Icons.music_note, size: 20, color: Colors.white),
-        ),
-        const SizedBox(height: 8),
         _bell(),
         if (_isAdmin && (_applyMode || (_r?.micQueue.isNotEmpty ?? false))) ...[
           const SizedBox(height: 8),
