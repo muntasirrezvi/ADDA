@@ -284,7 +284,7 @@ class _RoomScreenState extends State<RoomScreen> {
   /// Minimise: keep talking and listening while you use the rest of the app.
   void _minimise() => Navigator.of(context).maybePop();
 
-  /// Tools under the games, like Yari: Music, Clean Chat (host and room admins), Effect, My Items.
+  /// Room helper tools (behind the 3-dot): Music, Theme, Clean Chat (host and room admins), Effect, My Items.
   List<RoomTool> _tools() => [
         RoomTool('Music', Icons.library_music, const Color(0xFFE0485A), () => showRoomMusic(context, _rtc)),
         if (_canEdit) RoomTool('Theme', Icons.wallpaper, const Color(0xFF3F8CFF), _themeSheet),
@@ -1722,7 +1722,7 @@ class _RoomScreenState extends State<RoomScreen> {
         valueListenable: _rtc?.talking ?? _noTalk,
         builder: (_, talking, __) {
           final pid = (p?['public_id'] as num?)?.toInt();
-          final speaking = uid != null && s['muted'] != true && ((uid == myId && talking.contains(0)) || (pid != null && talking.contains(pid)));
+          final speaking = uid != null && s['muted'] != true && (uid == myId || s['self_muted'] != true) && ((uid == myId && talking.contains(0)) || (pid != null && talking.contains(pid)));
           return SpeakingSeat(
             speaking: speaking,
             size: size,
@@ -1730,11 +1730,14 @@ class _RoomScreenState extends State<RoomScreen> {
             framed: framed,
             ring: uid == null ? null : seat == 0 ? hostRing : seatRing(seat),
             outer: uid == null ? null : framed ? size + 24 : size + 6,
+            // only a muted mic gets a sign, and everyone sees the same one
             mic: uid == null
                 ? null
                 : uid == myId && _rtc != null
-                    ? ValueListenableBuilder<bool>(valueListenable: _rtc!.micOn, builder: (_, on, __) => MicBadge(on: on && s['muted'] != true))
-                    : MicBadge(on: s['muted'] != true),
+                    ? ValueListenableBuilder<bool>(valueListenable: _rtc!.micOn, builder: (_, on, __) => on && s['muted'] != true ? const SizedBox.shrink() : const MicBadge(on: false))
+                    : s['muted'] == true || s['self_muted'] == true
+                        ? const MicBadge(on: false)
+                        : null,
             child: uid == null
                 ? EmptySeat(size: photo, locked: s['locked'] == true)
                 : Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [

@@ -151,7 +151,11 @@ class ActiveRoom extends ChangeNotifier {
       if (isOwner) await Permission.microphone.request();
       await s.start();
       if (roomSoundOff.value) await s.setRoomSound(true);
-      s.micOn.addListener(() => BackgroundAudio.update(micOn: mySeat != null && s.micOn.value));
+      s.micOn.addListener(() {
+        BackgroundAudio.update(micOn: mySeat != null && s.micOn.value);
+        unawaited(_shareMute());
+      });
+      unawaited(_shareMute());
       await BackgroundAudio.start('${room?['name'] ?? 'Voice room'}', micOn: mySeat != null && s.micOn.value);
       voiceError = null;
     } catch (e) {
@@ -206,7 +210,7 @@ class ActiveRoom extends ChangeNotifier {
   Future<void> refreshRoom() async {
     final r = await db
         .from('rooms')
-        .select('id, owner_id, name, topic, language, announcement, welcome, cover_url, cover_template, theme, seats, locked, status, listeners, score_today, mic_mode, group_mode, group_a, group_b, chat_cleared_at, super_mic_id, super_mic_muted, mics, bg_url')
+        .select('id, owner_id, name, topic, language, announcement, welcome, cover_url, cover_template, theme, seats, locked, status, listeners, score_today, mic_mode, group_mode, group_a, group_b, chat_cleared_at, super_mic_id, super_mic_muted, super_mic_self_muted, mics, bg_url')
         .eq('id', id)
         .maybeSingle();
     if (_left) return;
@@ -223,7 +227,7 @@ class ActiveRoom extends ChangeNotifier {
   /// The Super Mic lives on the room row; the app shows it as seat 99 next to the host.
   Future<void> _syncSuperMic() async {
     final uid = room?['super_mic_id'] as String?;
-    final row = {'room_id': id, 'seat': 99, 'user_id': uid, 'muted': room?['super_mic_muted'] == true, 'locked': false};
+    final row = {'room_id': id, 'seat': 99, 'user_id': uid, 'muted': room?['super_mic_muted'] == true, 'self_muted': room?['super_mic_self_muted'] == true, 'locked': false};
     final i = seats.indexWhere((s) => s['seat'] == 99);
     final wasMine = i >= 0 && seats[i]['user_id'] == myId && myId != null;
     final wasMuted = i >= 0 && seats[i]['muted'] == true;
@@ -237,6 +241,22 @@ class ActiveRoom extends ChangeNotifier {
     if (wasMine != mineNow || (mineNow && wasMuted != (row['muted'] == true))) {
       await rtc?.refresh();
       if (mineNow && row['muted'] != true) await rtc?.setMic(true);
+    }
+    unawaited(_shareMute());
+  }
+
+  /// When I am on the mic, everyone sees whether I muted myself.
+  Future<void> _shareMute() async {
+    final s = rtc;
+    final mine = seats.where((x) => x['user_id'] != null && x['user_id'] == myId).firstOrNull;
+    if (_left || s == null || mine == null) return;
+    final off = !s.micOn.value;
+    if ((mine['self_muted'] == true) == off) return;
+    mine['self_muted'] = off;
+    try {
+      await App.i.rpc('set_self_mute', {'p_room': id, 'p_muted': off});
+    } catch (_) {
+      mine['self_muted'] = !off; // try again at the next change
     }
   }
 
@@ -406,6 +426,7 @@ class ActiveRoom extends ChangeNotifier {
       notices.add('You are on mic No.${row['seat']} 🎙️');
       await _wentOnMic();
     }
+    if (mineNow) unawaited(_shareMute());
     _notify();
   }
 
