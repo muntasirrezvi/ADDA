@@ -48,11 +48,12 @@ void main() {
       ),
     ));
     await t.runAsync(() async {
-      await precacheImage(const AssetImage('assets/ui/x-cphearts.webp'), t.element(find.byType(CpHearts)));
+      await precacheImage(const AssetImage('assets/ui/x-cpheart3d.webp'), t.element(find.byType(CpHearts)));
     });
     await t.pump();
     await t.pump();
     expect(find.byType(Image), findsNWidgets(2));
+    await t.pump(const Duration(milliseconds: 500));
     await expectLater(find.byType(Scaffold), matchesGoldenFile('preview_ui/cp_hearts.png'));
   });
 }
