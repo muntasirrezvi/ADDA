@@ -147,7 +147,7 @@ class _CpBondViewState extends State<_CpBondView> with SingleTickerProviderState
       animation: _t,
       builder: (context, _) {
         final a = _t.value * 2 * pi;
-        final at = mid + Offset(sin(a) * 1.8, sin(a * 2) * 2.4 - 2);
+        final at = mid + Offset(sin(a) * 1.8, sin(a * 2) * 2.4 + size * .08);
         // two quick beats, then rest
         double beat(double from) {
           final x = (_t.value * 2 - from) % 1;
@@ -157,7 +157,6 @@ class _CpBondViewState extends State<_CpBondView> with SingleTickerProviderState
         final scale = 1 + .13 * beat(0) + .09 * beat(.2);
         final tilt = sin(a) * .09;
         return Stack(clipBehavior: Clip.none, children: [
-          Positioned.fill(child: CustomPaint(painter: _RopePainter(l, r, at, w, _t.value))),
           Positioned.fromRect(
             rect: Rect.fromCenter(center: at, width: w * 1.16, height: w * 1.16),
             child: Transform.rotate(
@@ -165,6 +164,7 @@ class _CpBondViewState extends State<_CpBondView> with SingleTickerProviderState
               child: Transform.scale(scale: scale, child: Image.asset('assets/ui/x-cpheart3d.webp', filterQuality: FilterQuality.medium)),
             ),
           ),
+          Positioned.fill(child: CustomPaint(painter: _RopePainter(l, r, at, w, _t.value))),
         ]);
       },
     );
@@ -187,14 +187,16 @@ class _RopePainter extends CustomPainter {
   /// [dir] is 1 for the person on the left, -1 for the one on the right.
   void _rope(Canvas canvas, Rect seat, double dir, Color a, Color b, double phase) {
     final d = min(seat.width, seat.height);
-    final from = seat.center + Offset(dir * d * .36, d * .36);
-    final to = heart + Offset(-dir * width * .34, width * .14);
-    final sway = sin((t + phase) * 2 * pi) * 2.2;
-    final sag = d * .34 + sway;
+    // from the top of the photo, arching up and down into the heart, so the rope stays in sight
+    // even when the seats are close together
+    final from = seat.center + Offset(dir * d * .27, -d * .43);
+    final to = heart + Offset(-dir * width * .11, -width * .27);
+    final gap = (to.dx - from.dx).abs();
+    final top = min(from.dy, to.dy) - d * .36 + sin((t + phase) * 2 * pi) * 2.2;
     final path = Path()
       ..moveTo(from.dx, from.dy)
-      ..cubicTo(from.dx + dir * d * .10, from.dy + sag, to.dx - dir * width * .30, to.dy + sag, to.dx, to.dy);
-    final thick = (d * .085).clamp(3.2, 5.0);
+      ..cubicTo(from.dx + dir * gap * .15, top, to.dx - dir * gap * .15, top, to.dx, to.dy);
+    final thick = (d * .09).clamp(3.6, 5.2);
     Paint stroke(Color c, double w) => Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
@@ -218,8 +220,8 @@ class _RopePainter extends CustomPainter {
     }
     // gold rings where the rope is tied
     for (final p in [from, to]) {
-      canvas.drawCircle(p, thick * .9, stroke(const Color(0xFF8A5A10), thick * .7));
-      canvas.drawCircle(p, thick * .9, stroke(const Color(0xFFFFD36B), thick * .42));
+      canvas.drawCircle(p, thick * .62, stroke(const Color(0xFF8A5A10), thick * .6));
+      canvas.drawCircle(p, thick * .62, stroke(const Color(0xFFFFD36B), thick * .36));
     }
   }
 
