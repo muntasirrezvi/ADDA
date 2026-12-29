@@ -141,7 +141,7 @@ class _CpBondViewState extends State<_CpBondView> with SingleTickerProviderState
   Widget build(BuildContext context) {
     final l = widget.bond.left, r = widget.bond.right;
     final size = min(l.width, r.width);
-    final w = (size * .72).clamp(30.0, 44.0);
+    final w = (size * .62).clamp(28.0, 40.0);
     final mid = Offset.lerp(l.center, r.center, .5)!;
     return AnimatedBuilder(
       animation: _t,
@@ -189,10 +189,10 @@ class _RopePainter extends CustomPainter {
     final d = min(seat.width, seat.height);
     // from the top of the photo, arching up and down into the heart, so the rope stays in sight
     // even when the seats are close together
-    final from = seat.center + Offset(dir * d * .27, -d * .43);
+    final from = seat.center + Offset(dir * d * .25, -d * .31);
     final to = heart + Offset(-dir * width * .11, -width * .27);
     final gap = (to.dx - from.dx).abs();
-    final top = min(from.dy, to.dy) - d * .36 + sin((t + phase) * 2 * pi) * 2.2;
+    final top = min(from.dy, to.dy) - d * .34 + sin((t + phase) * 2 * pi) * 2.2;
     final path = Path()
       ..moveTo(from.dx, from.dy)
       ..cubicTo(from.dx + dir * gap * .15, top, to.dx - dir * gap * .15, top, to.dx, to.dy);
