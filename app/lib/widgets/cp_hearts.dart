@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../services/api.dart';
 
-/// When a CP couple sits side by side: a 3D heart between their seats, tied to both with coloured ropes.
+/// When a CP couple sits side by side: the animated CP hearts between their seats.
 class CpHearts extends StatefulWidget {
   const CpHearts({super.key, required this.seated, required this.seatKeys, required this.child, this.ring = 0, this.pairs});
 
@@ -110,7 +110,7 @@ class _CpHeartsState extends State<CpHearts> {
   }
 }
 
-/// A couple sitting together: the two seat photos the ropes are tied to.
+/// A couple sitting together: their two seat photos.
 class _Bond {
   const _Bond(this.left, this.right);
   final Rect left, right;
@@ -120,7 +120,7 @@ class _Bond {
   int get hashCode => Object.hash(left, right);
 }
 
-/// The 3D heart half way between the two, swinging and beating, with a coloured rope from each of them.
+/// The CP hearts half way between the two: floating, swaying and beating, with sparkles around them.
 class _CpBondView extends StatefulWidget {
   const _CpBondView({required this.bond});
   final _Bond bond;
@@ -140,91 +140,71 @@ class _CpBondViewState extends State<_CpBondView> with SingleTickerProviderState
   @override
   Widget build(BuildContext context) {
     final l = widget.bond.left, r = widget.bond.right;
-    final size = min(l.width, r.width);
-    final w = (size * .62).clamp(28.0, 40.0);
+    final w = (min(l.width, r.width) * .66).clamp(28.0, 44.0);
+    final h = w * .84;
     final mid = Offset.lerp(l.center, r.center, .5)!;
     return AnimatedBuilder(
       animation: _t,
       builder: (context, _) {
         final a = _t.value * 2 * pi;
-        final at = mid + Offset(sin(a) * 1.8, sin(a * 2) * 2.4 + size * .08);
         // two quick beats, then rest
         double beat(double from) {
           final x = (_t.value * 2 - from) % 1;
-          return x < .16 ? sin(x / .16 * pi) : 0;
+          return x < .18 ? sin(x / .18 * pi) : 0;
         }
 
-        final scale = 1 + .13 * beat(0) + .09 * beat(.2);
-        final tilt = sin(a) * .09;
+        final scale = 1 + .14 * beat(0) + .09 * beat(.22);
         return Stack(clipBehavior: Clip.none, children: [
+          Positioned.fill(child: CustomPaint(painter: _SparklePainter(mid, w, _t.value))),
           Positioned.fromRect(
-            rect: Rect.fromCenter(center: at, width: w * 1.16, height: w * 1.16),
+            rect: Rect.fromCenter(center: mid + Offset(0, sin(a) * 3), width: w, height: h),
             child: Transform.rotate(
-              angle: tilt,
-              child: Transform.scale(scale: scale, child: Image.asset('assets/ui/x-cpheart3d.webp', filterQuality: FilterQuality.medium)),
+              angle: sin(a) * .1,
+              child: Transform.scale(scale: scale, child: Image.asset('assets/ui/x-cphearts.webp', fit: BoxFit.contain, filterQuality: FilterQuality.medium)),
             ),
           ),
-          Positioned.fill(child: CustomPaint(painter: _RopePainter(l, r, at, w, _t.value))),
         ]);
       },
     );
   }
 }
 
-/// Twisted two-colour ropes from each person to the two sides of the heart.
-class _RopePainter extends CustomPainter {
-  _RopePainter(this.left, this.right, this.heart, this.width, this.t);
-  final Rect left, right;
-  final Offset heart;
+/// A soft glow behind the hearts and small four-point stars that twinkle in turn around them.
+class _SparklePainter extends CustomPainter {
+  _SparklePainter(this.mid, this.width, this.t);
+  final Offset mid;
   final double width, t;
+
+  /// place around the middle (in heart widths), size, when it twinkles, colour
+  static const _stars = [
+    (-.60, -.34, .13, .00, Color(0xFFFFF1B8)),
+    (.58, -.42, .10, .30, Color(0xFFFFFFFF)),
+    (.66, .18, .12, .55, Color(0xFFFF9EC4)),
+    (-.52, .34, .09, .75, Color(0xFFFFFFFF)),
+    (.04, -.62, .08, .45, Color(0xFFFF9EC4)),
+  ];
 
   @override
   void paint(Canvas canvas, Size size) {
-    _rope(canvas, left, 1, const Color(0xFFFF3D7F), const Color(0xFFFFD36B), 0);
-    _rope(canvas, right, -1, const Color(0xFF7C4DFF), const Color(0xFF45E0FF), .5);
-  }
-
-  /// [dir] is 1 for the person on the left, -1 for the one on the right.
-  void _rope(Canvas canvas, Rect seat, double dir, Color a, Color b, double phase) {
-    final d = min(seat.width, seat.height);
-    // from the top of the photo, arching up and down into the heart, so the rope stays in sight
-    // even when the seats are close together
-    final from = seat.center + Offset(dir * d * .25, -d * .31);
-    final to = heart + Offset(-dir * width * .11, -width * .27);
-    final gap = (to.dx - from.dx).abs();
-    final top = min(from.dy, to.dy) - d * .34 + sin((t + phase) * 2 * pi) * 2.2;
-    final path = Path()
-      ..moveTo(from.dx, from.dy)
-      ..cubicTo(from.dx + dir * gap * .15, top, to.dx - dir * gap * .15, top, to.dx, to.dy);
-    final thick = (d * .09).clamp(3.6, 5.2);
-    Paint stroke(Color c, double w) => Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = w
-      ..color = c;
-    canvas.drawPath(path.shift(const Offset(0, 2)), stroke(const Color(0x66000000), thick + 1)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2));
-    canvas.drawPath(path, stroke(Color.lerp(a, Colors.black, .45)!, thick + 1.4));
-    canvas.drawPath(path, stroke(a, thick));
-    for (final m in path.computeMetrics()) {
-      // the twist: slanted turns of the second colour
-      for (var s = thick * .8; s < m.length - thick * .5; s += thick * 1.5) {
-        final tan = m.getTangentForOffset(s)!;
-        final along = tan.vector, across = Offset(-along.dy, along.dx);
-        final half = along * thick * .32 + across * thick * .46;
-        canvas.drawLine(tan.position - half, tan.position + half, stroke(b, thick * .52));
-      }
-      // light on the top of the rope, and a spark running to the heart
-      canvas.drawPath(path.shift(Offset(0, -thick * .24)), stroke(const Color(0x8CFFFFFF), thick * .2));
-      final spark = m.getTangentForOffset(m.length * ((t * 2 + phase) % 1))!.position;
-      canvas.drawCircle(spark, thick * .75, Paint()..color = const Color(0xCCFFFFFF)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5));
-    }
-    // gold rings where the rope is tied
-    for (final p in [from, to]) {
-      canvas.drawCircle(p, thick * .62, stroke(const Color(0xFF8A5A10), thick * .6));
-      canvas.drawCircle(p, thick * .62, stroke(const Color(0xFFFFD36B), thick * .36));
+    final pulse = .5 + .5 * sin(t * 4 * pi);
+    canvas.drawCircle(mid, width * .42, Paint()..color = Color.fromRGBO(255, 79, 154, .18 + .14 * pulse)..maskFilter = MaskFilter.blur(BlurStyle.normal, width * .2));
+    for (final (dx, dy, r, at, color) in _stars) {
+      final x = (t * 2 + at) % 1;
+      final k = x < .6 ? sin(x / .6 * pi) : 0.0;
+      if (k <= 0) continue;
+      final c = mid + Offset(dx * width, dy * width - x * width * .12);
+      final s = r * width * (.4 + .6 * k);
+      final star = Path()
+        ..moveTo(c.dx, c.dy - s)
+        ..quadraticBezierTo(c.dx, c.dy, c.dx + s, c.dy)
+        ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + s)
+        ..quadraticBezierTo(c.dx, c.dy, c.dx - s, c.dy)
+        ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - s)
+        ..close();
+      canvas.drawPath(star, Paint()..color = color.withOpacity(k));
     }
   }
 
   @override
-  bool shouldRepaint(_RopePainter old) => old.t != t || old.heart != heart || old.left != left || old.right != right;
+  bool shouldRepaint(_SparklePainter old) => old.t != t || old.mid != mid || old.width != width;
 }
