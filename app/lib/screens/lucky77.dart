@@ -315,7 +315,11 @@ class _Lucky77State extends State<Lucky77> with TickerProviderStateMixin {
           SizedBox(
             width: 70,
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              const Text.rich(TextSpan(children: [TextSpan(text: '● ', style: TextStyle(color: Color(0xFF6BE675))), TextSpan(text: 'Online')]), style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+              const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(Icons.circle, color: Color(0xFF6BE675), size: 8),
+                SizedBox(width: 4),
+                Text('Online', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+              ]),
               Text('${_info?['online'] ?? 0}', style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
             ]),
           ),
