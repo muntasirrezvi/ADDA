@@ -20,6 +20,7 @@ import '../services/translate.dart';
 import 'plus_screen.dart';
 import '../theme.dart';
 import '../ui/room_view.dart';
+import '../ui/user_card.dart';
 import '../ui/tokens.dart';
 import '../widgets/drag_float.dart';
 import '../widgets/mic_count.dart';
@@ -36,7 +37,6 @@ import 'gift_combo.dart';
 import '../widgets/room_music.dart';
 import '../widgets/styles.dart';
 import '../widgets/room_card.dart';
-import 'gift_wall.dart' show GiftWallScreen;
 import 'home_screen.dart' show HomeData;
 import 'inbox_screen.dart';
 import 'carrom.dart' show CarromPanel, carromDock;
@@ -687,153 +687,132 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   void _userSheet(String uid, int? seat) {
-    final p = Profiles.get(uid);
     final sn = seat ?? -1;
     final seatRow = seat == null ? null : _seats.where((s) => s['seat'] == seat).firstOrNull;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .85),
-          child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            styledAvatar(p, 72, Avatar(profile: p, size: 72, ring: C.gold)),
-            const SizedBox(height: 8),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              if (isStaff(p)) Padding(padding: const EdgeInsets.only(right: 6), child: StaffBadge(p, height: 20)),
-              Flexible(child: Text('${p?['username'] ?? ''}', overflow: TextOverflow.ellipsis, style: serif(20))),
-              if (uid == _room?['owner_id']) const Padding(padding: EdgeInsets.only(left: 6), child: RoleBadge('owner', height: 30))
-              else if (_isRoomAdmin(uid)) const Padding(padding: EdgeInsets.only(left: 6), child: RoleBadge('admin', height: 30)),
-              if (p?['role'] == 'host') const Padding(padding: EdgeInsets.only(left: 6), child: RoleBadge('host', height: 30)),
-              const SizedBox(width: 6),
-              LevelBadge(levelOf(p)),
-            ]),
-            if (isPremium(p) || honorBadges(p).isNotEmpty || p?['family_tag'] != null || p?['role'] == 'agent')
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Wrap(spacing: 6, runSpacing: 4, alignment: WrapAlignment.center, children: [
-                  if (isPremium(p)) VipBadge(p),
-                  if (p?['family_tag'] != null) FamilyTag('${p!['family_tag']}'),
-                  if (p?['role'] == 'agent') const SizedBox(width: 76, height: 27, child: SvgaView(source: 'assets/svga/agent_plate.svga', loops: 0, sound: false, fit: BoxFit.contain)),
-                  ...honorBadges(p, max: 5),
-                ]),
-              ),
-            IdLabel(p),
-            const SizedBox(height: 4),
-            PresenceText(uid),
-            const SizedBox(height: 14),
-            Row(children: [
-              Expanded(child: OutlinedButton.icon(
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => ProfileScreen(userId: uid)));
-                },
-                icon: const Icon(Icons.person, color: C.gold),
-                label: const Text('Profile', style: TextStyle(color: C.text)),
-              )),
-              const SizedBox(width: 10),
-              Expanded(child: GoldButton(label: 'Send gift', icon: Icons.card_giftcard, onTap: () {
-                Navigator.pop(ctx);
-                _openGifts(preselect: uid);
-              })),
-            ]),
-            const SizedBox(height: 10),
-            Center(
-              child: _tool(Icons.redeem, 'Gifts received', () {
-                Navigator.pop(ctx);
-                Navigator.push(context, MaterialPageRoute(builder: (_) => GiftWallScreen(userId: uid)));
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final p = Profiles.get(uid);
+        final other = uid != myId;
+        // the host and room admins get the room tools; nobody can use them on the host
+        final manage = _isAdmin && other && uid != _room?['owner_id'];
+        final pid = (p?['public_id'] as num?)?.toInt();
+        void close() => Navigator.pop(ctx);
+        void profile() {
+          close();
+          Navigator.push(context, MaterialPageRoute(builder: (_) => ProfileScreen(userId: uid)));
+        }
+
+        final tools = <CardAction>[
+          if (manage) ...[
+            if (_isOwner)
+              CardAction('role', _isRoomAdmin(uid) ? 'Remove admin' : 'Set admin', () async {
+                final make = !_isRoomAdmin(uid);
+                close();
+                if (await attempt(context, () => App.i.rpc('set_room_admin', {'p_room': _id, 'p_user': uid, 'p_admin': make}),
+                    ok: make ? '${p?['username'] ?? 'They'} is now a room admin' : 'No longer a room admin')) _loadRoles();
               }),
-            ),
-            if (uid != myId) ...[
-              const SizedBox(height: 10),
-              Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-                _tool(Icons.alternate_email, 'Mention', () {
-                  Navigator.pop(ctx);
+            CardAction('ban', 'Ban user', () async {
+              close();
+              if (await confirm(context, 'Ban ${p?['username']}?', 'They are removed and cannot come back until unbanned.', yes: 'Ban', danger: true)) {
+                if (mounted && await attempt(context, () => App.i.rpc('kick_from_room', {'p_room': _id, 'p_user': uid}), ok: 'Banned from the room')) _loadRoles();
+              }
+            }, danger: true),
+            if (seat != null && seat != 0)
+              seatRow?['muted'] == true
+                  ? CardAction('mic', 'Unmute user', () { close(); _seatAction(sn, 'unmute'); })
+                  : CardAction('micoff', 'Mute user', () { close(); _seatAction(sn, 'mute'); }),
+            if (seat != null && seat != 0) CardAction('leave', 'Leave the seat', () { close(); _seatAction(sn, 'remove'); }),
+            if (seat == null) CardAction('invite', 'Invite to mic', () { close(); _invite(uid); }),
+          ],
+          if (other && seat != null && _rtc != null && pid != null)
+            _rtc!.mutedForMe.value.contains(pid)
+                ? CardAction('unmute', 'Unmute for me', () { close(); _rtc?.muteForMe(pid, false); toast(context, 'You can hear ${p?['username']} again'); })
+                : CardAction('mute', 'Mute for me', () { close(); _rtc?.muteForMe(pid, true); toast(context, 'Muted ${p?['username']} just for you'); }),
+          if (other && !manage && activeEntrance(p) != null)
+            CardAction('entrance', 'Same entrance', () {
+              close();
+              Navigator.push(context, MaterialPageRoute(builder: (_) => StoreScreen(focus: activeEntrance(p))));
+            }),
+        ];
+
+        return ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .78),
+          child: SingleChildScrollView(
+            child: UserCard(
+              photo: styledAvatar(p, 72, Avatar(profile: p, size: 72, ring: C.gold)),
+              onPhoto: profile,
+              name: Text('${p?['username'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: serif(19)),
+              gender: '${p?['gender'] ?? ''}',
+              idText: 'ID ${shownId(p) ?? ''}',
+              badges: [
+                if (isStaff(p)) StaffBadge(p, height: 20),
+                if (uid == _room?['owner_id']) const RoleBadge('owner', height: 26) else if (_isRoomAdmin(uid)) const RoleBadge('admin', height: 26),
+                if (p?['role'] == 'host') const RoleBadge('host', height: 26),
+                LevelBadge(levelOf(p)),
+                if (isPremium(p)) VipBadge(p),
+                if (p?['family_tag'] != null) FamilyTag('${p!['family_tag']}'),
+                if (p?['role'] == 'agent') const SizedBox(width: 70, height: 25, child: SvgaView(source: 'assets/svga/agent_plate.svga', loops: 0, sound: false, fit: BoxFit.contain)),
+                ...honorBadges(p, max: 3),
+              ],
+              wealth: 'Lv.${(p?['wealth_level'] as num?)?.toInt() ?? 1}',
+              popular: compact((p?['charm_xp'] as num?) ?? 0),
+              vip: 'Lv.${vipLevelOf(p)}',
+              info: () => _cardInfo(uid),
+              onFollow: !other
+                  ? null
+                  : (follow) => attempt(context, () => follow
+                      ? db.from('user_follows').insert({'follower_id': myId, 'followee_id': uid})
+                      : db.from('user_follows').delete().eq('follower_id', myId!).eq('followee_id', uid)),
+              onSend: other ? () { close(); _openGifts(preselect: uid); } : null,
+              top: [
+                CardAction('menu', 'Profile', profile),
+                if (other) CardAction('at', 'Mention', () {
+                  close();
                   final at = '@${p?['username'] ?? ''} ';
                   _input.text = _input.text.contains(at) ? _input.text : '$at${_input.text}';
                   _input.selection = TextSelection.collapsed(offset: _input.text.length);
                   _startTyping(); // opens the typing bar (it focuses itself)
                   _inputFocus.requestFocus();
                 }),
-                if (seat != null && _rtc != null && p?['public_id'] != null)
-                  Builder(builder: (_) {
-                    final pid = (p!['public_id'] as num).toInt();
-                    final muted = _rtc!.mutedForMe.value.contains(pid);
-                    return _tool(muted ? Icons.volume_up : Icons.volume_off, muted ? 'Unmute for me' : 'Mute for me', () {
-                      Navigator.pop(ctx);
-                      _rtc?.muteForMe(pid, !muted);
-                      toast(context, muted ? 'You can hear ${p['username']} again' : 'Muted ${p['username']} just for you');
-                    });
-                  }),
-                if (activeDecor(p, 'frame') != null)
-                  _tool(Icons.filter_frames, 'Get same frame', () {
-                    Navigator.pop(ctx);
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => StoreScreen(focus: activeDecor(p, 'frame'))));
-                  }),
-                if (activeEntrance(p) != null)
-                  _tool(Icons.directions_car, 'Get same entrance', () {
-                    Navigator.pop(ctx);
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => StoreScreen(focus: activeEntrance(p))));
-                  }),
-              ]),
-            ],
-            if (seat != null && uid != myId) ...[
-              const SizedBox(height: 12),
-              const Align(alignment: Alignment.centerLeft, child: Text('Send an emoji to their photo', style: TextStyle(color: C.mute, fontSize: 12, fontWeight: FontWeight.w700))),
-              const SizedBox(height: 4),
-              SizedBox(
-                height: 44,
-                child: ListView(scrollDirection: Axis.horizontal, children: [
-                  for (final e in _emojiList)
-                    InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        _r?.sendEmoji(uid, e);
-                      },
-                      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Center(child: Text(e, style: const TextStyle(fontSize: 28)))),
-                    ),
-                ]),
-              ),
-            ],
-            if (_isAdmin && uid != _room?['owner_id']) ...[
-              const SizedBox(height: 12),
-              const Align(alignment: Alignment.centerLeft, child: Text('Room admin tools', style: TextStyle(color: C.mute, fontSize: 12, fontWeight: FontWeight.w700))),
-              const SizedBox(height: 6),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                if (seat == null)
-                  _tool(Icons.mic_external_on, 'Invite to mic', () { Navigator.pop(ctx); _invite(uid); }),
-                if (seat != null && seat != 0 && seatRow?['muted'] != true)
-                  _tool(Icons.mic_off, 'Mute', () { Navigator.pop(ctx); _seatAction(sn, 'mute'); }),
-                if (seat != null && seat != 0 && seatRow?['muted'] == true)
-                  _tool(Icons.mic, 'Unmute', () { Navigator.pop(ctx); _seatAction(sn, 'unmute'); }),
-                if (seat != null && seat != 0)
-                  _tool(Icons.event_seat, 'Take off mic', () { Navigator.pop(ctx); _seatAction(sn, 'remove'); }),
-                if (_isOwner && !_isRoomAdmin(uid))
-                  _tool(Icons.shield, 'Make room admin', () async {
-                    Navigator.pop(ctx);
-                    if (await attempt(context, () => App.i.rpc('set_room_admin', {'p_room': _id, 'p_user': uid, 'p_admin': true}), ok: '${p?['username'] ?? 'They'} is now a room admin')) _loadRoles();
-                  }),
-                if (_isOwner && _isRoomAdmin(uid))
-                  _tool(Icons.remove_moderator, 'Remove admin', () async {
-                    Navigator.pop(ctx);
-                    if (await attempt(context, () => App.i.rpc('set_room_admin', {'p_room': _id, 'p_user': uid, 'p_admin': false}), ok: 'No longer a room admin')) _loadRoles();
-                  }),
-                _tool(Icons.block, 'Block from room', () async {
-                  Navigator.pop(ctx);
-                  if (await confirm(context, 'Block ${p?['username']}?', 'They are removed and cannot come back until unblocked.', yes: 'Block', danger: true)) {
-                    if (mounted && await attempt(context, () => App.i.rpc('kick_from_room', {'p_room': _id, 'p_user': uid}), ok: 'Blocked from the room')) _loadRoles();
-                  }
-                }, danger: true),
-              ]),
-            ],
-          ]),
-        ),
-        ),
-      ),
+                if (other) CardAction('chat', 'Message', () {
+                  close();
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(otherId: uid)));
+                }),
+              ],
+              extra: seat != null && other
+                  ? SizedBox(
+                      height: 40,
+                      child: ListView(scrollDirection: Axis.horizontal, children: [
+                        for (final e in _emojiList)
+                          InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () {
+                              close();
+                              _r?.sendEmoji(uid, e);
+                            },
+                            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Center(child: Text(e, style: const TextStyle(fontSize: 25)))),
+                          ),
+                      ]),
+                    )
+                  : null,
+              actions: tools,
+            ),
+          ),
+        );
+      },
     );
+  }
+
+  /// Followers, whether I follow them, and their gifting place in this room (null = not in the first 50).
+  Future<CardInfo> _cardInfo(String uid) async {
+    final f = await db.from('user_follows').select('follower_id').eq('followee_id', uid).count();
+    final mine = uid != myId && await db.from('user_follows').select('follower_id').eq('follower_id', myId!).eq('followee_id', uid).maybeSingle() != null;
+    final top = Map<String, dynamic>.from(await App.i.rpc('room_top', {'p_room': _id, 'p_period': 'all'}) as Map);
+    final at = ((top['list'] as List?) ?? const []).indexWhere((e) => (e as Map)['user_id'] == uid);
+    return (followers: f.count, following: mine, rank: at < 0 ? null : at + 1);
   }
 
   Widget _tool(IconData icon, String label, VoidCallback onTap, {bool danger = false}) => Material(
