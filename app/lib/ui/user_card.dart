@@ -159,20 +159,16 @@ class _UserCardState extends State<UserCard> {
                 ]),
               ),
               const SizedBox(height: 10),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Flexible(child: widget.name),
-                if (g == 'male' || g == 'female')
-                  Padding(
-                    padding: const EdgeInsets.only(left: 6),
-                    // the glossy 3D signs Rezvi sent, in their own colours
-                    child: Image.asset('assets/ui/uc-$g.webp', width: 22, height: 22, semanticLabel: g == 'male' ? 'Male' : 'Female'),
-                  ),
-              ]),
+              widget.name,
               const SizedBox(height: 3),
               Text([if (i != null) '${i.followers} Followers', widget.idText].join('  ·  '), style: const TextStyle(color: Color(0xFFA9A2B3), fontSize: 12.5)),
-              if (widget.badges.isNotEmpty) ...[
+              if (widget.badges.isNotEmpty || g == 'male' || g == 'female') ...[
                 const SizedBox(height: 7),
-                Wrap(spacing: 5, runSpacing: 4, alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: widget.badges),
+                Wrap(spacing: 5, runSpacing: 4, alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  // the male / female sign leads the badge row, as tall as the badges beside it
+                  if (g == 'male' || g == 'female') Image.asset('assets/ui/uc-$g.webp', width: 24, height: 24, semanticLabel: g == 'male' ? 'Male' : 'Female'),
+                  ...widget.badges,
+                ]),
               ],
               const SizedBox(height: 12),
               Row(children: [
