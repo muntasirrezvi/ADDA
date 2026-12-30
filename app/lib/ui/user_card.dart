@@ -21,6 +21,7 @@ class UserCard extends StatefulWidget {
     required this.gender,
     required this.idText,
     required this.badges,
+    this.moreBadges = const [],
     required this.wealth,
     required this.popular,
     required this.vip,
@@ -36,7 +37,8 @@ class UserCard extends StatefulWidget {
   /// 'male', 'female' or anything else (no sign)
   final String gender;
   final String idText, wealth, popular, vip;
-  final List<Widget> badges;
+  /// the badge row: [badges] end with the level, then the male / female sign, then [moreBadges]
+  final List<Widget> badges, moreBadges;
   final Future<CardInfo> Function()? info;
   final Future<bool> Function(bool follow)? onFollow;
   final VoidCallback? onSend, onPhoto;
@@ -160,12 +162,13 @@ class _UserCardState extends State<UserCard> {
               widget.name,
               const SizedBox(height: 3),
               Text([if (i != null) '${i.followers} Followers', widget.idText].join('  ·  '), style: const TextStyle(color: Color(0xFFA9A2B3), fontSize: 12.5)),
-              if (widget.badges.isNotEmpty || g == 'male' || g == 'female') ...[
+              if (widget.badges.isNotEmpty || widget.moreBadges.isNotEmpty || g == 'male' || g == 'female') ...[
                 const SizedBox(height: 7),
                 Wrap(spacing: 5, runSpacing: 4, alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  // the male / female sign leads the badge row, as tall as the badges beside it
-                  if (g == 'male' || g == 'female') Image.asset('assets/ui/uc-$g.webp', width: 22, height: 22, semanticLabel: g == 'male' ? 'Male' : 'Female'),
                   ...widget.badges,
+                  // the male / female sign comes right after the level, as tall as the badges beside it
+                  if (g == 'male' || g == 'female') Image.asset('assets/ui/uc-$g.webp', width: 22, height: 22, semanticLabel: g == 'male' ? 'Male' : 'Female'),
+                  ...widget.moreBadges,
                 ]),
               ],
               const SizedBox(height: 12),

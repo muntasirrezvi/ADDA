@@ -752,6 +752,8 @@ class _RoomScreenState extends State<RoomScreen> {
                 if (uid == _room?['owner_id']) const RoleBadge('owner', height: 26) else if (_isRoomAdmin(uid)) const RoleBadge('admin', height: 26),
                 if (p?['role'] == 'host') const RoleBadge('host', height: 26),
                 LevelBadge(levelOf(p)),
+              ],
+              moreBadges: [
                 if (isPremium(p)) VipBadge(p),
                 if (p?['family_tag'] != null) FamilyTag('${p!['family_tag']}'),
                 if (p?['role'] == 'agent') const SizedBox(width: 70, height: 25, child: SvgaView(source: 'assets/svga/agent_plate.svga', loops: 0, sound: false, fit: BoxFit.contain)),
