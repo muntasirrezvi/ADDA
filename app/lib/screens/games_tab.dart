@@ -112,7 +112,7 @@ const _coinTiles = <_Tile>[
   (key: 'mines', art: 'g-t-gems', name: 'Gems', sub: 'Cash out', color: Color(0xFF144A7A), tag: null),
   (key: 'sicbo', art: 'g-t-sicbo', name: 'Sic Bo', sub: 'Big · Small', color: Color(0xFF3D2580), tag: null),
   (key: 'superace', art: 'x-gems', name: 'Super Ace', sub: 'Up to ×5', color: Color(0xFF0E6A3A), tag: null),
-  (key: 'supergems', art: 'x-luckybag', name: 'Super Gems', sub: 'Up to ×15', color: Color(0xFF8A4A12), tag: null),
+  (key: 'supergems', art: 'g-sgems', name: 'Super Gems', sub: 'Up to ×15', color: Color(0xFF8A4A12), tag: null),
 ];
 
 // free games. All can be played against the computer; with friends works where rooms have the game.

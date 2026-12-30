@@ -192,7 +192,7 @@ final luckyGames = <LuckyGame>[
   LuckyGame('Gems', 'gem_diamond', 'Mines · cash out', 'Find gems, dodge bombs, cash out any time', const Color(0xFF1A4A8A), (m, r) => MinesGame(minBet: m)),
   LuckyGame('Sic Bo', 'die_6', 'Live · x61', 'Live three-dice table for everyone: Big, Small, totals and triples', const Color(0xFF0F6A4A), (m, r) => SicBoGame(minBet: m)),
   LuckyGame('Super Ace', 'ace_A', 'Cascades · x5', '5×4 card slot, 1024 ways, multipliers up to x5', const Color(0xFF0E6A3A), (m, r) => SuperAce(minBet: m)),
-  LuckyGame('Super Gems', 'slot_red', 'Jewel slot · x15', '3×3 jewel slot with a win-multiplier reel', const Color(0xFF8A4A12), (m, r) => SuperGems(minBet: m)),
+  LuckyGame('Super Gems', 'sg_lion', 'Jewel slot · x15', '3×3 jewel slot with a win-multiplier reel', const Color(0xFF8A4A12), (m, r) => SuperGems(minBet: m)),
 ];
 
 Widget _grid(List<Widget> tiles) => GridView.count(

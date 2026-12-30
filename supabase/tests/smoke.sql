@@ -441,6 +441,16 @@ end $$;
 select (wheel_bet('sicbo', 'big', 100000))->>'coins' is not null as sb_bet, (wheel_bet('sicbo', 'total_10', 50000)) is not null as sb_bet2;
 \set ON_ERROR_STOP 1
 select jsonb_array_length((slot_gems_spin(100000))->'grid') as gems_cells;
+-- Super Gems pays total bet x symbol x multiplier on every winning line
+do $$ declare r jsonb; want numeric; i int; begin
+  for i in 1 .. 60 loop
+    r := public.slot_gems_spin(10000);
+    select coalesce(sum(('{"J":0.4,"Q":1,"K":1.6,"A":2,"G":2.4,"B":3,"R":4,"W":5}'::jsonb->>(l->>'sym'))::numeric), 0) into want
+      from jsonb_array_elements(r->'lines') l;
+    want := floor(10000 * want * (r->>'mult')::int * setting_num('game_rtp', 0.95) / 0.95);
+    if (r->>'payout')::bigint <> want then raise exception 'super gems paid % instead of %', r->>'payout', want; end if;
+  end loop;
+end $$;
 select jsonb_array_length((slot_ace_spin(100000))->'steps') >= 1 as ace_steps;
 select (fish_shoot(100000, 'shark'))->>'caught' is not null as fish;
 reset role;
