@@ -426,9 +426,18 @@ reset role;
 reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 select (wheel_state('fruit777'))->>'phase' is not null as f777, (wheel_state('sicbo'))->>'phase' is not null as sb;
+-- the old Lucky 77 wheel was replaced by the slot: it takes no new bets
+do $$ begin
+  begin
+    perform public.wheel_bet('fruit777', 'seven', 100000);
+  exception when others then
+    if sqlerrm like '%replaced%' or sqlerrm like '%closed%' then return; end if;
+    raise;
+  end;
+  raise exception 'the old wheel still takes bets';
+end $$;
 \set ON_ERROR_STOP 0
 -- may say "betting is closed" during the 10 s show phase
-select (wheel_bet('fruit777', 'seven', 100000))->>'coins' is not null as f777_bet;
 select (wheel_bet('sicbo', 'big', 100000))->>'coins' is not null as sb_bet, (wheel_bet('sicbo', 'total_10', 50000)) is not null as sb_bet2;
 \set ON_ERROR_STOP 1
 select jsonb_array_length((slot_gems_spin(100000))->'grid') as gems_cells;
@@ -1440,3 +1449,16 @@ do $$ begin
   if (select count(*) from family_top_weeks) <> 1 then raise exception 'family top settle ran twice'; end if;
   raise notice 'family top OK';
 end $$;
+
+-- Lucky 77 slot: 96% back on average, pays by the pay table, big win from 5x the bet
+do $$
+declare w numeric; pc numeric; ev numeric; bad int;
+begin
+  select sum(weight) into w from public._slot_syms();
+  if w <> 100 then raise exception 'slot weights add up to %', w; end if;
+  select weight / 100.0 into pc from public._slot_syms() where sym = 'cherry';
+  select sum((weight / 100.0) ^ 3 * pay) into ev from public._slot_syms();
+  ev := ev + pc * pc * (1 - pc) * 3;
+  if ev < .955 or ev > .97 then raise exception 'slot pays back %', ev; end if;
+end $$;
+\echo -- lucky 77 OK

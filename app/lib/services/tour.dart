@@ -5,7 +5,7 @@ import '../screens/games_tab.dart';
 import '../screens/fruit_party.dart';
 import '../screens/greedy_live.dart';
 import '../screens/history_screen.dart';
-import '../screens/lucky777.dart';
+import '../screens/lucky77.dart';
 import '../screens/mines.dart';
 import '../screens/profile_screen.dart';
 import '../screens/room_screen.dart';
@@ -116,7 +116,7 @@ Future<void> runTour(NavigatorState nav) async {
   await page('games', GamesTab(openRooms: () {}));
   await page('greedy', const GreedyLive(), ms: 6000);
   await page('fruit', const FruitParty(minBet: 10000), ms: 6000);
-  await page('lucky777', const Lucky777());
+  await page('lucky77', const Lucky77());
   await page('rocket', const CrashLive(), ms: 6000);
   await page('gems', const MinesGame());
   await page('dice', const SicBoGame());

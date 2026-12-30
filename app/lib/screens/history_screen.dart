@@ -62,7 +62,7 @@ const _gameNames = {
   'luxcar': 'Luxury Car',
   'car8': 'Luxury Car',
   'fruit': 'Fruit Party',
-  'slots777': 'Lucky 777',
+  'slots777': 'Lucky 77',
   'crash': 'Rocket',
   'sicbo': 'Dice',
   'bigsix': 'Lucky Wheel',

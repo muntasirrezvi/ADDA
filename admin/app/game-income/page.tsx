@@ -10,8 +10,8 @@ type Income = { since: string; rate: number; rtp_setting: number; games: Row[]; 
 const n = (v: number | null | undefined) => fmt(v);
 const tk = (v: number, rate: number) => "৳" + (Number(v) * rate).toLocaleString(undefined, { maximumFractionDigits: 0 });
 const NAMES: Record<string, string> = {
-  slots777: "777 Slots", superace: "Super Ace", supergems: "Super Gems", sicbo: "Sic Bo", greedy: "Greedy", fruit: "Fruit Party",
-  fruit777: "Fruit 777", carwheel: "Car Wheel", luxcar: "Luxury Car", car8: "Luxury Car", crash: "Crash", mines: "Mines", fishing: "Fishing", bigsix: "Big Six", dice: "Dice", gems: "Gems", slots: "Slots", wheel: "Wheel",
+  slots777: "Lucky 77", superace: "Super Ace", supergems: "Super Gems", sicbo: "Sic Bo", greedy: "Greedy", fruit: "Fruit Party",
+  fruit777: "Old 77 Wheel", carwheel: "Car Wheel", luxcar: "Luxury Car", car8: "Luxury Car", crash: "Crash", mines: "Mines", fishing: "Fishing", bigsix: "Big Six", dice: "Dice", gems: "Gems", slots: "Slots", wheel: "Wheel",
 };
 
 export default function GameIncome() {

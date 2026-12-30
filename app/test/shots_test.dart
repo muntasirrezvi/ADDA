@@ -172,7 +172,7 @@ void main() {
     ('topups', () async => TopupHistoryScreen()),
     ('avatar', () async => AvatarStudio()),
     // games, named as in the prototype
-    for (final g in const {'rocket': 'crash', 'greedy': 'greedy', 'lucky': 'fruit777', 'slots': 'treasure', 'chicken': 'chicken', 'fruit': 'fruit', 'car': 'car8'}.entries)
+    for (final g in const {'rocket': 'crash', 'greedy': 'greedy', 'lucky': 'slots777', 'slots': 'treasure', 'chicken': 'chicken', 'fruit': 'fruit', 'car': 'car8'}.entries)
       (g.key, () async => luckyGames.firstWhere((x) => x.key == g.value).open(10000, null)),
     // Ludo, Carrom, 29, Rang Cards and Hazari run the prototype's own page in a web view (no picture in tests)
   ];
