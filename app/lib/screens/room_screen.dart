@@ -2776,38 +2776,22 @@ class _EmojiOnPhotoState extends State<EmojiOnPhoto> with SingleTickerProviderSt
   }
 }
 
-/// Live counter under a mic seat: 🎁 coins of gifts received in this room today, and 💎 everything this
-/// person has earned from gifts. Both count up on the spot when a gift lands.
+/// Live counter under a mic seat: coins of gifts received in this room today. It counts up on the
+/// spot when a gift lands.
 class SeatEarnPill extends StatelessWidget {
   const SeatEarnPill({super.key, required this.room, required this.uid});
   final ActiveRoom room;
   final String uid;
 
   @override
-  Widget build(BuildContext context) {
-    room.wantEarned(uid);
-    return ValueListenableBuilder<Map<String, int>>(
-      valueListenable: room.seatCoins,
-      builder: (_, coins, __) => ValueListenableBuilder<Map<String, int>>(
-        valueListenable: room.seatEarned,
-        builder: (_, earned, __) {
-          final g = coins[uid] ?? 0;
-          final e = earned[uid];
-          return Row(mainAxisSize: MainAxisSize.min, children: [
-            const Text('🔥', style: TextStyle(fontSize: 9, height: 1.2)),
-            const SizedBox(width: 2),
-            _Count(g, color: const Color(0xFFFFD166)),
-            if (e != null) ...[
-              const SizedBox(width: 4),
-              const Text('💎', style: TextStyle(fontSize: 8, height: 1.2)),
-              const SizedBox(width: 2),
-              _Count(e, color: const Color(0xFF9EE7FF)),
-            ],
-          ]);
-        },
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ValueListenableBuilder<Map<String, int>>(
+        valueListenable: room.seatCoins,
+        builder: (_, coins, __) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Image.asset('assets/ui/x-coin.webp', width: 11, height: 11),
+          const SizedBox(width: 2),
+          _Count(coins[uid] ?? 0, color: const Color(0xFFFFD166)),
+        ]),
+      );
 }
 
 /// A number that rolls up to its new value (so a gift landing is seen counting).
