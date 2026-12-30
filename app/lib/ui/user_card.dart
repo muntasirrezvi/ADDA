@@ -166,7 +166,7 @@ class _UserCardState extends State<UserCard> {
                 const SizedBox(height: 7),
                 Wrap(spacing: 5, runSpacing: 4, alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   // the male / female sign leads the badge row, as tall as the badges beside it
-                  if (g == 'male' || g == 'female') Image.asset('assets/ui/uc-$g.webp', width: 24, height: 24, semanticLabel: g == 'male' ? 'Male' : 'Female'),
+                  if (g == 'male' || g == 'female') Image.asset('assets/ui/uc-$g.webp', width: 22, height: 22, semanticLabel: g == 'male' ? 'Male' : 'Female'),
                   ...widget.badges,
                 ]),
               ],
