@@ -621,12 +621,24 @@ reset role;
 update wallets set coins = coins + 500000000 where user_id = '00000000-0000-0000-0000-00000000000b';
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select (room_rocket(200))->>'target' as rocket_target;
+reset role;
+delete from room_presence where room_id = 200 and user_id = '00000000-0000-0000-0000-00000000000a';
+insert into room_presence(room_id, user_id, joined_at, last_ping) values (200, '00000000-0000-0000-0000-00000000000a', now(), now());
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select (send_gift(200, array['00000000-0000-0000-0000-00000000000c']::uuid[], 'dragon', 1))->>'total' as big_gift;
 select (room_rocket(200))->>'level' as rocket_level_after, (room_rocket(200))->>'launched_today' as launched;
 select (room_rocket(200))->'last'->>'pool' as last_pool;
 reset role;
 select kind, title from global_banners order by id;
 select count(*) as rocket_rewards from transactions where kind = 'rocket_reward';
+do $$
+declare l rocket_launches;
+begin
+  select * into l from rocket_launches where room_id = 200 order by id desc limit 1;
+  if not exists (select 1 from jsonb_array_elements(l.winners) w where w->>'user_id' = '00000000-0000-0000-0000-00000000000a' and (w->>'coins')::bigint > 0) then
+    raise exception 'someone in the room got no rocket share: %', l.winners; end if;
+  if (select sum((w->>'coins')::bigint) from jsonb_array_elements(l.winners) w) > l.pool then raise exception 'rocket paid more than the pool'; end if;
+end $$;
 -- rocket rewards are paid the moment the rocket launches, once each
 do $$
 begin
