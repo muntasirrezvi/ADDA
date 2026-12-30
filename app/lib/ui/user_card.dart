@@ -162,13 +162,10 @@ class _UserCardState extends State<UserCard> {
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Flexible(child: widget.name),
                 if (g == 'male' || g == 'female')
-                  Container(
-                    margin: const EdgeInsets.only(left: 6),
-                    width: 20,
-                    height: 20,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: g == 'male' ? const Color(0xFF2E86FF) : const Color(0xFFFF4F9A)),
-                    child: Semantics(label: g == 'male' ? 'Male' : 'Female', child: _icon(g, 14)),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    // the glossy 3D signs Rezvi sent, in their own colours
+                    child: Image.asset('assets/ui/uc-$g.webp', width: 22, height: 22, semanticLabel: g == 'male' ? 'Male' : 'Female'),
                   ),
               ]),
               const SizedBox(height: 3),
