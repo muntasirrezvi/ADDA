@@ -1472,3 +1472,22 @@ begin
   if ev < .955 or ev > .97 then raise exception 'slot pays back %', ev; end if;
 end $$;
 \echo -- lucky 77 OK
+
+-- staff console: one room's details and management
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$
+declare rid bigint := 200; d jsonb; pid bigint;
+begin
+  d := admin_room_detail(rid);
+  if d->'room'->>'name' is null or d->'room' ? 'password_hash' then raise exception 'bad room detail'; end if;
+  select public_id into pid from profiles where id = '00000000-0000-0000-0000-00000000000c';
+  perform admin_room_manage(rid, 'text', '{"announcement": "from staff"}');
+  perform admin_room_manage(rid, 'ban', jsonb_build_object('public_id', pid, 'on', true));
+  perform admin_room_manage(rid, 'ban', jsonb_build_object('public_id', pid, 'on', false));
+  perform admin_room_manage(rid, 'seat_lock', '{"seat": 1, "on": true}');
+  perform admin_room_manage(rid, 'seat_lock', '{"seat": 1, "on": false}');
+  perform admin_room_manage(rid, 'clear_chat');
+  d := admin_room_detail(rid);
+  if d->'room'->>'announcement' <> 'from staff' or jsonb_array_length(d->'chat') <> 0 then raise exception 'room manage failed'; end if;
+end $$;
+reset role;

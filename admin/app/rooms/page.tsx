@@ -1,6 +1,7 @@
 "use client";
 // Rooms shown on the app's homepage: change cover image or template, pin to the top, reorder, suspend.
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { face, short, useAsk } from "@/components/kit";
 import { fmt, rpc, supabase } from "@/lib/supabase";
 import { useRun } from "@/components/Shell";
@@ -16,6 +17,7 @@ type Tpl = { id: string; name: string; image_url: string | null };
 
 export default function Rooms() {
   const run = useRun();
+  const router = useRouter();
   const [tab, setTab] = useState<"open" | "featured" | "suspended" | "closed">("open");
   const [q, setQ] = useState("");
   const [edit, setEdit] = useState<Room | null>(null);
@@ -67,7 +69,9 @@ export default function Rooms() {
           {data.map((r, i) => {
             const img = r.cover_url || tplImg(r.cover_template);
             return (
-              <div key={r.id} className="card room tilt" style={{ ["--i" as string]: i }}>
+              <div key={r.id} className="card room tilt" style={{ ["--i" as string]: i, cursor: "pointer" }} role="link" tabIndex={0}
+                onClick={(e) => { if (!(e.target as HTMLElement).closest("button")) router.push(`/rooms/view/?id=${r.id}`); }}
+                onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) router.push(`/rooms/view/?id=${r.id}`); }}>
                 <div className="cv" style={{ ["--g" as string]: GRAD[i % GRAD.length] }}>
                   {img && <img src={img} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", borderRadius: 0, border: 0, opacity: 0.55 }} />}
                   <span className="live">{r.status === "open" ? "LIVE · " + short(r.listeners) : r.status.toUpperCase()}</span>
