@@ -51,7 +51,7 @@ void main() {
       }
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$file.png'));
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('preview_ui/$file.png'));
     }
   });
 }
