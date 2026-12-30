@@ -1531,7 +1531,7 @@ class _RoomScreenState extends State<RoomScreen> {
                 return Column(children: [
                   for (final row in rows)
                     SizedBox(
-                      height: avatar + 45,
+                      height: avatar + 56,
                       child: OverflowBox(
                         maxHeight: double.infinity,
                         alignment: Alignment.topCenter,

@@ -362,10 +362,11 @@ class SeatTile extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           photo,
           if (hostPill) Transform.translate(offset: const Offset(0, -8), child: const HostPill()),
-          Transform.translate(
-            offset: Offset(0, hostPill ? -7 : -4),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [name, if (count != null) count!]),
-          ),
+          // a bought frame reaches 3 px below the photo's box: the name starts under it with a small gap,
+          // and it is the same for every seat so the names stay in one line
+          if (hostPill)
+            Transform.translate(offset: const Offset(0, -7), child: Column(mainAxisSize: MainAxisSize.min, children: [name, if (count != null) count!]))
+          else ...[const SizedBox(height: 4), name, if (count != null) count!],
         ]),
       );
 }
