@@ -1463,7 +1463,7 @@ class _RoomScreenState extends State<RoomScreen> {
               SizedBox(width: double.infinity, child: Column(children: [
             if (host != null)
               Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                HostWings(tall: _tall, child: _seatView(host, big: true)),
+                SizedBox(width: _tall ? 170 : 146, child: Align(alignment: Alignment.topCenter, heightFactor: 1, child: _seatView(host, big: true))),
                 if (superMic != null) _seatView(superMic, big: true),
               ]),
             const SizedBox(height: 6),
