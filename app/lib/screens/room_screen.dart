@@ -14,7 +14,6 @@ import '../services/api.dart';
 import 'room_rocket.dart';
 import '../widgets/cp_hearts.dart';
 import '../services/background.dart';
-import '../services/presence.dart';
 import '../services/rtc.dart';
 import '../services/translate.dart';
 import 'plus_screen.dart';
@@ -781,7 +780,7 @@ class _RoomScreenState extends State<RoomScreen> {
                 }),
                 if (other) CardAction('chat', 'Message', () {
                   close();
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(otherId: uid)));
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(userId: uid)));
                 }),
               ],
               actions: tools,
