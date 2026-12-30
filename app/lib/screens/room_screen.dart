@@ -782,22 +782,6 @@ class _RoomScreenState extends State<RoomScreen> {
                   Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(otherId: uid)));
                 }),
               ],
-              extra: seat != null && other
-                  ? SizedBox(
-                      height: 40,
-                      child: ListView(scrollDirection: Axis.horizontal, children: [
-                        for (final e in _emojiList)
-                          InkWell(
-                            borderRadius: BorderRadius.circular(10),
-                            onTap: () {
-                              close();
-                              _r?.sendEmoji(uid, e);
-                            },
-                            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Center(child: Text(e, style: const TextStyle(fontSize: 25)))),
-                          ),
-                      ]),
-                    )
-                  : null,
               actions: tools,
             ),
           ),

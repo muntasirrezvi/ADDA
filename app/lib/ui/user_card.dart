@@ -30,7 +30,6 @@ class UserCard extends StatefulWidget {
     this.onPhoto,
     this.top = const [],
     this.actions = const [],
-    this.extra,
   });
 
   final Widget photo, name;
@@ -42,7 +41,6 @@ class UserCard extends StatefulWidget {
   final Future<bool> Function(bool follow)? onFollow;
   final VoidCallback? onSend, onPhoto;
   final List<CardAction> top, actions;
-  final Widget? extra;
 
   @override
   State<UserCard> createState() => _UserCardState();
@@ -189,9 +187,8 @@ class _UserCardState extends State<UserCard> {
                   _big('Send', Icons.card_giftcard, const [Color(0xFFE8421C), Color(0xFFC32608)], widget.onSend!),
                 ]),
               ],
-              if (widget.extra != null) ...[const SizedBox(height: 8), widget.extra!],
               if (widget.actions.isNotEmpty) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 14),
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   for (final a in widget.actions)
                     Expanded(
