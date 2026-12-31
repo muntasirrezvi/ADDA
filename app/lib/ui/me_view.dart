@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'tokens.dart';
+import 'cover.dart';
 
 const _gold = Color(0xFFFFE3A0);
 const _dim = Color(0xFFA996BD);
@@ -48,6 +49,7 @@ class MeHero extends StatelessWidget {
     this.onSettings,
     this.onEdit,
     this.below,
+    this.cover,
   });
   final Widget avatar;
   final int level;
@@ -61,6 +63,9 @@ class MeHero extends StatelessWidget {
   /// bio and "online" line
   final Widget? below;
 
+  /// the person's cover photo, across the top
+  final Widget? cover;
+
   Widget _round(Widget child, VoidCallback? onTap, String label) => Semantics(
         label: label,
         child: Tap(
@@ -71,7 +76,7 @@ class MeHero extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(15),
-              gradient: cssGradient(180, const [Color(0x26FFFFFF), Color(0x0AFFFFFF)]),
+              gradient: cssGradient(180, cover == null ? const [Color(0x26FFFFFF), Color(0x0AFFFFFF)] : const [Color(0x99000000), Color(0x99000000)]),
               border: Border.all(color: const Color(0x2EFFFFFF)),
             ),
             child: child,
@@ -79,25 +84,14 @@ class MeHero extends StatelessWidget {
         ),
       );
 
-  @override
-  Widget build(BuildContext context) => Container(
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(center: Alignment(0, -.7), radius: 1.1, colors: [Color(0xFF6A2FB0), Color(0xFF32135C), Color(0xFF160B2B), meBg], stops: [0, .42, .72, 1]),
-        ),
-        child: SafeArea(
-          bottom: false,
-          child: Stack(children: [
-            const Positioned(left: 0, right: 0, top: 0, height: 330, child: CustomPaint(painter: _Burst(Alignment(0, -.05), Color(0x1FFFD98A)))),
-            Column(children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                child: Row(children: [
-                  _round(const Icon(Icons.north_east_rounded, color: _gold, size: 20), onShare, 'Share my ID'),
-                  Expanded(child: _one('MY PROFILE', cinzel(17, _gold).copyWith(letterSpacing: 2))),
-                  _round(const Icon(Icons.settings_rounded, color: _gold, size: 22), onSettings, 'Settings'),
-                ]),
-              ),
-              SizedBox(
+  Widget _bar({required bool title}) => Row(children: [
+        _round(const Icon(Icons.north_east_rounded, color: _gold, size: 20), onShare, 'Share my ID'),
+        Expanded(child: title ? _one('MY PROFILE', cinzel(17, _gold).copyWith(letterSpacing: 2)) : const SizedBox()),
+        _round(const Icon(Icons.settings_rounded, color: _gold, size: 22), onSettings, 'Settings'),
+      ]);
+
+  /// the pedestal with the photo and the things floating round it
+  Widget _stage() => SizedBox(
                 height: 250,
                 child: Center(
                   child: SizedBox(
@@ -144,7 +138,34 @@ class MeHero extends StatelessWidget {
                     ]),
                   ),
                 ),
-              ),
+              );
+
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(center: Alignment(0, -.7), radius: 1.1, colors: [Color(0xFF6A2FB0), Color(0xFF32135C), Color(0xFF160B2B), meBg], stops: [0, .42, .72, 1]),
+        ),
+        child: SafeArea(
+          bottom: false,
+          child: Stack(children: [
+            const Positioned(left: 0, right: 0, top: 0, height: 330, child: CustomPaint(painter: _Burst(Alignment(0, -.05), Color(0x1FFFD98A)))),
+            Column(children: [
+              if (cover == null) ...[
+                Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: _bar(title: true)),
+                _stage(),
+              ] else
+                // the photo (its centre 106 down the stage) sits on the lower edge of the cover
+                LayoutBuilder(builder: (context, box) {
+                  final h = box.maxWidth / coverAspect;
+                  return SizedBox(
+                    height: h - 106 + 250,
+                    child: Stack(children: [
+                      Positioned(left: 0, right: 0, top: 0, height: h, child: cover!),
+                      Positioned(left: 0, right: 0, top: h - 106, height: 250, child: _stage()),
+                      Positioned(left: 14, right: 14, top: 10, child: _bar(title: false)),
+                    ]),
+                  );
+                }),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [

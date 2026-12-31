@@ -263,10 +263,10 @@ class _MePageState extends State<MePage> {
                 MePill('Special ID ›', gold: true, onTap: () => _go(const SpecialIdScreen())),
               ],
               badges: badges,
+              cover: cover.isEmpty ? null : CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF241830))),
               below: Column(children: [
                 if ('${p['bio'] ?? ''}'.isNotEmpty) Text('${p['bio']}', textAlign: TextAlign.center, style: jost(12.5, FontWeight.w500, const Color(0xFFDFD0EE))),
                 PresenceText('${p['id']}'),
-                if (cover.isNotEmpty) const SizedBox.shrink(),
               ]),
             ),
           ),

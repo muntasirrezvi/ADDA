@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'report_screen.dart';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -20,6 +21,7 @@ import '../ui/auth_kit.dart';
 import '../ui/page_kit.dart';
 import '../ui/tokens.dart';
 import '../ui/couple.dart';
+import '../ui/cover.dart';
 import '../ui/kit.dart';
 import '../widgets/common.dart';
 import '../widgets/gift_picker.dart';
@@ -227,39 +229,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
           onRefresh: _load,
           child: CustomScrollView(slivers: [
             SliverToBoxAdapter(
-              child: Stack(children: [
+              child: Column(children: [
                 if (cover != null && cover.isNotEmpty)
-                  Positioned.fill(
-                    child: ShaderMask(
-                      shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white70, Colors.transparent], stops: [.3, 1]).createShader(r),
-                      blendMode: BlendMode.dstIn,
-                      child: CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover),
-                    ),
+                  CoverTop(
+                    cover: CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF241830))),
+                    head: _headRow(),
+                    hero: _hero(p, onCover: true),
+                    heroHeight: _mate != null ? 140 : 132,
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                    child: Column(children: [_headRow(), _hero(p)]),
                   ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                   child: Column(children: [
-                    Row(children: [
-                      if (!widget.isTab) _head(Icons.chevron_left_rounded, 'Back', () => Navigator.maybePop(context)) else const SizedBox(width: 40),
-                      const Spacer(),
-                      _head(Icons.more_horiz, 'More', _more),
-                    ]),
-                    if (_mate != null)
-                      CoupleHeader(
-                        owner: styledAvatar(p, 100, Avatar(profile: p, size: 100, ring: C.gold)),
-                        partner: styledAvatar(_mate, 100, Avatar(profile: _mate, size: 100, ring: const Color(0xFFFF7AAE))),
-                        onPartner: _openMate,
-                      )
-                    else
-                      // the person in a soft golden ring
-                      SizedBox(
-                        height: 132,
-                        child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-                          Container(width: 150, height: 150, decoration: const BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [Color(0x55E8C47C), Color(0x00E8C47C)]))),
-                          SizedBox(height: 118, child: Center(child: styledAvatar(p, 100, Avatar(profile: p, size: 100, ring: C.gold)))),
-                          Positioned(bottom: 0, child: LevelBadge(levelOf(p), big: true)),
-                        ]),
-                      ),
                     const SizedBox(height: 6),
                     Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                       if (isStaff(p)) Padding(padding: const EdgeInsets.only(right: 6), child: StaffBadge(p, height: 22)),
@@ -364,6 +349,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   static const _flags = {'Bangladesh': '🇧🇩', 'United Arab Emirates': '🇦🇪', 'UAE': '🇦🇪', 'Saudi Arabia': '🇸🇦', 'India': '🇮🇳', 'Pakistan': '🇵🇰', 'Malaysia': '🇲🇾', 'Indonesia': '🇮🇩'};
+
+  Widget _headRow() => Row(children: [
+        if (!widget.isTab) _head(Icons.chevron_left_rounded, 'Back', () => Navigator.maybePop(context)) else const SizedBox(width: 40),
+        const Spacer(),
+        _head(Icons.more_horiz, 'More', _more),
+      ]);
+
+  /// The photo at the top of a profile, or the couple when there is a CP.
+  Widget _hero(Map<String, dynamic> p, {bool onCover = false}) {
+    // a dark edge keeps a plain photo clear of the cover behind it; framed photos keep their frame as it is
+    Widget face(Map<String, dynamic>? who, Color ring) {
+      final a = styledAvatar(who, 100, Avatar(profile: who, size: 100, ring: ring));
+      if (!onCover || activeDecor(who, 'frame') != null) return a;
+      return DecoratedBox(decoration: const BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: Color(0xFF141016), spreadRadius: 4)]), child: a);
+    }
+
+    if (_mate != null) {
+      return CoupleHeader(owner: face(p, C.gold), partner: face(_mate, const Color(0xFFFF7AAE)), onPartner: _openMate);
+    }
+    return SizedBox(
+      height: 132,
+      child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+        if (!onCover) Container(width: 150, height: 150, decoration: const BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [Color(0x55E8C47C), Color(0x00E8C47C)]))),
+        SizedBox(height: 118, child: Center(child: face(p, C.gold))),
+        Positioned(bottom: 0, child: LevelBadge(levelOf(p), big: true)),
+      ]),
+    );
+  }
 
   Widget _stat(String v, String l) => Expanded(
         child: Column(children: [Text(v, style: jost(18, FontWeight.w800)), Text(l, style: jost(11, FontWeight.w500, U.mute))]),
@@ -470,7 +483,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         'bio': _bio.text.trim(),
         'avatar_url': _p['avatar_url'],
         'avatar_preset': _p['avatar_preset'] ?? 0,
-        'cover_url': _p['cover_url'],
         'country': _country,
       }).eq('id', myId!);
       await db.from('profiles').update({'gender': _gender, 'languages': _langs.toList()}).eq('id', myId!);
@@ -486,6 +498,40 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         final u = await _pick('avatars', 600);
         if (u != null) setState(() => _p['avatar_url'] = u);
       });
+
+  Future<Uint8List?> _coverPhoto() async {
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 2400, imageQuality: 90);
+    return x?.readAsBytes();
+  }
+
+  Future<bool> _setCover(String? url) async {
+    await db.from('profiles').update({'cover_url': url}).eq('id', myId!);
+    await App.i.loadMe();
+    if (mounted) setState(() => _p['cover_url'] = url);
+    return true;
+  }
+
+  Future<void> _changeCover() async {
+    final current = _p['cover_url'] as String?;
+    Uint8List? first;
+    if (current == null) {
+      first = await _coverPhoto();
+      if (first == null) return;
+    }
+    if (!mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (ctx) => CoverScreen(
+          current: current == null ? null : CachedNetworkImage(imageUrl: current, fit: BoxFit.cover),
+          initial: first,
+          pick: _coverPhoto,
+          onSave: (png) => attempt(ctx, () async => _setCover(await App.i.upload('covers', png, 'png')), ok: 'Cover saved'),
+          onRemove: current == null ? null : () => attempt(ctx, () async => _setCover(null), ok: 'Cover removed'),
+        ),
+      ),
+    );
+  }
 
   Widget _chip(String label, bool on, VoidCallback onTap) => Tap(
         onTap: onTap,
@@ -532,17 +578,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         ),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           TextButton(onPressed: _changePhoto, child: const Text('Change photo')),
-          TextButton(
-            onPressed: () => attempt(context, () async {
-              final u = await _pick('covers', 1600);
-              if (u != null) setState(() => _p['cover_url'] = u);
-            }),
-            child: const Text('Change cover'),
-          ),
+          TextButton(onPressed: _changeCover, child: const Text('Change cover')),
           if (_p['avatar_url'] != null) TextButton(onPressed: () => setState(() => _p['avatar_url'] = null), child: const Text('Remove photo')),
         ]),
         if (_p['cover_url'] != null)
-          ClipRRect(borderRadius: BorderRadius.circular(18), child: AspectRatio(aspectRatio: 2.4, child: CachedNetworkImage(imageUrl: _p['cover_url'] as String, fit: BoxFit.cover))),
+          ClipRRect(borderRadius: BorderRadius.circular(18), child: AspectRatio(aspectRatio: coverAspect, child: CachedNetworkImage(imageUrl: _p['cover_url'] as String, fit: BoxFit.cover))),
         const SizedBox(height: 12),
         PCard(
           onTap: () async {
