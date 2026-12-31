@@ -78,9 +78,12 @@ class PkLive {
   }
 }
 
-/// Full-width PK bar shown above the seats: red score | PK timer | blue score, split bar and top supporters.
+/// The PK timer and scores. A 1 vs 1 gets the full-width split bar above the seats; a team battle
+/// ([mid]) gets one line under the host, right between the two sides: supporters, red score, timer,
+/// blue score, supporters. Each place shows only its own kind, so the room holds both.
 class PkBar extends StatefulWidget {
-  const PkBar({super.key, required this.pk, this.onStop, this.onBoost});
+  const PkBar({super.key, required this.pk, this.onStop, this.onBoost, this.mid = false});
+  final bool mid;
   final PkLive pk;
   final VoidCallback? onStop;
   /// send a gift to this person (the first one on the side you boost)
@@ -98,7 +101,7 @@ class _PkBarState extends State<PkBar> with SingleTickerProviderStateMixin {
   void initState() {
     super.initState();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
+      if (!mounted || widget.pk.team != widget.mid) return;
       setState(() {});
       final l = widget.pk.left;
       if (widget.pk.state.value?['status'] == 'playing' && l.inSeconds == 0) widget.pk.refresh();
@@ -118,7 +121,7 @@ class _PkBarState extends State<PkBar> with SingleTickerProviderStateMixin {
     return ValueListenableBuilder<Map<String, dynamic>?>(
       valueListenable: widget.pk.state,
       builder: (_, s, __) {
-        if (s == null) return const SizedBox.shrink();
+        if (s == null || (s['mode'] == 'team') != widget.mid) return const SizedBox.shrink();
         final rs = (s['red']['score'] as num).toInt(), bs = (s['blue']['score'] as num).toInt();
         final share = rs + bs == 0 ? .5 : rs / (rs + bs);
         final left = widget.pk.left;
@@ -131,14 +134,20 @@ class _PkBarState extends State<PkBar> with SingleTickerProviderStateMixin {
         final top = List<Map>.from(s['top'] as List? ?? const []);
         final redTop = top.where((t) => t['side'] == 'red').take(3).toList();
         final blueTop = top.where((t) => t['side'] == 'blue').take(3).toList();
+        final timer = _timer(done, left);
+        void open() => Navigator.push(context, MaterialPageRoute(builder: (_) => PkScreen(pk: widget.pk, onBoost: widget.onBoost)));
+        if (widget.mid) {
+          return GestureDetector(behavior: HitTestBehavior.opaque, onTap: open, child: _midLine(rs, bs, done ? _result(winner) : timer, redTop, blueTop));
+        }
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PkScreen(pk: widget.pk, onBoost: widget.onBoost))),
+          onTap: open,
           child: Padding(
           padding: const EdgeInsets.fromLTRB(8, 4, 8, 2),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             SizedBox(
               height: 26,
+              width: double.infinity,
               child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
                 // split bar
                 Positioned.fill(
@@ -171,29 +180,7 @@ class _PkBarState extends State<PkBar> with SingleTickerProviderStateMixin {
                 ),
                 Positioned(left: 10, child: Text(compact(rs), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, shadows: [Shadow(color: Colors.black54, blurRadius: 3)]))),
                 Positioned(right: 10, child: Text(compact(bs), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, shadows: [Shadow(color: Colors.black54, blurRadius: 3)]))),
-                // timer badge
-                GestureDetector(
-                  onLongPress: widget.onStop,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: .65),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFFFD36B), width: 1.2),
-                    ),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      ShaderMask(
-                        shaderCallback: (r) => const LinearGradient(colors: [pkRed, Color(0xFFFFD36B), pkBlue]).createShader(r),
-                        child: const Text('PK', style: TextStyle(fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, fontSize: 14, color: Colors.white)),
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        done ? 'END' : '${left.inMinutes.toString().padLeft(2, '0')}:${(left.inSeconds % 60).toString().padLeft(2, '0')}',
-                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: !done && left.inSeconds <= 10 ? const Color(0xFFFF8A80) : Colors.white),
-                      ),
-                    ]),
-                  ),
-                ),
+                timer,
               ]),
             ),
             if (redTop.isNotEmpty || blueTop.isNotEmpty || done)
@@ -215,6 +202,64 @@ class _PkBarState extends State<PkBar> with SingleTickerProviderStateMixin {
       },
     );
   }
+
+  Widget _timer(bool done, Duration left) => GestureDetector(
+        onLongPress: widget.onStop,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: .65),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFFFD36B), width: 1.2),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            ShaderMask(
+              shaderCallback: (r) => const LinearGradient(colors: [pkRed, Color(0xFFFFD36B), pkBlue]).createShader(r),
+              child: const Text('PK', style: TextStyle(fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, fontSize: 14, color: Colors.white)),
+            ),
+            const SizedBox(width: 5),
+            Text(
+              done ? 'END' : '${left.inMinutes.toString().padLeft(2, '0')}:${(left.inSeconds % 60).toString().padLeft(2, '0')}',
+              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: !done && left.inSeconds <= 10 ? const Color(0xFFFF8A80) : Colors.white),
+            ),
+          ]),
+        ),
+      );
+
+  /// The team battle's line. The middle item sits exactly on the split between the sides.
+  Widget _midLine(int rs, int bs, Widget middle, List<Map> redTop, List<Map> blueTop) => Padding(
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+        child: LayoutBuilder(builder: (context, box) {
+          // a narrow phone keeps only each side's best supporter
+          final most = box.maxWidth < 370 ? 1 : 3;
+          Widget score(int v, Color c, Alignment at) => Expanded(
+                child: Align(
+                  alignment: at,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(10)),
+                    child: Text(compact(v), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: Colors.white)),
+                  ),
+                ),
+              );
+          return SizedBox(
+            height: 26,
+            child: Row(children: [
+              SizedBox(
+                width: most * 25,
+                child: Row(children: [for (final (i, t) in redTop.take(most).indexed) Padding(padding: const EdgeInsets.only(right: 3), child: _supporter(t, pkRed, i))]),
+              ),
+              score(rs, pkRed, Alignment.centerRight),
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 5), child: middle),
+              score(bs, pkBlue, Alignment.centerLeft),
+              SizedBox(
+                width: most * 25,
+                child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [for (final (i, t) in blueTop.take(most).toList().reversed.indexed) Padding(padding: const EdgeInsets.only(left: 3), child: _supporter(t, pkBlue, blueTop.take(most).length - 1 - i))]),
+              ),
+            ]),
+          );
+        }),
+      );
 
   Widget _supporter(Map t, Color c, int rank) => Stack(clipBehavior: Clip.none, children: [
         Avatar(profile: Profiles.get(t['user_id'] as String?), size: 22, ring: c),

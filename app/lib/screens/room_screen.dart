@@ -1431,6 +1431,8 @@ class _RoomScreenState extends State<RoomScreen> {
                 if (superMic != null) _seatView(superMic, big: true),
               ]),
             const SizedBox(height: 6),
+            // a team PK's timer and scores, between the two sides under the host
+            PkBar(pk: _pk, mid: true, onBoost: (uid) => _openGifts(preselect: uid), onStop: _isAdmin ? () => attempt(context, () => App.i.rpc('pk_stop', {'p_room': _id}).then((_) => _r?.pingPk()), ok: 'PK stopped') : null),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Stack(children: [
