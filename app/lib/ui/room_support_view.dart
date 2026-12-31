@@ -7,16 +7,15 @@ const _goldGrad = LinearGradient(begin: Alignment.topCenter, end: Alignment.bott
 
 /// 1,200M · 2.74M · 500K · 273.33K — never rounded up
 String supportCoins(num v) {
-  String cut(double x) {
-    var t = ((x * 100).floor() / 100).toStringAsFixed(2);
-    t = t.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
-    final dot = t.indexOf('.');
-    final whole = (dot < 0 ? t : t.substring(0, dot)).replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
-    return dot < 0 ? whole : '$whole${t.substring(dot)}';
+  String cut(int unit) {
+    final hundredths = v.toInt() * 100 ~/ unit;
+    final whole = '${hundredths ~/ 100}'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+    final rest = (hundredths % 100).toString().padLeft(2, '0').replaceAll(RegExp(r'0+$'), '');
+    return rest.isEmpty ? whole : '$whole.$rest';
   }
 
-  if (v >= 1000000) return '${cut(v / 1000000)}M';
-  if (v >= 1000) return '${cut(v / 1000)}K';
+  if (v >= 1000000) return '${cut(1000000)}M';
+  if (v >= 1000) return '${cut(1000)}K';
   return '${v.toInt()}';
 }
 
@@ -259,7 +258,7 @@ class RoomSupportView extends StatelessWidget {
             const SizedBox(height: 4),
             _progress(need <= 0 ? 1 : have / need, 11),
             const SizedBox(height: 3),
-            _t(left > 0 ? '${f(left)} more $unit' : 'Done ✓', 11, left > 0 ? _mute : _green, FontWeight.w500),
+            _t(left > 0 ? '${f(left)} more $unit' : 'Done', 11, left > 0 ? _mute : _green, FontWeight.w500),
           ]),
         ),
       ]),
@@ -505,10 +504,16 @@ class RoomSupportView extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${p['username']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Jost', fontSize: 13.5, fontWeight: FontWeight.w700, color: Color(0xFFF6EFE0))),
-              if (pickable) _t(p['on_seat'] == true ? '● In room · mic' : '● In room · listening', 11, _mute, FontWeight.w500),
+              if (pickable)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Container(width: 7, height: 7, decoration: const BoxDecoration(color: _green, shape: BoxShape.circle)),
+                  const SizedBox(width: 4),
+                  _t(p['on_seat'] == true ? 'In room · mic' : 'In room · listening', 11, _mute, FontWeight.w500),
+                ]),
             ]),
           ),
-          _t(lit ? '${supportCoins(each)} ✓' : '+', lit ? 14 : 20, _gold, FontWeight.w800),
+          _t(lit ? supportCoins(each) : '+', lit ? 14 : 20, _gold, FontWeight.w800),
+          if (lit) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.check, size: 16, color: _gold)),
         ]),
       ),
     );

@@ -24,6 +24,8 @@ void main() {
     expect(supportCoins(1200000000), '1,200M');
     expect(supportCoins(273333), '273.33K');
     expect(supportCoins(13499999), '13.49M');
+    expect(supportCoins(133700000), '133.7M');
+    expect(supportCoins(56300000), '56.3M');
   });
 
   testWidgets('room support', (t) async {
