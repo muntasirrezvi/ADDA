@@ -259,6 +259,8 @@ class _SuperGemsState extends State<SuperGems> with TickerProviderStateMixin {
             ),
           ),
         _at(294, 262, 80, 258, const DecoratedBox(decoration: BoxDecoration(color: Color(0xFF090D28), borderRadius: BorderRadius.all(Radius.circular(10))))),
+        // the chosen multiplier's glow lies under the medals, only its gold edge on top
+        _at(291, 347, 86, 90, const DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.all(Radius.circular(12)), boxShadow: [BoxShadow(color: Color(0x88FFC53A), blurRadius: 14, blurStyle: BlurStyle.outer)]))),
         _at(295, 265, 78, 252, _multReel()),
         _at(
           291,
@@ -267,11 +269,7 @@ class _SuperGemsState extends State<SuperGems> with TickerProviderStateMixin {
           90,
           IgnorePointer(
             child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFFFD45A), width: 3),
-                boxShadow: const [BoxShadow(color: Color(0x88FFC53A), blurRadius: 14, blurStyle: BlurStyle.outer)],
-              ),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFFFD45A), width: 3)),
             ),
           ),
         ),
