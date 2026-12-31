@@ -34,7 +34,7 @@ class CoupleHeader extends StatelessWidget {
               ),
             ),
             // the ring sits on the line through both faces; taps go to whatever is under it
-            IgnorePointer(child: Image.asset('assets/ui/cp-ring.webp', width: 98, gaplessPlayback: true)),
+            IgnorePointer(child: Image.asset('assets/ui/cp-ring.webp', width: 86, gaplessPlayback: true)),
           ]),
         ),
       );
