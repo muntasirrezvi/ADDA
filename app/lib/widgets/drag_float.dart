@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 /// Put it in a Positioned.fill inside the room Stack; only the button itself takes touches.
 /// The spot is remembered while the app runs (per [id]).
 class DragFloat extends StatefulWidget {
-  const DragFloat({super.key, required this.id, required this.child, required this.start, this.size = const Size(64, 80)});
+  const DragFloat({super.key, required this.id, required this.child, required this.start, this.size = const Size(64, 80), this.snap = false});
+
+  /// when let go it slides to the nearer side of the screen
+  final bool snap;
   final String id;
   final Widget child;
 
@@ -46,7 +49,10 @@ class _DragFloatState extends State<DragFloat> {
             onPanUpdate: (d) => setState(() => _pos = _clamp(pos + d.delta, s)),
             onPanEnd: (_) => setState(() {
               _dragging = false;
-              if (_pos != null) DragFloat._saved[widget.id] = _pos!;
+              var p = _pos;
+              if (p == null) return;
+              if (widget.snap) p = _pos = Offset(p.dx + widget.size.width / 2 < s.width / 2 ? 0 : s.width - widget.size.width, p.dy);
+              DragFloat._saved[widget.id] = p;
             }),
             child: AnimatedScale(scale: _dragging ? 1.12 : 1, duration: const Duration(milliseconds: 120), child: widget.child),
           ),

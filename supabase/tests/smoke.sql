@@ -648,19 +648,57 @@ begin
     raise exception 'rocket prizes and payments differ';
   end if;
 end $$;
--- room support: last week's numbers let the owner claim, a plain user can't
-select (room_support(200))->>'coins' as support_coins_this_week, (room_support(200))->>'users' as support_users;
-insert into room_support_week(room_id, week, coins, users) values (200, _support_week() - 7, 60000000, 25);
+-- room support: 15 levels, partners only from the people in the room, paid once on Wednesday
+do $$
+declare o uuid; a uuid := '00000000-0000-0000-0000-00000000000c'; b uuid := '00000000-0000-0000-0000-00000000000a';
+  c uuid := '00000000-0000-0000-0000-0000000000d2';
+  wk date := _support_week(); mon timestamptz; wed timestamptz; oc bigint; ac bigint; bc bigint; bad uuid[]; before bigint;
+begin
+  select owner_id into o from rooms where id = 200;
+  if o in (a, b) then raise exception 'test users clash with the owner'; end if;
+  if jsonb_array_length(setting_json('room_support_levels', '[]')) <> 15 then raise exception 'expected 15 levels'; end if;
+  -- lucky gifts add no room coins, other gifts do
+  before := coalesce((select coins from room_support_week where room_id = 200 and week = wk), 0);
+  insert into gift_events(room_id, sender_id, receiver_id, gift_id, qty, total)
+    select 200, a, b, id, 1, 1000 from gifts where category = 'lucky' limit 1;
+  insert into gift_events(room_id, sender_id, receiver_id, gift_id, qty, total)
+    select 200, a, b, id, 1, 500 from gifts where category <> 'lucky' limit 1;
+  if (select coins from room_support_week where room_id = 200 and week = wk) <> before + 500 then raise exception 'room coins count wrong'; end if;
+  insert into room_support_week(room_id, week, coins, users) values (200, wk - 7, 27000000, 50)
+    on conflict (room_id, week) do update set coins = 27000000, users = 50, settled_at = null;
+  mon := (wk + time '10:00') at time zone 'Asia/Dhaka'; wed := (wk + 2 + time '00:05') at time zone 'Asia/Dhaka';
+  delete from room_presence where room_id = 200;
+  insert into room_presence(room_id, user_id, last_ping) values (200, a, mon), (200, b, mon);
+  -- not the owner, the owner as partner, somebody outside, too many, wrong day
+  foreach bad slice 1 in array array[array[a, a], array[o, a], array[c, a]] loop
+    begin perform _support_pick(200, o, bad, mon); raise exception 'bad pick accepted';
+    exception when others then if sqlerrm = 'bad pick accepted' then raise; end if; end;
+  end loop;
+  begin perform _support_pick(200, a, array[b], mon); raise exception 'bad pick accepted';
+  exception when others then if sqlerrm = 'bad pick accepted' then raise; end if; end;
+  begin perform _support_pick(200, o, array[a, b, c], mon); raise exception 'bad pick accepted';
+  exception when others then if sqlerrm = 'bad pick accepted' then raise; end if; end;
+  begin perform _support_pick(200, o, array[a, b], wed); raise exception 'bad pick accepted';
+  exception when others then if sqlerrm = 'bad pick accepted' then raise; end if; end;
+  perform _support_pick(200, o, array[a, b], mon);
+  begin perform _support_pick(200, o, array[a], mon); raise exception 'bad pick accepted';
+  exception when others then if sqlerrm = 'bad pick accepted' then raise; end if; end;
+  select coins into oc from wallets where user_id = o;
+  select coins into ac from wallets where user_id = a;
+  select coins into bc from wallets where user_id = b;
+  perform _support_settle(wed - interval '1 hour');
+  if (select coins from wallets where user_id = o) <> oc then raise exception 'paid before Wednesday'; end if;
+  perform _support_settle(wed);
+  perform _support_settle(wed);
+  if (select coins from wallets where user_id = o) <> oc + 2740000 then raise exception 'owner reward wrong'; end if;
+  if (select coins from wallets where user_id = a) <> ac + 250000 or (select coins from wallets where user_id = b) <> bc + 250000 then
+    raise exception 'partner reward wrong'; end if;
+end $$;
 select pg_temp.as_user((select owner_id::text from rooms where id = 200));
 select (room_support(200))->'last'->>'level' as last_level, (room_support(200))->>'role' as my_role;
-select room_support_claim(200) as owner_claim;
 \set ON_ERROR_STOP 0
 select room_support_claim(200);
-\set ON_ERROR_STOP 1
-reset role;
-select pg_temp.as_user('00000000-0000-0000-0000-0000000000d2');
-\set ON_ERROR_STOP 0
-select room_support_claim(200);
+select _support_settle();
 \set ON_ERROR_STOP 1
 reset role;
 -- family

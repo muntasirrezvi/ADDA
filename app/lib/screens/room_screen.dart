@@ -12,6 +12,7 @@ import '../services/room_sound.dart';
 import '../services/active_room.dart';
 import '../services/api.dart';
 import 'room_rocket.dart';
+import 'room_support.dart';
 import '../widgets/cp_hearts.dart';
 import '../services/background.dart';
 import '../services/rtc.dart';
@@ -1532,6 +1533,17 @@ class _RoomScreenState extends State<RoomScreen> {
               size: const Size(64, 84),
               start: (s) => Offset(s.width - 68, MediaQuery.of(context).padding.top + 94),
               child: RoomRocketButton(roomId: _id, refresh: _r!.giftPulse),
+            ),
+          ),
+        // Room Support: drag it to any side so it never covers what you want to see
+        if (_r != null && !_typing)
+          Positioned.fill(
+            child: DragFloat(
+              id: 'support',
+              size: const Size(76, 98),
+              snap: true,
+              start: (s) => Offset(s.width - 76, s.height - 330),
+              child: RoomSupportButton(roomId: _id, refresh: _r!.giftPulse),
             ),
           ),
         if (_r != null) Positioned.fill(child: PartyLayer(key: ValueKey('party${_r!.id}'), room: _r!)),
