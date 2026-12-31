@@ -221,7 +221,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final cover = p['cover_url'] as String?;
     final country = '${p['country'] ?? ''}';
     final gender = '${p['gender'] ?? ''}';
-    final idLine = ['ID ${shownId(p) ?? ''}', if (country.isNotEmpty) country, if (gender.isNotEmpty) '${gender[0].toUpperCase()}${gender.substring(1)}'].join(' · ');
+    final idLine = ['ID ${shownId(p) ?? ''}', if (country.isNotEmpty) country].join(' · ');
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: AuthBg(
@@ -251,7 +251,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       if (isStaff(p)) Padding(padding: const EdgeInsets.only(right: 6), child: StaffBadge(p, height: 22)),
                       Flexible(child: Text('${p['username']}', overflow: TextOverflow.ellipsis, style: jost(26, FontWeight.w800))),
                       if (p['verified'] == true) const Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.verified, color: Color(0xFF4D9BFF), size: 18)),
-                      if (_mate != null && (gender == 'male' || gender == 'female')) Padding(padding: const EdgeInsets.only(left: 7), child: Image.asset('assets/ui/uc-$gender.webp', width: 22, height: 22)),
+                      if (gender == 'male' || gender == 'female') Padding(padding: const EdgeInsets.only(left: 7), child: Image.asset('assets/ui/uc-$gender.webp', width: 22, height: 22)),
                       if (_mate != null && _flags[country] != null) Padding(padding: const EdgeInsets.only(left: 6), child: Text(_flags[country]!, style: const TextStyle(fontSize: 19))),
                     ]),
                     const SizedBox(height: 6),
@@ -441,6 +441,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final _bio = TextEditingController(text: '${_p['bio'] ?? ''}');
   bool _busy = false;
   late String? _gender = _p['gender'] as String?;
+  // chosen at sign-up; the person may change it one time
+  bool get _genderLocked => _p['gender'] != null && (_p['gender_changes'] as num? ?? 0) >= 1;
   late String? _country = _p['country'] as String?;
   late final Set<String> _langs = {for (final l in (_p['languages'] as List?) ?? const []) '$l'};
   String? _birthday;
@@ -477,6 +479,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Future<void> _save() async {
     final name = _name.text.trim();
     if (name.length < 3 || name.length > 20) return toast(context, 'Username must be 3 to 20 characters', bad: true);
+    if (_p['gender'] != null && _gender != _p['gender']) {
+      final sure = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Change gender?', style: serif(20)),
+          content: const Text('You can change it only once. After this it stays for good.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel', style: TextStyle(color: C.mute))),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Change', style: TextStyle(color: C.gold))),
+          ],
+        ),
+      );
+      if (sure != true || !mounted) return;
+    }
     setState(() => _busy = true);
     final ok = await attempt(context, () async {
       await db.from('profiles').update({
@@ -545,7 +561,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const genders = ['male', 'female', 'other'];
+    const genders = ['male', 'female'];
     return PageShell(
       title: 'Edit profile',
       trailing: Tap(
@@ -607,7 +623,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         const PageLabel('Bio'),
         TextField(controller: _bio, maxLength: 120, maxLines: 3),
         const PageLabel('Gender'),
-        Seg(const ['Male', 'Female', 'Other'], index: genders.indexOf(_gender ?? ''), onChanged: (i) => setState(() => _gender = genders[i])),
+        Seg(const ['Male', 'Female'], index: genders.indexOf(_gender ?? ''), onChanged: (i) => _genderLocked ? toast(context, 'Gender was already changed once', bad: true) : setState(() => _gender = genders[i])),
+        Padding(padding: const EdgeInsets.fromLTRB(2, 6, 2, 0), child: Text(_genderLocked ? 'Locked: you already changed it once.' : _p['gender'] == null ? 'Choose once; after that you can change it one time.' : 'You can change it only once.', style: jost(11, FontWeight.w500, U.mute))),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

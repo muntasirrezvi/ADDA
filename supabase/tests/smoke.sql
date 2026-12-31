@@ -1164,7 +1164,8 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000a2');
 select pg_temp.must_fail($q$select admin_referral_bonus_pay('00000000-0000-0000-0000-0000000000a3', _dhaka_month(now()))$q$, 'not over');
 select admin_referral_bonus_pay('00000000-0000-0000-0000-0000000000a3', (_dhaka_month(now()) - interval '1 month')::date, 'bKash TRX1');
 select pg_temp.must_fail($q$select admin_referral_bonus_pay('00000000-0000-0000-0000-0000000000a3', (_dhaka_month(now()) - interval '1 month')::date)$q$, 'already');
-do $$ begin if jsonb_array_length(admin_referral_bonuses(null)->'rows') <> 1 then raise exception 'bonus list wrong'; end if; end $$;
+-- (other tests' older purchases can fall in last month early in a new month, so look for this referrer's row)
+do $$ begin if not exists (select 1 from jsonb_array_elements(admin_referral_bonuses(null)->'rows') r join profiles p on p.public_id = (r->>'public_id')::bigint where p.id = '00000000-0000-0000-0000-0000000000a3' and (r->>'paid')::boolean) then raise exception 'bonus list wrong'; end if; end $$;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a3');
 do $$ begin if not (my_referrals()->'months'->1->>'bonus_paid')::boolean then raise exception 'not marked paid'; end if; end $$;
 reset role;
@@ -1504,3 +1505,15 @@ begin
   if d->'room'->>'announcement' <> 'from staff' or jsonb_array_length(d->'chat') <> 0 then raise exception 'room manage failed'; end if;
 end $$;
 reset role;
+
+-- gender: the first choice is free, then one change and no more
+reset role; update profiles set gender = null, gender_changes = 0 where id = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+update profiles set gender = 'male' where id = '00000000-0000-0000-0000-00000000000b';
+update profiles set gender = 'female' where id = '00000000-0000-0000-0000-00000000000b';
+do $$ begin update profiles set gender = 'male' where id = '00000000-0000-0000-0000-00000000000b'; raise exception 'LEAK'; exception when others then if sqlerrm <> 'Gender can be changed only once' then raise; end if; end $$;
+do $$ begin update profiles set gender = null where id = '00000000-0000-0000-0000-00000000000b'; raise exception 'LEAK'; exception when others then if sqlerrm <> 'Gender can be changed only once' then raise; end if; end $$;
+do $$ begin update profiles set gender_changes = 0 where id = '00000000-0000-0000-0000-00000000000b'; raise exception 'LEAK'; exception when insufficient_privilege then null; end $$;
+do $$ begin if (select gender from profiles where id = '00000000-0000-0000-0000-00000000000b') <> 'female' then raise exception 'gender rule failed'; end if; end $$;
+reset role;
+\echo -- gender once OK

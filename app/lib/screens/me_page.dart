@@ -276,6 +276,7 @@ class _MePageState extends State<MePage> {
               level: level,
               name: '${p['username']}',
               verified: p['verified'] == true,
+              gender: p['gender'] as String?,
               staff: isStaff(p) ? StaffBadge(p, height: 22) : null,
               onShare: () => SharePlus.instance.share(ShareParams(text: 'Find me on Adda: ${p['username']} (ID ${id ?? ''})')),
               onSettings: () => _go(const SettingsScreen()),

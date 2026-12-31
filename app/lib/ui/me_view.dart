@@ -51,6 +51,7 @@ class MeHero extends StatelessWidget {
     this.below,
     this.cover,
     this.couple,
+    this.gender,
   });
   final Widget avatar;
   final int level;
@@ -66,6 +67,9 @@ class MeHero extends StatelessWidget {
 
   /// the person's cover photo, across the top
   final Widget? cover;
+
+  /// 'male' or 'female': its sign beside the name
+  final String? gender;
 
   /// with a CP: the two of them, in place of the pedestal
   final Widget? couple;
@@ -189,6 +193,7 @@ class MeHero extends StatelessWidget {
                     ),
                   ),
                   if (verified) const Padding(padding: EdgeInsets.only(left: 8), child: Icon(Icons.verified, color: Color(0xFF4AA8FF), size: 22)),
+                  if (gender == 'male' || gender == 'female') Padding(padding: const EdgeInsets.only(left: 7), child: Image.asset('assets/ui/uc-$gender.webp', width: 24, height: 24, semanticLabel: gender)),
                   if (onEdit != null)
                     Padding(
                       padding: const EdgeInsets.only(left: 8),

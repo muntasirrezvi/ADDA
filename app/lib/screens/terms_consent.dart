@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../ui/page_kit.dart' show Seg;
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -103,10 +104,14 @@ class _TermsGateScreenState extends State<TermsGateScreen> {
   bool _agree = false;
   bool _adult = false;
   bool _busy = false;
+  // Google/Facebook sign-ups have not chosen a gender yet
+  final bool _askGender = App.i.me.value != null && App.i.me.value!['gender'] == null;
+  String? _gender;
 
   Future<void> _accept() async {
     setState(() => _busy = true);
     final ok = await attempt(context, () async {
+      if (_askGender) await db.from('profiles').update({'gender': _gender}).eq('id', myId!);
       await App.i.rpc('accept_terms', {'p_version': termsVersion, 'p_adult': true});
       await App.i.reloadMe();
     });
@@ -124,8 +129,14 @@ class _TermsGateScreenState extends State<TermsGateScreen> {
           const TermsRules(),
           const SizedBox(height: 8),
           ConsentBoxes(agree: _agree, adult: _adult, onAgree: (v) => setState(() => _agree = v), onAdult: (v) => setState(() => _adult = v)),
+          if (_askGender) ...[
+            const SizedBox(height: 8),
+            const Text('Your gender (you can change it only once later)', style: TextStyle(color: C.mute)),
+            const SizedBox(height: 8),
+            Seg(const ['Male', 'Female'], index: const ['male', 'female'].indexOf(_gender ?? ''), onChanged: (i) => setState(() => _gender = const ['male', 'female'][i])),
+          ],
           const SizedBox(height: 8),
-          GoldButton(label: 'Continue', busy: _busy, onTap: _agree && _adult ? _accept : null),
+          GoldButton(label: 'Continue', busy: _busy, onTap: _agree && _adult && (!_askGender || _gender != null) ? _accept : null),
           const SizedBox(height: 8),
           Center(child: TextButton(onPressed: () => App.i.signOut(), child: const Text('Sign out', style: TextStyle(color: C.mute)))),
         ]),

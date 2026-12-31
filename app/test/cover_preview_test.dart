@@ -92,7 +92,7 @@ void main() {
       Scaffold(
         backgroundColor: const Color(0xFF160B2B),
         body: SingleChildScrollView(
-          child: MeHero(avatar: face(const Color(0xFFE8C47C)), level: 12, name: 'MON', pills: const [], badges: const [], cover: cover(), couple: CoupleHeader(owner: face(const Color(0xFFE8C47C)), partner: face(const Color(0xFFFF7AAE))), below: const CpBanner(level: 3, name: 'alvi', days: 24)),
+          child: MeHero(avatar: face(const Color(0xFFE8C47C)), level: 12, name: 'MON', gender: 'female', pills: const [], badges: const [], cover: cover(), couple: CoupleHeader(owner: face(const Color(0xFFE8C47C)), partner: face(const Color(0xFFFF7AAE))), below: const CpBanner(level: 3, name: 'alvi', days: 24)),
         ),
       ),
     );

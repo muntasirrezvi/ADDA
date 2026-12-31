@@ -6,6 +6,7 @@ import '../services/api.dart';
 import '../theme.dart';
 import '../ui/auth_kit.dart';
 import '../ui/kit.dart';
+import '../ui/page_kit.dart' show Seg;
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import '../services/phone_rules.dart';
@@ -199,6 +200,7 @@ class _SignupScreenState extends State<SignupScreen> {
   final _pw = TextEditingController();
   final _ref = TextEditingController();
   var _country = countries.first;
+  String? _gender;
   bool _busy = false;
   bool _agree = false;
   bool _adult = false;
@@ -216,11 +218,12 @@ class _SignupScreenState extends State<SignupScreen> {
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[a-zA-Z]{2,}$').hasMatch(email)) return toast(context, 'Enter a real email address', bad: true);
     if (disposableDomains.contains(email.split('@').last.toLowerCase())) return toast(context, 'Throw-away emails are not allowed. Use your real email.', bad: true);
     if (_pw.text.length < 8) return toast(context, 'Password must be at least 8 characters', bad: true);
+    if (_gender == null) return toast(context, 'Choose Male or Female', bad: true);
     if (!_agree) return toast(context, 'Please accept the Terms of Service to continue', bad: true);
     if (!_adult) return toast(context, 'You must be 18 or older to join Adda', bad: true);
     setState(() => _busy = true);
     try {
-      final r = await db.auth.signUp(email: email, password: _pw.text, emailRedirectTo: confirmLanding, data: {'username': name, 'phone': phone, 'country': _country.$2, 'terms_v': '$termsVersion', 'adult': 'true', if (_ref.text.trim().isNotEmpty) 'ref': _ref.text.trim()});
+      final r = await db.auth.signUp(email: email, password: _pw.text, emailRedirectTo: confirmLanding, data: {'username': name, 'phone': phone, 'country': _country.$2, 'gender': _gender, 'terms_v': '$termsVersion', 'adult': 'true', if (_ref.text.trim().isNotEmpty) 'ref': _ref.text.trim()});
       if (!mounted) return;
       if (r.session == null) {
         await showDialog<void>(
@@ -283,6 +286,9 @@ class _SignupScreenState extends State<SignupScreen> {
           ),
           _label('Name'),
           AuthField(controller: _name, hint: 'Your name', maxLength: 20, height: 52),
+          _label('Gender'),
+          Seg(const ['Male', 'Female'], index: const ['male', 'female'].indexOf(_gender ?? ''), onChanged: (i) => setState(() => _gender = const ['male', 'female'][i])),
+          Padding(padding: const EdgeInsets.fromLTRB(2, 6, 2, 0), child: Text('You can change it only once later.', style: jost(11, FontWeight.w400, U.mute))),
           _label('Email'),
           AuthField(controller: _email, hint: 'you@mail.com', keyboard: TextInputType.emailAddress, height: 52),
           _label('Country'),
