@@ -52,33 +52,14 @@ class ActiveRoom extends ChangeNotifier {
   final adminsChanged = ValueNotifier<int>(0);
   /// text of a rocket that just launched in this room (drives the blast-off show)
   final rocketShow = ValueNotifier<String?>(null);
-  /// coins each person received in this room today (shown under the seats)
+  /// total coins of each person on a mic (shown under the seats)
   final seatCoins = ValueNotifier<Map<String, int>>({});
-  /// diamonds each seated person has earned from gifts, ever (grows live as gifts arrive)
-  final seatEarned = ValueNotifier<Map<String, int>>({});
-  double _earnRate = .5;
-  final Set<String> _earnAsked = {};
-  final Set<String> _earnWant = {};
-  Timer? _earnT;
+  Timer? _coinPoll, _coinSoon;
 
-  /// Asks the server for the lifetime earnings of people as they sit down (batched, once each).
-  void wantEarned(String uid) {
-    if (_earnAsked.contains(uid)) return;
-    _earnAsked.add(uid);
-    _earnWant.add(uid);
-    _earnT ??= Timer(const Duration(milliseconds: 250), () async {
-      _earnT = null;
-      final ids = _earnWant.toList();
-      _earnWant.clear();
-      try {
-        final r = Map<String, dynamic>.from(await App.i.rpc('seat_earned', {'p_users': ids}) as Map);
-        _earnRate = (r['rate'] as num?)?.toDouble() ?? _earnRate;
-        final e = Map<String, dynamic>.from((r['earned'] as Map?) ?? const {});
-        seatEarned.value = {...seatEarned.value, for (final id in ids) id: (e[id] as num?)?.toInt() ?? 0};
-      } catch (_) {
-        _earnAsked.removeAll(ids); // try again next time the seat draws
-      }
-    });
+  /// Fetch the seat balances shortly (a burst of gifts or seat moves becomes one request).
+  void _coinsSoon() {
+    _coinSoon?.cancel();
+    _coinSoon = Timer(const Duration(milliseconds: 600), loadSeatCoins);
   }
 
   /// Shows an emoji over [to]'s photo for everyone in the room.
@@ -129,6 +110,8 @@ class ActiveRoom extends ChangeNotifier {
     unawaited(r.loadMic());
     r._subscribe();
     r._poll = Timer.periodic(const Duration(seconds: 30), (_) => r._heartbeat());
+    // other people's balances also change in games and top-ups, which send us nothing
+    r._coinPoll = Timer.periodic(const Duration(seconds: 10), (_) => r.loadSeatCoins());
     current.value = r;
     App.i.beforeSignOut = () async => current.value?.leave();
     BackgroundAudio.onAction = (a) {
@@ -272,6 +255,7 @@ class ActiveRoom extends ChangeNotifier {
     isAdmin = isOwner || m?['role'] == 'admin' || const {'admin', 'superintendent', 'bd', 'moderator'}.contains(role);
     // the host or one of this room's own admins (they can rename the room and change its picture)
     isRoomManager = isOwner || m?['role'] == 'admin';
+    _coinsSoon(); // someone may have just sat down
   }
 
   Future<void> _loadMessages() async {
@@ -328,7 +312,7 @@ class ActiveRoom extends ChangeNotifier {
 
   Future<void> loadSeatCoins() async {
     try {
-      final m = Map<String, dynamic>.from(await App.i.rpc('room_seat_coins', {'p_room': id}) as Map);
+      final m = Map<String, dynamic>.from(await App.i.rpc('room_seat_balances', {'p_room': id}) as Map);
       seatCoins.value = m.map((k, v) => MapEntry(k, (v as num).toInt()));
     } catch (_) {}
   }
@@ -558,10 +542,7 @@ class ActiveRoom extends ChangeNotifier {
   Future<void> _onGift(Map<String, dynamic> row) async {
     giftPulse.value++;
     final rid = row['receiver_id'] as String?;
-    if (rid != null) seatCoins.value = {...seatCoins.value, rid: (seatCoins.value[rid] ?? 0) + ((row['total'] as num?)?.toInt() ?? 0)};
-    if (rid != null && seatEarned.value.containsKey(rid)) {
-      seatEarned.value = {...seatEarned.value, rid: seatEarned.value[rid]! + (((row['total'] as num?) ?? 0) * _earnRate).floor()};
-    }
+    _coinsSoon(); // the sender's and the receiver's balances just changed
     final g = gifts.where((x) => x['id'] == row['gift_id']).firstOrNull;
     if (g == null) return;
     await Profiles.load([row['sender_id'] as String?, row['receiver_id'] as String?]);
@@ -585,6 +566,8 @@ class ActiveRoom extends ChangeNotifier {
     if (_left) return;
     _left = true;
     _poll?.cancel();
+    _coinPoll?.cancel();
+    _coinSoon?.cancel();
     roomSoundOff.value = false;
     BackgroundAudio.onAction = null;
     if (_ch != null) await db.removeChannel(_ch!);

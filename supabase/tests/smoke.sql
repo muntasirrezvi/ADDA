@@ -958,6 +958,7 @@ select exists (select 1 from user_items where user_id = '00000000-0000-0000-0000
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 select (store_equip('frame', 'frame_royal'))->>'expires_at' is not null as vip_frame_wearable;
 select jsonb_typeof((seat_earned(array['00000000-0000-0000-0000-00000000000b'::uuid]))->'earned') = 'object' as seat_earned_ok;
+select jsonb_typeof(room_seat_balances(0)) = 'object' and room_seat_balances(0) = '{}'::jsonb as seat_balances_closed_to_outsiders;
 reset role;
 select (select frame_id from profiles where id = '00000000-0000-0000-0000-00000000000c') = 'frame_royal' as vip_frame_worn_by_choice;
 

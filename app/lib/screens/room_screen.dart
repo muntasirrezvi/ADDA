@@ -2740,21 +2740,26 @@ class _EmojiOnPhotoState extends State<EmojiOnPhoto> with SingleTickerProviderSt
   }
 }
 
-/// Live counter under a mic seat: coins of gifts received in this room today. It counts up on the
-/// spot when a gift lands.
+/// Under a mic seat: the sitter's total coins. My own is live; others refresh on gifts and every
+/// few seconds.
 class SeatEarnPill extends StatelessWidget {
   const SeatEarnPill({super.key, required this.room, required this.uid});
   final ActiveRoom room;
   final String uid;
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<Map<String, int>>(
-        valueListenable: room.seatCoins,
-        builder: (_, coins, __) => Row(mainAxisSize: MainAxisSize.min, children: [
-          Image.asset('assets/ui/x-coin.webp', width: 11, height: 11),
-          const SizedBox(width: 2),
-          _Count(coins[uid] ?? 0, color: const Color(0xFFFFD166)),
-        ]),
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([room.seatCoins, App.i.coins]),
+        builder: (_, __) {
+          final v = uid == myId ? App.i.coins.value : room.seatCoins.value[uid];
+          // a newly seated person has no number until the first answer
+          if (v == null) return const SizedBox(height: 11);
+          return Row(mainAxisSize: MainAxisSize.min, children: [
+            Image.asset('assets/ui/x-coin.webp', width: 11, height: 11),
+            const SizedBox(width: 2),
+            _Count(v, color: const Color(0xFFFFD166)),
+          ]);
+        },
       );
 }
 
