@@ -50,6 +50,7 @@ class MeHero extends StatelessWidget {
     this.onEdit,
     this.below,
     this.cover,
+    this.couple,
   });
   final Widget avatar;
   final int level;
@@ -65,6 +66,9 @@ class MeHero extends StatelessWidget {
 
   /// the person's cover photo, across the top
   final Widget? cover;
+
+  /// with a CP: the two of them, in place of the pedestal
+  final Widget? couple;
 
   Widget _round(Widget child, VoidCallback? onTap, String label) => Semantics(
         label: label,
@@ -89,6 +93,17 @@ class MeHero extends StatelessWidget {
         Expanded(child: title ? _one('MY PROFILE', cinzel(17, _gold).copyWith(letterSpacing: 2)) : const SizedBox()),
         _round(const Icon(Icons.settings_rounded, color: _gold, size: 22), onSettings, 'Settings'),
       ]);
+
+  Widget _lv() => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 4),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(15),
+          gradient: cssGradient(180, const [Color(0xFF8FE0FF), Color(0xFF3D5AD6)]),
+          border: Border.all(color: const Color(0x66FFFFFF), width: 2),
+          boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 12, offset: Offset(0, 6))],
+        ),
+        child: Text('Lv $level', style: jost(14, FontWeight.w900, Colors.white, 1.2)),
+      );
 
   /// the pedestal with the photo and the things floating round it
   Widget _stage() => SizedBox(
@@ -122,18 +137,7 @@ class MeHero extends StatelessWidget {
                         left: 0,
                         right: 0,
                         top: 186,
-                        child: Center(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 4),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(15),
-                              gradient: cssGradient(180, const [Color(0xFF8FE0FF), Color(0xFF3D5AD6)]),
-                              border: Border.all(color: const Color(0x66FFFFFF), width: 2),
-                              boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 12, offset: Offset(0, 6))],
-                            ),
-                            child: Text('Lv $level', style: jost(14, FontWeight.w900, Colors.white, 1.2)),
-                          ),
-                        ),
+                        child: Center(child: _lv()),
                       ),
                     ]),
                   ),
@@ -150,7 +154,15 @@ class MeHero extends StatelessWidget {
           child: Stack(children: [
             const Positioned(left: 0, right: 0, top: 0, height: 330, child: CustomPaint(painter: _Burst(Alignment(0, -.05), Color(0x1FFFD98A)))),
             Column(children: [
-              if (cover == null) ...[
+              if (couple != null) ...[
+                if (cover == null) ...[
+                  Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: _bar(title: true)),
+                  const SizedBox(height: 10),
+                  SizedBox(height: 140, child: Center(child: couple)),
+                ] else
+                  CoverTop(cover: cover!, head: _bar(title: false), hero: couple!, heroHeight: 140),
+                Padding(padding: const EdgeInsets.only(top: 4, bottom: 10), child: _lv()),
+              ] else if (cover == null) ...[
                 Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: _bar(title: true)),
                 _stage(),
               ] else

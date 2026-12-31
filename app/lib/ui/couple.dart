@@ -102,3 +102,10 @@ class IdPill extends StatelessWidget {
         ),
       );
 }
+
+/// The CP partner's user id in what `cp_info` answers ('partner' is the id itself), or null without a CP.
+String? cpPartner(Object? info) {
+  if (info is! Map || info['has'] != true) return null;
+  final id = info['partner'];
+  return id is String && id.isNotEmpty ? id : null;
+}

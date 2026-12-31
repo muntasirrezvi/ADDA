@@ -116,7 +116,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         } catch (_) {}
         try {
           final cp = Map<String, dynamic>.from(await App.i.rpc('cp_info', {'p_user': id}) as Map);
-          final mate = cp['has'] == true ? await Profiles.fetch('${(cp['partner'] as Map)['id']}', fresh: true) : null;
+          final other = cpPartner(cp);
+          final mate = other == null ? null : await Profiles.fetch(other, fresh: true);
           _cp = mate == null ? null : cp;
           _mate = mate;
         } catch (_) {}

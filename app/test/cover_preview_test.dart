@@ -86,6 +86,16 @@ void main() {
         body: SingleChildScrollView(child: MeHero(avatar: face(const Color(0xFFE8C47C)), level: 12, name: 'MON', pills: const [], badges: const [], cover: cover(), onEdit: () {})),
       ),
     );
+    await shot(
+      'me_couple',
+      const Size(320, 420),
+      Scaffold(
+        backgroundColor: const Color(0xFF160B2B),
+        body: SingleChildScrollView(
+          child: MeHero(avatar: face(const Color(0xFFE8C47C)), level: 12, name: 'MON', pills: const [], badges: const [], cover: cover(), couple: CoupleHeader(owner: face(const Color(0xFFE8C47C)), partner: face(const Color(0xFFFF7AAE))), below: const CpBanner(level: 3, name: 'alvi', days: 24)),
+        ),
+      ),
+    );
     await shot('cover_edit', const Size(360, 700), CoverScreen(initial: photo, pick: () async => null, onSave: (_) async => true, onRemove: () async => true));
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 30));

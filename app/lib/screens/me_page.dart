@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../services/api.dart';
 import '../services/presence.dart';
+import '../ui/couple.dart';
 import '../ui/me_view.dart';
 import '../ui/tokens.dart';
 import '../widgets/badges.dart';
@@ -71,6 +72,8 @@ class _MePageState extends State<MePage> {
   Map<String, dynamic> _level = {}, _wealth = {}, _medals = {}, _gifts = {}, _rel = {}, _visits = {}, _items = {};
   int _tab = 0;
   List<Map<String, dynamic>>? _liked;
+  Map<String, dynamic> _cp = {};
+  Map<String, dynamic>? _mate;
 
   @override
   void initState() {
@@ -119,7 +122,29 @@ class _MePageState extends State<MePage> {
       _visits = r[5];
       _items = r[6];
     });
+    await _loadCp(id);
   }
+
+  /// the same couple others see on this profile
+  Future<void> _loadCp(String id) async {
+    final cp = await _rpc('cp_info', {'p_user': id});
+    if (cp.isEmpty) return;
+    final other = cpPartner(cp);
+    Map<String, dynamic>? mate;
+    try {
+      mate = other == null ? null : await Profiles.fetch(other, fresh: true);
+    } catch (_) {
+      return;
+    }
+    if (mounted) {
+      setState(() {
+        _cp = cp;
+        _mate = mate;
+      });
+    }
+  }
+
+  void _openMate() => _go(ProfileScreen(userId: '${_mate!['id']}'));
 
   Future<void> _refresh() async {
     await Future.wait([widget.onRefresh(), _load()]);
@@ -264,8 +289,20 @@ class _MePageState extends State<MePage> {
                 MePill('Special ID ›', gold: true, onTap: () => _go(const SpecialIdScreen())),
               ],
               badges: badges,
+              couple: _mate == null
+                  ? null
+                  : CoupleHeader(
+                      owner: styledAvatar(p, 100, Avatar(profile: p, size: 100, ring: U.gold)),
+                      partner: styledAvatar(_mate, 100, Avatar(profile: _mate, size: 100, ring: const Color(0xFFFF7AAE))),
+                      onPartner: _openMate,
+                    ),
               cover: cover.isEmpty ? null : CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF241830))),
               below: Column(children: [
+                if (_mate != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: CpBanner(level: (_cp['level'] as num? ?? 0).toInt(), name: '${_mate!['username']}', days: (_cp['days'] as num? ?? 0).toInt(), onTap: _openMate),
+                  ),
                 if ('${p['bio'] ?? ''}'.isNotEmpty) Text('${p['bio']}', textAlign: TextAlign.center, style: jost(12.5, FontWeight.w500, const Color(0xFFDFD0EE))),
                 PresenceText('${p['id']}'),
               ]),
