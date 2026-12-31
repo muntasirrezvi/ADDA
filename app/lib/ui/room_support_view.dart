@@ -102,6 +102,8 @@ class RoomSupportView extends StatelessWidget {
     this.onConfirm,
     this.busy = false,
     this.avatar,
+    this.search,
+    this.onSearch,
   });
   final Map<String, dynamic>? data;
   final int tab;
@@ -113,6 +115,8 @@ class RoomSupportView extends StatelessWidget {
   final VoidCallback? onConfirm;
   final bool busy;
   final Widget Function(Map<String, dynamic> person, double size)? avatar;
+  final TextEditingController? search;
+  final ValueChanged<String>? onSearch;
 
   List<Map> get _levels => List<Map>.from(data?['levels'] as List? ?? const []);
 
@@ -171,15 +175,15 @@ class RoomSupportView extends StatelessWidget {
           title: _t('How Room Support works', 17, _head, FontWeight.w800),
           content: SingleChildScrollView(
             child: _t(
-              '• Counted from Monday 00:00 to Sunday 23:59, Bangladesh time.\n'
+              '• Counted from Sunday 00:00 to Saturday 23:59, Bangladesh time.\n'
               '• A level needs BOTH targets: room visitors and room coins.\n'
               '• Each visitor counts once a week. The owner is not counted.\n'
               '• Room coins are gifts sent in the room. Lucky gifts and games do not count.\n'
               '• You get one reward: the highest level reached.\n'
-              '• On Monday and Tuesday the owner chooses partners from the people who are in the room then. '
+              '• After the week ends, the owner chooses partners from everyone who came to the room in those 7 days. '
               'The partner coins are split between them. Once confirmed it cannot be changed. '
               'Coins for places left empty are not paid.\n'
-              '• Rewards are sent on Wednesday.',
+              '• Sunday is closing day. The Adda team checks the targets and sends the rewards, so choose before closing.',
               13,
               const Color(0xFFE6DCF5),
               FontWeight.w500,
@@ -337,14 +341,14 @@ class RoomSupportView extends StatelessWidget {
         Row(children: [
           Expanded(child: _t('Last week', 12.5, const Color(0xFFF6EFE0), FontWeight.w500)),
           _t(
-            lastLv == 0 ? 'No level' : 'Level $lastLv · ${last?['settled'] == true ? 'sent' : 'sends Wednesday'}',
+            lastLv == 0 ? 'No level' : 'Level $lastLv · ${last?['rejected'] == true ? 'not approved' : last?['settled'] == true ? 'sent' : 'Sunday closing'}',
             12.5,
             const Color(0xFFF6EFE0),
             FontWeight.w800,
           ),
         ]),
       ]),
-      _t('Counted Mon 00:00 – Sun 23:59 (Bangladesh time)\nRewards are sent every Wednesday', 11, const Color(0xFF9D8FBA), FontWeight.w500, TextAlign.center),
+      _t('Counted Sun 00:00 – Sat 23:59 (Bangladesh time)\nSunday closing: rewards are checked and sent', 11, const Color(0xFF9D8FBA), FontWeight.w500, TextAlign.center),
     ];
   }
 
@@ -419,21 +423,36 @@ class RoomSupportView extends StatelessWidget {
     final canPick = data?['can_pick'] == true;
     final picked = data?['picked'] == true;
     final owner = data?['role'] == 'owner';
-    final people = List<Map>.from((data?[canPick ? 'candidates' : 'partners'] as List?) ?? const []);
+    final all = List<Map>.from((data?[canPick ? 'candidates' : 'partners'] as List?) ?? const []);
+    final q = canPick ? (search?.text.trim().toLowerCase() ?? '') : '';
+    final found = [
+      for (final p in all)
+        if (q.isEmpty || '${p['public_id']}'.contains(q) || '${p['username']}'.toLowerCase().contains(q)) p,
+    ];
+    // chosen people stay on top; a long week shows 50 and the search finds the rest
+    final chosen = [for (final p in all) if (canPick && selected.contains('${p['user_id']}')) p];
+    final rest = [for (final p in found) if (!chosen.contains(p)) p];
+    final people = [...chosen, ...rest.take(50)];
     final String title, sub;
     if (lastLv == 0) {
       title = 'No partners this week';
       sub = 'Last week the room did not reach Level 1';
     } else if (canPick) {
       title = 'Choose $n partner${n == 1 ? '' : 's'}';
-      sub = 'Closes Tuesday 23:59 · ${supportLeft(data?['pick_until'], now)}';
+      sub = 'Choose before the Sunday closing';
     } else if (picked) {
       title = 'Partners chosen';
-      sub = last?['settled'] == true ? 'Rewards were sent' : 'Rewards are sent on Wednesday';
+      sub = last?['rejected'] == true
+          ? 'The reward was not approved'
+          : last?['settled'] == true
+              ? 'Rewards were sent'
+              : 'The team checks and sends on Sunday';
+    } else if (last?['settled'] == true) {
+      title = 'No partners chosen';
+      sub = last?['rejected'] == true ? 'The reward was not approved' : 'Last week is closed';
     } else {
-      final open = DateTime.tryParse('${data?['pick_until'] ?? ''}')?.isAfter(now) ?? false;
-      title = open ? 'Partners not chosen yet' : 'No partners chosen';
-      sub = open ? 'The owner chooses them by Tuesday 23:59' : 'Choosing closed on Tuesday';
+      title = 'Partners not chosen yet';
+      sub = 'The owner chooses them before the Sunday closing';
     }
     return [
       _card(
@@ -457,15 +476,18 @@ class RoomSupportView extends StatelessWidget {
           _row('x-coin', owner ? 'Your owner reward' : 'Owner reward', null, supportCoins(_n(last?['owner']))),
           _row('rs-coins', 'Partner coins', 'split equally between $n', supportCoins(_n(last?['partner']))),
         ]),
-      if (lastLv > 0 && (canPick || people.isNotEmpty))
+      if (lastLv > 0 && (canPick || all.isNotEmpty))
         _card([
           Row(children: [
-            Expanded(child: _t(canPick ? 'In your room now' : 'Partners', 14, const Color(0xFFF6EFE0), FontWeight.w800)),
+            Expanded(child: _t(canPick ? 'Came to your room (7 days)' : 'Partners', 14, const Color(0xFFF6EFE0), FontWeight.w800)),
             if (canPick) _t('Selected ${selected.length} / $n', 11, _gold, FontWeight.w700),
           ]),
           const SizedBox(height: 8),
-          if (people.isEmpty) _t('Nobody else is in your room right now. Invite people in, then choose.', 12, _mute, FontWeight.w500),
+          if (canPick && all.isNotEmpty) _search(),
+          if (all.isEmpty) _t('Nobody else came to your room in those 7 days.', 12, _mute, FontWeight.w500),
+          if (all.isNotEmpty && people.isEmpty) _t('No one with that ID or name came to your room.', 12, _mute, FontWeight.w500),
           for (final p in people) _person(Map<String, dynamic>.from(p), canPick, selected.contains('${p['user_id']}'), each),
+          if (rest.length > 50) _t('${rest.length - 50} more. Search by ID to find them.', 11, _mute, FontWeight.w500, TextAlign.center),
         ]),
       if (canPick) ...[
         GestureDetector(
@@ -480,10 +502,29 @@ class RoomSupportView extends StatelessWidget {
             ),
           ),
         ),
-        _t('Only people in your room can be picked.\nOnce confirmed, no changes. Rewards: Wednesday.', 11, const Color(0xFF9D8FBA), FontWeight.w500, TextAlign.center),
+        _t('Only people who came to your room can be picked.\nOnce confirmed, no changes. Closing: Sunday.', 11, const Color(0xFF9D8FBA), FontWeight.w500, TextAlign.center),
       ],
     ];
   }
+
+  Widget _search() => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: TextField(
+          controller: search,
+          onChanged: onSearch,
+          style: const TextStyle(fontFamily: 'Jost', fontSize: 13.5, color: Color(0xFFF6EFE0)),
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: 'Search by user ID or name',
+            hintStyle: const TextStyle(fontFamily: 'Jost', fontSize: 13, color: _mute),
+            prefixIcon: const Icon(Icons.search, size: 18, color: _mute),
+            filled: true,
+            fillColor: const Color(0x55000000),
+            contentPadding: const EdgeInsets.symmetric(vertical: 10),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide.none),
+          ),
+        ),
+      );
 
   Widget _person(Map<String, dynamic> p, bool pickable, bool on, num each) {
     final lit = on || !pickable;
@@ -504,12 +545,7 @@ class RoomSupportView extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${p['username']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Jost', fontSize: 13.5, fontWeight: FontWeight.w700, color: Color(0xFFF6EFE0))),
-              if (pickable)
-                Row(mainAxisSize: MainAxisSize.min, children: [
-                  Container(width: 7, height: 7, decoration: const BoxDecoration(color: _green, shape: BoxShape.circle)),
-                  const SizedBox(width: 4),
-                  _t(p['on_seat'] == true ? 'In room · mic' : 'In room · listening', 11, _mute, FontWeight.w500),
-                ]),
+              if (p['public_id'] != null) _t('ID ${p['public_id']}', 11, _mute, FontWeight.w500),
             ]),
           ),
           _t(lit ? supportCoins(each) : '+', lit ? 14 : 20, _gold, FontWeight.w800),

@@ -68,6 +68,7 @@ class _RoomSupportPageState extends State<RoomSupportPage> {
   Map<String, dynamic>? _d;
   late int _tab = widget.tab;
   final Set<String> _sel = {};
+  final _search = TextEditingController();
   bool _busy = false;
   Timer? _clock, _poll;
 
@@ -76,7 +77,6 @@ class _RoomSupportPageState extends State<RoomSupportPage> {
     super.initState();
     _load();
     _clock = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
-    // people come and go while the owner is choosing
     _poll = Timer.periodic(const Duration(seconds: 10), (_) => _load());
   }
 
@@ -84,6 +84,7 @@ class _RoomSupportPageState extends State<RoomSupportPage> {
   void dispose() {
     _clock?.cancel();
     _poll?.cancel();
+    _search.dispose();
     super.dispose();
   }
 
@@ -145,6 +146,8 @@ class _RoomSupportPageState extends State<RoomSupportPage> {
         onToggle: _toggle,
         onConfirm: _confirm,
         busy: _busy,
+        search: _search,
+        onSearch: (_) => setState(() {}),
         avatar: (p, size) => Avatar(profile: p, size: size, decor: false),
       );
 }

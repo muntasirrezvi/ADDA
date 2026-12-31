@@ -40,12 +40,12 @@ void main() {
     final data = <String, dynamic>{
       'levels': [for (final r in _rows) {'users': r[0], 'coins': r[1], 'owner': r[2], 'partner': r[3], 'n': r[4]}],
       'users': 62, 'coins': 41000000, 'level': 2, 'role': 'owner', 'picked': false, 'can_pick': true,
-      'ends_at': '2027-01-09T12:00:00', 'pick_until': '2027-01-05T23:59:00',
+      'ends_at': '2027-01-09T12:00:00',
       'last': {'level': 2, 'owner': 2740000, 'partner': 500000, 'n': 2, 'each': 250000, 'settled': false},
       'candidates': [
-        {'user_id': 'a', 'username': 'alvi', 'on_seat': true},
-        {'user_id': 'b', 'username': 'Rafi', 'on_seat': true},
-        {'user_id': 'c', 'username': 'Sara with a very long name indeed', 'on_seat': false},
+        {'user_id': 'a', 'username': 'alvi', 'public_id': 10001},
+        {'user_id': 'b', 'username': 'Rafi', 'public_id': 10042},
+        {'user_id': 'c', 'username': 'Sara with a very long name indeed', 'public_id': 10107},
       ],
       'partners': const [],
     };
