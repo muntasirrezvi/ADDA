@@ -479,7 +479,7 @@ class RoomSupportView extends StatelessWidget {
       if (lastLv > 0 && (canPick || all.isNotEmpty))
         _card([
           Row(children: [
-            Expanded(child: _t(canPick ? 'Came to your room (7 days)' : 'Partners', 14, const Color(0xFFF6EFE0), FontWeight.w800)),
+            Expanded(child: _t(canPick ? 'Visitors · 7 days' : 'Partners', 14, const Color(0xFFF6EFE0), FontWeight.w800)),
             if (canPick) _t('Selected ${selected.length} / $n', 11, _gold, FontWeight.w700),
           ]),
           const SizedBox(height: 8),
