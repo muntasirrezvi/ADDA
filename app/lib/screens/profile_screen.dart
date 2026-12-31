@@ -19,7 +19,7 @@ import 'plus_screen.dart';
 import '../ui/auth_kit.dart';
 import '../ui/page_kit.dart';
 import '../ui/tokens.dart';
-import '../ui/room_view.dart' show HostWings;
+import '../ui/couple.dart';
 import '../ui/kit.dart';
 import '../widgets/common.dart';
 import '../widgets/gift_picker.dart';
@@ -81,6 +81,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   List<Map<String, dynamic>> _reels = [];
   int _friends = 0;
   Map<String, dynamic>? _live;
+  Map<String, dynamic>? _cp, _mate;
 
   bool get _mine => widget.userId == myId;
 
@@ -110,6 +111,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         try {
           final live = await App.i.rpc('user_live_room', {'p_user': id});
           _live = live is Map ? Map<String, dynamic>.from(live) : null;
+        } catch (_) {}
+        try {
+          final cp = Map<String, dynamic>.from(await App.i.rpc('cp_info', {'p_user': id}) as Map);
+          final mate = cp['has'] == true ? await Profiles.fetch('${(cp['partner'] as Map)['id']}', fresh: true) : null;
+          _cp = mate == null ? null : cp;
+          _mate = mate;
         } catch (_) {}
       }
       final r = await db
@@ -237,29 +244,49 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       const Spacer(),
                       _head(Icons.more_horiz, 'More', _more),
                     ]),
-                    // the person between two wings, in a soft golden ring
-                    SizedBox(
-                      height: 132,
-                      child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-                        Container(width: 150, height: 150, decoration: const BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [Color(0x55E8C47C), Color(0x00E8C47C)]))),
-                        SizedBox(width: 210, child: Center(child: HostWings(tall: true, child: SizedBox(height: 118, child: Center(child: styledAvatar(p, 100, Avatar(profile: p, size: 100, ring: C.gold))))))),
-                        Positioned(bottom: 0, child: LevelBadge(levelOf(p), big: true)),
-                      ]),
-                    ),
+                    if (_mate != null)
+                      CoupleHeader(
+                        owner: styledAvatar(p, 100, Avatar(profile: p, size: 100, ring: C.gold)),
+                        partner: styledAvatar(_mate, 100, Avatar(profile: _mate, size: 100, ring: const Color(0xFFFF7AAE))),
+                        onPartner: _openMate,
+                      )
+                    else
+                      // the person in a soft golden ring
+                      SizedBox(
+                        height: 132,
+                        child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+                          Container(width: 150, height: 150, decoration: const BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [Color(0x55E8C47C), Color(0x00E8C47C)]))),
+                          SizedBox(height: 118, child: Center(child: styledAvatar(p, 100, Avatar(profile: p, size: 100, ring: C.gold)))),
+                          Positioned(bottom: 0, child: LevelBadge(levelOf(p), big: true)),
+                        ]),
+                      ),
                     const SizedBox(height: 6),
                     Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                       if (isStaff(p)) Padding(padding: const EdgeInsets.only(right: 6), child: StaffBadge(p, height: 22)),
                       Flexible(child: Text('${p['username']}', overflow: TextOverflow.ellipsis, style: jost(26, FontWeight.w800))),
                       if (p['verified'] == true) const Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.verified, color: Color(0xFF4D9BFF), size: 18)),
+                      if (_mate != null && (gender == 'male' || gender == 'female')) Padding(padding: const EdgeInsets.only(left: 7), child: Image.asset('assets/ui/uc-$gender.webp', width: 22, height: 22)),
+                      if (_mate != null && _flags[country] != null) Padding(padding: const EdgeInsets.only(left: 6), child: Text(_flags[country]!, style: const TextStyle(fontSize: 19))),
                     ]),
                     const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                      decoration: BoxDecoration(color: const Color(0x14FFFFFF), borderRadius: BorderRadius.circular(999), border: Border.all(color: const Color(0x22FFFFFF))),
-                      child: Text(idLine, style: jost(11, FontWeight.w600, U.mute)),
-                    ),
+                    if (_mate != null)
+                      IdPill('${shownId(p) ?? ''}', onCopy: () {
+                        Clipboard.setData(ClipboardData(text: '${shownId(p) ?? ''}'));
+                        toast(context, 'ID copied');
+                      })
+                    else
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                        decoration: BoxDecoration(color: const Color(0x14FFFFFF), borderRadius: BorderRadius.circular(999), border: Border.all(color: const Color(0x22FFFFFF))),
+                        child: Text(idLine, style: jost(11, FontWeight.w600, U.mute)),
+                      ),
+                    if (_mate != null) ...[
+                      const SizedBox(height: 10),
+                      CpBanner(level: (_cp?['level'] as num? ?? 0).toInt(), name: '${_mate!['username']}', days: (_cp?['days'] as num? ?? 0).toInt(), onTap: _openMate),
+                    ],
                     const SizedBox(height: 8),
                     Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                      if (_mate != null) LevelBadge(levelOf(p), big: true),
                       if (isPremium(p)) VipBadge(p, big: true),
                       ...honorBadges(p, max: 5),
                       if (p['family_tag'] != null) FamilyTag('${p['family_tag']}', size: 11),
@@ -330,6 +357,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
+
+  void _openMate() {
+    final id = _mate?['id'];
+    if (id != null) Navigator.push(context, MaterialPageRoute(builder: (_) => ProfileScreen(userId: '$id')));
+  }
+
+  static const _flags = {'Bangladesh': '🇧🇩', 'United Arab Emirates': '🇦🇪', 'UAE': '🇦🇪', 'Saudi Arabia': '🇸🇦', 'India': '🇮🇳', 'Pakistan': '🇵🇰', 'Malaysia': '🇲🇾', 'Indonesia': '🇮🇩'};
 
   Widget _stat(String v, String l) => Expanded(
         child: Column(children: [Text(v, style: jost(18, FontWeight.w800)), Text(l, style: jost(11, FontWeight.w500, U.mute))]),
