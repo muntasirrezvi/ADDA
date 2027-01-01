@@ -5,7 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'tokens.dart';
-import 'cover.dart';
+import 'profile_kit.dart';
 
 const _gold = Color(0xFFFFE3A0);
 const _dim = Color(0xFFA996BD);
@@ -34,44 +34,46 @@ class MeBadge {
   final VoidCallback? onTap;
 }
 
-/// The stage: top bar, photo on a pedestal, name, ID pills and the badge shelf.
+/// Top of your own profile, in the same design others see: cover and name, photo and badges, the
+/// glowing card, the ranking medals, your bio and the badge shelf.
 class MeHero extends StatelessWidget {
   const MeHero({
     super.key,
     required this.avatar,
-    required this.level,
     required this.name,
     required this.pills,
     required this.badges,
     this.verified = false,
-    this.staff,
+    this.meta = const [],
+    this.idPill,
+    this.card,
+    this.medals = const [],
     this.onShare,
     this.onSettings,
-    this.onEdit,
+    this.bio = '',
     this.below,
     this.cover,
     this.couple,
-    this.gender,
   });
   final Widget avatar;
-  final int level;
-  final String name;
-  final List<Widget> pills;
+  final String name, bio;
+  final List<Widget> pills, meta;
+  final Widget? idPill;
   final List<MeBadge> badges;
   final bool verified;
-  final Widget? staff;
-  final VoidCallback? onShare, onSettings, onEdit;
 
-  /// bio and "online" line
+  /// numbers and buttons
+  final Widget? card;
+  final List<Medal> medals;
+  final VoidCallback? onShare, onSettings;
+
+  /// the CP line
   final Widget? below;
 
   /// the person's cover photo, across the top
   final Widget? cover;
 
-  /// 'male' or 'female': its sign beside the name
-  final String? gender;
-
-  /// with a CP: the two of them, in place of the pedestal
+  /// with a CP: the two of them, in place of the single photo
   final Widget? couple;
 
   Widget _round(Widget child, VoidCallback? onTap, String label) => Semantics(
@@ -92,61 +94,11 @@ class MeHero extends StatelessWidget {
         ),
       );
 
-  Widget _bar({required bool title}) => Row(children: [
+  Widget _bar() => Row(children: [
         _round(const Icon(Icons.north_east_rounded, color: _gold, size: 20), onShare, 'Share my ID'),
-        Expanded(child: title ? _one('MY PROFILE', cinzel(17, _gold).copyWith(letterSpacing: 2)) : const SizedBox()),
+        Expanded(child: cover == null ? _one('MY PROFILE', cinzel(17, _gold).copyWith(letterSpacing: 2)) : const SizedBox()),
         _round(const Icon(Icons.settings_rounded, color: _gold, size: 22), onSettings, 'Settings'),
       ]);
-
-  Widget _lv() => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 4),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(15),
-          gradient: cssGradient(180, const [Color(0xFF8FE0FF), Color(0xFF3D5AD6)]),
-          border: Border.all(color: const Color(0x66FFFFFF), width: 2),
-          boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 12, offset: Offset(0, 6))],
-        ),
-        child: Text('Lv $level', style: jost(14, FontWeight.w900, Colors.white, 1.2)),
-      );
-
-  /// the pedestal with the photo and the things floating round it
-  Widget _stage() => SizedBox(
-                height: 250,
-                child: Center(
-                  child: SizedBox(
-                    width: 320,
-                    height: 250,
-                    child: Stack(clipBehavior: Clip.none, children: [
-                      // the pedestal
-                      Positioned(
-                        left: 56,
-                        top: 188,
-                        child: Container(
-                          width: 208,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            borderRadius: const BorderRadius.all(Radius.elliptical(104, 22)),
-                            gradient: cssGradient(180, const [Color(0xFF7A48C8), Color(0xFF2A1154)]),
-                            border: const Border(top: BorderSide(color: _gold, width: 3)),
-                            boxShadow: const [BoxShadow(color: Color(0xFF1A0A36), offset: Offset(0, 11)), BoxShadow(color: Color(0xAA000000), offset: Offset(0, 18), blurRadius: 30)],
-                          ),
-                        ),
-                      ),
-                      Positioned(left: 4, top: 44, child: Transform.rotate(angle: -.2, child: meImg(_art('x-gems'), w: 50, h: 50))),
-                      Positioned(right: 6, top: 36, child: Transform.rotate(angle: .24, child: meImg(_art('x-coin'), w: 44, h: 44))),
-                      Positioned(left: 14, top: 154, child: meImg(_art('me-rose'), w: 44, h: 44)),
-                      Positioned(right: 14, top: 146, child: meImg(_art('diamond'), w: 46, h: 46)),
-                      Positioned(left: 98, top: 44, child: SizedBox(width: 124, height: 124, child: Center(child: avatar))),
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        top: 186,
-                        child: Center(child: _lv()),
-                      ),
-                    ]),
-                  ),
-                ),
-              );
 
   @override
   Widget build(BuildContext context) => Container(
@@ -157,73 +109,24 @@ class MeHero extends StatelessWidget {
           bottom: false,
           child: Stack(children: [
             const Positioned(left: 0, right: 0, top: 0, height: 330, child: CustomPaint(painter: _Burst(Alignment(0, -.05), Color(0x1FFFD98A)))),
-            Column(children: [
-              if (couple != null) ...[
-                if (cover == null) ...[
-                  Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: _bar(title: true)),
-                  const SizedBox(height: 10),
-                  SizedBox(height: 140, child: Center(child: couple)),
-                ] else
-                  CoverTop(cover: cover!, head: _bar(title: false), hero: couple!, heroHeight: 140),
-                Padding(padding: const EdgeInsets.only(top: 4, bottom: 10), child: _lv()),
-              ] else if (cover == null) ...[
-                Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: _bar(title: true)),
-                _stage(),
-              ] else
-                // the photo (its centre 106 down the stage) sits on the lower edge of the cover
-                LayoutBuilder(builder: (context, box) {
-                  final h = box.maxWidth / coverAspect;
-                  return SizedBox(
-                    height: h - 106 + 250,
-                    child: Stack(children: [
-                      Positioned(left: 0, right: 0, top: 0, height: h, child: cover!),
-                      Positioned(left: 0, right: 0, top: h - 106, height: 250, child: _stage()),
-                      Positioned(left: 14, right: 14, top: 10, child: _bar(title: false)),
-                    ]),
-                  );
-                }),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  if (staff != null) Padding(padding: const EdgeInsets.only(right: 6), child: staff),
-                  Flexible(
-                    child: ShaderMask(
-                      shaderCallback: (r) => cssGradient(180, const [Colors.white, _gold, Color(0xFFC89A48)], const [0, .55, 1]).createShader(r),
-                      child: _one(name, cinzel(28, Colors.white, 1.3)),
-                    ),
-                  ),
-                  if (verified) const Padding(padding: EdgeInsets.only(left: 8), child: Icon(Icons.verified, color: Color(0xFF4AA8FF), size: 22)),
-                  if (gender == 'male' || gender == 'female') Padding(padding: const EdgeInsets.only(left: 7), child: Image.asset('assets/ui/uc-$gender.webp', width: 24, height: 24, semanticLabel: gender)),
-                  if (onEdit != null)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 8),
-                      child: Semantics(
-                        label: 'Edit profile',
-                        child: Tap(
-                          onTap: onEdit,
-                          child: Container(
-                            width: 30,
-                            height: 30,
-                            decoration: BoxDecoration(color: const Color(0x17FFFFFF), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0x33FFFFFF))),
-                            child: const Icon(Icons.edit_rounded, size: 15, color: _gold),
-                          ),
-                        ),
-                      ),
-                    ),
-                ]),
-              ),
-              const SizedBox(height: 8),
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Wrap(alignment: WrapAlignment.center, spacing: 7, runSpacing: 6, children: pills)),
-              if (below != null) Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 0), child: below!),
-              const SizedBox(height: 12),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  for (final b in badges) Flexible(child: _Orb(b)),
-                ]),
-              ),
-              const SizedBox(height: 14),
-            ]),
+            Fit390(
+              child: Column(children: [
+                ProfileCover(cover: cover, head: _bar(), name: ProfileName(name, verified: verified)),
+                ProfileInfo(avatar: avatar, couple: couple, pills: pills, idPill: idPill, meta: meta),
+                if (below != null) Padding(padding: const EdgeInsets.fromLTRB(20, 10, 20, 0), child: below!),
+                if (card != null) card!,
+                MedalStage(medals, key: ValueKey(medals.length)),
+                if (bio.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 0), child: Align(alignment: Alignment.centerLeft, child: Text(bio, style: jost(14, FontWeight.w600, const Color(0xFFF3EDE0))))),
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    for (final b in badges) Flexible(child: _Orb(b)),
+                  ]),
+                ),
+                const SizedBox(height: 14),
+              ]),
+            ),
           ]),
         ),
       );
@@ -292,30 +195,6 @@ class _Orb extends StatelessWidget {
             ),
           ),
         ),
-      );
-}
-
-/// Following · Fans · Friends · Visitors · Charm.
-class MeStats extends StatelessWidget {
-  const MeStats(this.items, {super.key});
-  final List<(String, String, VoidCallback?)> items;
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: meGlass(),
-        child: Row(children: [
-          for (var i = 0; i < items.length; i++)
-            Expanded(
-              child: Tap(
-                onTap: items[i].$3,
-                child: Container(
-                  decoration: i == 0 ? null : const BoxDecoration(border: Border(left: BorderSide(color: Color(0x17FFFFFF)))),
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: Column(children: [_one(items[i].$1, jost(18, FontWeight.w800, U.ink, 1.25)), _one(items[i].$2, jost(10.5, FontWeight.w500, _dim))]),
-                ),
-              ),
-            ),
-        ]),
       );
 }
 
