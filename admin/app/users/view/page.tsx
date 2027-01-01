@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import maleAvatar from "@/components/avatar-male.webp";
+import femaleAvatar from "@/components/avatar-female.webp";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useMe, useRun } from "@/components/Shell";
@@ -42,7 +44,7 @@ function UserView() {
   const w = data.wallet ?? {};
   const s = data.stats ?? {};
   const banned = p.banned_until && new Date(String(p.banned_until)) > new Date();
-  const avatar = (p.avatar_url as string) || `https://api.dicebear.com/9.x/adventurer/svg?seed=${encodeURIComponent(String(p.username))}`;
+  const avatar = (p.avatar_url as string) || (p.avatar_preset === 90 ? maleAvatar.src : p.avatar_preset === 91 ? femaleAvatar.src : "") || `https://api.dicebear.com/9.x/adventurer/svg?seed=${encodeURIComponent(String(p.username))}`;
   const rows = (data[tab] as Row[]) ?? [];
 
   return (

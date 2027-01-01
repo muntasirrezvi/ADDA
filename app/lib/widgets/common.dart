@@ -71,6 +71,9 @@ String vipFrame(int v) => v >= 7 ? 'pframe_imperial' : v >= 5 ? 'frame_diamond' 
 
 int _px(double v) => v <= 96 ? 96 : v <= 192 ? 192 : v <= 320 ? 320 : 512;
 
+/// avatar_preset the server gives by gender until the person picks a picture
+const defaultAvatars = {90: 'assets/ui/a-av3.webp', 91: 'assets/ui/a-av0.webp'};
+
 class Avatar extends StatelessWidget {
   const Avatar({super.key, this.profile, this.size = 44, this.ring, this.decor = true});
   final Map<String, dynamic>? profile;
@@ -148,6 +151,8 @@ class Avatar extends StatelessWidget {
     final url = p?['avatar_url'] as String?;
     final preset = (p?['avatar_preset'] as num?)?.toInt() ?? 0;
     final name = (p?['username'] as String?) ?? '?';
+    // no picture chosen yet: the avatar of their gender, shipped with the app
+    final own = (url != null && url.isNotEmpty) ? null : defaultAvatars[preset];
     final src = (url != null && url.isNotEmpty) ? url : 'https://api.dicebear.com/9.x/notionists/png?size=128&backgroundColor=d8b77a,c9506c,2a9d7f,3a2e17&seed=adda$preset${preset == 0 ? name : ''}';
     final fallback = Container(
       alignment: Alignment.center,
@@ -164,6 +169,8 @@ class Avatar extends StatelessWidget {
             ? Container(color: C.card, child: Icon(Icons.person, color: C.mute, size: size * .5))
             // decode the photo at the size it is shown (a few sizes so the same photo is shared), not at full
             // camera size: a full photo is ~4 MB in memory each, which filled old phones in busy rooms
+            : own != null
+                ? Image.asset(own, width: size, height: size, fit: BoxFit.cover, cacheWidth: _px(size * dpr), errorBuilder: (_, __, ___) => fallback)
             : previewAvatar != null
                 ? Image(image: previewAvatar!(src), width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback)
                 : CachedNetworkImage(imageUrl: src, memCacheWidth: _px(size * dpr), fit: BoxFit.cover, placeholder: (_, __) => fallback, errorWidget: (_, __, ___) => fallback),

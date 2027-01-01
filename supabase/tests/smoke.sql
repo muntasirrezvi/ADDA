@@ -1605,3 +1605,23 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000005c1');
 do $$ begin if my_pay()->>'role' is not null then raise exception 'user sees pay'; end if; end $$;
 reset role;
 \echo -- staff salary OK
+
+-- default picture follows gender
+reset role;
+insert into auth.users(id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000006a1', 'avm@x.com', '{"username":"avmale","gender":"male","phone":"+8801700000601"}'),
+  ('00000000-0000-0000-0000-0000000006b1', 'avf@x.com', '{"username":"avfemale","gender":"female","phone":"+8801700000602"}'),
+  ('00000000-0000-0000-0000-0000000006c1', 'avn@x.com', '{"username":"avnone","phone":"+8801700000603"}');
+do $$
+declare m uuid := '00000000-0000-0000-0000-0000000006a1'; n uuid := '00000000-0000-0000-0000-0000000006c1';
+begin
+  if (select avatar_preset from profiles where id = m) <> 90
+     or (select avatar_preset from profiles where username = 'avfemale') <> 91
+     or (select avatar_preset from profiles where id = n) <> 0 then raise exception 'default avatar wrong'; end if;
+  update profiles set gender = 'female' where id = n;
+  if (select avatar_preset from profiles where id = n) <> 91 then raise exception 'avatar did not follow gender'; end if;
+  update profiles set avatar_preset = 5 where id = m;
+  update profiles set gender = 'female' where id = m;
+  if (select avatar_preset from profiles where id = m) <> 5 then raise exception 'chosen avatar was replaced'; end if;
+end $$;
+\echo -- gender avatar OK
