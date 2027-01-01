@@ -61,14 +61,14 @@ language sql stable security definer set search_path = public as $$
   select case when upper(currency) = 'USD' then amount * setting_num('usd_to_bdt', 122) else amount end
 $$;
 
--- what users paid for coins and Adda Plus: checked orders, gateway payments and agents' direct sales
+-- what users paid for coins: checked orders, gateway payments and agents' direct sales
 create or replace function public._pay_sales(p_from timestamptz, p_to timestamptz)
 returns table(buyer uuid, bdt numeric) language sql stable security definer set search_path = public as $$
   select o.user_id, _pay_bdt(o.amount, o.currency) from topup_orders o
-   where o.status = 'approved' and o.handled_at >= p_from and o.handled_at < p_to
+   where o.status = 'approved' and o.kind = 'coins' and o.handled_at >= p_from and o.handled_at < p_to
   union all
   select p.user_id, _pay_bdt(p.amount, p.currency) from payments p
-   where p.status = 'paid' and p.provider in ('google_play', 'apple', 'sslcommerz') and p.paid_at >= p_from and p.paid_at < p_to
+   where p.status = 'paid' and p.coins > 0 and p.provider in ('google_play', 'apple', 'sslcommerz') and p.paid_at >= p_from and p.paid_at < p_to
   union all
   select t.user_id, round(t.coins * setting_num('coin_bdt_rate', 0.000122), 2) from transactions t
    where t.coins > 0 and t.created_at >= p_from and t.created_at < p_to
