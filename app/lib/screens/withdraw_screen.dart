@@ -74,9 +74,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
     if (st == null) return const PageShell(title: 'My earnings', children: [Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: C.gold)))]);
     final status = st['host_status'] as String?;
     final active = status == 'active';
-    final official = _month['role'] == 'bd' || _month['role'] == 'moderator';
-    num v(String k) => (_month[k] as num?) ?? 0;
-    final total = (active ? v('host_bdt') : 0) + (official ? v('referral_bdt') + v('bonus_bdt') : 0);
+    final total = active ? v('host_bdt') : 0;
     final month = DateTime.tryParse('${_month['month']}') ?? DateTime.now();
     final requests = List<Map<String, dynamic>>.from(((st['requests'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)));
     return PageShell(
@@ -118,12 +116,10 @@ class _EarningsScreenState extends State<EarningsScreen> {
         if (_tab == 0) ...[
           Group([
             if (active) _earnRow('giftbox', 'Host gifts', '30% of gifts paid with bought coins', _tk(v('host_bdt'))),
-            if (official) _earnRow('handshake', 'Referral 10%', "From your users' top-ups · official only", _tk(v('referral_bdt'))),
-            if (official) _earnRow('calendar', 'Monthly bonus 3%', 'On everything your friends bought', _tk(v('bonus_bdt'))),
             _earnRow('controller', 'Gifts from game coins', 'Shown as diamonds, no cash value', '—'),
           ]),
           const SizedBox(height: 10),
-          Text("Coins can't be withdrawn. Only official roles (host, BD, moderator, agent) are paid in taka, by hand, by the Adda team. Normal users get referral rewards as coins.",
+          Text("Coins can't be withdrawn. Only official roles are paid in taka, by hand, by the Adda team. Normal users get referral rewards as coins.",
               style: jost(11.5, FontWeight.w400, U.mute, 1.5)),
           const SizedBox(height: 14),
           ...(active ? _hostView() : _applyView(st, status)),

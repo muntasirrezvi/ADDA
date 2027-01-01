@@ -1561,3 +1561,47 @@ do $$ begin update profiles set gender_changes = 0 where id = '00000000-0000-000
 do $$ begin if (select gender from profiles where id = '00000000-0000-0000-0000-00000000000b') <> 'female' then raise exception 'gender rule failed'; end if; end $$;
 reset role;
 \echo -- gender once OK
+
+-- staff salary: a BD's week and month, team tree, paying once only
+reset role;
+do $$ begin
+  if _pay_week('2027-01-01 12:00+06') <> date '2026-12-27' then raise exception 'pay week wrong'; end if;
+end $$;
+insert into auth.users(id, email) values
+  ('00000000-0000-0000-0000-0000000005a1', 'paybd@x.com'), ('00000000-0000-0000-0000-0000000005b1', 'paymod@x.com'),
+  ('00000000-0000-0000-0000-0000000005c1', 'paybuyer@x.com');
+update profiles set role = 'bd' where id = '00000000-0000-0000-0000-0000000005a1';
+update profiles set role = 'moderator' where id = '00000000-0000-0000-0000-0000000005b1';
+update profiles set referred_by = '00000000-0000-0000-0000-0000000005a1' where id = '00000000-0000-0000-0000-0000000005c1';
+insert into payments(user_id, provider, amount, currency, coins, status, paid_at, provider_ref)
+  values ('00000000-0000-0000-0000-0000000005c1', 'sslcommerz', 25000, 'BDT', 1, 'paid', _pay_at(_pay_week(now()) - 7) + interval '1 day', 'paytest1');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$
+declare s jsonb; r jsonb; w date := _pay_week(now()) - 7; bd uuid := '00000000-0000-0000-0000-0000000005a1';
+begin
+  s := admin_pay_sheet('week', w);
+  select x into r from jsonb_array_elements(s->'rows') x where x->>'user_id' = bd::text;
+  -- 25,000 less 5% = 23,750, 8% of that
+  if (r->>'base')::numeric <> 23750 or (r->>'amount')::numeric <> 1900 then raise exception 'bd week wrong: %', r; end if;
+  perform admin_pay_set_lead(bd, '00000000-0000-0000-0000-0000000005b1');
+  s := admin_pay_sheet('month', w);
+  select x into r from jsonb_array_elements(s->'rows') x where x->>'user_id' = '00000000-0000-0000-0000-0000000005b1';
+  if (r->>'sales')::numeric <> 25000 or (r->>'amount')::numeric <> 750 then raise exception 'moderator month wrong: %', r; end if;
+  if (s->>'net')::numeric <> round((s->>'income')::numeric * 0.75, 2) then raise exception 'net wrong'; end if;
+  begin perform admin_pay_mark(bd, 'week', w, 'T1', 5); raise exception 'LEAK'; exception when others then if sqlerrm = 'LEAK' then raise; end if; end;
+  perform admin_pay_mark(bd, 'week', w, 'T1', 1900);
+  begin perform admin_pay_mark(bd, 'week', w, 'T2', 1900); raise exception 'LEAK'; exception when others then if sqlerrm <> 'Already paid' then raise; end if; end;
+  begin perform admin_pay_mark(bd, 'week', _pay_week(now()), 'T3', 0); raise exception 'LEAK'; exception when others then if sqlerrm not like 'This period%' then raise; end if; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000005a1');
+do $$
+declare j jsonb := my_pay();
+begin
+  if j->>'role' <> 'bd' or (j->'weeks'->1->>'amount')::numeric <> 1900 or jsonb_typeof(j->'weeks'->1->'paid') <> 'object' then raise exception 'my_pay wrong: %', j; end if;
+  begin perform admin_pay_sheet(); raise exception 'LEAK'; exception when others then if sqlerrm = 'LEAK' then raise; end if; end;
+  begin perform 1 from staff_salary_paid; raise exception 'LEAK'; exception when insufficient_privilege then null; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000005c1');
+do $$ begin if my_pay()->>'role' is not null then raise exception 'user sees pay'; end if; end $$;
+reset role;
+\echo -- staff salary OK

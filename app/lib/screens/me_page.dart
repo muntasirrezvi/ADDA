@@ -49,6 +49,7 @@ import 'tasks_screen.dart';
 import 'wallet_screen.dart';
 import 'wallet_tools.dart';
 import 'withdraw_screen.dart';
+import 'my_salary.dart';
 
 const _medalList = [
   ('trophy', 'Top gifter', 'top_gifter'), ('medal', 'Veteran', 'veteran'), ('cphearts', 'Sweet couple', 'sweet_couple'), ('mic', 'Mic star', 'mic_star'),
@@ -73,6 +74,8 @@ class _MePageState extends State<MePage> {
   int _tab = 0;
   List<Map<String, dynamic>>? _liked;
   Map<String, dynamic> _cp = {};
+  /// a CS team member is an ordinary user with a salary
+  bool _salaried = false;
   Map<String, dynamic>? _mate;
 
   @override
@@ -123,6 +126,10 @@ class _MePageState extends State<MePage> {
       _items = r[6];
     });
     await _loadCp(id);
+    if (widget.profile['role'] == 'user') {
+      final pay = await _rpc('my_pay');
+      if (mounted) setState(() => _salaried = pay['role'] != null);
+    }
   }
 
   /// the same couple others see on this profile
@@ -250,7 +257,8 @@ class _MePageState extends State<MePage> {
     ];
 
     final work = <(String, String, String, VoidCallback)>[
-      if (role == 'host' || isModRole(role) || role == 'agent') ('x-cash', 'My earnings', 'Gift and referral income', () => _go(const EarningsScreen())),
+      if (role == 'host' || role == 'agent') ('x-cash', 'My earnings', 'Gift and referral income', () => _go(const EarningsScreen())),
+      if (isModRole(role) || _salaried) ('x-cash', 'My salary', 'Sales, commission and payments', () => _go(const MySalaryScreen())),
       if (isModRole(role)) ('x-shieldfam', 'Moderator panel', 'Reports from users', () => _go(const ModPanelScreen())),
       if (role == 'bd') ('x-handshake', 'BD dashboard', 'Your code and your people', () => _go(const BdScreen())),
       if (agent) ('x-wallet', role == 'admin' ? 'Admin store' : 'My agent store', 'Send coins and diamonds', () => _go(const SendScreen(fromStore: true))),
