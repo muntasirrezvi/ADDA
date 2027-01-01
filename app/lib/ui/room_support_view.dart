@@ -122,7 +122,7 @@ class RoomEventBanner extends StatefulWidget {
 
 class _RoomEventBannerState extends State<RoomEventBanner> {
   int _i = 0, _dir = 1;
-  Timer? _t;
+  Timer? _auto;
 
   int get _n => widget.events.length + 1;
 
@@ -133,8 +133,8 @@ class _RoomEventBannerState extends State<RoomEventBanner> {
   }
 
   void _restart() {
-    _t?.cancel();
-    _t = Timer.periodic(widget.every, (_) => _turn(1));
+    _auto?.cancel();
+    _auto = Timer.periodic(widget.every, (_) => _turn(1));
   }
 
   void _turn(int by) {
@@ -147,7 +147,7 @@ class _RoomEventBannerState extends State<RoomEventBanner> {
 
   @override
   void dispose() {
-    _t?.cancel();
+    _auto?.cancel();
     super.dispose();
   }
 

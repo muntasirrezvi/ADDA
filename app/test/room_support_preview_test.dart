@@ -75,7 +75,6 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
     expect(t.takeException(), isNull);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('preview_ui/support_button.png'));
-  });
 
     // the room banner: turns by itself, by swipe, and opens what is showing
     final opened = <String>[];
