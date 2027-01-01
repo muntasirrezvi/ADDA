@@ -367,7 +367,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _face(Map<String, dynamic>? who, Color ring, double size) => styledAvatar(who, size, Avatar(profile: who, size: size, ring: ring));
 
   Widget _followButton({double height = 52, double size = 18}) =>
-      GoldButton(label: _iFollow ? 'Following' : 'Follow', icon: _iFollow ? Icons.check_rounded : Icons.add_rounded, onTap: _toggleFollow, height: height, size: size);
+      ProfileGoldButton(label: _iFollow ? 'Following' : 'Follow', icon: _iFollow ? Icons.check_rounded : Icons.add_rounded, onTap: _toggleFollow, height: height, size: size);
 
   List<VipAction> _actions() => [
         VipAction(Icons.chat_bubble_rounded, 'Message', OrbColor.blue, () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(userId: widget.userId)))),

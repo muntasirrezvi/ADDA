@@ -12,6 +12,7 @@ import '../services/room_sound.dart';
 import '../services/active_room.dart';
 import '../services/api.dart';
 import 'room_rocket.dart';
+import '../ui/room_support_view.dart';
 import 'room_support.dart';
 import '../widgets/cp_hearts.dart';
 import '../services/background.dart';
@@ -1540,9 +1541,9 @@ class _RoomScreenState extends State<RoomScreen> {
           Positioned.fill(
             child: DragFloat(
               id: 'support',
-              size: const Size(76, 98),
+              size: RoomEventBanner.size,
               snap: true,
-              start: (s) => Offset(s.width - 76, s.height - 330),
+              start: (s) => Offset(s.width - 76, s.height - 350),
               child: RoomSupportButton(roomId: _id, refresh: _r!.giftPulse),
             ),
           ),

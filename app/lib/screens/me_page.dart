@@ -316,7 +316,7 @@ class _MePageState extends State<MePage> {
                   VipStat('assets/ui/eye.webp', compact(visitors), 'Visitors', onTap: () => _go(const VisitorsScreen())),
                   VipStat('assets/ui/fl-diamond.webp', compact(_num(p['charm_xp'])), 'Charm', gold: true),
                 ],
-                button: GoldButton(label: 'Edit profile', icon: Icons.edit_rounded, onTap: () => _go(const EditProfileScreen())),
+                button: ProfileGoldButton(label: 'Edit profile', icon: Icons.edit_rounded, onTap: () => _go(const EditProfileScreen())),
                 actions: [
                   VipAction(Icons.share_rounded, 'Share', OrbColor.blue, _share),
                   VipAction(Icons.account_balance_wallet_rounded, 'Wallet', OrbColor.green, () => _go(const WalletScreen())),

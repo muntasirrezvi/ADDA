@@ -191,17 +191,17 @@ class VipAction {
 }
 
 /// The big gold button, glowing with a light that sweeps across it.
-class GoldButton extends StatefulWidget {
-  const GoldButton({super.key, required this.label, required this.icon, required this.onTap, this.height = 52, this.size = 18});
+class ProfileGoldButton extends StatefulWidget {
+  const ProfileGoldButton({super.key, required this.label, required this.icon, required this.onTap, this.height = 52, this.size = 18});
   final String label;
   final IconData icon;
   final VoidCallback onTap;
   final double height, size;
   @override
-  State<GoldButton> createState() => _GoldButtonState();
+  State<ProfileGoldButton> createState() => _ProfileGoldButtonState();
 }
 
-class _GoldButtonState extends State<GoldButton> with SingleTickerProviderStateMixin {
+class _ProfileGoldButtonState extends State<ProfileGoldButton> with SingleTickerProviderStateMixin {
   late final AnimationController _c;
 
   @override

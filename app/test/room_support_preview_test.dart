@@ -51,7 +51,7 @@ void main() {
     };
     await t.pumpWidget(const MaterialApp(home: SizedBox()));
     await t.runAsync(() async {
-      for (final a in ['rs-hero', 'rs-people', 'rs-coins', 'rs-shake', 'rs-chest', 'rs-bronze', 'rs-silver', 'rs-gold', 'rs-diamond', 'x-coin', 'ld-lock', 'ld-ok']) {
+      for (final a in ['rs-hero', 'rs-people', 'rs-coins', 'rs-shake', 'rs-chest', 'x-calendar', 'rw-chest', 'em-trophycup', 'rs-bronze', 'rs-silver', 'rs-gold', 'rs-diamond', 'x-coin', 'ld-lock', 'ld-ok']) {
         await precacheImage(AssetImage('assets/ui/$a.webp'), t.element(find.byType(SizedBox))).timeout(const Duration(seconds: 10), onTimeout: () {});
       }
     });
@@ -75,5 +75,45 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
     expect(t.takeException(), isNull);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('preview_ui/support_button.png'));
+  });
+
+    // the room banner: turns by itself, by swipe, and opens what is showing
+    final opened = <String>[];
+    RoomEvent ev(String art, String title) => RoomEvent(art, title, 'Every day', const [Color(0xF20F6B55), Color(0xF224124A)], () => opened.add(title));
+    t.view.physicalSize = const Size(110, 140) * 2;
+    await t.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(fontFamily: 'Jost', brightness: Brightness.dark),
+      home: Material(
+        color: const Color(0xFF14101C),
+        child: Center(
+          child: RoomEventBanner(
+            support: data,
+            onSupport: () => opened.add('support'),
+            events: [ev('x-calendar', 'Daily Tasks'), ev('rw-chest', 'Recharge'), ev('em-trophycup', 'Weekend Gala')],
+          ),
+        ),
+      ),
+    ));
+    final banner = find.byType(RoomEventBanner);
+    final body = find.descendant(of: banner, matching: find.byType(AnimatedSwitcher));
+    for (var k = 0; k < 4; k++) {
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('preview_ui/room_banner_$k.png'));
+      await t.tap(body);
+      await t.pump(const Duration(seconds: 4));
+    }
+    await t.pumpAndSettle();
+    expect(opened, ['support', 'Daily Tasks', 'Recharge', 'Weekend Gala']);
+    await t.fling(body, const Offset(-50, 0), 600);
+    await t.pumpAndSettle();
+    await t.tap(body);
+    expect(opened.last, 'Daily Tasks');
+    await t.fling(body, const Offset(50, 0), 600);
+    await t.pumpAndSettle();
+    await t.tap(body);
+    expect(opened.last, 'support');
+    await t.pumpWidget(const SizedBox());
   });
 }

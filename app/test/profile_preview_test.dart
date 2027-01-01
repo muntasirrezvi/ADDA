@@ -21,7 +21,7 @@ Future<void> _font(String family, List<String> files) async {
 
 Widget _page({required bool couple, required bool cover, required bool blocked, required String name, required bool docked}) {
   Widget face(Color ring, double s) => Container(width: s, height: s, decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFFCAA47A), border: Border.all(color: ring, width: 3)));
-  Widget gold([double h = 52, double size = 18]) => GoldButton(label: 'Follow', icon: Icons.add_rounded, onTap: () {}, height: h, size: size);
+  Widget gold([double h = 52, double size = 18]) => ProfileGoldButton(label: 'Follow', icon: Icons.add_rounded, onTap: () {}, height: h, size: size);
   final actions = [
     VipAction(Icons.chat_bubble_rounded, 'Message', OrbColor.blue, () {}),
     VipAction(Icons.call_rounded, 'Call', OrbColor.green, () {}),
@@ -118,7 +118,7 @@ void main() {
     // the buttons and medals answer
     var taps = 0;
     await t.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: Fit390(child: Column(children: [
-      VipCard(stats: const [VipStat('assets/ui/rs-people.webp', '1', 'Fans')], button: GoldButton(label: 'Follow', icon: Icons.add, onTap: () => taps++), actions: [VipAction(Icons.call, 'Call', OrbColor.green, () => taps++)]),
+      VipCard(stats: const [VipStat('assets/ui/rs-people.webp', '1', 'Fans')], button: ProfileGoldButton(label: 'Follow', icon: Icons.add, onTap: () => taps++), actions: [VipAction(Icons.call, 'Call', OrbColor.green, () => taps++)]),
       MedalStage([Medal.honor('top_charm', 3)!, Medal.honor('top_gamer', 2)!, Medal.family('KING')]),
     ]))))));
     await t.pump(const Duration(milliseconds: 500));
@@ -126,7 +126,9 @@ void main() {
     await t.tap(find.text('Call'));
     expect(taps, 2);
     expect(find.text('#3 Charm'), findsOneWidget);
-    await t.drag(find.byType(MedalStage), const Offset(-130, 0));
+    await t.ensureVisible(find.byType(MedalStage));
+    await t.pump();
+    await t.drag(find.byType(MedalStage), const Offset(-150, 0));
     await t.pump(const Duration(seconds: 1));
     expect(find.text('#3 Charm'), findsNothing);
     expect(t.takeException(), isNull);

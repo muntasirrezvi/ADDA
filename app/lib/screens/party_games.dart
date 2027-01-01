@@ -150,7 +150,7 @@ class _LuckyBagSetupState extends State<_LuckyBagSetup> {
           Image.asset('assets/ui/x-luckybag.webp', width: 84, height: 84),
           const SizedBox(height: 6),
           Text('Lucky bag', style: serif(22)),
-          const Text('Send coins to the room. 5 people share it.', textAlign: TextAlign.center, style: TextStyle(color: C.mute, fontSize: 12.5)),
+          const Text('The first 5 people share these coins. It opens after 60 seconds.', textAlign: TextAlign.center, style: TextStyle(color: C.mute, fontSize: 12.5)),
           const SizedBox(height: 14),
           Row(children: [
             for (final s in const [100000, 500000, 1000000])
