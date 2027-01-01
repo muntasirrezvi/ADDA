@@ -157,7 +157,7 @@ class Avatar extends StatelessWidget {
     final fallback = Container(
       alignment: Alignment.center,
       decoration: const BoxDecoration(gradient: C.goldGrad, shape: BoxShape.circle),
-      child: Text(name.isEmpty ? '?' : name[0].toUpperCase(), style: TextStyle(fontSize: size * .42, fontWeight: FontWeight.w700, color: const Color(0xFF1A1206))),
+      child: Text(name.isEmpty ? '?' : name.characters.first.toUpperCase(), style: TextStyle(fontSize: size * .42, fontWeight: FontWeight.w700, color: const Color(0xFF1A1206))),
     );
     return Container(
       width: size,

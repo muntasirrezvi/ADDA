@@ -119,10 +119,13 @@ const _coinTiles = <_Tile>[
 const _freeTiles = <({String key, String art, String name, String friends, String solo, Color color, bool rooms})>[
   (key: 'ludo', art: 'g-gm-c-ludo', name: 'Ludo', friends: '2-4 players', solo: 'You vs 3 computers', color: Color(0xFF1D3D7A), rooms: true),
   (key: 'carrom', art: 'g-gm-c-carrom', name: 'Carrom', friends: '1 vs 1', solo: '2 vs 2 with computers', color: Color(0xFF6B4A06), rooms: true),
-  (key: 'c29', art: 'g-gm-c-29', name: 'Card 29', friends: '4 players · 2 teams', solo: '2 vs 2 with computers', color: Color(0xFF2A2A6B), rooms: false),
-  (key: 'rang', art: 'g-gm-c-color', name: 'Rang Cards', friends: '4 players', solo: 'You vs 3 computers', color: Color(0xFF7A1D3C), rooms: false),
-  (key: 'hazari', art: 'g-gm-c-hazari', name: 'Hazari', friends: '4 players · 1000 points', solo: 'You vs 3 computers', color: Color(0xFF5A3A12), rooms: false),
+  (key: 'c29', art: 'g-gm-c-29', name: 'Card 29', friends: '4 players · 2 teams', solo: '2 vs 2 with computers', color: Color(0xFF2A2A6B), rooms: true),
+  (key: 'rang', art: 'g-gm-c-color', name: 'Rang Cards', friends: '4 players', solo: 'You vs 3 computers', color: Color(0xFF7A1D3C), rooms: true),
+  (key: 'hazari', art: 'g-gm-c-hazari', name: 'Hazari', friends: '4 players · 1000 points', solo: 'You vs 3 computers', color: Color(0xFF5A3A12), rooms: true),
 ];
+
+// card tables in rooms can be switched off from the console
+bool _inRooms(String key, bool rooms) => rooms && (!const ['c29', 'rang', 'hazari'].contains(key) || App.i.feature('online_cards'));
 
 class GamesLobby extends StatefulWidget {
   const GamesLobby({super.key, required this.coins, required this.pool, required this.left, this.lobby = const {}, required this.onPlay, required this.onFriends, required this.onComputer, required this.onWallet, required this.onJackpot});
@@ -312,7 +315,7 @@ class _GamesLobbyState extends State<GamesLobby> {
                   if (_computer)
                     _tile(t.art, t.name, t.solo, t.color, null, () => widget.onComputer(t.key))
                   else
-                    _tile(t.art, t.name, t.friends, t.color, t.rooms ? null : 'SOON', t.rooms ? widget.onFriends : null),
+                    _tile(t.art, t.name, t.friends, t.color, _inRooms(t.key, t.rooms) ? null : 'SOON', _inRooms(t.key, t.rooms) ? widget.onFriends : null),
               ]),
             ]),
           ),

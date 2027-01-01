@@ -114,7 +114,11 @@ Future<void> openGames(BuildContext context, {int? roomId}) async {
               Navigator.pop(ctx);
               startCarrom(context, roomId);
             }, i: 13),
-            if (App.i.feature('online_cards')) _GameTile('Rang Cards', 'ace_A', '2–4 players', const Color(0xFF9A1B3A), () => _party(ctx, context, roomId, 'rang'), i: 15),
+            if (App.i.feature('online_cards')) ...[
+              _GameTile('Card 29', 'g-gm-c-29', '2 vs 2 teams', const Color(0xFF2A2A6B), () => _party(ctx, context, roomId, 'c29'), i: 15),
+              _GameTile('Hazari', 'g-gm-c-hazari', '2–4 players', const Color(0xFF5A3A12), () => _party(ctx, context, roomId, 'hazari'), i: 16),
+              _GameTile('Rang Cards', 'ace_A', '2–4 players', const Color(0xFF9A1B3A), () => _party(ctx, context, roomId, 'rang'), i: 17),
+            ],
             _GameTile('Spin the Bottle', 'bottle', 'Truth or dare', const Color(0xFF0E5A4A), () => _party(ctx, context, roomId, 'bottle'), i: 14),
           ]),
         ],

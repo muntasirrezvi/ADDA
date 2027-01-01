@@ -24,7 +24,7 @@ class _MinesGameState extends State<MinesGame> {
   Map<String, dynamic>? _chests;
   List _history = [];
   int _bet = 100000;
-  int _bombs = 3;
+  int _bombs = 5;
   bool _busy = false;
   bool _loaded = false;
   int? _boomTile;
@@ -51,6 +51,7 @@ class _MinesGameState extends State<MinesGame> {
         if (_g != null) {
           _bet = (_g!['bet'] as num).toInt();
           _bombs = (_g!['bombs'] as num).toInt();
+          if (_g!['status'] != 'playing') _bombs = math.max(5, _bombs);
         }
         _chests = Map<String, dynamic>.from(r['chests'] as Map);
         _history = r['history'] as List? ?? const [];
@@ -208,7 +209,7 @@ class _MinesGameState extends State<MinesGame> {
                         child: SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: Row(children: [
-                            for (final b in const [1, 3, 5, 10, 15, 20, 24])
+                            for (final b in const [5, 7, 10, 15, 20, 24])
                               Padding(
                                 padding: const EdgeInsets.only(left: 4),
                                 child: ChoiceChip(

@@ -1,4 +1,4 @@
-// Rang Cards with people in the room. The server deals, checks every move and keeps the other hands
+// Rang Cards, Card 29 and Hazari with people in the room. The server deals, checks every move and keeps the other hands
 // secret; this screen draws the table from the approved design with what the server lets this player see.
 import 'dart:async';
 import 'dart:convert';
@@ -13,8 +13,9 @@ import '../widgets/common.dart';
 import 'games_kit.dart';
 
 class OnlineCards extends StatefulWidget {
-  const OnlineCards({super.key, required this.gameId});
+  const OnlineCards({super.key, required this.gameId, this.kind = 'rang'});
   final int gameId;
+  final String kind; // rang, c29, hazari
   @override
   State<OnlineCards> createState() => _OnlineCardsState();
 }
@@ -25,6 +26,12 @@ class _OnlineCardsState extends State<OnlineCards> {
   Map<String, dynamic>? _row, _view;
   bool _ready = false, _busy = false;
   int _sent = -1;
+
+  bool get _rang => widget.kind == 'rang';
+  String get _title => const {'c29': 'Card 29', 'hazari': 'Hazari'}[widget.kind] ?? 'Rang Cards';
+  // Rang Cards has its own server functions; Card 29 and Hazari share one set
+  String _fn(String what) => '${_rang ? 'rang' : 'card'}_$what';
+  String get _js => _rang ? 'window.rcOnline' : 'window.ctOnline';
 
   @override
   void initState() {
@@ -46,7 +53,7 @@ class _OnlineCardsState extends State<OnlineCards> {
     _poll = Timer.periodic(const Duration(milliseconds: 1000), (_) => _tick());
     // another player's move arrives at once; the timer above only covers a dropped connection
     _ch = db
-        .channel('rang:${widget.gameId}')
+        .channel('cards:${widget.gameId}')
         .onPostgresChanges(
           event: PostgresChangeEvent.update,
           schema: 'public',
@@ -82,7 +89,7 @@ class _OnlineCardsState extends State<OnlineCards> {
         if (_row != null) await Profiles.load(List<String>.from(_row!['players'] as List? ?? const []));
       }
       if (_mine && _view?['status'] != 'done') {
-        _view = Map<String, dynamic>.from(await App.i.rpc('rang_sync', {'p_id': widget.gameId}) as Map);
+        _view = Map<String, dynamic>.from(await App.i.rpc(_fn('sync'), {'p_id': widget.gameId}) as Map);
         _push();
       }
     } catch (_) {
@@ -103,7 +110,7 @@ class _OnlineCardsState extends State<OnlineCards> {
     final seq = (v['seq'] as num).toInt();
     if (seq == _sent) return;
     _sent = seq;
-    _web.runJavaScript('window.rcOnline(${jsonEncode(v)})');
+    _web.runJavaScript('$_js(${jsonEncode(v)})');
   }
 
   Future<void> _onMessage(String m) async {
@@ -118,11 +125,11 @@ class _OnlineCardsState extends State<OnlineCards> {
       return;
     }
     try {
-      _view = Map<String, dynamic>.from(await App.i.rpc('rang_act', {'p_id': widget.gameId, 'p_move': move}) as Map);
+      _view = Map<String, dynamic>.from(await App.i.rpc(_fn('act'), {'p_id': widget.gameId, 'p_move': move}) as Map);
       _push();
     } catch (e) {
       _sent = -1;
-      await _web.runJavaScript('window.rcOnline(${jsonEncode({'error': errText(e)})})');
+      await _web.runJavaScript('$_js(${jsonEncode({'error': errText(e)})})');
       _push();
     }
   }
@@ -134,7 +141,7 @@ class _OnlineCardsState extends State<OnlineCards> {
       if (mounted) toast(context, errText(e), bad: true);
       return;
     }
-    if (fn == 'rang_leave' && mounted) {
+    if (fn == _fn('leave') && mounted) {
       Navigator.pop(context);
       return;
     }
@@ -148,12 +155,12 @@ class _OnlineCardsState extends State<OnlineCards> {
     final status = row['status'] as String;
     final host = row['host_id'] == myId;
     return Scaffold(
-      appBar: AppBar(title: const Text('Rang Cards')),
+      appBar: AppBar(title: Text(_title)),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Center(child: art('ace_A', size: 110)),
+            Center(child: art(const {'c29': 'g-gm-c-29', 'hazari': 'g-gm-c-hazari'}[widget.kind] ?? 'ace_A', size: 110)),
             const SizedBox(height: 12),
             Text(status == 'waiting' ? 'Waiting for players · ${players.length}/4' : status == 'playing' ? 'This game has already started' : 'This table is closed', textAlign: TextAlign.center, style: serif(18)),
             const SizedBox(height: 14),
@@ -163,9 +170,9 @@ class _OnlineCardsState extends State<OnlineCards> {
                 title: Text(i < players.length ? '${Profiles.get(players[i])?['username'] ?? 'Player'}' : 'Computer (until someone joins)'),
               ),
             const SizedBox(height: 14),
-            if (status == 'waiting' && !_mine) PressButton(label: 'JOIN', onTap: () => _do('rang_join')),
-            if (status == 'waiting' && host) PressButton(label: 'START', onTap: () => _do('rang_start')),
-            if (status == 'waiting' && _mine) TextButton(onPressed: () => _do('rang_leave'), child: Text(host ? 'Close table' : 'Leave table')),
+            if (status == 'waiting' && !_mine) PressButton(label: 'JOIN', onTap: () => _do(_fn('join'))),
+            if (status == 'waiting' && host) PressButton(label: 'START', onTap: () => _do(_fn('start'))),
+            if (status == 'waiting' && _mine) TextButton(onPressed: () => _do(_fn('leave')), child: Text(host ? 'Close table' : 'Leave table')),
           ]),
         ),
       ),

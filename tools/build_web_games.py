@@ -55,6 +55,7 @@ for old, new in (
 here = os.path.dirname(os.path.abspath(__file__))
 plus = open(os.path.join(here, 'carrom_plus.js'), encoding='utf-8').read()
 plus += '\n' + open(os.path.join(here, 'rang_online.js'), encoding='utf-8').read()
+plus += '\n' + open(os.path.join(here, 'cards_online.js'), encoding='utf-8').read()
 # at the very end of the prototype's script block: after the game, and able to replace its functions
 end = list(re.finditer(r'\n\}\s*</script>', html))
 assert end, 'end of the prototype script not found'
