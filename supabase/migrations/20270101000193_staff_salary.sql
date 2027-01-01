@@ -367,6 +367,8 @@ grant execute on function public.admin_pay_sheet(text, date), public.admin_pay_m
 do $$
 declare s text; t text;
 begin
+  -- the old weekly pay is not installed on every database
+  if to_regprocedure('public.admin_staff_pay(uuid, timestamptz, text, numeric)') is null then return; end if;
   s := pg_get_functiondef('public.admin_staff_pay(uuid, timestamptz, text, numeric)'::regprocedure);
   t := replace(s, 'perform _pay_check(p_user);',
     'if exists (select 1 from profiles where id = p_user and role in (''bd'', ''moderator'')) then raise exception ''BD and Moderator are paid from the Salary page''; end if;
