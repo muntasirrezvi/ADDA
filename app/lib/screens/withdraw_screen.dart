@@ -74,6 +74,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
     if (st == null) return const PageShell(title: 'My earnings', children: [Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: C.gold)))]);
     final status = st['host_status'] as String?;
     final active = status == 'active';
+    num v(String k) => (_month[k] as num?) ?? 0;
     final total = active ? v('host_bdt') : 0;
     final month = DateTime.tryParse('${_month['month']}') ?? DateTime.now();
     final requests = List<Map<String, dynamic>>.from(((st['requests'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)));
