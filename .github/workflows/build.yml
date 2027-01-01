@@ -87,7 +87,7 @@ jobs:
       - name: Analyze (errors fail the build)
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - name: Unit tests (SVGA reader)
-        run: flutter test test/svga_test.dart
+        run: flutter test test/svga_test.dart test/default_avatar_test.dart
       - name: Patch or full release?
         id: mode
         run: |
