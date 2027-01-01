@@ -1625,3 +1625,68 @@ begin
   if (select avatar_preset from profiles where id = m) <> 5 then raise exception 'chosen avatar was replaced'; end if;
 end $$;
 \echo -- gender avatar OK
+
+-- Card 29 and Hazari room tables: one person who lets the clock run out, three computers, several full hands
+reset role;
+insert into auth.users(id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000007a1', 'c1@x.com', '{"username":"cardone","phone":"+8801700000701"}'),
+  ('00000000-0000-0000-0000-0000000007b1', 'c2@x.com', '{"username":"cardtwo","phone":"+8801700000702"}');
+insert into rooms(owner_id, name) values ('00000000-0000-0000-0000-0000000007a1', 'Card room') returning id as croom \gset
+insert into app_settings(key, value) values ('feature_online_cards', 'true') on conflict (key) do update set value = excluded.value;
+select set_config('test.croom', :'croom', false);
+select pg_temp.as_user('00000000-0000-0000-0000-0000000007a1');
+do $$
+declare room bigint := current_setting('test.croom')::bigint; kind text; g room_games; v jsonb; hands int; steps int; i int;
+begin
+  foreach kind in array array['c29','hazari'] loop
+    for i in 1 .. 4 loop -- four tables of each, several hands each
+      g := card_open(room, kind);
+      g := card_start(g.id);
+      hands := 0; steps := 0;
+      while hands < 5 loop
+        steps := steps + 1;
+        if steps > 3000 then raise exception '% got stuck: %', kind, v; end if;
+        execute 'reset role';
+        update room_games set updated_at = now() - interval '2 minutes' where id = g.id;
+        if kind = 'hazari' then update room_game_secrets set data = jsonb_set(data, '{at}', to_jsonb(extract(epoch from now()) - 120)) where game_id = g.id; end if;
+        execute 'set role authenticated';
+        v := card_sync(g.id);
+        if v->>'phase' = 'done' then
+          hands := hands + 1;
+          if kind = 'hazari' and (select sum(x::int) from jsonb_array_elements_text(v->'gain') x) <= 0 then raise exception 'no points: %', v; end if;
+          if kind = 'c29' and (v->'result') is null then raise exception 'no result: %', v; end if;
+          if hands < 5 then v := card_act(g.id, '{"t":"next"}'); end if;
+        end if;
+      end loop;
+      perform card_leave(g.id);
+    end loop;
+  end loop;
+end $$;
+-- a second person joins; moves are checked
+do $$
+declare room bigint := current_setting('test.croom')::bigint; g room_games; v jsonb;
+begin
+  g := card_open(room, 'c29');
+  perform set_config('test.cg', g.id::text, false);
+end $$;
+reset role; insert into room_members(room_id, user_id) values (:croom, '00000000-0000-0000-0000-0000000007b1') on conflict do nothing;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000007b1');
+select card_join(current_setting('test.cg')::bigint) is not null as joined;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000007a1');
+do $$
+declare gid bigint := current_setting('test.cg')::bigint; v jsonb;
+begin
+  perform card_start(gid);
+  v := card_sync(gid);
+  if jsonb_array_length(v->'hand') <> 4 or v->>'phase' <> 'bid' then raise exception 'bad deal %', v; end if;
+  begin perform card_act(gid, '{"t":"bid","v":16}'); raise exception 'moved out of turn'; exception when others then if sqlerrm <> 'not your turn' then raise; end if; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000007b1');
+do $$
+declare gid bigint := current_setting('test.cg')::bigint; v jsonb;
+begin
+  v := card_act(gid, '{"t":"bid","v":17}');
+  if (v->>'bid')::int <> 17 or (v->>'bidder')::int <> 1 then raise exception 'bid not taken %', v; end if;
+  perform card_leave(gid);
+end $$;
+\echo -- card 29 and hazari tables OK
