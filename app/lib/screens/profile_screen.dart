@@ -24,8 +24,10 @@ import '../ui/couple.dart';
 import '../ui/cover.dart';
 import '../ui/kit.dart';
 import '../widgets/common.dart';
+import '../widgets/badges.dart';
 import '../widgets/gift_picker.dart';
 import '../ui/me_view.dart' show meBg;
+import '../ui/profile_kit.dart';
 import 'me_page.dart';
 import 'badge_wall.dart';
 import 'avatar_studio.dart';
@@ -54,6 +56,19 @@ import 'auth_screens.dart';
 import 'social_vip.dart';
 import 'bd_screen.dart';
 import 'help_screen.dart';
+
+/// The name plates beside the photo: level, SVIP and Adda Plus.
+List<Widget> profilePills(Map<String, dynamic>? p, {int? level}) {
+  final lv = level ?? levelOf(p);
+  final vip = vipLevelOf(p);
+  final plus = DateTime.tryParse('${p?['plus_until'] ?? ''}')?.isAfter(DateTime.now()) ?? false;
+  final glow = svipGlow[vip.clamp(1, 10)]!;
+  return [
+    ProfilePill('Lv$lv', icon: lv >= 15 ? 'assets/ui/lv-wing.webp' : 'assets/ui/lv-star.webp', colors: levelTierColors(lv)),
+    if (vip > 0) ProfilePill(vipLabel(vip), icon: svipAsset(vip), colors: vip >= 10 ? const [Color(0xFFC81E78), Color(0xFFF08A3C)] : [Color.lerp(glow, Colors.black, .6)!, Color.lerp(glow, Colors.black, .2)!]),
+    if (plus) const ProfilePill('Adda Plus', icon: 'assets/ui/pl-badge.webp', colors: [Color(0xFF0C2C50), Color(0xFF2A8AC0)]),
+  ];
+}
 
 /// Your own profile tab.
 class MeScreen extends StatelessWidget {
@@ -84,6 +99,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int _friends = 0;
   Map<String, dynamic>? _live;
   Map<String, dynamic>? _cp, _mate;
+  final _card = GlobalKey();
+  bool _docked = false;
 
   bool get _mine => widget.userId == myId;
 
@@ -221,96 +238,76 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final cover = p['cover_url'] as String?;
     final country = '${p['country'] ?? ''}';
     final gender = '${p['gender'] ?? ''}';
-    final idLine = ['ID ${shownId(p) ?? ''}', if (country.isNotEmpty) country].join(' · ');
+    final medals = Medal.of(p);
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: AuthBg(
-        child: RefreshIndicator(
-          color: C.gold,
-          onRefresh: _load,
-          child: CustomScrollView(slivers: [
-            SliverToBoxAdapter(
-              child: Column(children: [
-                if (cover != null && cover.isNotEmpty)
-                  CoverTop(
-                    cover: CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF241830))),
-                    head: _headRow(),
-                    hero: _hero(p, onCover: true),
-                    heroHeight: _mate != null ? 140 : 132,
-                  )
-                else
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                    child: Column(children: [_headRow(), _hero(p)]),
+      body: Stack(children: [
+        Positioned.fill(
+          child: AuthBg(
+            child: NotificationListener<ScrollUpdateNotification>(
+              onNotification: _watchCard,
+              child: RefreshIndicator(
+                color: C.gold,
+                onRefresh: _load,
+                child: CustomScrollView(slivers: [
+                  SliverToBoxAdapter(
+                    child: Fit390(
+                      child: Column(children: [
+                        ProfileCover(
+                          cover: cover == null || cover.isEmpty ? null : CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF241830))),
+                          head: _headRow(),
+                          name: ProfileName('${p['username']}', verified: p['verified'] == true),
+                        ),
+                        ProfileInfo(
+                          avatar: _face(p, C.gold, _photoSize),
+                          couple: _mate == null ? null : CoupleHeader(owner: _face(p, C.gold, 100), partner: _face(_mate, const Color(0xFFFF7AAE), 100), onPartner: _openMate),
+                          pills: profilePills(p),
+                          idPill: ProfilePill(
+                            country.isEmpty ? '' : '${_flags[country] ?? ''} $country'.trim(),
+                            lead: 'ID ${shownId(p) ?? ''}',
+                            onTap: () {
+                              Clipboard.setData(ClipboardData(text: '${shownId(p) ?? ''}'));
+                              toast(context, 'ID copied');
+                            },
+                          ),
+                          meta: [
+                            if (isStaff(p)) StaffBadge(p, height: 22),
+                            if (gender == 'male' || gender == 'female') Image.asset('assets/ui/uc-$gender.webp', width: 24, height: 24, semanticLabel: gender),
+                            PresenceText(widget.userId),
+                          ],
+                        ),
+                        if (_mate != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: CpBanner(level: (_cp?['level'] as num? ?? 0).toInt(), name: '${_mate!['username']}', days: (_cp?['days'] as num? ?? 0).toInt(), onTap: _openMate),
+                          ),
+                        VipCard(
+                          key: _card,
+                          stats: [
+                            VipStat('assets/ui/rs-people.webp', compact(_followers), 'Fans'),
+                            VipStat('assets/ui/rw-follow.webp', compact(_following), 'Following'),
+                            VipStat('assets/ui/x-handshake.webp', compact(_friends), 'Friends'),
+                            VipStat('assets/ui/fl-diamond.webp', compact(p['charm_xp'] as num? ?? 0), 'Charm', gold: true),
+                          ],
+                          button: _followButton(),
+                          actions: _actions(),
+                          note: _blocked ? 'You blocked this person.' : null,
+                        ),
+                        if (_live?['room_id'] != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: _liveBanner()),
+                        MedalStage(medals, key: ValueKey('stage${widget.userId}${medals.length}')),
+                        if ('${p['bio'] ?? ''}'.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                            child: Align(alignment: Alignment.centerLeft, child: Text('${p['bio']}', style: jost(14, FontWeight.w600, const Color(0xFFF3EDE0)))),
+                          ),
+                      ]),
+                    ),
                   ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                  child: Column(children: [
-                    const SizedBox(height: 6),
-                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      if (isStaff(p)) Padding(padding: const EdgeInsets.only(right: 6), child: StaffBadge(p, height: 22)),
-                      Flexible(child: Text('${p['username']}', overflow: TextOverflow.ellipsis, style: jost(26, FontWeight.w800))),
-                      if (p['verified'] == true) const Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.verified, color: Color(0xFF4D9BFF), size: 18)),
-                      if (gender == 'male' || gender == 'female') Padding(padding: const EdgeInsets.only(left: 7), child: Image.asset('assets/ui/uc-$gender.webp', width: 22, height: 22)),
-                      if (_mate != null && _flags[country] != null) Padding(padding: const EdgeInsets.only(left: 6), child: Text(_flags[country]!, style: const TextStyle(fontSize: 19))),
-                    ]),
-                    const SizedBox(height: 6),
-                    if (_mate != null)
-                      IdPill('${shownId(p) ?? ''}', onCopy: () {
-                        Clipboard.setData(ClipboardData(text: '${shownId(p) ?? ''}'));
-                        toast(context, 'ID copied');
-                      })
-                    else
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                        decoration: BoxDecoration(color: const Color(0x14FFFFFF), borderRadius: BorderRadius.circular(999), border: Border.all(color: const Color(0x22FFFFFF))),
-                        child: Text(idLine, style: jost(11, FontWeight.w600, U.mute)),
-                      ),
-                    if (_mate != null) ...[
-                      const SizedBox(height: 10),
-                      CpBanner(level: (_cp?['level'] as num? ?? 0).toInt(), name: '${_mate!['username']}', days: (_cp?['days'] as num? ?? 0).toInt(), onTap: _openMate),
-                    ],
-                    const SizedBox(height: 8),
-                    Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                      if (_mate != null) LevelBadge(levelOf(p), big: true),
-                      if (isPremium(p)) VipBadge(p, big: true),
-                      ...honorBadges(p, max: 5),
-                      if (p['family_tag'] != null) FamilyTag('${p['family_tag']}', size: 11),
-                    ]),
-                    ProfileBadgeRow(key: ValueKey('wm${widget.userId}'), userId: widget.userId, profile: p, size: 38),
-                    const SizedBox(height: 4),
-                    PresenceText(widget.userId),
-                    if ('${p['bio'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${p['bio']}', textAlign: TextAlign.center, style: jost(12.5, FontWeight.w500, const Color(0xFFE9DFCC)))),
-                  ]),
-                ),
-              ]),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    decoration: panel(22),
-                    child: Row(children: [
-                      _stat(compact(_following), 'Following'),
-                      _stat(compact(_followers), 'Fans'),
-                      _stat(compact(_friends), 'Friends'),
-                      _stat(compact(p['charm_xp'] as num? ?? 0), 'Charm'),
-                    ]),
-                  ),
-                  const SizedBox(height: 14),
-                  if (!_blocked)
-                    Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                      _action(_iFollow ? Icons.check : Icons.add, _iFollow ? 'Following' : 'Follow', _toggleFollow, gold: !_iFollow),
-                      _action(Icons.chat_bubble, 'Message', () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(userId: widget.userId)))),
-                      _action(Icons.call, 'Call', () => CallService.i.call(context, widget.userId, video: false)),
-                      _action(Icons.videocam, 'Video', () => CallService.i.call(context, widget.userId, video: true)),
-                      _action(Icons.card_giftcard, 'Gift', () => sendGiftTo(context, widget.userId)),
-                    ])
-                  else
-                    const Text('You blocked this person.', style: TextStyle(color: C.ruby)),
-                  if (_live?['room_id'] != null) _liveBanner(),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        ProfileBadgeRow(key: ValueKey('wm${widget.userId}'), userId: widget.userId, profile: p, size: 38),
                   GiftWallCard(key: ValueKey('gw${widget.userId}'), userId: widget.userId),
                 MedalWallCard(key: ValueKey('mw${widget.userId}'), userId: widget.userId),
                 ShowcaseCard(key: ValueKey('sc${widget.userId}'), userId: widget.userId),
@@ -338,11 +335,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
             ),
-        ]),
+                ]),
+              ),
+            ),
+          ),
         ),
-      ),
+        if (!_blocked)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: VipDock(show: _docked, button: _followButton(height: 44, size: 15), actions: _actions()),
+          ),
+      ]),
     );
   }
+
+  static const _photoSize = 82.0;
+
+  /// The dock shows once the buttons have scrolled off the top.
+  bool _watchCard(ScrollUpdateNotification n) {
+    if (n.depth != 0) return false;
+    final box = _card.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached) return false;
+    final gone = box.localToGlobal(Offset(0, box.size.height)).dy < MediaQuery.paddingOf(context).top + 60;
+    if (gone != _docked) setState(() => _docked = gone);
+    return false;
+  }
+
+  /// their photo, in the frame they wear
+  Widget _face(Map<String, dynamic>? who, Color ring, double size) => styledAvatar(who, size, Avatar(profile: who, size: size, ring: ring));
+
+  Widget _followButton({double height = 52, double size = 18}) =>
+      ProfileGoldButton(label: _iFollow ? 'Following' : 'Follow', icon: _iFollow ? Icons.check_rounded : Icons.add_rounded, onTap: _toggleFollow, height: height, size: size);
+
+  List<VipAction> _actions() => [
+        VipAction(Icons.chat_bubble_rounded, 'Message', OrbColor.blue, () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(userId: widget.userId)))),
+        VipAction(Icons.call_rounded, 'Call', OrbColor.green, () => CallService.i.call(context, widget.userId, video: false)),
+        VipAction(Icons.videocam_rounded, 'Video', OrbColor.violet, () => CallService.i.call(context, widget.userId, video: true)),
+        VipAction(Icons.card_giftcard_rounded, 'Gift', OrbColor.pink, () => sendGiftTo(context, widget.userId)),
+      ];
 
   void _openMate() {
     final id = _mate?['id'];
@@ -357,50 +389,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _head(Icons.more_horiz, 'More', _more),
       ]);
 
-  /// The photo at the top of a profile, or the couple when there is a CP.
-  Widget _hero(Map<String, dynamic> p, {bool onCover = false}) {
-    // a dark edge keeps a plain photo clear of the cover behind it; framed photos keep their frame as it is
-    Widget face(Map<String, dynamic>? who, Color ring) {
-      final a = styledAvatar(who, 100, Avatar(profile: who, size: 100, ring: ring));
-      if (!onCover || activeDecor(who, 'frame') != null) return a;
-      return DecoratedBox(decoration: const BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: Color(0xFF141016), spreadRadius: 4)]), child: a);
-    }
-
-    if (_mate != null) {
-      return CoupleHeader(owner: face(p, C.gold), partner: face(_mate, const Color(0xFFFF7AAE)), onPartner: _openMate);
-    }
-    return SizedBox(
-      height: 132,
-      child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-        if (!onCover) Container(width: 150, height: 150, decoration: const BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [Color(0x55E8C47C), Color(0x00E8C47C)]))),
-        SizedBox(height: 118, child: Center(child: face(p, C.gold))),
-        Positioned(bottom: 0, child: LevelBadge(levelOf(p), big: true)),
-      ]),
-    );
-  }
-
-  Widget _stat(String v, String l) => Expanded(
-        child: Column(children: [Text(v, style: jost(18, FontWeight.w800)), Text(l, style: jost(11, FontWeight.w500, U.mute))]),
-      );
-
   Widget _head(IconData icon, String label, VoidCallback onTap) => Semantics(
         label: label,
         child: Tap(onTap: onTap, child: Container(width: 40, height: 40, decoration: glass(20), child: Icon(icon, color: U.ink))),
-      );
-
-  Widget _action(IconData icon, String label, VoidCallback onTap, {bool gold = false}) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), gradient: gold ? U.gg : null, color: gold ? null : const Color(0xCC15101A), border: Border.all(color: const Color(0x22FFFFFF))),
-            child: Icon(icon, color: gold ? U.dark : U.gold),
-          ),
-          const SizedBox(height: 5),
-          Text(label, style: jost(11, FontWeight.w700)),
-        ]),
       );
 
   /// "Live now in <room>" with a Join button, while they sit on a mic.

@@ -11,6 +11,7 @@ import '../services/api.dart';
 import '../services/presence.dart';
 import '../ui/couple.dart';
 import '../ui/me_view.dart';
+import '../ui/profile_kit.dart';
 import '../ui/tokens.dart';
 import '../widgets/badges.dart';
 import '../widgets/common.dart';
@@ -183,6 +184,8 @@ class _MePageState extends State<MePage> {
   List<Map> _list(Object? v) => (v is List ? v : const []).whereType<Map>().toList();
   num _num(Object? v, [num or = 0]) => v is num ? v : or;
 
+  void _share() => SharePlus.instance.share(ShareParams(text: 'Find me on Adda: ${widget.profile['username']} (ID ${shownId(widget.profile) ?? ''})'));
+
   Widget _face(Map<String, dynamic> p, double size) => Avatar(profile: p, size: size, ring: const Color(0xFFFF8FBF), decor: false);
 
   @override
@@ -280,22 +283,20 @@ class _MePageState extends State<MePage> {
           SliverToBoxAdapter(
             child: MeHero(
               // the frame they wear sits around the photo; without one, a gold ring
-              avatar: styledAvatar(p, 100, Avatar(profile: p, size: 100, ring: U.gold)),
-              level: level,
+              avatar: styledAvatar(p, 82, Avatar(profile: p, size: 82, ring: U.gold)),
               name: '${p['username']}',
               verified: p['verified'] == true,
-              gender: p['gender'] as String?,
-              staff: isStaff(p) ? StaffBadge(p, height: 22) : null,
-              onShare: () => SharePlus.instance.share(ShareParams(text: 'Find me on Adda: ${p['username']} (ID ${id ?? ''})')),
+              onShare: _share,
               onSettings: () => _go(const SettingsScreen()),
-              onEdit: () => _go(const EditProfileScreen()),
-              pills: [
-                MePill('ID ${id ?? ''}', onTap: () {
-                  Clipboard.setData(ClipboardData(text: '${id ?? ''}'));
-                  toast(context, 'ID copied');
-                }),
-                if (p['country'] != null) MePill('${p['country']}'),
-                MePill('Special ID ›', gold: true, onTap: () => _go(const SpecialIdScreen())),
+              pills: profilePills(p, level: level),
+              idPill: ProfilePill('${p['country'] ?? ''}', lead: 'ID ${id ?? ''}', onTap: () {
+                Clipboard.setData(ClipboardData(text: '${id ?? ''}'));
+                toast(context, 'ID copied');
+              }),
+              meta: [
+                if (isStaff(p)) StaffBadge(p, height: 22),
+                if (p['gender'] == 'male' || p['gender'] == 'female') Image.asset('assets/ui/uc-${p['gender']}.webp', width: 24, height: 24, semanticLabel: '${p['gender']}'),
+                PresenceText('${p['id']}'),
               ],
               badges: badges,
               couple: _mate == null
@@ -306,25 +307,27 @@ class _MePageState extends State<MePage> {
                       onPartner: _openMate,
                     ),
               cover: cover.isEmpty ? null : CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF241830))),
-              below: Column(children: [
-                if (_mate != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: CpBanner(level: (_cp['level'] as num? ?? 0).toInt(), name: '${_mate!['username']}', days: (_cp['days'] as num? ?? 0).toInt(), onTap: _openMate),
-                  ),
-                if ('${p['bio'] ?? ''}'.isNotEmpty) Text('${p['bio']}', textAlign: TextAlign.center, style: jost(12.5, FontWeight.w500, const Color(0xFFDFD0EE))),
-                PresenceText('${p['id']}'),
-              ]),
+              below: _mate == null ? null : Center(child: CpBanner(level: (_cp['level'] as num? ?? 0).toInt(), name: '${_mate!['username']}', days: (_cp['days'] as num? ?? 0).toInt(), onTap: _openMate)),
+              card: VipCard(
+                stats: [
+                  VipStat('assets/ui/rs-people.webp', compact(widget.followers), 'Fans', onTap: () => _go(const PeopleScreen(tab: 1))),
+                  VipStat('assets/ui/rw-follow.webp', compact(widget.following), 'Following', onTap: () => _go(const PeopleScreen())),
+                  VipStat('assets/ui/x-handshake.webp', compact(friends.length), 'Friends', onTap: () => _go(const CpScreen())),
+                  VipStat('assets/ui/eye.webp', compact(visitors), 'Visitors', onTap: () => _go(const VisitorsScreen())),
+                  VipStat('assets/ui/fl-diamond.webp', compact(_num(p['charm_xp'])), 'Charm', gold: true),
+                ],
+                button: ProfileGoldButton(label: 'Edit profile', icon: Icons.edit_rounded, onTap: () => _go(const EditProfileScreen())),
+                actions: [
+                  VipAction(Icons.share_rounded, 'Share', OrbColor.blue, _share),
+                  VipAction(Icons.account_balance_wallet_rounded, 'Wallet', OrbColor.green, () => _go(const WalletScreen())),
+                  VipAction(Icons.badge_rounded, 'Special ID', OrbColor.violet, () => _go(const SpecialIdScreen())),
+                  VipAction(Icons.favorite_rounded, 'CP', OrbColor.pink, () => _go(const CpScreen())),
+                ],
+              ),
+              medals: Medal.of(p),
+              bio: '${p['bio'] ?? ''}',
             ),
           ),
-          pad(MeStats([
-            (compact(widget.following), 'Following', () => _go(const PeopleScreen())),
-            (compact(widget.followers), 'Fans', () => _go(const PeopleScreen(tab: 1))),
-            (compact(friends.length), 'Friends', () => _go(const CpScreen())),
-            (compact(visitors), 'Visitors', () => _go(const VisitorsScreen())),
-            (compact(_num(p['charm_xp'])), 'Charm', null),
-          ])),
-          pad(const SizedBox(height: 14)),
           pad(ValueListenableBuilder<int>(
             valueListenable: App.i.coins,
             builder: (_, coins, __) => ValueListenableBuilder<int>(

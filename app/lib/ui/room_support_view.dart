@@ -1,5 +1,7 @@
 // Room Support, as approved in the preview: the floating button, and the page with
 // "My Room", "All Levels" and "Partners". No server calls here, so tests can draw it.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 const _gold = Color(0xFFFFD76A), _head = Color(0xFFFFE3A3), _mute = Color(0xFFB9ABD3), _green = Color(0xFF3FD6A8);
@@ -70,21 +72,153 @@ class SupportButtonFace extends StatelessWidget {
     final choose = data?['can_pick'] == true;
     return Container(
       width: 76,
-      padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
+      height: 98,
+      padding: const EdgeInsets.fromLTRB(6, 2, 6, 4),
       decoration: BoxDecoration(
         gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xF25B2F10), Color(0xF224124A)]),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: _gold, width: 1.5),
         boxShadow: const [BoxShadow(color: Color(0x77FFCF6B), blurRadius: 14), BoxShadow(color: Color(0xAA5A3A00), offset: Offset(0, 4))],
       ),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: SizedBox(width: 61, child: Column(mainAxisSize: MainAxisSize.min, children: [
         _img('rs-chest', 46),
         FittedBox(fit: BoxFit.scaleDown, child: _t('Room Support', 10, _head, FontWeight.w800)),
         const SizedBox(height: 3),
         _progress(p, 5),
         const SizedBox(height: 1),
         _t(choose ? 'Pick partners' : next == null ? 'Lv $lv · top' : 'Lv $lv → ${lv + 1}', 9, choose ? _gold : _mute, FontWeight.w700),
-      ]),
+      ])),
+      ),
+    );
+  }
+}
+
+/// one slide of the room's event banner
+class RoomEvent {
+  const RoomEvent(this.art, this.title, this.note, this.colors, this.onTap);
+  final String art, title, note;
+  final List<Color> colors;
+  final VoidCallback onTap;
+}
+
+/// The room's floating banner: Room Support, then the daily and weekly events. It turns by itself,
+/// a left or right swipe turns it by hand and a tap opens the page that is showing.
+/// The grip on top (or a drag up or down) moves it around the room.
+class RoomEventBanner extends StatefulWidget {
+  const RoomEventBanner({super.key, required this.support, required this.events, required this.onSupport, this.every = const Duration(seconds: 4)});
+  final Map<String, dynamic>? support;
+  final List<RoomEvent> events;
+  final VoidCallback onSupport;
+  final Duration every;
+
+  /// room it takes on screen, grip and dots included
+  static const size = Size(76, 120);
+
+  @override
+  State<RoomEventBanner> createState() => _RoomEventBannerState();
+}
+
+class _RoomEventBannerState extends State<RoomEventBanner> {
+  int _i = 0, _dir = 1;
+  Timer? _auto;
+
+  int get _n => widget.events.length + 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _restart();
+  }
+
+  void _restart() {
+    _auto?.cancel();
+    _auto = Timer.periodic(widget.every, (_) => _turn(1));
+  }
+
+  void _turn(int by) {
+    if (!mounted) return;
+    setState(() {
+      _dir = by;
+      _i = (_i + by) % _n;
+    });
+  }
+
+  @override
+  void dispose() {
+    _auto?.cancel();
+    super.dispose();
+  }
+
+  Widget _event(RoomEvent e) => Container(
+        width: 76,
+        height: 98,
+        padding: const EdgeInsets.fromLTRB(5, 10, 5, 6),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: e.colors),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: _gold, width: 1.5),
+          boxShadow: const [BoxShadow(color: Color(0x77FFCF6B), blurRadius: 14), BoxShadow(color: Color(0xAA5A3A00), offset: Offset(0, 4))],
+        ),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          _img(e.art, 46),
+          const SizedBox(height: 2),
+          SizedBox(height: 15, child: FittedBox(fit: BoxFit.scaleDown, child: _t(e.title, 10, _head, FontWeight.w800))),
+          SizedBox(height: 13, child: FittedBox(fit: BoxFit.scaleDown, child: _t(e.note, 9, _gold, FontWeight.w700))),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final i = _i % _n;
+    final face = i == 0 ? SupportButtonFace(data: widget.support) : _event(widget.events[i - 1]);
+    return MediaQuery.withNoTextScaling(
+      child: SizedBox(
+        width: RoomEventBanner.size.width,
+        height: RoomEventBanner.size.height,
+        child: Column(children: [
+          // the grip has no swipe of its own, so dragging it moves the banner
+          SizedBox(
+            height: 14,
+            child: Center(child: Container(width: 30, height: 5, decoration: BoxDecoration(color: _gold, borderRadius: BorderRadius.circular(3)))),
+          ),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: i == 0 ? widget.onSupport : widget.events[i - 1].onTap,
+            onHorizontalDragEnd: (d) {
+              final v = d.primaryVelocity ?? 0;
+              if (v == 0) return;
+              _turn(v < 0 ? 1 : -1);
+              _restart();
+            },
+            child: SizedBox(
+              height: 98,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 320),
+                transitionBuilder: (child, a) {
+                  final incoming = child.key == ValueKey(i);
+                  return FadeTransition(
+                    opacity: a,
+                    child: SlideTransition(position: Tween(begin: Offset((incoming ? _dir : -_dir) * 0.6, 0), end: Offset.zero).animate(a), child: child),
+                  );
+                },
+                child: KeyedSubtree(key: ValueKey(i), child: face),
+              ),
+            ),
+          ),
+          const SizedBox(height: 3),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            for (var k = 0; k < _n; k++)
+              Container(
+                width: k == i ? 9 : 5,
+                height: 5,
+                margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                decoration: BoxDecoration(color: k == i ? _gold : const Color(0x88FFFFFF), borderRadius: BorderRadius.circular(3)),
+              ),
+          ]),
+        ]),
+      ),
     );
   }
 }

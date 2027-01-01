@@ -61,7 +61,7 @@ void main() {
       for (final dir in ['assets/ui', 'assets/store']) {
         for (final f in Directory(dir).listSync().whereType<File>()) {
           final n = f.path.split('/').last;
-          if (dir == 'assets/ui' && !RegExp(r'^(x-|me-|lv-|pl-badge|bag|diamond)').hasMatch(n)) continue;
+          if (dir == 'assets/ui' && !RegExp(r'^(x-|me-|lv-|pl-badge|bag|diamond|rs-|rw-|fl-diamond|eye|uc-|md-)').hasMatch(n)) continue;
           if (!n.endsWith('.webp') && !n.endsWith('.png')) continue;
           await precacheImage(AssetImage(f.path), ctx, onError: (_, __) {}).timeout(const Duration(seconds: 5), onTimeout: () => step('slow picture ${f.path}'));
         }

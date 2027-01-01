@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import '../services/api.dart';
 import '../ui/room_support_view.dart';
 import '../widgets/common.dart';
+import 'events_screen.dart';
+import 'gala_screen.dart';
+import 'tasks_screen.dart';
 
 /// The Room Support button inside a room. Refreshes when a gift is sent and every half minute.
 class RoomSupportButton extends StatefulWidget {
@@ -47,10 +50,17 @@ class _RoomSupportButtonState extends State<RoomSupportButton> {
     super.dispose();
   }
 
+  void _go(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: () => showRoomSupport(context, widget.roomId, tab: _d?['can_pick'] == true ? 2 : 0).then((_) => _load()),
-        child: SupportButtonFace(data: _d),
+  Widget build(BuildContext context) => RoomEventBanner(
+        support: _d,
+        onSupport: () => showRoomSupport(context, widget.roomId, tab: _d?['can_pick'] == true ? 2 : 0).then((_) => _load()),
+        events: [
+          RoomEvent('x-calendar', 'Daily Tasks', 'Every day', const [Color(0xF20F6B55), Color(0xF224124A)], () => _go(const TasksScreen())),
+          RoomEvent('rw-chest', 'Recharge', 'Every day', const [Color(0xF28A1F3D), Color(0xF224124A)], () => _go(const RechargeEventScreen())),
+          RoomEvent('em-trophycup', 'Weekend Gala', 'Every week', const [Color(0xF21F4F9A), Color(0xF224124A)], () => _go(const GalaScreen())),
+        ],
       );
 }
 
