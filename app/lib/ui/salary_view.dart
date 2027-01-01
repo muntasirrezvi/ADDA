@@ -110,7 +110,7 @@ class SalaryView extends StatelessWidget {
 
   List<Widget> _calc(String role, bool week, Map<String, dynamic> r) {
     final share = _n(r['share_of']) > 1 ? ', shared by ${_n(r['share_of']).toInt()}' : '';
-    final rate = _line('trend', 'Your commission', _n(r['bonus_rate']) > 0 ? 'Includes ${_pct(r['bonus_rate'])} target bonus$share' : 'Of the amount above$share', _pct(r['rate']));
+    final rate = _line('trophy', 'Your commission', _n(r['bonus_rate']) > 0 ? 'Includes ${_pct(r['bonus_rate'])} target bonus$share' : 'Of the amount above$share', _pct(r['rate']));
     final get = _line('cash', 'You get', _title(r, week), salaryTk(r['amount']));
     if (role == 'bd') {
       return [
