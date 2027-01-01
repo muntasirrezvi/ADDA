@@ -309,12 +309,36 @@ class _RingPainter extends CustomPainter {
 
 // ---------------------------------------------------------------------- the board (painted once)
 
+/// The finished board as one picture, drawn once and then only stamped. Drawing its hundreds of wood-grain
+/// lines again on every frame ran small phones out of memory (the app closed when Carrom opened in a room).
+ui.Image? _board;
+const double _boardPad = 40, _boardPx = 836; // room for the drop shadow; pixels across
+ui.Image _boardImage() => _board ??= () {
+      const side = 1116 + _boardPad * 2;
+      final rec = ui.PictureRecorder();
+      final c = Canvas(rec)..scale(_boardPx / side);
+      c.translate(_boardPad, _boardPad);
+      _paintBoard(c);
+      final picture = rec.endRecording();
+      final image = picture.toImageSync(_boardPx.toInt(), _boardPx.toInt());
+      picture.dispose();
+      return image;
+    }();
+
 class CarromBoardPainter extends CustomPainter {
   const CarromBoardPainter();
   @override
   void paint(Canvas c, Size s) {
+    final pad = _boardPad * s.width / 1116;
+    c.drawImageRect(_boardImage(), const Rect.fromLTWH(0, 0, _boardPx, _boardPx), Rect.fromLTWH(-pad, -pad, s.width + pad * 2, s.width + pad * 2), Paint()..filterQuality = FilterQuality.medium);
+  }
+
+  @override
+  bool shouldRepaint(CarromBoardPainter o) => false;
+}
+
+void _paintBoard(Canvas c) {
     c.save();
-    c.scale(s.width / 1116);
     const all = Rect.fromLTWH(0, 0, 1116, 1116);
     final outer = RRect.fromRectAndRadius(all, const Radius.circular(78));
     c.drawRRect(outer.shift(const Offset(0, 16)), Paint()
@@ -353,8 +377,7 @@ class CarromBoardPainter extends CustomPainter {
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1 + rnd.nextDouble() * 3.2
-            ..color = (rnd.nextBool() ? const Color(0xFF9A5530) : const Color(0xFFF6BE96)).withValues(alpha: .03 + rnd.nextDouble() * .09)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2));
+            ..color = (rnd.nextBool() ? const Color(0xFF9A5530) : const Color(0xFFF6BE96)).withValues(alpha: .03 + rnd.nextDouble() * .09));
     }
     // shade along the edges
     c.drawRRect(woodR, Paint()
@@ -374,9 +397,9 @@ class CarromBoardPainter extends CustomPainter {
     }
     c.restore();
     c.restore();
-  }
+}
 
-  void _markings(Canvas c) {
+void _markings(Canvas c) {
     const brown = Color(0xFF93502F);
     final line = Paint()
       ..style = PaintingStyle.stroke
@@ -438,10 +461,6 @@ class CarromBoardPainter extends CustomPainter {
       c.drawPath(Path()..addPolygon([mid + side, tip, mid], true), Paint()..color = const Color(0xFF9C5A36));
       c.drawPath(Path()..addPolygon([mid - side, tip, mid], true), Paint()..color = const Color(0xFFB8744C));
     }
-  }
-
-  @override
-  bool shouldRepaint(CarromBoardPainter o) => false;
 }
 
 // ---------------------------------------------------------------------- coins and striker
